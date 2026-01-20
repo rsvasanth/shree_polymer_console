@@ -1,0 +1,65 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "creation": "2026-01-15 15:18:38.848765",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "item_group",
+        "source_type",
+        "source_warehouse",
+        "target_warehouse",
+        "auto_apply"
+    ],
+    "fields": [
+        {
+            "fieldname": "item_group",
+            "fieldtype": "Link",
+            "in_list_view": 1,
+            "label": "Item Group",
+            "options": "Console Item Group"
+        },
+        {
+            "fieldname": "source_type",
+            "fieldtype": "Select",
+            "in_list_view": 1,
+            "label": "Source Type",
+            "options": "Raw Material\nWIP\nFinished Goods"
+        },
+        {
+            "fieldname": "source_warehouse",
+            "fieldtype": "Link",
+            "in_list_view": 1,
+            "label": "Source Warehouse",
+            "options": "Console Warehouse"
+        },
+        {
+            "fieldname": "target_warehouse",
+            "fieldtype": "Link",
+            "in_list_view": 1,
+            "label": "Target Warehouse",
+            "options": "Console Warehouse"
+        },
+        {
+            "default": "0",
+            "fieldname": "auto_apply",
+            "fieldtype": "Check",
+            "label": "Auto Apply"
+        }
+    ],
+    "grid_page_length": 50,
+    "index_web_pages_for_search": 1,
+    "istable": 1,
+    "links": [],
+    "modified": "2026-01-15 15:18:38.848765",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Warehouse Mapping",
+    "owner": "Administrator",
+    "permissions": [],
+    "row_format": "Dynamic",
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": []
+}

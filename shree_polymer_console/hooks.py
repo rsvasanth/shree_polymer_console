@@ -148,23 +148,24 @@ app_license = "mit"
 # Scheduled Tasks
 # ---------------
 
-# scheduler_events = {
-# 	"all": [
-# 		"shree_polymer_console.tasks.all"
-# 	],
-# 	"daily": [
-# 		"shree_polymer_console.tasks.daily"
-# 	],
-# 	"hourly": [
-# 		"shree_polymer_console.tasks.hourly"
-# 	],
-# 	"weekly": [
-# 		"shree_polymer_console.tasks.weekly"
-# 	],
-# 	"monthly": [
-# 		"shree_polymer_console.tasks.monthly"
-# 	],
-# }
+scheduler_events = {
+    "all": [
+        "shree_polymer_console.shree_polymer_console.sync_handler.check_connection_health"
+    ],
+    "hourly": [
+        "shree_polymer_console.shree_polymer_console.sync_handler.scheduled_master_sync"
+    ],
+    "cron": {
+        # Delta stock sync every 30 seconds
+        "*/30 * * * * *": [
+            "shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_deltas"
+        ],
+        # Full snapshot sync every 30 minutes (safety net)
+        "*/30 * * * *": [
+            "shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_snapshot"
+        ]
+    }
+}
 
 # Testing
 # -------
@@ -242,3 +243,5 @@ app_license = "mit"
 # 	"Logging DocType Name": 30  # days to retain logs
 # }
 
+
+website_route_rules = [{'from_route': '/dashboard/<path:app_path>', 'to_route': 'dashboard'},]

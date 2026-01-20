@@ -1,0 +1,87 @@
+{
+    "actions": [],
+    "allow_events_in_timeline": 0,
+    "allow_guest_to_view": 0,
+    "allow_import": 0,
+    "allow_rename": 0,
+    "autoname": "Console Stock Settings",
+    "creation": "2026-01-20 12:05:00.000000",
+    "docstatus": 0,
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "fields": [
+        {
+            "fieldname": "sync_settings_section",
+            "fieldtype": "Section Break",
+            "label": "Sync Connection Settings"
+        },
+        {
+            "default": "0",
+            "fieldname": "is_sync_enabled",
+            "fieldtype": "Check",
+            "label": "Enable Stock Sync"
+        },
+        {
+            "fieldname": "ops_site_url",
+            "fieldtype": "Data",
+            "label": "Ops Site URL",
+            "mandatory_depends_on": "eval:doc.is_sync_enabled",
+            "options": "URL"
+        },
+        {
+            "fieldname": "ops_api_key",
+            "fieldtype": "Data",
+            "label": "Ops API Key",
+            "mandatory_depends_on": "eval:doc.is_sync_enabled"
+        },
+        {
+            "fieldname": "ops_api_secret",
+            "fieldtype": "Password",
+            "label": "Ops API Secret",
+            "mandatory_depends_on": "eval:doc.is_sync_enabled"
+        },
+        {
+            "fieldname": "intervals_section",
+            "fieldtype": "Section Break",
+            "label": "Sync Intervals"
+        },
+        {
+            "default": "30",
+            "description": "Interval in minutes for full stock snapshot refresh",
+            "fieldname": "full_sync_interval",
+            "fieldtype": "Int",
+            "label": "Full Sync Interval (Mins)"
+        },
+        {
+            "default": "30",
+            "description": "Interval in seconds for incremental delta updates",
+            "fieldname": "delta_sync_interval",
+            "fieldtype": "Int",
+            "label": "Delta Sync Interval (Secs)"
+        }
+    ],
+    "index_web_pages_for_search": 1,
+    "issingle": 1,
+    "links": [],
+    "modified": "2026-01-20 12:05:00.000000",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Stock Settings",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "print": 1,
+            "read": 1,
+            "role": "System Manager",
+            "share": 1,
+            "write": 1
+        }
+    ],
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": []
+}

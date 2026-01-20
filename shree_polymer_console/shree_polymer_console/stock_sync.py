@@ -1,0 +1,328 @@
+"""
+Stock Synchronization Scheduler for Console App
+
+Implements periodic sync jobs to keep console stock cache up-to-date.
+Supports both same-site and cross-site (HTTP) communication with ops app.
+"""
+
+import frappe
+from frappe.utils import now, add_to_date
+import requests
+import json
+
+
+def call_ops_api(method, **kwargs):
+    """
+    Call ops API method - supports both same-site and cross-site calls.
+    
+    Args:
+        method: Method path (e.g., "shree_polymer_ops.sync_api.get_full_stock_snapshot")
+        **kwargs: Method arguments
+        
+    Returns:
+        API response data
+    """
+    # Check if ops app is installed locally (same-site mode)
+    if "shree_polymer_ops" in frappe.get_installed_apps():
+        frappe.logger().debug(f"Calling ops API locally: {method}")
+        try:
+            return frappe.call(method, **kwargs)
+        except Exception as e:
+            frappe.logger().error(f"Local API call failed: {str(e)}")
+            raise
+    
+    # Cross-site mode - use Console Device Settings
+    settings = frappe.get_single("Console Device Settings")
+    
+    if not settings.is_sync_enabled:
+        raise Exception("Stock sync is disabled in Console Device Settings")
+    
+    ops_site_url = settings.ops_site_url
+    ops_api_key = settings.ops_api_key
+    ops_api_secret = settings.get_password("ops_api_secret")
+    
+    if not ops_site_url:
+        raise Exception(
+            "Ops site not configured. Please configure 'Console Device Settings'"
+        )
+    
+    if not ops_api_key or not ops_api_secret:
+        raise Exception("Ops site credentials not configured")
+    
+    frappe.logger().debug(f"Calling ops API via HTTP: {ops_site_url} -> {method}")
+    
+    try:
+        # Make authenticated HTTP request
+        response = requests.post(
+            f"{ops_site_url}/api/method/{method}",
+            headers={
+                "Authorization": f"token {ops_api_key}:{ops_api_secret}",
+                "Content-Type": "application/json"
+            },
+            json=kwargs,
+            timeout=120
+        )
+        
+        response.raise_for_status()
+        result = response.json()
+        
+        # Extract message from Frappe's response format
+        if isinstance(result, dict) and "message" in result:
+            return result["message"]
+        
+        return result
+        
+    except requests.exceptions.Timeout:
+        raise Exception(f"Timeout calling ops site: {ops_site_url}")
+    except requests.exceptions.ConnectionError as e:
+        raise Exception(f"Connection error to ops site: {str(e)}")
+    except requests.exceptions.HTTPError as e:
+        raise Exception(f"HTTP error from ops site: {e.response.status_code} - {e.response.text[:200]}")
+    except Exception as e:
+        raise Exception(f"Error calling ops API: {str(e)}")
+
+
+def sync_stock_snapshot():
+    """
+    Full snapshot sync job - runs every 30 minutes as safety net.
+    Downloads complete stock snapshot and replaces local cache.
+    """
+    settings = frappe.get_single("Console Device Settings")
+    if not settings.is_sync_enabled and "shree_polymer_ops" not in frappe.get_installed_apps():
+        frappe.logger().info("Stock sync is disabled in Console Device Settings")
+        return
+
+    try:
+        frappe.logger().info("Starting full stock snapshot sync...")
+        
+        # Call ops API for full snapshot (works for both same-site and cross-site)
+        snapshot = call_ops_api("shree_polymer_ops.sync_api.get_full_stock_snapshot")
+        
+        if not snapshot or not snapshot.get("data"):
+            frappe.logger().warning("No stock data received from ops site")
+            log_sync("Full Snapshot", 0, "Failed", now(), "No data received")
+            return
+        
+        # Clear existing stock cache
+        frappe.db.sql("DELETE FROM `tabConsole Stock Cache`")
+        frappe.db.commit()
+        
+        # Bulk insert new records
+        for record in snapshot["data"]:
+            try:
+                frappe.get_doc({
+                    "doctype": "Console Stock Cache",
+                    "item_code": record.get("item_code"),
+                    "item_name": record.get("item_name"),
+                    "item_group": record.get("item_group"),
+                    "warehouse": record.get("warehouse"),
+                    "batch_no": record.get("batch_no"),
+                    "actual_qty": record.get("actual_qty", 0),
+                    "reserved_qty": record.get("reserved_qty", 0),
+                    "available_qty": record.get("available_qty", 0),
+                    "projected_qty": record.get("projected_qty", 0),
+                    "valuation_rate": record.get("valuation_rate", 0),
+                    "stock_uom": record.get("stock_uom"),
+                    "has_batch_no": record.get("has_batch_no", 0),
+                    "spp_batch_no": record.get("spp_batch_no"),
+                    "barcode": record.get("barcode"),
+                    "batch_expiry": record.get("batch_expiry"),
+                    "batch_manufacturing_date": record.get("batch_manufacturing_date"),
+                    "synced_at": snapshot["timestamp"]
+                }).insert(ignore_permissions=True, ignore_mandatory=True)
+            except Exception as e:
+                frappe.logger().error(f"Error inserting stock record: {str(e)}")
+                continue
+        
+        frappe.db.commit()
+        
+        # Log successful sync
+        log_sync(
+            "Full Snapshot",
+            snapshot["record_count"],
+            "Success",
+            snapshot["timestamp"],
+            checksum=snapshot.get("checksum")
+        )
+        
+        frappe.logger().info(f"Full snapshot sync completed: {snapshot['record_count']} records")
+        
+    except Exception as e:
+        error_msg = str(e)
+        frappe.logger().error(f"Full stock sync failed: {error_msg}")
+        log_sync("Full Snapshot", 0, "Failed", now(), error_msg)
+        frappe.log_error("Full stock sync failed", error_msg)
+
+
+def sync_stock_deltas():
+    """
+    Delta sync job - runs every 30 seconds.
+    Fetches only changed stock records and updates local cache.
+    """
+    settings = frappe.get_single("Console Device Settings")
+    if not settings.is_sync_enabled and "shree_polymer_ops" not in frappe.get_installed_apps():
+        frappe.logger().info("Stock sync is disabled in Console Device Settings")
+        return
+
+    try:
+        # Get last successful sync time
+        last_sync = frappe.db.get_value(
+            "Stock Sync Log",
+            {"status": "Success"},
+            "sync_timestamp",
+            order_by="creation desc"
+        )
+        
+        # Fallback to 5 minutes ago if no previous sync
+        since = last_sync or add_to_date(now(), minutes=-5)
+        
+        frappe.logger().info(f"Starting delta sync since {since}...")
+        
+        # Get deltas from ops (works for both same-site and cross-site)
+        delta = call_ops_api(
+            "shree_polymer_ops.sync_api.get_stock_deltas",
+            since_timestamp=since
+        )
+        
+        if not delta.get("has_changes"):
+            # Log no-change sync (don't create log entry for efficiency)
+            frappe.logger().debug("Delta sync: No changes")
+            return
+        
+        # UPSERT changed records
+        for record in delta["changes"]:
+            try:
+                # Build unique key for lookup
+                cache_key = {
+                    "item_code": record["item_code"],
+                    "warehouse": record["warehouse"],
+                    "batch_no": record.get("batch_no")
+                }
+                
+                # Check if exists
+                existing = frappe.db.get_value("Console Stock Cache", cache_key, "name")
+                
+                if existing:
+                    # Update existing record
+                    frappe.db.set_value(
+                        "Console Stock Cache",
+                        existing,
+                        {
+                            "item_name": record.get("item_name"),
+                            "item_group": record.get("item_group"),
+                            "actual_qty": record.get("actual_qty", 0),
+                            "reserved_qty": record.get("reserved_qty", 0),
+                            "available_qty": record.get("available_qty", 0),
+                            "projected_qty": record.get("projected_qty", 0),
+                            "valuation_rate": record.get("valuation_rate", 0),
+                            "spp_batch_no": record.get("spp_batch_no"),
+                            "barcode": record.get("barcode"),
+                            "batch_expiry": record.get("batch_expiry"),
+                            "batch_manufacturing_date": record.get("batch_manufacturing_date"),
+                            "synced_at": delta["timestamp"]
+                        }
+                    )
+                else:
+                    # Insert new record
+                    frappe.get_doc({
+                        "doctype": "Console Stock Cache",
+                        "item_code": record.get("item_code"),
+                        "item_name": record.get("item_name"),
+                        "item_group": record.get("item_group"),
+                        "warehouse": record.get("warehouse"),
+                        "batch_no": record.get("batch_no"),
+                        "actual_qty": record.get("actual_qty", 0),
+                        "reserved_qty": record.get("reserved_qty", 0),
+                        "available_qty": record.get("available_qty", 0),
+                        "projected_qty": record.get("projected_qty", 0),
+                        "valuation_rate": record.get("valuation_rate", 0),
+                        "stock_uom": record.get("stock_uom"),
+                        "has_batch_no": record.get("has_batch_no", 0),
+                        "spp_batch_no": record.get("spp_batch_no"),
+                        "barcode": record.get("barcode"),
+                        "batch_expiry": record.get("batch_expiry"),
+                        "batch_manufacturing_date": record.get("batch_manufacturing_date"),
+                        "synced_at": delta["timestamp"]
+                    }).insert(ignore_permissions=True, ignore_mandatory=True)
+            
+            except Exception as e:
+                frappe.logger().error(f"Error upserting stock record: {str(e)}")
+                continue
+        
+        frappe.db.commit()
+        
+        # Log successful sync
+        log_sync("Delta", delta["change_count"], "Success", delta["timestamp"])
+        
+        frappe.logger().info(f"Delta sync completed: {delta['change_count']} records updated")
+        
+    except Exception as e:
+        error_msg = str(e)
+        frappe.logger().error(f"Delta sync failed: {error_msg}")
+        log_sync("Delta", 0, "Failed", now(), error_msg)
+        # Don't log error to Error Log for connectivity issues (too noisy)
+        if "Connection" not in error_msg and "timeout" not in error_msg.lower():
+            frappe.log_error("Delta sync failed", error_msg)
+
+
+def log_sync(sync_type, count, status, timestamp, error_msg=None, checksum=None):
+    """
+    Helper to log sync operations.
+    
+    Args:
+        sync_type: "Full Snapshot" or "Delta"
+        count: Number of records synced
+        status: "Success" or "Failed"
+        timestamp: Sync timestamp
+        error_msg: Error message if failed
+        checksum: Checksum for full snapshot
+    """
+    try:
+        log_doc = frappe.get_doc({
+            "doctype": "Stock Sync Log",
+            "sync_type": sync_type,
+            "record_count": count,
+            "status": status,
+            "sync_timestamp": timestamp,
+            "error_message": error_msg,
+            "checksum": checksum
+        })
+        log_doc.insert(ignore_permissions=True)
+        frappe.db.commit()
+    except Exception as e:
+        frappe.logger().error(f"Failed to create sync log: {str(e)}")
+
+
+# Manual sync trigger (for testing or on-demand sync)
+@frappe.whitelist()
+def trigger_full_sync():
+    """Manually trigger a full snapshot sync (for testing)."""
+    sync_stock_snapshot()
+    return {"status": "success", "message": "Full sync triggered"}
+
+
+@frappe.whitelist()
+def trigger_delta_sync():
+    """Manually trigger a delta sync (for testing)."""
+    sync_stock_deltas()
+    return {"status": "success", "message": "Delta sync triggered"}
+
+
+@frappe.whitelist()
+def get_sync_status():
+    """Get latest sync status and statistics."""
+    latest_sync = frappe.db.get_value(
+        "Stock Sync Log",
+        {},
+        ["sync_type", "status", "record_count", "sync_timestamp", "error_message"],
+        order_by="creation desc",
+        as_dict=True
+    )
+    
+    cache_count = frappe.db.count("Console Stock Cache")
+    
+    return {
+        "latest_sync": latest_sync,
+        "cached_records": cache_count,
+        "cache_status": "healthy" if cache_count > 0 else "empty"
+    }

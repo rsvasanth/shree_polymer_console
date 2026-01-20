@@ -1,0 +1,104 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "creation": "2026-01-20 16:11:00.000000",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "sync_type",
+        "trigger_type",
+        "status",
+        "sync_time",
+        "column_break_4",
+        "items_synced",
+        "duration",
+        "error_log",
+        "section_break_9",
+        "details"
+    ],
+    "fields": [
+        {
+            "fieldname": "sync_type",
+            "fieldtype": "Select",
+            "in_list_view": 1,
+            "label": "Sync Type",
+            "options": "Master Data\nStock Deltas\nFull Stock Sync"
+        },
+        {
+            "fieldname": "trigger_type",
+            "fieldtype": "Select",
+            "in_list_view": 1,
+            "label": "Trigger Type",
+            "options": "Manual\nBackground\nReal-time"
+        },
+        {
+            "fieldname": "status",
+            "fieldtype": "Select",
+            "in_list_view": 1,
+            "label": "Status",
+            "options": "Success\nFailed\nWarning"
+        },
+        {
+            "fieldname": "sync_time",
+            "fieldtype": "Datetime",
+            "in_list_view": 1,
+            "label": "Sync Time"
+        },
+        {
+            "fieldname": "items_synced",
+            "fieldtype": "Int",
+            "in_list_view": 1,
+            "label": "Items Synced"
+        },
+        {
+            "fieldname": "duration",
+            "fieldtype": "Float",
+            "label": "Duration (Seconds)"
+        },
+        {
+            "fieldname": "error_log",
+            "fieldtype": "Small Text",
+            "label": "Error Log"
+        },
+        {
+            "fieldname": "details",
+            "fieldtype": "Small Text",
+            "label": "Details"
+        },
+        {
+            "fieldname": "column_break_4",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "section_break_9",
+            "fieldtype": "Section Break",
+            "label": "Additional Information"
+        }
+    ],
+    "index_web_pages_for_search": 1,
+    "links": [],
+    "modified": "2026-01-20 16:11:00.000000",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Sync Log",
+    "naming_rule": "Random",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "System Manager",
+            "share": 1,
+            "write": 1
+        }
+    ],
+    "sort_field": "sync_time",
+    "sort_order": "DESC",
+    "states": []
+}

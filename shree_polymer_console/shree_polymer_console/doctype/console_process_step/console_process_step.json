@@ -1,0 +1,66 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-01-15 15:13:39.744343",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "label",
+  "method",
+  "validations",
+  "output_mapping",
+  "reference_data",
+  "settings"
+ ],
+ "fields": [
+  {
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Input Field",
+   "reqd": 1
+  },
+  {
+   "fieldname": "method",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Input Method"
+  },
+  {
+   "fieldname": "validations",
+   "fieldtype": "Small Text",
+   "label": "Filters / Validations"
+  },
+  {
+   "fieldname": "output_mapping",
+   "fieldtype": "Data",
+   "label": "Output Fields"
+  },
+  {
+   "fieldname": "reference_data",
+   "fieldtype": "Small Text",
+   "label": "Reference Data / Calculations"
+  },
+  {
+   "fieldname": "settings",
+   "fieldtype": "Code",
+   "label": "Settings",
+   "options": "JSON"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-01-19 16:27:25.514448",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console Process Step",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

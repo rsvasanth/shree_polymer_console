@@ -1,0 +1,66 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "creation": "2026-01-15 15:18:39.076210",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "material_type",
+        "item_group",
+        "workstation",
+        "operation",
+        "duration_mins"
+    ],
+    "fields": [
+        {
+            "fieldname": "material_type",
+            "fieldtype": "Select",
+            "in_list_view": 1,
+            "label": "Material Type",
+            "options": "Compound\nMaster Batch\nFinished Goods"
+        },
+        {
+            "fieldname": "item_group",
+            "fieldtype": "Link",
+            "in_list_view": 1,
+            "label": "Item Group",
+            "options": "Console Item Group"
+        },
+        {
+            "fieldname": "workstation",
+            "fieldtype": "Link",
+            "in_list_view": 1,
+            "label": "Workstation",
+            "options": "Console Workstation"
+        },
+        {
+            "fieldname": "operation",
+            "fieldtype": "Link",
+            "in_list_view": 1,
+            "label": "Operation",
+            "options": "Console Operation"
+        },
+        {
+            "default": "20",
+            "fieldname": "duration_mins",
+            "fieldtype": "Int",
+            "in_list_view": 1,
+            "label": "Duration (mins)"
+        }
+    ],
+    "grid_page_length": 50,
+    "index_web_pages_for_search": 1,
+    "istable": 1,
+    "links": [],
+    "modified": "2026-01-15 15:18:39.076210",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Workstation Mapping",
+    "owner": "Administrator",
+    "permissions": [],
+    "row_format": "Dynamic",
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": []
+}

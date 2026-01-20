@@ -1,0 +1,191 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "autoname": "format:{item_code}-{warehouse}-{batch_no}",
+    "creation": "2026-01-20 11:15:00",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "item_details_section",
+        "item_code",
+        "item_name",
+        "item_group",
+        "stock_uom",
+        "has_batch_no",
+        "column_break_item",
+        "warehouse",
+        "batch_no",
+        "spp_batch_no",
+        "barcode",
+        "stock_section",
+        "actual_qty",
+        "reserved_qty",
+        "available_qty",
+        "column_break_stock",
+        "projected_qty",
+        "valuation_rate",
+        "batch_details_section",
+        "batch_expiry",
+        "batch_manufacturing_date",
+        "sync_section",
+        "synced_at"
+    ],
+    "fields": [
+        {
+            "fieldname": "item_details_section",
+            "fieldtype": "Section Break",
+            "label": "Item Details"
+        },
+        {
+            "fieldname": "item_code",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "in_standard_filter": 1,
+            "label": "Item Code",
+            "reqd": 1
+        },
+        {
+            "fieldname": "item_name",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Item Name"
+        },
+        {
+            "fieldname": "item_group",
+            "fieldtype": "Data",
+            "in_standard_filter": 1,
+            "label": "Item Group"
+        },
+        {
+            "fieldname": "stock_uom",
+            "fieldtype": "Data",
+            "label": "Stock UOM"
+        },
+        {
+            "fieldname": "has_batch_no",
+            "fieldtype": "Check",
+            "label": "Has Batch No"
+        },
+        {
+            "fieldname": "column_break_item",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "warehouse",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "in_standard_filter": 1,
+            "label": "Warehouse",
+            "reqd": 1
+        },
+        {
+            "fieldname": "batch_no",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "in_standard_filter": 1,
+            "label": "Batch No"
+        },
+        {
+            "fieldname": "spp_batch_no",
+            "fieldtype": "Data",
+            "label": "SPP Batch No"
+        },
+        {
+            "fieldname": "barcode",
+            "fieldtype": "Data",
+            "label": "Barcode"
+        },
+        {
+            "fieldname": "stock_section",
+            "fieldtype": "Section Break",
+            "label": "Stock Quantities"
+        },
+        {
+            "fieldname": "actual_qty",
+            "fieldtype": "Float",
+            "in_list_view": 1,
+            "label": "Actual Qty",
+            "precision": "3"
+        },
+        {
+            "fieldname": "reserved_qty",
+            "fieldtype": "Float",
+            "label": "Reserved Qty",
+            "precision": "3"
+        },
+        {
+            "fieldname": "available_qty",
+            "fieldtype": "Float",
+            "in_list_view": 1,
+            "label": "Available Qty",
+            "precision": "3"
+        },
+        {
+            "fieldname": "column_break_stock",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "projected_qty",
+            "fieldtype": "Float",
+            "label": "Projected Qty",
+            "precision": "3"
+        },
+        {
+            "fieldname": "valuation_rate",
+            "fieldtype": "Currency",
+            "label": "Valuation Rate"
+        },
+        {
+            "fieldname": "batch_details_section",
+            "fieldtype": "Section Break",
+            "label": "Batch Details"
+        },
+        {
+            "fieldname": "batch_expiry",
+            "fieldtype": "Date",
+            "label": "Batch Expiry"
+        },
+        {
+            "fieldname": "batch_manufacturing_date",
+            "fieldtype": "Date",
+            "label": "Batch Manufacturing Date"
+        },
+        {
+            "fieldname": "sync_section",
+            "fieldtype": "Section Break",
+            "label": "Sync Info"
+        },
+        {
+            "fieldname": "synced_at",
+            "fieldtype": "Datetime",
+            "label": "Synced At"
+        }
+    ],
+    "index_web_pages_for_search": 1,
+    "links": [],
+    "modified": "2026-01-20 11:15:00",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Stock Cache",
+    "naming_rule": "Expression",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "System Manager",
+            "share": 1,
+            "write": 1
+        }
+    ],
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": [],
+    "track_changes": 1
+}

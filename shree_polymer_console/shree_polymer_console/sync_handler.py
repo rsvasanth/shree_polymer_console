@@ -1,0 +1,449 @@
+"""
+Master Data Sync Handler for Shree Polymer Console
+Handles pulling data from Ops App via HTTP API.
+Compatible with Multi-DNS and Remote Staging sites.
+"""
+
+import frappe
+import json
+import hashlib
+import time
+from frappe.utils import now, get_url, flt
+from frappe.integrations.utils import make_get_request, make_post_request
+
+@frappe.whitelist()
+def check_connection_health():
+	"""
+	Background job to check connectivity with Ops site.
+	Updates 'connection_status' in Console Device Settings.
+	"""
+	settings = frappe.get_single("Console Device Settings")
+	if not settings.ops_site_url:
+		return
+	
+	url = f"{settings.ops_site_url}/api/method/shree_polymer_ops.sync_api.ping"
+	headers = {}
+	if settings.ops_api_key and settings.ops_api_secret:
+		key = settings.get_password("ops_api_key")
+		secret = settings.get_password("ops_api_secret")
+		headers["Authorization"] = f"token {key}:{secret}"
+	
+	try:
+		make_get_request(url, headers=headers)
+		settings.connection_status = "Online"
+		settings.last_health_check = now()
+		settings.save()
+		frappe.db.commit()
+		print(f"✅ Connection with Ops is Online")
+	except Exception as e:
+		settings.connection_status = "Offline"
+		settings.last_health_check = now()
+		settings.save()
+		frappe.db.commit()
+		print(f"❌ Connection with Ops is Offline: {str(e)}")
+
+@frappe.whitelist()
+def scheduled_master_sync():
+	"""
+	Hourly background job to ensure data consistency.
+	Pulls all master data if sync is enabled.
+	"""
+	settings = frappe.get_single("Console Device Settings")
+	if settings.is_sync_enabled and settings.auto_sync_enabled:
+		print("⏰ Running Scheduled Master Sync...")
+		sync_master_data(is_background=True)
+
+@frappe.whitelist(allow_guest=True)
+def trigger_realtime_sync(doctype=None, docname=None, event=None):
+	"""
+	Webhook receiver for real-time updates from Ops site.
+	"""
+	# Security Check: Verify Shared Secret
+	settings = frappe.get_single("Console Device Settings")
+	received_secret = frappe.request.headers.get("X-Webhook-Secret")
+	stored_secret = settings.get_password("webhook_secret")
+	
+	if not received_secret or received_secret != stored_secret:
+		frappe.local.response["http_status_code"] = 401
+		return {"status": "error", "message": "Unauthorized: Invalid Webhook Secret"}
+
+	print(f"🔔 Received Verified Real-time Trigger: {doctype} {docname} ({event})")
+	
+	try:
+		# We enqueue the master sync to avoid blocking the webhook response
+		frappe.enqueue(
+			"shree_polymer_console.shree_polymer_console.sync_handler.sync_master_data",
+			now=frappe.flags.in_test
+		)
+		print("✅ Master sync enqueued.")
+	except Exception as e:
+		print(f"❌ Failed to enqueue sync: {str(e)}")
+		frappe.log_error(f"Failed to enqueue sync: {str(e)}", "Webhook Trigger Error")
+		return {"status": "error", "message": str(e)}
+	
+	return {"status": "success"}
+
+@frappe.whitelist()
+def register_with_ops():
+	"""
+	Registers this console instance with the Ops site.
+	"""
+	settings = frappe.get_single("Console Device Settings")
+	
+	if not settings.ops_site_url:
+		frappe.throw("Ops Site URL is not configured.")
+	
+	# Ensure we have an Instance ID and Webhook Secret
+	import uuid
+	if not settings.instance_id:
+		settings.instance_id = f"console-{str(uuid.uuid4())[:8]}"
+	
+	if not settings.webhook_secret:
+		settings.webhook_secret = str(uuid.uuid4())
+	
+	settings.save()
+	frappe.db.commit()
+	
+	# Determine our own URL
+	console_url = get_url()
+	
+	url = f"{settings.ops_site_url}/api/method/shree_polymer_ops.sync_api.register_console"
+	
+	headers = {}
+	if settings.ops_api_key and settings.ops_api_secret:
+		key = settings.get_password("ops_api_key")
+		secret = settings.get_password("ops_api_secret")
+		headers["Authorization"] = f"token {key}:{secret}"
+	
+	payload = {
+		"instance_id": settings.instance_id,
+		"console_url": console_url,
+		"webhook_secret": settings.get_password("webhook_secret"),
+		"console_name": settings.device_name or settings.instance_id
+	}
+	
+	try:
+		print(f"📡 Registering with Ops at {url}...")
+		response = make_post_request(url, headers=headers, data=payload)
+		
+		settings.registration_status = "Registered"
+		settings.save()
+		frappe.db.commit()
+		
+		return {"status": "success", "message": "Console registered with Ops successfully!"}
+	except Exception as e:
+		settings.registration_status = "Failed"
+		settings.save()
+		frappe.db.commit()
+		frappe.throw(f"Registration failed: {str(e)}")
+
+@frappe.whitelist()
+def handle_test_connection():
+    """Whitelisted wrapper to test connection from the UI."""
+    try:
+        settings = frappe.get_single("Console Device Settings")
+        if not settings.ops_site_url:
+            frappe.throw("Ops Site URL is required to test connection.")
+        
+        # Try Ops app heartbeat
+        url = f"{settings.ops_site_url}/api/method/shree_polymer_ops.sync_api.get_console_bootstrap_data"
+        
+        headers = {}
+        headers = {}
+        if settings.ops_api_key and settings.ops_api_secret:
+            key = settings.get_password("ops_api_key")
+            secret = settings.get_password("ops_api_secret")
+            headers["Authorization"] = f"token {key}:{secret}"
+        
+        print(f"📡 Testing Connection to {url}...")
+        try:
+            # We don't need the data, just a 200 OK
+            make_get_request(url, headers=headers)
+            return {"status": "success", "message": "Connection established successfully!"}
+        except Exception as e:
+            # Fallback for local development
+            if "404" in str(e) or "401" in str(e):
+                print("Custom App endpoint failed during test, trying Ops App fallback...")
+                url = f"{settings.ops_site_url}/api/method/shree_polymer_ops.sync_api.get_console_bootstrap_data"
+                make_get_request(url, headers=headers)
+                return {"status": "success", "message": "Connection established successfully (via Ops App fallback)!"}
+            else:
+                raise e
+                
+    except Exception as e:
+        frappe.throw(f"Connection test failed: {str(e)}")
+
+@frappe.whitelist()
+def sync_master_data(is_background=False):
+    """Main entry point for pulling master data via HTTP."""
+    settings = frappe.get_single("Console Device Settings")
+    status_label = "Background" if is_background else "Manual"
+    print(f"🔄 Starting {status_label} Master Data Sync (Target: {settings.ops_site_url or 'Not Set'})")
+    
+    if is_background:
+        settings.background_sync_status = f"Syncing... ({now()})"
+        settings.save()
+        frappe.db.commit()
+
+    if not settings.ops_site_url:
+        msg = "Ops Site URL not configured."
+        if is_background:
+            settings.background_sync_status = f"Failed: {msg}"
+            settings.save()
+            frappe.db.commit()
+        print(f"❌ Error: {msg}")
+        return
+
+    # 1. Fetch Data via HTTP
+    data = None
+    try:
+        # Construct API URL
+        url = f"{settings.ops_site_url}/api/method/shree_polymer_ops.sync_api.get_console_bootstrap_data"
+        
+        headers = {}
+        if settings.ops_api_key and settings.ops_api_secret:
+            key = settings.get_password("ops_api_key")
+            secret = settings.get_password("ops_api_secret")
+            headers["Authorization"] = f"token {key}:{secret}"
+        
+        print(f"📡 Fetching data from {settings.ops_site_url}...")
+        response = make_get_request(url, headers=headers)
+        data = response
+                
+    except Exception as e:
+        msg = f"Sync failed during fetch: {str(e)}"
+        print(f"❌ {msg}")
+        if is_background:
+            settings.background_sync_status = f"Failed: Fetch Error"
+            settings.save()
+            frappe.db.commit()
+        frappe.log_error(msg[:140], "Master Sync Error")
+        return
+
+    if not data:
+        print("No data received.")
+        return
+
+    # Frappe API responses are wrapped in a 'message' key
+    if isinstance(data, dict) and "message" in data:
+        data = data["message"]
+
+    # 2. Process Data
+    print("📦 Processing received data...")
+    start_time = time.time()
+    total_items = 0
+    sync_status = "Success"
+    error_msg = None
+    
+    try:
+        total_items += len(data.get("item_groups", []))
+        _sync_item_groups(data.get("item_groups", []))
+        
+        total_items += len(data.get("uoms", []))
+        _sync_uoms(data.get("uoms", []))
+        
+        total_items += len(data.get("warehouses", []))
+        _sync_warehouses(data.get("warehouses", []))
+        
+        total_items += len(data.get("items", []))
+        _sync_items(data.get("items", []))
+        
+        total_items += len(data.get("workstations", []))
+        _sync_workstations(data.get("workstations", []))
+        
+        total_items += len(data.get("operations", []))
+        _sync_operations(data.get("operations", []))
+        
+        total_items += len(data.get("boms", []))
+        _sync_boms(data.get("boms", []), data.get("bom_items", []))
+        
+        total_items += len(data.get("employees", []))
+        _sync_employees(data.get("employees", []))
+        
+        total_items += len(data.get("users", []))
+        _sync_users(data.get("users", []))
+        
+        settings.last_sync_time = now()
+        if is_background:
+            settings.background_sync_status = f"Last Success: {now()}"
+        settings.save()
+        frappe.db.commit()
+        print("\n✅ Master Data Sync Completed Successfully!")
+        
+    except Exception as e:
+        frappe.db.rollback()
+        sync_status = "Failed"
+        error_msg = str(e)
+        print(f"❌ Sync Processing Error: {error_msg}")
+        frappe.log_error(error_msg[:140], "Master Sync Processing Error")
+    
+    # 3. Log Sync
+    _log_sync(
+        sync_type="Master Data",
+        trigger_type="Background" if is_background else "Manual",
+        status=sync_status,
+        items_synced=total_items,
+        duration=time.time() - start_time,
+        error_log=error_msg
+    )
+
+def _log_sync(sync_type, trigger_type, status, items_synced=0, duration=0, error_log=None):
+    """Creates a Console Sync Log entry."""
+    try:
+        log = frappe.get_doc({
+            "doctype": "Console Sync Log",
+            "sync_type": sync_type,
+            "trigger_type": trigger_type,
+            "status": status,
+            "sync_time": now(),
+            "items_synced": items_synced,
+            "duration": flt(duration, 2),
+            "error_log": error_log
+        })
+        log.insert(ignore_permissions=True)
+        frappe.db.commit()
+    except Exception as e:
+        print(f"⚠️ Failed to create sync log: {str(e)}")
+
+def _sync_item_groups(item_groups):
+    print(f"- Item Groups ({len(item_groups)})")
+    for ig in item_groups:
+        _upsert_doc("Console Item Group", ig["name"], {
+            "ops_name": ig["name"],
+            "item_group_name": ig["name"],
+            "is_group": ig.get("is_group", 0)
+        })
+    for ig in item_groups:
+        parent = ig.get("parent_item_group")
+        if parent and parent != "All Item Groups":
+            frappe.db.set_value("Console Item Group", ig["name"], "parent_item_group", parent)
+
+def _sync_uoms(uoms):
+    print(f"- UOMs ({len(uoms)})")
+    for uom in uoms:
+        _upsert_doc("Console UOM", uom["name"], {
+            "ops_name": uom["name"],
+            "uom_name": uom["name"]
+        })
+
+def _sync_warehouses(warehouses):
+    print(f"- Warehouses ({len(warehouses)})")
+    for wh in warehouses:
+        _upsert_doc("Console Warehouse", wh["name"], {
+            "ops_name": wh["name"],
+            "warehouse_name": wh["name"],
+            "is_group": wh.get("is_group", 0),
+            "warehouse_type": wh.get("warehouse_type")
+        })
+    for wh in warehouses:
+        parent = wh.get("parent_warehouse")
+        if parent:
+            frappe.db.set_value("Console Warehouse", wh["name"], "parent_warehouse", parent)
+
+def _sync_items(items):
+    print(f"- Items ({len(items)})")
+    for item in items:
+        _upsert_doc("Console Item", item["item_code"], {
+            "ops_name": item["name"],
+            "item_code": item["item_code"],
+            "item_name": item["item_name"],
+            "item_group": item.get("item_group"),
+            "stock_uom": item.get("stock_uom"),
+            "has_batch_no": item.get("has_batch_no", 0),
+            "has_serial_no": item.get("has_serial_no", 0),
+            "default_bom": item.get("default_bom"),
+            "default_warehouse": item.get("default_warehouse")
+        })
+
+def _sync_workstations(workstations):
+    print(f"- Workstations ({len(workstations)})")
+    for ws in workstations:
+        _upsert_doc("Console Workstation", ws["name"], {
+            "ops_name": ws["name"],
+            "workstation_name": ws["name"]
+        })
+
+def _sync_operations(operations):
+    print(f"- Operations ({len(operations)})")
+    for op in operations:
+        _upsert_doc("Console Operation", op["name"], {
+            "ops_name": op["name"],
+            "operation_name": op["name"]
+        })
+
+def _sync_boms(boms, bom_items):
+    print(f"- BOMs ({len(boms)})")
+    for bom in boms:
+        _upsert_doc("Console BOM", bom["name"], {
+            "ops_name": bom["name"],
+            "item": bom.get("item"),
+            "quantity": bom.get("quantity", 1.0),
+            "uom": bom.get("uom"),
+            "is_active_bom": 1
+        })
+
+def _sync_employees(employees):
+    print(f"- Employees ({len(employees)})")
+    for emp in employees:
+        _upsert_doc("Console Employee", emp["name"], {
+            "ops_name": emp["name"],
+            "employee_id": emp["name"],
+            "employee_name": emp["employee_name"],
+            "user_id": emp.get("user_id"),
+            "role": emp.get("designation"),
+            "status": "Active"
+        })
+
+def _sync_users(users):
+    print(f"- Users ({len(users)})")
+    for user_data in users:
+        if not frappe.db.exists("User", user_data["name"]):
+            new_user = frappe.new_doc("User")
+            new_user.email = user_data["name"]
+            new_user.first_name = user_data.get("full_name") or user_data["name"]
+            new_user.send_welcome_email = 0
+            new_user.insert(ignore_permissions=True)
+            new_user.new_password = "ConsoleUser@2026!"
+            new_user.save()
+        
+        emp_id = frappe.db.get_value("Console Employee", {"user_id": user_data["name"]}, "name")
+        _upsert_doc("Console User", user_data["name"], {
+            "ops_name": user_data["name"],
+            "username": user_data["name"],
+            "full_name": user_data["full_name"],
+            "email": user_data["name"],
+            "roles": ", ".join(user_data.get("roles", [])),
+            "local_user": user_data["name"],
+            "employee_id": emp_id
+        })
+
+def _upsert_doc(doctype, name, values):
+    sync_hash = _calculate_hash(values)
+    values["sync_hash"] = sync_hash
+    values["last_synced"] = now()
+    values["is_active"] = 1
+
+    if not frappe.db.exists(doctype, name):
+        # Check if another record exists with this ops_name but different primary name
+        if values.get("ops_name"):
+            existing_name = frappe.db.get_value(doctype, {"ops_name": values["ops_name"]}, "name")
+            if existing_name and existing_name != name:
+                print(f"⚠️ Renaming {doctype} from {existing_name} to {name} to match Ops")
+                frappe.rename_doc(doctype, existing_name, name, force=1)
+        
+    if frappe.db.exists(doctype, name):
+        doc = frappe.get_doc(doctype, name)
+        if doc.sync_hash != sync_hash:
+            doc.update(values)
+            doc.save(ignore_permissions=True)
+        return doc
+    else:
+        values["name"] = name
+        doc = frappe.get_doc({"doctype": doctype, **values})
+        doc.insert(ignore_permissions=True, ignore_links=True)
+        return doc
+
+def _calculate_hash(data_dict):
+    clean_data = {k: v for k, v in data_dict.items() if k not in ["last_synced", "sync_hash", "is_active"]}
+    data_str = json.dumps(clean_data, sort_keys=True).encode('utf-8')
+    return hashlib.md5(data_str).hexdigest()

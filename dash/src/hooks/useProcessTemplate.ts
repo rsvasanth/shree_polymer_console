@@ -1,0 +1,105 @@
+/**
+ * Hook to fetch and use Console Process Template metadata
+ * 
+ * Usage in specialized components:
+ * 
+ * const template = useProcessTemplate("MIXING_PROCESS");
+ * const workstation = template?.getStepSetting("Workstation", "default");
+ * const validations = template?.getStepValidations("Operator");
+ */
+
+import { useFrappeGetDoc } from 'frappe-react-sdk';
+
+interface ProcessStep {
+    label: string;
+    method?: string;
+    validations?: string; // JSON string
+    output_mapping?: string;
+    reference_data?: string;
+    settings?: string; // JSON string
+}
+
+interface ProcessTemplate {
+    process_code: string;
+    template_name: string;
+    description?: string;
+    component_name: string;
+    entry_role?: string;
+    output_doctypes?: string;
+    is_active: number;
+    steps?: ProcessStep[];
+}
+
+export function useProcessTemplate(processCode: string) {
+    const { data: template, error, isLoading } = useFrappeGetDoc<ProcessTemplate>(
+        'Console Process Template',
+        processCode,
+        {
+            revalidateOnFocus: false
+        }
+    );
+
+    const getStep = (label: string): ProcessStep | undefined => {
+        return template?.steps?.find(step => step.label === label);
+    };
+
+    const getStepSetting = (stepLabel: string, settingKey: string): any => {
+        const step = getStep(stepLabel);
+        if (!step?.settings) return null;
+
+        try {
+            const settings = JSON.parse(step.settings);
+            return settings[settingKey];
+        } catch {
+            return null;
+        }
+    };
+
+    const getStepValidations = (stepLabel: string): any => {
+        const step = getStep(stepLabel);
+        if (!step?.validations) return null;
+
+        try {
+            return JSON.parse(step.validations);
+        } catch {
+            return null;
+        }
+    };
+
+    const getStepMethod = (stepLabel: string): string | undefined => {
+        return getStep(stepLabel)?.method;
+    };
+
+    const getAllSettings = (): Record<string, any> => {
+        const allSettings: Record<string, any> = {};
+
+        template?.steps?.forEach(step => {
+            if (step.settings) {
+                try {
+                    allSettings[step.label] = JSON.parse(step.settings);
+                } catch {
+                    // Skip invalid JSON
+                }
+            }
+        });
+
+        return allSettings;
+    };
+
+    return {
+        template,
+        error,
+        isLoading,
+        // Helper methods
+        getStep,
+        getStepSetting,
+        getStepValidations,
+        getStepMethod,
+        getAllSettings,
+        // Convenience properties
+        entryRole: template?.entry_role,
+        componentName: template?.component_name,
+        outputDoctypes: template?.output_doctypes,
+        isActive: template?.is_active === 1
+    };
+}

@@ -1,0 +1,111 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "creation": "2026-01-20 16:10:00.000000",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "process_type",
+        "reference_id",
+        "status",
+        "site_url",
+        "submission_time",
+        "column_break_5",
+        "submitted_by",
+        "error_message",
+        "section_break_9",
+        "request_payload",
+        "response_payload"
+    ],
+    "fields": [
+        {
+            "fieldname": "process_type",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Process Type"
+        },
+        {
+            "fieldname": "reference_id",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Reference ID"
+        },
+        {
+            "fieldname": "status",
+            "fieldtype": "Select",
+            "in_list_view": 1,
+            "label": "Status",
+            "options": "Success\nFailed\nPending"
+        },
+        {
+            "fieldname": "submission_time",
+            "fieldtype": "Datetime",
+            "in_list_view": 1,
+            "label": "Submission Time"
+        },
+        {
+            "fieldname": "submitted_by",
+            "fieldtype": "Data",
+            "label": "Submitted By"
+        },
+        {
+            "fieldname": "error_message",
+            "fieldtype": "Small Text",
+            "label": "Error Message"
+        },
+        {
+            "fieldname": "request_payload",
+            "fieldtype": "Code",
+            "label": "Request Payload",
+            "options": "JSON",
+            "read_only": 1
+        },
+        {
+            "fieldname": "response_payload",
+            "fieldtype": "Code",
+            "label": "Response Payload",
+            "options": "JSON",
+            "read_only": 1
+        },
+        {
+            "fieldname": "column_break_5",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "site_url",
+            "fieldtype": "Data",
+            "label": "Remote Site URL"
+        },
+        {
+            "fieldname": "section_break_9",
+            "fieldtype": "Section Break",
+            "label": "Payload Details"
+        }
+    ],
+    "index_web_pages_for_search": 1,
+    "links": [],
+    "modified": "2026-01-20 16:10:00.000000",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Transaction Log",
+    "naming_rule": "Random",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "System Manager",
+            "share": 1,
+            "write": 1
+        }
+    ],
+    "sort_field": "submission_time",
+    "sort_order": "DESC",
+    "states": []
+}

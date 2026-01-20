@@ -1,0 +1,95 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "autoname": "format:SYNC-{YYYY}-{#####}",
+    "creation": "2026-01-20 11:18:00",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "sync_type",
+        "status",
+        "column_break_1",
+        "sync_timestamp",
+        "record_count",
+        "section_break_2",
+        "checksum",
+        "error_message"
+    ],
+    "fields": [
+        {
+            "fieldname": "sync_type",
+            "fieldtype": "Select",
+            "in_list_view": 1,
+            "in_standard_filter": 1,
+            "label": "Sync Type",
+            "options": "Full Snapshot\nDelta\nOn-Demand",
+            "reqd": 1
+        },
+        {
+            "fieldname": "status",
+            "fieldtype": "Select",
+            "in_list_view": 1,
+            "in_standard_filter": 1,
+            "label": "Status",
+            "options": "Success\nFailed\nIn Progress",
+            "reqd": 1
+        },
+        {
+            "fieldname": "column_break_1",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "sync_timestamp",
+            "fieldtype": "Datetime",
+            "in_list_view": 1,
+            "label": "Sync Timestamp"
+        },
+        {
+            "fieldname": "record_count",
+            "fieldtype": "Int",
+            "in_list_view": 1,
+            "label": "Record Count"
+        },
+        {
+            "fieldname": "section_break_2",
+            "fieldtype": "Section Break"
+        },
+        {
+            "fieldname": "checksum",
+            "fieldtype": "Data",
+            "label": "Checksum"
+        },
+        {
+            "fieldname": "error_message",
+            "fieldtype": "Text",
+            "label": "Error Message"
+        }
+    ],
+    "index_web_pages_for_search": 1,
+    "links": [],
+    "modified": "2026-01-20 11:18:00",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Stock Sync Log",
+    "naming_rule": "Expression",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "System Manager",
+            "share": 1,
+            "write": 1
+        }
+    ],
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": [],
+    "track_changes": 1
+}
