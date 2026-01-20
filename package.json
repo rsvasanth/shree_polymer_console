@@ -5,9 +5,9 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "postinstall": "cd dashboard && yarn install",
-    "dev": "cd dashboard && yarn dev",
-    "build": "cd dashboard && yarn build"
+    "postinstall": "cd dash && yarn install",
+    "dev": "cd dash && yarn dev",
+    "build": "cd dash && yarn build"
   },
   "keywords": [],
   "author": "",
