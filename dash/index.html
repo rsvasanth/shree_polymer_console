@@ -1,16 +1,23 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Shree Polymer Console</title>
-    <!-- Load Frappe's web resources for CSRF and session management -->
-    <script src="/assets/frappe/js/lib/jquery/jquery.min.js"></script>
-    <script src="/assets/frappe/js/frappe-web.bundle.js"></script>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ app_name if app_name else 'Shree Polymer Console' }}</title>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script>
+    // Inject Frappe context server-side (Jinja templating)
+    window.csrf_token = '{{ csrf_token }}';
+    if (!window.frappe) window.frappe = {};
+    window.app_name = "{{ app_name if app_name else 'Shree Polymer Console' }}";
+    frappe.boot = {{ boot if boot else '{}' }};
+  </script>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
 </html>
