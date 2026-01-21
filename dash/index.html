@@ -15,7 +15,7 @@
     window.csrf_token = '{{ csrf_token }}';
     if (!window.frappe) window.frappe = {};
     window.app_name = "{{ app_name }}";
-    frappe.boot = JSON.parse({{ boot }});
+    frappe.boot = {{ boot | tojson if boot else '{}' }};
   </script>
   <script type="module" src="/src/main.tsx"></script>
 </body>

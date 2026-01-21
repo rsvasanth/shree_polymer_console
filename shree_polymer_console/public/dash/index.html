@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="/assets/shree_polymer_console/dash/vite.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{ app_name if app_name else 'Shree Polymer Console' }}</title>
+  <title>{{ app_name }}</title>
   <script type="module" crossorigin src="/assets/shree_polymer_console/dash/assets/index-yixNH488.js"></script>
   <link rel="stylesheet" crossorigin href="/assets/shree_polymer_console/dash/assets/index-CHslN18P.css">
 </head>
@@ -16,8 +16,8 @@
     // Inject Frappe context server-side (Jinja templating)
     window.csrf_token = '{{ csrf_token }}';
     if (!window.frappe) window.frappe = {};
-    window.app_name = "{{ app_name if app_name else 'Shree Polymer Console' }}";
-    frappe.boot = {{ boot if boot else '{}' }};
+    window.app_name = "{{ app_name }}";
+    frappe.boot = {{ boot | tojson if boot else '{}' }};
   </script>
 </body>
 
