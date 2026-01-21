@@ -45,7 +45,7 @@ export default function SettingsPage() {
         limit: 10
     })
 
-    const { updateDoc } = useFrappeUpdateDoc()
+    const { call: updateSettings } = useFrappePostCall('shree_polymer_console.shree_polymer_console.update_settings.update_console_settings')
 
     const { call: testConnection } = useFrappePostCall('shree_polymer_console.shree_polymer_console.sync_handler.handle_test_connection')
     const { call: registerWithOps } = useFrappePostCall('shree_polymer_console.shree_polymer_console.sync_handler.register_with_ops')
@@ -73,8 +73,12 @@ export default function SettingsPage() {
                 delete payload.ops_api_secret
             }
 
-            // Using SDK's updateDoc to handle CSRF and versioning automatically
-            await updateDoc('Console Device Settings', 'Console Device Settings', payload)
+            // Using Custom API endpoint for robust Singleton updates
+            const res: any = await updateSettings({ settings: JSON.stringify(payload) })
+
+            if (res?.message?.status === 'error') {
+                throw new Error(res.message.message)
+            }
 
             setStatusMessage({ type: 'success', text: 'Settings saved successfully.' })
             refreshSettings()
