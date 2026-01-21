@@ -248,13 +248,23 @@ function App() {
 
 export default function RootApp() {
   const getSiteName = () => {
-    // @ts-ignore - Always use Frappe's boot data if available
+    // @ts-ignore - Use Frappe's boot data if available (Desk or Web with bundle loaded)
     if (window.frappe?.boot?.sitename) {
       // @ts-ignore
       return window.frappe.boot.sitename;
     }
-    // Fallback only for development before Frappe loads
-    return import.meta.env.VITE_SITE_NAME || window.location.hostname;
+
+    // For standalone web page: extract from hostname
+    // e.g., "25spp.frappe.cloud" -> "25spp.frappe.cloud"
+    const hostname = window.location.hostname;
+
+    // Development: use env variable or proxy target
+    if (import.meta.env.DEV) {
+      return import.meta.env.VITE_SITE_NAME || hostname;
+    }
+
+    // Production: use hostname directly
+    return hostname;
   };
 
   const getSocketPort = () => {
