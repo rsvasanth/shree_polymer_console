@@ -248,14 +248,13 @@ function App() {
 
 export default function RootApp() {
   const getSiteName = () => {
-    // @ts-ignore
-    const siteName = window.frappe?.boot?.sitename ?? window.location.hostname;
-    // In production Frappe Cloud (v14+), providing siteName can sometimes interfere with session cookies
-    // if not perfectly matched. Raven app suggests skipping it if served from Desk.
-    if (!import.meta.env.DEV && window.frappe?.boot) {
-      return undefined;
+    // @ts-ignore - Always use Frappe's boot data if available
+    if (window.frappe?.boot?.sitename) {
+      // @ts-ignore
+      return window.frappe.boot.sitename;
     }
-    return siteName;
+    // Fallback only for development before Frappe loads
+    return import.meta.env.VITE_SITE_NAME || window.location.hostname;
   };
 
   const getSocketPort = () => {
