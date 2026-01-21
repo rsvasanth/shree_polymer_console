@@ -56,6 +56,7 @@ export default function SettingsPage() {
     useEffect(() => {
         if (deviceSettings) {
             const s = { ...deviceSettings }
+            s.ops_api_key = ''
             s.ops_api_secret = '' // Empty for security but allows partial updates
             setSettings(s)
         }

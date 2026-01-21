@@ -150,8 +150,9 @@ def handle_test_connection(url=None, api_key=None, api_secret=None):
         url = url or settings.ops_site_url
         
         # Determine credentials
-        target_key = api_key or settings.ops_api_key
-        target_secret = api_secret or settings.get_password("ops_api_secret", raise_exception=False)
+        # If API values from UI are masked or empty, fallback to saved settings
+        target_key = api_key if (api_key and api_key != "*****") else settings.get_password("ops_api_key", raise_exception=False)
+        target_secret = api_secret if (api_secret and api_secret != "*****") else settings.get_password("ops_api_secret", raise_exception=False)
 
         if not url:
             frappe.throw("Ops Site URL is required to test connection.")

@@ -260,9 +260,11 @@ export default function RootApp() {
     return import.meta.env.VITE_SOCKET_PORT || window.location.port || '9000';
   };
 
+  // Only pass siteName and url in development. 
+  // In production, the SDK automatically picks up the current site and session.
   return (
     <FrappeProvider
-      siteName={getSiteName()}
+      siteName={import.meta.env.DEV ? getSiteName() : undefined}
       socketPort={getSocketPort()}
     >
       <App />

@@ -21,14 +21,18 @@ def update_console_settings(settings):
             "auto_sync_enabled", "sync_interval_minutes"
         ]
 
+        password_fields = ["ops_api_key", "ops_api_secret"]
+
         for field in allowed_fields:
             if field in settings:
-                # Handle password field specifically - only update if not empty
-                if field == "ops_api_secret":
-                    if settings[field]:
-                         doc.ops_api_secret = settings[field]
-                else:
-                    doc.set(field, settings[field])
+                val = settings[field]
+                
+                # Check for password field masking or empty value
+                if field in password_fields:
+                    if not val or val == "*****":
+                        continue
+                    
+                doc.set(field, val)
 
         doc.save(ignore_permissions=True)
         frappe.db.commit()
