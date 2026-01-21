@@ -14,10 +14,13 @@
   <div id="root"></div>
   <script>
     // Inject Frappe context server-side (Jinja templating)
-    window.csrf_token = '{{ csrf_token }}';
     if (!window.frappe) window.frappe = {};
     window.app_name = "{{ app_name }}";
     frappe.boot = {{ boot | tojson if boot else '{}' }};
+    // Ensure csrf_token is in frappe.boot for frappe-react-sdk
+    if (!frappe.boot.csrf_token) {
+      frappe.boot.csrf_token = '{{ csrf_token }}';
+    }
   </script>
 </body>
 
