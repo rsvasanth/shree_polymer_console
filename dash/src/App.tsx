@@ -249,7 +249,13 @@ function App() {
 export default function RootApp() {
   const getSiteName = () => {
     // @ts-ignore
-    return window.frappe?.boot?.sitename ?? window.location.hostname;
+    const siteName = window.frappe?.boot?.sitename ?? window.location.hostname;
+    // In production Frappe Cloud (v14+), providing siteName can sometimes interfere with session cookies
+    // if not perfectly matched. Raven app suggests skipping it if served from Desk.
+    if (!import.meta.env.DEV && window.frappe?.boot) {
+      return undefined;
+    }
+    return siteName;
   };
 
   const getSocketPort = () => {
@@ -264,8 +270,8 @@ export default function RootApp() {
     <FrappeProvider
       siteName={getSiteName()}
       socketPort={getSocketPort()}
-      // Explicitly set URL in production to ensure CSRF headers are correctly attached
-      url={!import.meta.env.DEV ? window.location.origin : undefined}
+      // Use relative URL in production to ensure same-origin CSRF tokens work
+      url={!import.meta.env.DEV ? '' : undefined}
     >
       <App />
     </FrappeProvider>
