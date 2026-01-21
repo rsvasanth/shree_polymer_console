@@ -1,158 +1,104 @@
 {
- "charts": [],
- "content": "[]",
- "creation": "2026-01-15 18:46:33.581641",
- "custom_blocks": [],
- "docstatus": 0,
- "doctype": "Workspace",
- "hide_custom": 0,
- "icon": "terminal",
- "idx": 0,
- "indicator_color": "green",
- "is_hidden": 0,
- "label": "Shree Polymer Console",
- "links": [
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Console Device Settings",
-   "link_count": 0,
-   "link_to": "Console Device Settings",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Console BOM",
-   "link_count": 0,
-   "link_to": "Console BOM",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Console Item",
-   "link_count": 0,
-   "link_to": "Console Item",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Console Warehouse",
-   "link_count": 0,
-   "link_to": "Console Warehouse",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Console Workstation",
-   "link_count": 0,
-   "link_to": "Console Workstation",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Console Operation",
-   "link_count": 0,
-   "link_to": "Console Operation",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Console Item Group",
-   "link_count": 0,
-   "link_to": "Console Item Group",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Console UOM",
-   "link_count": 0,
-   "link_to": "Console UOM",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Console Employee",
-   "link_count": 0,
-   "link_to": "Console Employee",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Console User",
-   "link_count": 0,
-   "link_to": "Console User",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Console Process Template",
-   "link_count": 0,
-   "link_to": "Console Process Template",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Console Process Config",
-   "link_count": 0,
-   "link_to": "Console Process Config",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Console Process Instance",
-   "link_count": 0,
-   "link_to": "Console Process Instance",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  }
- ],
- "modified": "2026-01-15 18:46:33.581641",
- "modified_by": "Administrator",
- "module": "Shree Polymer Console",
- "name": "Shree Polymer Console",
- "number_cards": [],
- "owner": "Administrator",
- "public": 1,
- "quick_lists": [],
- "roles": [],
- "sequence_id": 0.0,
- "shortcuts": [],
- "title": "Shree Polymer Console"
+    "charts": [],
+    "content": "[{\"id\":\"h_op\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Console Operations</b></span>\",\"col\":12}},{\"id\":\"c_masters\",\"type\":\"card\",\"data\":{\"card_name\":\"Master Data\",\"col\":4}},{\"id\":\"c_process\",\"type\":\"card\",\"data\":{\"card_name\":\"Process Management\",\"col\":4}},{\"id\":\"c_config\",\"type\":\"card\",\"data\":{\"card_name\":\"Configuration\",\"col\":4}}]",
+    "doctype": "Workspace",
+    "icon": "terminal",
+    "indicator_color": "green",
+    "label": "Shree Polymer Console",
+    "links": [
+        {
+            "label": "Master Data",
+            "type": "Card Break"
+        },
+        {
+            "label": "Console Item",
+            "link_to": "Console Item",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console BOM",
+            "link_to": "Console BOM",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Warehouse",
+            "link_to": "Console Warehouse",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Workstation",
+            "link_to": "Console Workstation",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Operation",
+            "link_to": "Console Operation",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Item Group",
+            "link_to": "Console Item Group",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console UOM",
+            "link_to": "Console UOM",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Employee",
+            "link_to": "Console Employee",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console User",
+            "link_to": "Console User",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Process Management",
+            "type": "Card Break"
+        },
+        {
+            "label": "Console Process Template",
+            "link_to": "Console Process Template",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Process Instance",
+            "link_to": "Console Process Instance",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Configuration",
+            "type": "Card Break"
+        },
+        {
+            "label": "Console Process Config",
+            "link_to": "Console Process Config",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Device Settings",
+            "link_to": "Console Device Settings",
+            "link_type": "DocType",
+            "type": "Link"
+        }
+    ],
+    "module": "Shree Polymer Console",
+    "name": "Shree Polymer Console",
+    "public": 1,
+    "title": "Shree Polymer Console"
 }
