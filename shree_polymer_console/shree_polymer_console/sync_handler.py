@@ -138,22 +138,29 @@ def register_with_ops():
 		frappe.throw(f"Registration failed: {str(e)}")
 
 @frappe.whitelist()
-def handle_test_connection():
-    """Whitelisted wrapper to test connection from the UI."""
+def handle_test_connection(url=None, api_key=None, api_secret=None):
+    """
+    Test connection to Ops site.
+    Can be called with specific credentials (from UI before save) or defaults to saved settings.
+    """
     try:
         settings = frappe.get_single("Console Device Settings")
-        if not settings.ops_site_url:
+        
+        # Use provided args or fallback to settings
+        url = url or settings.ops_site_url
+        
+        # Determine credentials
+        target_key = api_key or settings.get_password("ops_api_key")
+        target_secret = api_secret or settings.get_password("ops_api_secret")
+
+        if not url:
             frappe.throw("Ops Site URL is required to test connection.")
         
-        # Try Ops app heartbeat
-        url = f"{settings.ops_site_url}/api/method/shree_polymer_ops.sync_api.get_console_bootstrap_data"
+        url = f"{url}/api/method/shree_polymer_ops.sync_api.get_console_bootstrap_data"
         
         headers = {}
-        headers = {}
-        if settings.ops_api_key and settings.ops_api_secret:
-            key = settings.get_password("ops_api_key")
-            secret = settings.get_password("ops_api_secret")
-            headers["Authorization"] = f"token {key}:{secret}"
+        if target_key and target_secret:
+            headers["Authorization"] = f"token {target_key}:{target_secret}"
         
         print(f"📡 Testing Connection to {url}...")
         try:

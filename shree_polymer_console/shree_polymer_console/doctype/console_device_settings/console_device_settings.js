@@ -11,8 +11,17 @@ frappe.ui.form.on('Console Device Settings', {
         }).addClass('btn-primary');
     },
     test_connection: function (frm) {
+        if (!frm.doc.ops_site_url) {
+            frappe.msgprint(__('Please enter Ops Site URL first.'));
+            return;
+        }
         frappe.call({
             method: 'shree_polymer_console.shree_polymer_console.sync_handler.handle_test_connection',
+            args: {
+                url: frm.doc.ops_site_url,
+                api_key: frm.doc.ops_api_key,
+                api_secret: frm.doc.ops_api_secret
+            },
             callback: function (r) {
                 if (r.message && r.message.status === 'success') {
                     frappe.show_alert({
