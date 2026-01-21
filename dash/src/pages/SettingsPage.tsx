@@ -94,11 +94,23 @@ export default function SettingsPage() {
         setIsTesting(true)
         setStatusMessage(null)
         try {
-            const res: any = await testConnection({})
-            if (res?.status === 'success') {
-                setStatusMessage({ type: 'success', text: res.message })
+            // Pass current input values to test before saving
+            const res: any = await testConnection({
+                url: settings.ops_site_url,
+                api_key: settings.ops_api_key,
+                api_secret: settings.ops_api_secret
+            })
+
+            // Frappe wraps response in 'message'
+            const result = res?.message || res;
+
+            if (result?.status === 'success') {
+                setStatusMessage({ type: 'success', text: result.message })
+            } else if (result?.status === 'error') {
+                throw new Error(result.message)
             }
         } catch (error: any) {
+            console.error('Connection test error:', error)
             setStatusMessage({ type: 'error', text: error.message || 'Connection test failed.' })
         } finally {
             setIsTesting(false)
@@ -110,11 +122,16 @@ export default function SettingsPage() {
         setStatusMessage(null)
         try {
             const res: any = await registerWithOps({})
-            if (res?.status === 'success') {
-                setStatusMessage({ type: 'success', text: res.message })
+            const result = res?.message || res;
+
+            if (result?.status === 'success') {
+                setStatusMessage({ type: 'success', text: result.message })
                 refreshSettings()
+            } else if (result?.status === 'error') {
+                throw new Error(result.message)
             }
         } catch (error: any) {
+            console.error('Registration error:', error)
             setStatusMessage({ type: 'error', text: error.message || 'Registration failed.' })
         } finally {
             setIsRegistering(false)

@@ -247,10 +247,23 @@ function App() {
 }
 
 export default function RootApp() {
+  const getSiteName = () => {
+    // @ts-ignore
+    return window.frappe?.boot?.sitename ?? window.location.hostname;
+  };
+
+  const getSocketPort = () => {
+    // If in production, let the SDK choose (usually 443/wss)
+    if (!import.meta.env.DEV) {
+      return undefined;
+    }
+    return import.meta.env.VITE_SOCKET_PORT || window.location.port || '9000';
+  };
+
   return (
     <FrappeProvider
-      siteName="smartscreen.local"
-      socketPort={import.meta.env.VITE_SOCKET_PORT || (import.meta.env.DEV ? window.location.port : '9000')}
+      siteName={getSiteName()}
+      socketPort={getSocketPort()}
     >
       <App />
     </FrappeProvider>
