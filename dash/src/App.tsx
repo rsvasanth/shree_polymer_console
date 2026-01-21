@@ -248,37 +248,22 @@ function App() {
 
 export default function RootApp() {
   const getSiteName = () => {
-    // @ts-ignore - Use Frappe's boot data if available (Desk or Web with bundle loaded)
-    if (window.frappe?.boot?.sitename) {
+    // @ts-ignore
+    if (window.frappe?.boot?.versions?.frappe.startsWith('14')) {
+      return import.meta.env.VITE_SITE_NAME
+    }
+    // @ts-ignore
+    else {
       // @ts-ignore
-      return window.frappe.boot.sitename;
+      return window.frappe?.boot?.sitename ?? import.meta.env.VITE_SITE_NAME
     }
-
-    // For standalone web page: extract from hostname
-    // e.g., "25spp.frappe.cloud" -> "25spp.frappe.cloud"
-    const hostname = window.location.hostname;
-
-    // Development: use env variable or proxy target
-    if (import.meta.env.DEV) {
-      return import.meta.env.VITE_SITE_NAME || hostname;
-    }
-
-    // Production: use hostname directly
-    return hostname;
-  };
-
-  const getSocketPort = () => {
-    // If in production, let the SDK choose (usually 443/wss)
-    if (!import.meta.env.DEV) {
-      return undefined;
-    }
-    return import.meta.env.VITE_SOCKET_PORT || window.location.port || '9000';
-  };
+  }
 
   return (
     <FrappeProvider
+      url={import.meta.env.VITE_FRAPPE_PATH ?? ''}
+      socketPort={import.meta.env.VITE_SOCKET_PORT ? import.meta.env.VITE_SOCKET_PORT : undefined}
       siteName={getSiteName()}
-      socketPort={getSocketPort()}
     >
       <App />
     </FrappeProvider>
