@@ -270,8 +270,6 @@ export default function RootApp() {
     <FrappeProvider
       siteName={getSiteName()}
       socketPort={getSocketPort()}
-      // Use relative URL in production to ensure same-origin CSRF tokens work
-      url={!import.meta.env.DEV ? '' : undefined}
     >
       <App />
     </FrappeProvider>
