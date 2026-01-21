@@ -150,8 +150,8 @@ def handle_test_connection(url=None, api_key=None, api_secret=None):
         url = url or settings.ops_site_url
         
         # Determine credentials
-        target_key = api_key or settings.get_password("ops_api_key")
-        target_secret = api_secret or settings.get_password("ops_api_secret")
+        target_key = api_key or settings.ops_api_key
+        target_secret = api_secret or settings.get_password("ops_api_secret", raise_exception=False)
 
         if not url:
             frappe.throw("Ops Site URL is required to test connection.")
@@ -209,9 +209,10 @@ def sync_master_data(is_background=False):
         
         headers = {}
         if settings.ops_api_key and settings.ops_api_secret:
-            key = settings.get_password("ops_api_key")
-            secret = settings.get_password("ops_api_secret")
-            headers["Authorization"] = f"token {key}:{secret}"
+            key = settings.ops_api_key
+            secret = settings.get_password("ops_api_secret", raise_exception=False)
+            if key and secret:
+                headers["Authorization"] = f"token {key}:{secret}"
         
         print(f"📡 Fetching data from {settings.ops_site_url}...")
         response = make_get_request(url, headers=headers)
