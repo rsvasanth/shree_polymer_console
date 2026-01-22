@@ -223,7 +223,9 @@ function App() {
                       </button>
                     </BreadcrumbItem>
                     <BreadcrumbItem>
-                      <BreadcrumbPage>{appState.processCode === 'MIXING_PROCESS' ? 'Mixing Process' : 'Process Entry'}</BreadcrumbPage>
+                      <BreadcrumbPage>
+                        {appState.processCode === 'MIXING_PROCESS' ? 'Mixing Process Entry' : 'Process Entry'}
+                      </BreadcrumbPage>
                     </BreadcrumbItem>
                   </BreadcrumbList>
                 </Breadcrumb>
@@ -232,7 +234,7 @@ function App() {
             </header>
 
             {/* Process Content */}
-            <div className="flex-1 p-4">
+            <div className="flex-1 p-0 overflow-hidden">
               <ProcessComponentLoader
                 processCode={appState.processCode}
                 onComplete={handleWorkflowComplete}

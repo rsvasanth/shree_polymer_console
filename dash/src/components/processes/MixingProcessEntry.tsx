@@ -7,8 +7,10 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { BOMPanel } from '@/components/shared/BOMPanel'
-import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle } from 'lucide-react'
+import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, Search } from 'lucide-react'
 import { format } from 'date-fns'
+
+import { SearchableSelect } from '@/components/ui/searchable-select'
 
 import type { MixingProcessEntryProps } from './types'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
@@ -50,10 +52,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     const [scannedItems, setScannedItems] = useState<any[]>([])
     const [error, setError] = useState<string>('')
     const [duration, setDuration] = useState<number>(0)
+    const [workstation, setWorkstation] = useState<string>('')
+    const [operation, setOperation] = useState<string>('')
 
     // Fetch available items for selection
     const allowedItemGroups = getStepValidations('Produced Item')?.item_groups || ['Master Batch', 'Compound']
-    const { data: availableItems } = useFrappeGetCall<{ message: any[] }>(
+    const { data: availableItems } = useFrappeGetCall<any[]>(
         'shree_polymer_console.shree_polymer_console.api.get_available_items',
         {
             item_groups: JSON.stringify(allowedItemGroups)
@@ -61,6 +65,14 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         undefined,
         {
             revalidateOnFocus: false
+        }
+    )
+
+    // Fetch Process Config for default workstation/operation
+    const { data: processConfig } = useFrappeGetCall<any>(
+        'shree_polymer_console.shree_polymer_console.api.get_process_config',
+        {
+            process_template: processCode
         }
     )
 
@@ -89,10 +101,11 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         if (!operator) return
         try {
             const requiredRole = getStepValidations('Operator')?.required_role || 'Mixing Operator'
-            const result = await validateOperator({
+            const apiResult = await validateOperator({
                 employee_id: operator,
                 required_role: requiredRole
             })
+            const result = apiResult?.message || apiResult
 
             if (result?.status === 'Success') {
                 setOperatorName(result.employee_name)
@@ -111,13 +124,26 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         setProducedItem(itemCode)
 
         try {
-            const result = await fetchBOM({ item_code: itemCode })
+            const apiResult = await fetchBOM({ item_code: itemCode })
+            const result = apiResult?.message || apiResult
 
             if (result?.status === 'Success') {
                 setBomInfo({
                     bom: result.bom,
                     bom_items: result.bom_items
                 })
+
+                // Set default workstation and operation from config or BOM
+                const configWorkstation = processConfig?.workstation_mappings?.[0]?.workstation ||
+                    getStepSetting('Workstation', 'default') ||
+                    'Mixing Station'
+                const configOperation = processConfig?.workstation_mappings?.[0]?.operation ||
+                    getStepSetting('Operation', 'default') ||
+                    'Mixing'
+
+                setWorkstation(configWorkstation)
+                setOperation(configOperation)
+
                 setCurrentStep('scanning')
                 setError('')
             } else {
@@ -134,11 +160,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 
         try {
             const validations = getStepValidations('Scan Consumption Mix Barcode')
-            const result = await validateBarcode({
+            const apiResult = await validateBarcode({
                 barcode,
                 bom_items: bomInfo.bom_items,
                 validations: JSON.stringify(validations)
             })
+            const result = apiResult?.message || apiResult
 
             if (result?.status === 'Success') {
                 setScannedItems(prev => [...prev, result.stock])
@@ -210,12 +237,16 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 planned_start_date: `${startDate} ${startTime}`,
                 reference_id: referenceID, // Used as referenceID in WO
                 duration: duration,
+                workstation: workstation,
+                operation: operation,
             },
             job_card_data: {
                 employee_code: operator,
                 completed_qty: parseFloat(producedQty),
                 start_time: `${startDate} ${startTime}`,
                 end_time: `${endDate} ${endTime}`,
+                workstation: workstation,
+                operation: operation,
             },
             stock_entry_data: {
                 posting_date: endDate,
@@ -269,24 +300,13 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     }
 
     return (
-        <div className="h-full flex flex-col p-6 gap-6">
-            {/* Header */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-3xl font-extrabold tracking-tight">Mixing Process Entry</h1>
-                    <p className="text-sm text-muted-foreground font-medium">Shop floor execution for Compound & Master Batch mixing</p>
-                </div>
-                <Badge variant={currentStep === 'complete' ? 'default' : 'outline'}>
-                    {currentStep === 'initial' && 'Setup'}
-                    {currentStep === 'scanning' && 'Scanning'}
-                    {currentStep === 'complete' && 'Ready to Submit'}
-                </Badge>
-            </div>
-
+        <div className="h-full flex flex-col p-4 gap-4">
             {error && (
-                <Alert variant="destructive">
+                <Alert variant="destructive" className="py-2">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>{typeof error === 'string' ? error : JSON.stringify(error)}</AlertDescription>
+                    <AlertDescription className="text-xs">
+                        {typeof error === 'string' ? error : JSON.stringify(error)}
+                    </AlertDescription>
                 </Alert>
             )}
 
@@ -381,19 +401,45 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <select
-                                className="w-full p-2 border rounded-md"
+                            <SearchableSelect
+                                label="Select Produced Item"
+                                placeholder="Search by name or code..."
+                                options={(() => {
+                                    const items = Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message;
+                                    return Array.isArray(items) ? items.map((item: any) => ({
+                                        value: item.name,
+                                        label: `${item.item_name} (${item.item_code})`
+                                    })) : [];
+                                })()}
                                 value={producedItem}
-                                onChange={(e) => handleProducedItemSelect(e.target.value)}
+                                onChange={handleProducedItemSelect}
                                 disabled={currentStep !== 'initial'}
-                            >
-                                <option value="">Select Item...</option>
-                                {Array.isArray(availableItems?.message) && availableItems.message.map((item: any) => (
-                                    <option key={item.name} value={item.name}>
-                                        {item.item_name} ({item.item_code})
-                                    </option>
-                                ))}
-                            </select>
+                            />
+                        </CardContent>
+                    </Card>
+
+                    {/* Workstation & Operation */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="text-lg">Process Details</CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-2 gap-4">
+                            <div className="space-y-1">
+                                <label className="text-xs font-medium text-muted-foreground uppercase">Workstation</label>
+                                <Input
+                                    value={workstation}
+                                    onChange={(e) => setWorkstation(e.target.value)}
+                                    placeholder="Enter workstation"
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <label className="text-xs font-medium text-muted-foreground uppercase">Operation</label>
+                                <Input
+                                    value={operation}
+                                    onChange={(e) => setOperation(e.target.value)}
+                                    placeholder="Enter operation"
+                                />
+                            </div>
                         </CardContent>
                     </Card>
 

@@ -390,6 +390,38 @@ def _sync_boms(boms, bom_items):
             "uom": bom.get("uom"),
             "is_active_bom": 1
         })
+    
+    print(f"- BOM Items ({len(bom_items)})")
+    # Group items by parent for easier processing
+    bom_map = {}
+    for item in bom_items:
+        parent = item.get("parent")
+        if parent not in bom_map:
+            bom_map[parent] = []
+        bom_map[parent].append(item)
+    
+    for bom_name, items in bom_map.items():
+        if not frappe.db.exists("Console BOM", bom_name):
+            # Try matching by ops_name if name doesn't match
+            bom_name = frappe.db.get_value("Console BOM", {"ops_name": bom_name}, "name")
+            if not bom_name:
+                continue
+            
+        # Clear existing items to ensure fresh sync
+        frappe.db.delete("Console BOM Item", {"parent": bom_name})
+        
+        for idx, item in enumerate(items):
+            frappe.get_doc({
+                "doctype": "Console BOM Item",
+                "parent": bom_name,
+                "parenttype": "Console BOM",
+                "parentfield": "bom_items",
+                "idx": idx + 1,
+                "item_code": item.get("item_code"),
+                "qty": item.get("qty"),
+                "uom": item.get("uom"),
+                "is_active": 1
+            }).insert(ignore_permissions=True)
 
 def _sync_employees(employees):
     print(f"- Employees ({len(employees)})")

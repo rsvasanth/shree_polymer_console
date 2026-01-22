@@ -139,37 +139,34 @@ def validate_rm_barcode(
     """
     Step 2b: Validate a scanned RM (Raw Material) barcode.
     
-    Enhanced version that can optionally validate against expected BOM item.
+    Refactored to use local 'Console Stock Cache' which is synced from Ops site.
     """
     try:
-        # Search for the barcode in stock entry details
+        # Search for the barcode in local stock cache
+        # We check barcode, spp_batch_no, and batch_no fields for match
         stock_info = frappe.db.sql("""
             SELECT 
-                sed.item_code,
-                sed.spp_batch_number as spp_batch_no,
-                sed.batch_no,
-                sed.mix_barcode as barcode,
-                sed.t_warehouse as warehouse,
-                se.stock_entry_type,
-                COALESCE(
-                    (SELECT SUM(actual_qty) FROM `tabStock Ledger Entry` 
-                     WHERE batch_no = sed.batch_no 
-                     AND item_code = sed.item_code
-                     AND warehouse = sed.t_warehouse),
-                    0
-                ) as available_qty
-            FROM `tabStock Entry Detail` sed
-            INNER JOIN `tabStock Entry` se ON sed.parent = se.name
-            WHERE sed.mix_barcode = %(barcode)s
-              AND se.docstatus = 1
-            ORDER BY sed.creation DESC
+                item_code,
+                item_name,
+                item_group,
+                spp_batch_no,
+                batch_no,
+                barcode,
+                warehouse,
+                available_qty,
+                stock_uom
+            FROM `tabConsole Stock Cache`
+            WHERE barcode = %(barcode)s 
+               OR spp_batch_no = %(barcode)s 
+               OR batch_no = %(barcode)s
+            ORDER BY synced_at DESC, creation DESC
             LIMIT 1
         """, {"barcode": barcode}, as_dict=True)
         
         if not stock_info:
             return {
                 "status": "Failed",
-                "message": f"Barcode {barcode} not found in system"
+                "message": f"Barcode {barcode} not found in local stock cache"
             }
         
         stock = stock_info[0]
@@ -178,7 +175,7 @@ def validate_rm_barcode(
         if flt(stock.available_qty) <= 0:
             return {
                 "status": "Failed",
-                "message": f"No stock available for barcode {barcode}"
+                "message": f"No stock available for barcode {barcode} (Qty: {stock.available_qty})"
             }
         
         # Validate against expected item if provided
@@ -195,7 +192,7 @@ def validate_rm_barcode(
                 "message": f"Item is in {stock.warehouse}, not in expected {warehouse}"
             }
         
-        # Get BOM output item for this raw material
+        # Get BOM output item for this raw material (optional extra info)
         bom_output = frappe.db.sql("""
             SELECT b.item as output_item, b.name as bom_name
             FROM `tabConsole BOM Item` bi
@@ -300,15 +297,18 @@ def get_process_config(process_template: str, material_type: str = None) -> dict
         return {"status": "Failed", "message": str(e)}
 
 
-@frappe.whitelist()
-def get_available_items(item_groups: str) -> dict:
+@frappe.whitelist(allow_guest=True)
+def get_available_items(item_groups=None):
     """
     Get items filtered by item groups.
-    item_groups is a JSON string of a list of strings.
+    item_groups can be a JSON string of a list or a list directly.
     """
     try:
-        import json
-        groups = json.loads(item_groups)
+        if isinstance(item_groups, str):
+            import json
+            groups = json.loads(item_groups)
+        else:
+            groups = item_groups or []
         
         items = frappe.get_all(
             "Console Item",
@@ -316,12 +316,10 @@ def get_available_items(item_groups: str) -> dict:
             fields=["name", "item_code", "item_name", "item_group"]
         )
         
-        return {
-            "status": "Success",
-            "message": items
-        }
+        return items
     except Exception as e:
-        return {"status": "Failed", "message": str(e)}
+        frappe.log_error(f"Error in get_available_items: {str(e)}")
+        return []
 
 
 @frappe.whitelist()

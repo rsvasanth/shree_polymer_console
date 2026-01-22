@@ -51,72 +51,66 @@ export function BOMPanel({ bomInfo, scannedItems }: BOMPanelProps) {
 
     return (
         <Card className="h-full">
-            <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                    <Package className="h-5 w-5" />
+            <CardHeader className="py-2 px-4 border-b">
+                <CardTitle className="text-sm font-bold flex items-center gap-2">
+                    <Package className="h-4 w-4 text-blue-500" />
                     BOM Requirements
                 </CardTitle>
-                <div className="text-sm text-muted-foreground">
-                    {bomInfo.bom.item_name}
+                <div className="text-[10px] text-muted-foreground truncate">
+                    {bomInfo.bom?.item_name || bomInfo.bom?.name || 'Loading...'}
                 </div>
             </CardHeader>
-            <CardContent className="space-y-3">
-                {bomInfo.bom_items.map((item) => {
+            <CardContent className="space-y-2 p-3 overflow-y-auto max-h-[calc(100vh-200px)]">
+                {bomInfo.bom_items?.map((item) => {
                     const scannedQty = scannedQtyMap[item.item_code] || 0
-                    const isComplete = scannedQty >= item.qty
-                    const progress = Math.min((scannedQty / item.qty) * 100, 100)
+                    const itemQty = item.qty || 0
+                    const isComplete = scannedQty >= itemQty
+                    const progress = itemQty > 0 ? Math.min((scannedQty / itemQty) * 100, 100) : 0
 
                     return (
                         <div
                             key={item.item_code}
-                            className="p-3 border rounded-lg space-y-2"
+                            className="p-2 border rounded-md space-y-1 bg-muted/20"
                         >
-                            <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start justify-between gap-1">
                                 <div className="flex-1 min-w-0">
-                                    <div className="font-medium text-sm truncate">
-                                        {item.item_name}
+                                    <div className="font-semibold text-[11px] truncate leading-tight">
+                                        {item.item_name || item.item_code}
                                     </div>
-                                    <div className="text-xs text-muted-foreground">
+                                    <div className="text-[9px] text-muted-foreground truncate">
                                         {item.item_code}
                                     </div>
                                 </div>
                                 {isComplete ? (
-                                    <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0" />
+                                    <CheckCircle2 className="h-4 w-4 text-green-500 flex-shrink-0" />
                                 ) : (
-                                    <Circle className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+                                    <Circle className="h-4 w-4 text-muted-foreground/50 flex-shrink-0" />
                                 )}
                             </div>
 
                             <div className="space-y-1">
-                                <div className="flex justify-between text-xs">
-                                    <span>Required: {item.qty.toFixed(3)} {item.uom}</span>
-                                    <span className={isComplete ? 'text-green-600 font-medium' : 'text-muted-foreground'}>
-                                        Scanned: {scannedQty.toFixed(3)} {item.uom}
+                                <div className="flex justify-between text-[10px]">
+                                    <span className="text-muted-foreground">Req: {itemQty.toFixed(3)}</span>
+                                    <span className={isComplete ? 'text-green-500 font-bold' : 'text-blue-400 font-medium'}>
+                                        Scan: {scannedQty.toFixed(3)}
                                     </span>
                                 </div>
-                                <div className="w-full bg-muted rounded-full h-1.5">
+                                <div className="w-full bg-muted rounded-full h-1">
                                     <div
-                                        className={`h-1.5 rounded-full transition-all ${isComplete ? 'bg-green-600' : 'bg-blue-600'
-                                            }`}
+                                        className={`h-1 rounded-full transition-all duration-500 ${isComplete ? 'bg-green-500' : 'bg-blue-500'}`}
                                         style={{ width: `${progress}%` }}
                                     />
                                 </div>
                             </div>
-
-                            {item.available_qty !== undefined && (
-                                <div className="text-xs text-muted-foreground">
-                                    Available: {item.available_qty.toFixed(3)} {item.uom}
-                                </div>
-                            )}
                         </div>
                     )
                 })}
 
-                <div className="pt-3 border-t">
-                    <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Progress</span>
-                        <Badge variant={bomInfo.bom_items.every(item => (scannedQtyMap[item.item_code] || 0) >= item.qty) ? 'default' : 'outline'}>
-                            {bomInfo.bom_items.filter(item => (scannedQtyMap[item.item_code] || 0) >= item.qty).length} / {bomInfo.bom_items.length}
+                <div className="pt-2 border-t mt-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-muted-foreground font-medium">Progress</span>
+                        <Badge variant={(bomInfo.bom_items || []).every(item => (scannedQtyMap[item.item_code] || 0) >= (item.qty || 0)) ? 'default' : 'outline'} className="h-4 text-[9px] px-1">
+                            {(bomInfo.bom_items || []).filter(item => (scannedQtyMap[item.item_code] || 0) >= (item.qty || 0)).length} / {(bomInfo.bom_items || []).length}
                         </Badge>
                     </div>
                 </div>
