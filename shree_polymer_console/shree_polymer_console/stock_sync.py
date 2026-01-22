@@ -60,7 +60,7 @@ def call_ops_api(method, **kwargs):
                 "Content-Type": "application/json"
             },
             json=kwargs,
-            timeout=120
+            timeout=600
         )
         
         response.raise_for_status()
@@ -93,22 +93,35 @@ def sync_stock_snapshot():
         return
 
     try:
+        print("🔄 [SYNC] Starting full stock snapshot sync...")
         frappe.logger().info("Starting full stock snapshot sync...")
         
         # Call ops API for full snapshot (works for both same-site and cross-site)
+        print("📡 [SYNC] Calling Ops API: get_full_stock_snapshot...")
         snapshot = call_ops_api("shree_polymer_ops.sync_api.get_full_stock_snapshot")
         
         if not snapshot or not snapshot.get("data"):
+            print("❌ [SYNC] No stock data received from ops site")
             frappe.logger().warning("No stock data received from ops site")
             log_sync("Full Snapshot", 0, "Failed", now(), "No data received")
             return
         
+        total_records = len(snapshot["data"])
+        print(f"✅ [SYNC] Received {total_records} records from Ops site")
+        print(f"📊 [SYNC] Timestamp: {snapshot.get('timestamp')}, Checksum: {snapshot.get('checksum')[:8]}...")
+        
         # Clear existing stock cache
+        print("🗑️  [SYNC] Clearing existing Console Stock Cache...")
         frappe.db.sql("DELETE FROM `tabConsole Stock Cache`")
         frappe.db.commit()
+        print("✅ [SYNC] Cache cleared successfully")
         
         # Bulk insert new records
-        for record in snapshot["data"]:
+        print(f"💾 [SYNC] Inserting {total_records} records into Console Stock Cache...")
+        inserted_count = 0
+        error_count = 0
+        
+        for idx, record in enumerate(snapshot["data"], 1):
             try:
                 frappe.get_doc({
                     "doctype": "Console Stock Cache",
@@ -130,11 +143,19 @@ def sync_stock_snapshot():
                     "batch_manufacturing_date": record.get("batch_manufacturing_date"),
                     "synced_at": snapshot["timestamp"]
                 }).insert(ignore_permissions=True, ignore_mandatory=True)
+                inserted_count += 1
+                
+                # Progress update every 1000 records
+                if idx % 1000 == 0:
+                    print(f"⏳ [SYNC] Progress: {idx}/{total_records} ({int(idx/total_records*100)}%)")
+                    
             except Exception as e:
+                error_count += 1
                 frappe.logger().error(f"Error inserting stock record: {str(e)}")
                 continue
         
         frappe.db.commit()
+        print(f"✅ [SYNC] Insertion complete: {inserted_count} successful, {error_count} errors")
         
         # Log successful sync
         log_sync(
@@ -145,6 +166,8 @@ def sync_stock_snapshot():
             checksum=snapshot.get("checksum")
         )
         
+        print(f"🎉 [SYNC] Full snapshot sync completed successfully!")
+        print(f"📈 [SYNC] Final stats: {inserted_count} records inserted, {error_count} errors")
         frappe.logger().info(f"Full snapshot sync completed: {snapshot['record_count']} records")
         
     except Exception as e:

@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react'
 import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { BOMPanel } from '@/components/shared/BOMPanel'
-import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, Search } from 'lucide-react'
+import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, Search, Circle } from 'lucide-react'
 import { format } from 'date-fns'
 
 import { SearchableSelect } from '@/components/ui/searchable-select'
@@ -300,254 +301,281 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     }
 
     return (
-        <div className="h-full flex flex-col p-4 gap-4">
+        <div className="h-full flex flex-col p-4 gap-6 bg-background/50 backdrop-blur-sm overflow-hidden">
+            {/* Horizontal Compact Header */}
+            <header className="flex flex-wrap items-end gap-4 p-4 rounded-xl border bg-card shadow-sm">
+                <div className="flex-1 min-w-[200px] space-y-1.5">
+                    <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Produced Item</Label>
+                    <SearchableSelect
+                        placeholder="Select item..."
+                        options={(() => {
+                            const items = Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message;
+                            return Array.isArray(items) ? items.map((item: any) => ({
+                                value: item.name,
+                                label: `${item.item_name} (${item.item_code})`
+                            })) : [];
+                        })()}
+                        value={producedItem}
+                        onChange={handleProducedItemSelect}
+                        disabled={currentStep !== 'initial'}
+                    />
+                </div>
+
+                <div className="w-[180px] space-y-1.5">
+                    <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Operator</Label>
+                    <div className="flex gap-1.5">
+                        <Input
+                            placeholder="Employee ID"
+                            value={operator}
+                            onChange={(e) => setOperator(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleOperatorScan()}
+                            className="h-10 text-sm"
+                        />
+                        <Button
+                            onClick={handleOperatorScan}
+                            variant="secondary"
+                            size="sm"
+                            className="h-10 px-3"
+                        >
+                            {operatorName ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Search className="h-4 w-4" />}
+                        </Button>
+                    </div>
+                </div>
+
+                <div className="w-[240px] flex gap-2">
+                    <div className="flex-1 space-y-1.5">
+                        <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Date</Label>
+                        <Input
+                            type="date"
+                            value={startDate}
+                            onChange={(e) => setStartDate(e.target.value)}
+                            min={format(new Date(Date.now() - 86400000), 'yyyy-MM-dd')}
+                            max={format(new Date(), 'yyyy-MM-dd')}
+                            disabled={currentStep !== 'initial'}
+                            className="h-10"
+                        />
+                    </div>
+                    <div className="w-[100px] space-y-1.5">
+                        <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Time</Label>
+                        <Input
+                            type="time"
+                            value={startTime}
+                            onChange={(e) => setStartTime(e.target.value)}
+                            disabled={currentStep !== 'initial'}
+                            className="h-10 px-2"
+                        />
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-2 pb-1.5">
+                    {operatorName && (
+                        <Badge variant="outline" className="h-7 text-[10px] font-medium border-green-500/30 text-green-600 bg-green-50">
+                            {operatorName}
+                        </Badge>
+                    )}
+                    {bomInfo && (
+                        <Badge variant="outline" className="h-7 text-[10px] font-medium border-blue-500/30 text-blue-600 bg-blue-50">
+                            {bomInfo.bom.name}
+                        </Badge>
+                    )}
+                </div>
+            </header>
+
             {error && (
-                <Alert variant="destructive" className="py-2">
+                <Alert variant="destructive" className="py-2 animate-in fade-in slide-in-from-top-1">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription className="text-xs">
+                    <AlertDescription className="text-xs font-medium">
                         {typeof error === 'string' ? error : JSON.stringify(error)}
                     </AlertDescription>
                 </Alert>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1">
-                {/* Main Input Area */}
-                <div className="lg:col-span-2 space-y-6">
-                    {/* Date & Time */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-lg flex items-center gap-2">
-                                <Calendar className="h-5 w-5" />
-                                Date & Time
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="grid grid-cols-2 gap-4">
-                            <div>
-                                <Label>Date</Label>
-                                <Input
-                                    type="date"
-                                    value={startDate}
-                                    onChange={(e) => setStartDate(e.target.value)}
-                                    // Constraint: today or yesterday only
-                                    min={format(new Date(Date.now() - 86400000), 'yyyy-MM-dd')}
-                                    max={format(new Date(), 'yyyy-MM-dd')}
-                                    disabled={currentStep !== 'initial'}
-                                />
+            <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-0 overflow-hidden">
+                {/* Main Scanning Area */}
+                <div className="lg:col-span-8 flex flex-col gap-6 overflow-hidden">
+                    {currentStep === 'initial' && !bomInfo && (
+                        <Card className="flex-1 border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60">
+                            <div className="h-max p-4 rounded-full bg-muted mb-4">
+                                <Package className="h-12 w-12 text-muted-foreground" />
                             </div>
-                            <div>
-                                <Label>Time</Label>
-                                <Input
-                                    type="time"
-                                    value={startTime}
-                                    onChange={(e) => setStartTime(e.target.value)}
-                                    disabled={currentStep !== 'initial'}
-                                />
-                            </div>
-                            {currentStep === 'complete' && (
-                                <>
-                                    <div>
-                                        <Label>End Date</Label>
-                                        <Input type="date" value={endDate} disabled />
-                                    </div>
-                                    <div>
-                                        <Label>End Time</Label>
-                                        <Input type="time" value={endTime} disabled />
-                                    </div>
-                                    <div className="col-span-2">
-                                        <Label>Duration</Label>
-                                        <div className="flex items-center gap-2 p-3 bg-muted rounded-md">
-                                            <Clock className="h-4 w-4" />
-                                            <span className="font-medium">{duration} minutes</span>
+                            <h3 className="text-xl font-semibold mb-2">Ready to Start Mixing?</h3>
+                            <p className="max-w-[300px] text-sm text-muted-foreground">
+                                Please select a produced item and verify the operator to begin scanning materials.
+                            </p>
+                        </Card>
+                    )}
+
+                    {bomInfo && (
+                        <Card className="flex-1 flex flex-col min-h-0 overflow-hidden border-none shadow-md">
+                            <CardHeader className="py-4 border-b flex flex-row items-center justify-between">
+                                <div>
+                                    <CardTitle className="text-lg">Material Scanning</CardTitle>
+                                    <CardDescription>Scan raw labels to confirm consumption</CardDescription>
+                                </div>
+                                <div className="flex items-center gap-4">
+                                    <div className="text-right">
+                                        <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider leading-none mb-1">Produced Qty</div>
+                                        <div className="flex items-center gap-2">
+                                            <Input
+                                                type="number"
+                                                step="0.001"
+                                                value={producedQty}
+                                                onChange={(e) => setProducedQty(e.target.value)}
+                                                className="h-8 w-24 text-right font-bold text-sm bg-muted/50"
+                                            />
+                                            <span className="text-xs font-bold text-muted-foreground italic">Kg</span>
                                         </div>
                                     </div>
-                                </>
-                            )}
-                        </CardContent>
-                    </Card>
-
-                    {/* Operator */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-lg flex items-center gap-2">
-                                <User className="h-5 w-5" />
-                                Operator
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <div className="flex gap-2">
-                                <Input
-                                    placeholder="Scan or enter Employee ID"
-                                    value={operator}
-                                    onChange={(e) => setOperator(e.target.value)}
-                                    onKeyDown={(e) => e.key === 'Enter' && handleOperatorScan()}
-                                />
-                                <Button onClick={handleOperatorScan}>Verify</Button>
-                            </div>
-                            {operatorName && (
-                                <div className="flex items-center gap-2 text-sm text-green-600">
-                                    <CheckCircle2 className="h-4 w-4" />
-                                    {operatorName}
+                                    <Separator orientation="vertical" className="h-8" />
+                                    <div className="text-right">
+                                        <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider leading-none mb-1">Total Items</div>
+                                        <div className="text-sm font-bold">
+                                            <span className="text-primary">{scannedItems.length}</span>
+                                            <span className="text-muted-foreground mx-1">/</span>
+                                            <span>{bomInfo.bom_items.length}</span>
+                                        </div>
+                                    </div>
                                 </div>
-                            )}
-                        </CardContent>
-                    </Card>
-
-                    {/* Produced Item */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-lg flex items-center gap-2">
-                                <Package className="h-5 w-5" />
-                                Produced Item
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <SearchableSelect
-                                label="Select Produced Item"
-                                placeholder="Search by name or code..."
-                                options={(() => {
-                                    const items = Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message;
-                                    return Array.isArray(items) ? items.map((item: any) => ({
-                                        value: item.name,
-                                        label: `${item.item_name} (${item.item_code})`
-                                    })) : [];
-                                })()}
-                                value={producedItem}
-                                onChange={handleProducedItemSelect}
-                                disabled={currentStep !== 'initial'}
-                            />
-                        </CardContent>
-                    </Card>
-
-                    {/* Workstation & Operation */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-lg">Process Details</CardTitle>
-                        </CardHeader>
-                        <CardContent className="grid grid-cols-2 gap-4">
-                            <div className="space-y-1">
-                                <label className="text-xs font-medium text-muted-foreground uppercase">Workstation</label>
-                                <Input
-                                    value={workstation}
-                                    onChange={(e) => setWorkstation(e.target.value)}
-                                    placeholder="Enter workstation"
-                                />
-                            </div>
-                            <div className="space-y-1">
-                                <label className="text-xs font-medium text-muted-foreground uppercase">Operation</label>
-                                <Input
-                                    value={operation}
-                                    onChange={(e) => setOperation(e.target.value)}
-                                    placeholder="Enter operation"
-                                />
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    {/* Consumption Barcode Scan */}
-                    {currentStep === 'scanning' && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="text-lg">Scan Consumption Items</CardTitle>
-                                <CardDescription>Scan raw material barcodes from the BOM</CardDescription>
                             </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="flex gap-2">
-                                    <Input
-                                        placeholder="Scan barcode..."
-                                        value={barcode}
-                                        onChange={(e) => setBarcode(e.target.value)}
-                                        onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()}
-                                        autoFocus
-                                    />
-                                    <Button onClick={handleBarcodeScan}>Add</Button>
+                            <CardContent className="flex-1 overflow-hidden p-0 flex flex-col">
+                                {/* Barcode Input - Large & Prominent */}
+                                <div className="p-6 bg-muted/20 border-b">
+                                    <div className="relative group">
+                                        <Label className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2 text-muted-foreground pointer-events-none group-focus-within:text-primary transition-colors">
+                                            <Search className="h-5 w-5" />
+                                        </Label>
+                                        <Input
+                                            placeholder="SCAN MATERIAL BARCODE..."
+                                            value={barcode}
+                                            onChange={(e) => setBarcode(e.target.value)}
+                                            onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()}
+                                            autoFocus
+                                            className="h-16 pl-12 text-2xl font-mono tracking-widest bg-background shadow-inner focus-visible:ring-offset-0 focus-visible:ring-2"
+                                        />
+                                        <Button
+                                            onClick={handleBarcodeScan}
+                                            className="absolute right-2 top-2 h-12 px-6 font-bold"
+                                        >
+                                            ADD RAW
+                                        </Button>
+                                    </div>
                                 </div>
 
-                                <div className="text-sm text-muted-foreground">
-                                    Scanned: {scannedItems.length} / {bomInfo?.bom_items.length || 0} items
-                                </div>
-
-                                {scannedItems.length > 0 && (
-                                    <div className="border rounded-md overflow-hidden">
+                                {/* Scanned List */}
+                                <div className="flex-1 overflow-y-auto">
+                                    {scannedItems.length > 0 ? (
                                         <table className="w-full text-sm">
-                                            <thead className="bg-muted">
-                                                <tr>
-                                                    <th className="p-2 text-left">Item</th>
-                                                    <th className="p-2 text-left">Batch No</th>
-                                                    <th className="p-2 text-left">Barcode</th>
-                                                    <th className="p-2 text-right">Qty</th>
+                                            <thead className="bg-muted/50 sticky top-0 backdrop-blur-sm">
+                                                <tr className="border-b">
+                                                    <th className="p-4 text-left font-bold uppercase tracking-tighter text-[10px]">Material</th>
+                                                    <th className="p-4 text-left font-bold uppercase tracking-tighter text-[10px]">Batch Info</th>
+                                                    <th className="p-4 text-right font-bold uppercase tracking-tighter text-[10px]">Quantity</th>
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y">
                                                 {scannedItems.map((item, idx) => (
-                                                    <tr key={idx}>
-                                                        <td className="p-2">{item.item_code}</td>
-                                                        <td className="p-2 font-mono text-xs">{item.batch_no}</td>
-                                                        <td className="p-2 font-mono text-xs">{item.barcode}</td>
-                                                        <td className="p-2 text-right font-medium">{item.qty || item.actual_qty}</td>
+                                                    <tr key={idx} className="hover:bg-muted/30 transition-colors">
+                                                        <td className="p-4">
+                                                            <div className="font-bold">{item.item_code}</div>
+                                                            <div className="text-[10px] text-muted-foreground max-w-[200px] truncate">{item.item_name}</div>
+                                                        </td>
+                                                        <td className="p-4">
+                                                            <div className="font-mono text-xs">{item.batch_no}</div>
+                                                            <div className="text-[10px] text-muted-foreground opacity-70 italic">{item.barcode}</div>
+                                                        </td>
+                                                        <td className="p-4 text-right">
+                                                            <div className="font-bold text-primary">{item.qty || item.actual_qty}</div>
+                                                            <div className="text-[10px] text-muted-foreground uppercase font-medium">{item.uom || 'Kg'}</div>
+                                                        </td>
                                                     </tr>
                                                 ))}
                                             </tbody>
                                         </table>
-                                    </div>
-                                )}
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center p-12 text-muted-foreground/40">
+                                            <Circle className="h-12 w-12 mb-2 opacity-20" />
+                                            <p className="text-sm font-medium">No items scanned yet</p>
+                                        </div>
+                                    )}
+                                </div>
                             </CardContent>
+                            <CardFooter className="p-4 border-t bg-muted/10 flex justify-between">
+                                <Button onClick={onCancel} variant="ghost" className="text-muted-foreground hover:text-foreground">
+                                    Reset Process
+                                </Button>
+                                <div className="flex gap-3">
+                                    {currentStep === 'scanning' && (
+                                        <Button
+                                            onClick={handleMixingComplete}
+                                            size="lg"
+                                            className="px-8 bg-blue-600 hover:bg-blue-700 shadow-blue-200 shadow-lg font-bold"
+                                        >
+                                            <CheckCircle2 className="mr-2 h-5 w-5" />
+                                            COMPLETE MIXING
+                                        </Button>
+                                    )}
+                                    {currentStep === 'complete' && (
+                                        <Button
+                                            onClick={handleSubmit}
+                                            size="lg"
+                                            className="px-8 bg-green-600 hover:bg-green-700 shadow-green-200 shadow-lg font-bold"
+                                        >
+                                            <CheckCircle2 className="mr-2 h-5 w-5" />
+                                            SUBMIT TO ERP
+                                        </Button>
+                                    )}
+                                </div>
+                            </CardFooter>
                         </Card>
                     )}
-
-                    {/* Produced Qty */}
-                    {currentStep === 'scanning' && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="text-lg flex items-center gap-2">
-                                    <Weight className="h-5 w-5" />
-                                    Produced Quantity
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <Input
-                                    type="number"
-                                    step="0.001"
-                                    value={producedQty}
-                                    onChange={(e) => setProducedQty(e.target.value)}
-                                    placeholder="Enter produced quantity (Kg)"
-                                />
-                            </CardContent>
-                        </Card>
-                    )}
-
-                    {/* Actions */}
-                    <div className="flex gap-4">
-                        {currentStep === 'scanning' && (
-                            <Button
-                                onClick={handleMixingComplete}
-                                size="lg"
-                                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white shadow-lg transition-all"
-                            >
-                                <CheckCircle2 className="mr-2 h-5 w-5" />
-                                Mixing Complete
-                            </Button>
-                        )}
-                        {currentStep === 'complete' && (
-                            <Button
-                                onClick={handleSubmit}
-                                size="lg"
-                                className="flex-1 bg-green-600 hover:bg-green-700 text-white shadow-lg transition-all"
-                            >
-                                <CheckCircle2 className="mr-2 h-5 w-5" />
-                                Submit to ERPNext
-                            </Button>
-                        )}
-                        <Button onClick={onCancel} variant="outline" size="lg">
-                            Cancel
-                        </Button>
-                    </div>
                 </div>
 
-                {/* BOM Info Sidebar */}
-                <div className="lg:col-span-1">
-                    <BOMPanel bomInfo={bomInfo} scannedItems={scannedItems} />
+                {/* Context Sidebar */}
+                <div className="lg:col-span-4 flex flex-col gap-6 overflow-hidden">
+                    <BOMPanel bomInfo={bomInfo} scannedItems={scannedItems}>
+                        {bomInfo && (
+                            <Card className="bg-card border-none shadow-sm flex-shrink-0">
+                                <CardHeader className="py-3 px-4 border-b bg-primary/5">
+                                    <CardTitle className="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+                                        <Clock className="h-3.5 w-3.5 text-primary" />
+                                        Process Details
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="p-4 space-y-4">
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-1.5">
+                                            <label className="text-[10px] font-bold text-muted-foreground uppercase">Workstation</label>
+                                            <Input
+                                                value={workstation}
+                                                onChange={(e) => setWorkstation(e.target.value)}
+                                                className="h-9 text-xs bg-muted/30"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <label className="text-[10px] font-bold text-muted-foreground uppercase">Operation</label>
+                                            <Input
+                                                value={operation}
+                                                onChange={(e) => setOperation(e.target.value)}
+                                                className="h-9 text-xs bg-muted/30"
+                                            />
+                                        </div>
+                                    </div>
+                                    {currentStep === 'complete' && (
+                                        <div className="p-3 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                                <Clock className="h-4 w-4 text-blue-600" />
+                                                <span className="text-xs font-bold text-blue-900 uppercase">Duration</span>
+                                            </div>
+                                            <span className="text-lg font-black text-blue-700 tracking-tight">{duration} m</span>
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )}
+                    </BOMPanel>
                 </div>
             </div>
         </div>
     )
 }
+

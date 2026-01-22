@@ -366,116 +366,125 @@ def validate_operator_role(employee_id: str, required_role: str) -> dict:
 
 
 @frappe.whitelist()
-def submit_mixing_process(payload: dict) -> dict:
+def submit_process(payload: dict) -> dict:
     """
-    Handle the final submission of the Mixing Process.
-    Forwards payload to ops app running on spp15.local via HTTP.
-    
-    Production Architecture:
-    - Console app runs on smartscreen.local
-    - Ops app runs on spp15.local (ERPNext)
-    - Cross-site communication via authenticated HTTP calls
+    Handle process submission.
+    1. Fetches Console Process Template from local DB
+    2. Builds action sequence
+    3. Sends full payload (context + sequence) to Ops Transaction Engine
     """
     import requests
     import json
     
     try:
-        # Get ops site configuration from site_config.json
-        ops_site_url = frappe.get_site_config().get("ops_site_url", "http://spp15.local")
+        # Get metadata
+        if isinstance(payload, str):
+            payload = json.loads(payload)
+            
+        metadata = payload.get("metadata", {})
+        process_code = metadata.get("process_code")
+        reference_id = payload.get("reference_id")
+        
+        if not process_code:
+            return {"status": "Error", "message": "Missing process_code in metadata"}
+
+        # ---------------------------------------------------------
+        # 1. Fetch Template & Build Sequence (Client-Side Logic)
+        # ---------------------------------------------------------
+        try:
+            template = frappe.get_doc("Console Process Template", process_code)
+            if not template.is_active:
+                return {"status": "Error", "message": f"Process template {process_code} is inactive"}
+                
+            # Get config from template fields
+            config = {
+                "source_warehouse": template.source_warehouse,
+                "target_warehouse": template.target_warehouse,
+                "wip_warehouse": template.wip_warehouse,
+                "operation": template.operation,
+                "workstation": template.workstation,
+                "company": template.company,
+                "naming_series_prefix": template.naming_series_prefix
+            }
+            
+            # Build sequence from actions
+            sequence = []
+            for action in template.actions:
+                # Parse payload template
+                action_payload = json.loads(action.payload_template) if action.payload_template else {}
+                
+                # Resolve {{config.field}} placeholders immediately
+                # (Data placeholders like {{work_order_data.item}} are handled by Ops engine)
+                action_payload_str = json.dumps(action_payload)
+                for key, value in config.items():
+                    if value:
+                        action_payload_str = action_payload_str.replace(f"{{{{config.{key}}}}}", str(value))
+                
+                sequence.append({
+                    "step_id": action.action_id,
+                    "action": action.action_type,
+                    "params": {
+                        "doctype": action.target_doctype,
+                        **json.loads(action_payload_str)
+                    }
+                })
+                
+        except frappe.DoesNotExistError:
+            return {"status": "Error", "message": f"Process template {process_code} not found"}
+            
+        # ---------------------------------------------------------
+        # 2. Construct Full Payload for Ops
+        # ---------------------------------------------------------
+        transaction_payload = {
+            "metadata": {
+                "process_name": f"{template.template_name} - {reference_id}",
+                "reference_doctype": None, 
+                "reference_name": reference_id
+            },
+            "context": payload,  # Original data (work_order_data, etc)
+            "sequence": sequence
+        }
+
+        # ---------------------------------------------------------
+        # 3. Send to Ops Transaction Engine
+        # ---------------------------------------------------------
+        ops_site_url = frappe.get_site_config().get("ops_site_url", "http://spp15.local:8000")
         ops_api_key = frappe.get_site_config().get("ops_api_key")
         ops_api_secret = frappe.get_site_config().get("ops_api_secret")
         
-        # Validate configuration
         if not ops_api_key or not ops_api_secret:
-            frappe.log_error(
-                title="Ops Site Configuration Missing",
-                message="ops_api_key and ops_api_secret not configured in site_config.json"
-            )
-            return {
-                "status": "Error",
-                "message": "Integration not configured. Please contact system administrator."
-            }
+            return {"status": "Error", "message": "Ops integration not configured (API Key/Secret missing)"}
         
-        # Make authenticated HTTP call to ops site
-        try:
-            response = requests.post(
-                f"{ops_site_url}/api/method/shree_polymer_ops.api.process_mixing_payload",
-                headers={
-                    "Authorization": f"token {ops_api_key}:{ops_api_secret}",
-                    "Content-Type": "application/json"
-                },
-                json={"payload": json.dumps(payload)},
-                timeout=30  # 30 second timeout
-            )
-            
-            # Check HTTP status
-            response.raise_for_status()
-            
-            # Parse response
-            result = response.json()
-            
-            # Log successful transaction
-            log_transaction(
-                process_type=payload.get("metadata", {}).get("process_type") or "Mixing",
-                reference_id=payload.get("reference_id"),
-                status=result.get("status") or "Success",
-                site_url=ops_site_url,
-                request_payload=payload,
-                response_payload=result
-            )
-            
-            return result
-            
-        except requests.exceptions.Timeout:
-            frappe.log_error(
-                title="Ops Site Timeout",
-                message=f"Request to {ops_site_url} timed out after 30 seconds"
-            )
-            return {
-                "status": "Error",
-                "message": "Request timeout. The operation may still be processing. Please check transaction logs."
-            }
-            
-        except requests.exceptions.ConnectionError:
-            frappe.log_error(
-                title="Ops Site Connection Failed",
-                message=f"Unable to connect to {ops_site_url}"
-            )
-            return {
-                "status": "Error",
-                "message": "Unable to connect to ops site. Please check network connectivity."
-            }
-            
-        except requests.exceptions.HTTPError as http_err:
-            error_detail = f"HTTP {response.status_code}: {response.text}"
-            frappe.log_error(
-                title="Ops Site HTTP Error",
-                message=error_detail
-            )
-            return {
-                "status": "Error",
-                "message": f"Ops site returned error: {response.status_code}"
-            }
-            
-        except requests.exceptions.RequestException as req_err:
-            frappe.log_error(
-                title="Ops Site Request Failed",
-                message=str(req_err)
-            )
-            return {
-                "status": "Error",
-                "message": "Failed to communicate with ops site. Please try again."
-            }
-        
-    except Exception as e:
-        frappe.log_error(
-            title="submit_mixing_process - Unexpected Error",
-            message=frappe.get_traceback()
+        response = requests.post(
+            f"{ops_site_url}/api/method/shree_polymer_ops.api.process_transaction",
+            headers={
+                "Authorization": f"token {ops_api_key}:{ops_api_secret}",
+                "Content-Type": "application/json"
+            },
+            json={"payload": json.dumps(transaction_payload)},
+            timeout=60
         )
-        return {
-            "status": "Error",
-            "message": f"An unexpected error occurred: {str(e)}"
-        }
+        
+        response.raise_for_status()
+        result = response.json()
+        
+        # Log successful transaction
+        log_transaction(
+            process_type=process_code,
+            reference_id=reference_id,
+            status=result.get("message", {}).get("status") or "Success",
+            site_url=ops_site_url,
+            request_payload=transaction_payload,
+            response_payload=result
+        )
+        
+        return result.get("message")
+            
+    except Exception as e:
+        error_msg = f"Error in submit_process: {str(e)}"
+        frappe.log_error(error_msg)
+        return {"status": "Error", "message": error_msg}
+
 
 def log_transaction(process_type, reference_id, status, site_url=None, request_payload=None, response_payload=None, error_message=None):
     """Creates a Console Transaction Log entry."""

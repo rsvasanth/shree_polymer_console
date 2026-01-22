@@ -11,10 +11,30 @@
 <body>
   <div id="root"></div>
   <script>
-    window.csrf_token = '{{ csrf_token }}';
-    if (!window.frappe) window.frappe = {};
-    window.app_name = "{{ app_name | safe }}";
-    frappe.boot = {{ boot | safe }};
+    (function () {
+      // Safeguard against unrendered Jinja tags in dev mode (Vite)
+      const rawBoot = '{{ boot | safe }}';
+      const rawApp = '{{ app_name | safe }}';
+      const rawCsrf = '{{ csrf_token }}';
+
+      window.csrf_token = rawCsrf.startsWith('{{') ? '' : rawCsrf;
+      if (!window.frappe) window.frappe = {};
+      window.app_name = rawApp.startsWith('{{') ? 'MES Console' : rawApp;
+
+      if (!rawBoot.startsWith('{{')) {
+        try {
+          // If rendered, this will be a valid object literal
+          frappe.boot = {{ boot | safe | default ('{}') }
+        };
+      } catch (e) {
+        console.warn("Failed to parse rendered boot data", e);
+        frappe.boot = { sysdefaults: { date_format: "yyyy-mm-dd" } };
+      }
+    } else {
+      // Fallback for dev mode
+      frappe.boot = { sysdefaults: { date_format: "yyyy-mm-dd", time_format: "HH:mm:ss" } };
+    }
+    }) ();
   </script>
   <script type="module" src="/src/main.tsx"></script>
 </body>
