@@ -24,15 +24,15 @@
       if (!rawBoot.startsWith('{{')) {
         try {
           // If rendered, this will be a valid object literal
-          frappe.boot = {{ boot | safe | default ('{}') }
+          window.frappe.boot = {{ boot | safe | default ('{}') }
         };
       } catch (e) {
         console.warn("Failed to parse rendered boot data", e);
-        frappe.boot = { sysdefaults: { date_format: "yyyy-mm-dd" } };
+        window.frappe.boot = { sysdefaults: { date_format: "yyyy-mm-dd" } };
       }
     } else {
       // Fallback for dev mode
-      frappe.boot = { sysdefaults: { date_format: "yyyy-mm-dd", time_format: "HH:mm:ss" } };
+      window.frappe.boot = { sysdefaults: { date_format: "yyyy-mm-dd", time_format: "HH:mm:ss" } };
     }
     }) ();
   </script>
