@@ -199,7 +199,6 @@ def validate_rm_barcode(
             INNER JOIN `tabConsole BOM` b ON bi.parent = b.name
             WHERE bi.item_code = %(item_code)s
               AND b.is_active = 1
-              AND b.is_default = 1
             LIMIT 1
         """, {"item_code": stock.item_code}, as_dict=True)
         
@@ -366,6 +365,87 @@ def validate_operator_role(employee_id: str, required_role: str) -> dict:
 
 
 @frappe.whitelist()
+def submit_mixing_process(payload: dict) -> dict:
+    """Alias for submit_process to match frontend expectation."""
+    return submit_process(payload)
+
+
+@frappe.whitelist()
+def get_final_payload(payload: dict) -> dict:
+    """
+    Constructs the full transaction payload (with sequence) without submitting.
+    Used for UI preview.
+    """
+    try:
+        return build_transaction_payload(payload)
+    except Exception as e:
+        return {"status": "Error", "message": str(e)}
+
+
+def build_transaction_payload(payload: dict) -> dict:
+    """Helper to build the full sequence-based payload from raw context."""
+    import json
+    
+    if isinstance(payload, str):
+        payload = json.loads(payload)
+        
+    metadata = payload.get("metadata", {})
+    process_code = metadata.get("process_code")
+    reference_id = payload.get("reference_id")
+    
+    if not process_code:
+        raise ValueError("Missing process_code in metadata")
+
+    # 1. Fetch Template & Build Sequence
+    template = frappe.get_doc("Console Process Template", process_code)
+    if not template.is_active:
+        raise ValueError(f"Process template {process_code} is inactive")
+        
+    # Get config from template fields
+    config = {
+        "source_warehouse": template.source_warehouse,
+        "target_warehouse": template.target_warehouse,
+        "wip_warehouse": template.wip_warehouse,
+        "operation": template.operation,
+        "workstation": template.workstation,
+        "company": template.company,
+        "naming_series_prefix": template.naming_series_prefix
+    }
+    
+    # Build sequence from actions
+    sequence = []
+    for action in template.actions:
+        # Parse payload template
+        action_payload = json.loads(action.payload_template) if action.payload_template else {}
+        
+        # Resolve {{config.field}} placeholders immediately
+        action_payload_str = json.dumps(action_payload)
+        for key, value in config.items():
+            if value:
+                action_payload_str = action_payload_str.replace(f"{{{{config.{key}}}}}", str(value))
+        
+        sequence.append({
+            "step_id": action.action_id,
+            "action": action.action_type,
+            "params": {
+                "doctype": action.target_doctype,
+                **json.loads(action_payload_str)
+            }
+        })
+        
+    # 2. Construct Full Payload for Ops
+    return {
+        "metadata": {
+            "process_name": f"{template.template_name} - {reference_id}",
+            "reference_doctype": None, 
+            "reference_name": reference_id
+        },
+        "context": payload,  # Original data (work_order_data, etc)
+        "sequence": sequence
+    }
+
+
+@frappe.whitelist()
 def submit_process(payload: dict) -> dict:
     """
     Handle process submission.
@@ -377,73 +457,14 @@ def submit_process(payload: dict) -> dict:
     import json
     
     try:
-        # Get metadata
-        if isinstance(payload, str):
-            payload = json.loads(payload)
-            
-        metadata = payload.get("metadata", {})
-        process_code = metadata.get("process_code")
-        reference_id = payload.get("reference_id")
-        
-        if not process_code:
-            return {"status": "Error", "message": "Missing process_code in metadata"}
+        # 1. Build Transaction Payload
+        transaction_payload = build_transaction_payload(payload)
+        reference_id = transaction_payload["context"].get("reference_id")
+        process_code = transaction_payload["context"].get("metadata", {}).get("process_code")
 
         # ---------------------------------------------------------
-        # 1. Fetch Template & Build Sequence (Client-Side Logic)
+        # 3. Send to Ops Transaction Engine
         # ---------------------------------------------------------
-        try:
-            template = frappe.get_doc("Console Process Template", process_code)
-            if not template.is_active:
-                return {"status": "Error", "message": f"Process template {process_code} is inactive"}
-                
-            # Get config from template fields
-            config = {
-                "source_warehouse": template.source_warehouse,
-                "target_warehouse": template.target_warehouse,
-                "wip_warehouse": template.wip_warehouse,
-                "operation": template.operation,
-                "workstation": template.workstation,
-                "company": template.company,
-                "naming_series_prefix": template.naming_series_prefix
-            }
-            
-            # Build sequence from actions
-            sequence = []
-            for action in template.actions:
-                # Parse payload template
-                action_payload = json.loads(action.payload_template) if action.payload_template else {}
-                
-                # Resolve {{config.field}} placeholders immediately
-                # (Data placeholders like {{work_order_data.item}} are handled by Ops engine)
-                action_payload_str = json.dumps(action_payload)
-                for key, value in config.items():
-                    if value:
-                        action_payload_str = action_payload_str.replace(f"{{{{config.{key}}}}}", str(value))
-                
-                sequence.append({
-                    "step_id": action.action_id,
-                    "action": action.action_type,
-                    "params": {
-                        "doctype": action.target_doctype,
-                        **json.loads(action_payload_str)
-                    }
-                })
-                
-        except frappe.DoesNotExistError:
-            return {"status": "Error", "message": f"Process template {process_code} not found"}
-            
-        # ---------------------------------------------------------
-        # 2. Construct Full Payload for Ops
-        # ---------------------------------------------------------
-        transaction_payload = {
-            "metadata": {
-                "process_name": f"{template.template_name} - {reference_id}",
-                "reference_doctype": None, 
-                "reference_name": reference_id
-            },
-            "context": payload,  # Original data (work_order_data, etc)
-            "sequence": sequence
-        }
 
         # ---------------------------------------------------------
         # 3. Send to Ops Transaction Engine
@@ -461,7 +482,7 @@ def submit_process(payload: dict) -> dict:
                 "Authorization": f"token {ops_api_key}:{ops_api_secret}",
                 "Content-Type": "application/json"
             },
-            json={"payload": json.dumps(transaction_payload)},
+            json={"payload": json.dumps(transaction_payload, default=str)},
             timeout=60
         )
         

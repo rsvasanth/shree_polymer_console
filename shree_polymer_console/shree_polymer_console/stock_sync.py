@@ -93,22 +93,23 @@ def sync_stock_snapshot():
         return
 
     try:
-        print("🔄 [SYNC] Starting full stock snapshot sync...")
-        frappe.logger().info("Starting full stock snapshot sync...")
+        print("🔄 [SYNC] Starting smart stock snapshot sync...")
+        frappe.logger().info("Starting smart stock snapshot sync...")
         
-        # Call ops API for full snapshot (works for both same-site and cross-site)
-        print("📡 [SYNC] Calling Ops API: get_full_stock_snapshot...")
-        snapshot = call_ops_api("shree_polymer_ops.sync_api.get_full_stock_snapshot")
+        # Call new smart sync API that includes zero-stock barcodes
+        print("📡 [SYNC] Calling Ops API: get_smart_stock_snapshot...")
+        snapshot = call_ops_api("shree_polymer_ops.sync_api.get_smart_stock_snapshot")
         
         if not snapshot or not snapshot.get("data"):
             print("❌ [SYNC] No stock data received from ops site")
             frappe.logger().warning("No stock data received from ops site")
-            log_sync("Full Snapshot", 0, "Failed", now(), "No data received")
+            log_sync("Smart Snapshot", 0, "Failed", now(), "No data received")
             return
         
         total_records = len(snapshot["data"])
-        print(f"✅ [SYNC] Received {total_records} records from Ops site")
-        print(f"📊 [SYNC] Timestamp: {snapshot.get('timestamp')}, Checksum: {snapshot.get('checksum')[:8]}...")
+        sync_mode = snapshot.get("sync_mode", "unknown")
+        print(f"✅ [SYNC] Received {total_records} records from Ops site (mode: {sync_mode})")
+        print(f"📊 [SYNC] Timestamp: {snapshot.get('timestamp')}")
         
         # Clear existing stock cache
         print("🗑️  [SYNC] Clearing existing Console Stock Cache...")
@@ -159,22 +160,21 @@ def sync_stock_snapshot():
         
         # Log successful sync
         log_sync(
-            "Full Snapshot",
+            "Smart Snapshot",
             snapshot["record_count"],
             "Success",
-            snapshot["timestamp"],
-            checksum=snapshot.get("checksum")
+            snapshot["timestamp"]
         )
         
-        print(f"🎉 [SYNC] Full snapshot sync completed successfully!")
+        print(f"🎉 [SYNC] Smart snapshot sync completed successfully!")
         print(f"📈 [SYNC] Final stats: {inserted_count} records inserted, {error_count} errors")
-        frappe.logger().info(f"Full snapshot sync completed: {snapshot['record_count']} records")
+        frappe.logger().info(f"Smart snapshot sync completed: {snapshot['record_count']} records")
         
     except Exception as e:
         error_msg = str(e)
-        frappe.logger().error(f"Full stock sync failed: {error_msg}")
-        log_sync("Full Snapshot", 0, "Failed", now(), error_msg)
-        frappe.log_error("Full stock sync failed", error_msg)
+        frappe.logger().error(f"Smart stock sync failed: {error_msg}")
+        log_sync("Smart Snapshot", 0, "Failed", now(), error_msg)
+        frappe.log_error("Smart stock sync failed", error_msg)
 
 
 def sync_stock_deltas():

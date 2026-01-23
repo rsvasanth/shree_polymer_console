@@ -55,6 +55,9 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     const [duration, setDuration] = useState<number>(0)
     const [workstation, setWorkstation] = useState<string>('')
     const [operation, setOperation] = useState<string>('')
+    const [showPreview, setShowPreview] = useState<boolean>(false)
+    const [fullPayload, setFullPayload] = useState<any>(null)
+    const [isPreviewLoading, setIsPreviewLoading] = useState<boolean>(false)
 
     // Fetch available items for selection
     const allowedItemGroups = getStepValidations('Produced Item')?.item_groups || ['Master Batch', 'Compound']
@@ -95,6 +98,11 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     // Submit process
     const { call: submitProcess } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.submit_mixing_process'
+    )
+
+    // Get final payload for preview
+    const { call: fetchFinalPayload } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.get_final_payload'
     )
 
     // Handle operator scan
@@ -169,12 +177,18 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             const result = apiResult?.message || apiResult
 
             if (result?.status === 'Success') {
-                setScannedItems(prev => [...prev, result.stock])
+                // Transform stock data to include qty field (copy from available_qty)
+                const scannedItem = {
+                    ...result.stock,
+                    qty: result.stock.available_qty || 0
+                }
+
+                setScannedItems(prev => [...prev, scannedItem])
                 setBarcode('')
                 setError('')
 
                 // Auto-calculate produced qty as sum of scanned items
-                const totalQty = [...scannedItems, result.stock].reduce((sum, item) => sum + (item.qty || 0), 0)
+                const totalQty = [...scannedItems, scannedItem].reduce((sum, item) => sum + (item.qty || 0), 0)
                 setProducedQty(totalQty.toFixed(3))
             } else {
                 setError(result?.message || 'Invalid barcode')
@@ -212,17 +226,11 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         setDuration(durationMins)
     }
 
-    // Handle final submission
-    const handleSubmit = async () => {
-        if (!bomInfo || !operator || !producedItem || !producedQty) {
-            setError('Please complete all required fields')
-            return
-        }
+    const generatePayload = () => {
+        if (!bomInfo || !operator || !producedItem || !producedQty) return null
 
-        // Reference ID: timestamp in milliseconds as unique transaction reference
         const referenceID = Date.now().toString()
-
-        const payload = {
+        return {
             reference_id: referenceID,
             metadata: {
                 process_type: template?.template_name || "Mixing",
@@ -230,13 +238,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 entry_role: getStepValidations('Operator')?.required_role || "Mixing Operator",
                 produced_item: producedItem,
             },
-            // Data structured for the 'ops' app processor
             work_order_data: {
                 item_to_manufacture: producedItem,
                 qty_to_manufacture: parseFloat(producedQty),
                 bom_no: bomInfo.bom.name,
                 planned_start_date: `${startDate} ${startTime}`,
-                reference_id: referenceID, // Used as referenceID in WO
+                reference_id: referenceID,
                 duration: duration,
                 workstation: workstation,
                 operation: operation,
@@ -256,12 +263,21 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 fg_qty: parseFloat(producedQty),
                 consumption_items: scannedItems.map(item => ({
                     item_code: item.item_code,
-                    qty: item.qty, // This should be the actual scanned qty
+                    qty: item.qty,
                     batch_no: item.batch_no,
                     spp_batch_no: item.spp_batch_no,
                     barcode: item.barcode
                 }))
             }
+        }
+    }
+
+    // Handle final submission
+    const handleSubmit = async () => {
+        const payload = generatePayload()
+        if (!payload) {
+            setError('Please complete all required fields')
+            return
         }
 
         try {
@@ -419,11 +435,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                             <Input
                                                 type="number"
                                                 step="0.001"
+                                                placeholder="0.000"
                                                 value={producedQty}
                                                 onChange={(e) => setProducedQty(e.target.value)}
-                                                className="h-8 w-24 text-right font-bold text-sm bg-muted/50"
+                                                className="h-10 w-32 text-right font-bold text-lg border-2 border-primary/60 focus:border-primary bg-background shadow-md ring-primary/20"
                                             />
-                                            <span className="text-xs font-bold text-muted-foreground italic">Kg</span>
+                                            <span className="text-base font-bold text-muted-foreground mr-2">Kg</span>
                                         </div>
                                     </div>
                                     <Separator orientation="vertical" className="h-8" />
@@ -499,31 +516,90 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                     )}
                                 </div>
                             </CardContent>
-                            <CardFooter className="p-4 border-t bg-muted/10 flex justify-between">
-                                <Button onClick={onCancel} variant="ghost" className="text-muted-foreground hover:text-foreground">
-                                    Reset Process
-                                </Button>
-                                <div className="flex gap-3">
-                                    {currentStep === 'scanning' && (
-                                        <Button
-                                            onClick={handleMixingComplete}
-                                            size="lg"
-                                            className="px-8 bg-blue-600 hover:bg-blue-700 shadow-blue-200 shadow-lg font-bold"
-                                        >
-                                            <CheckCircle2 className="mr-2 h-5 w-5" />
-                                            COMPLETE MIXING
-                                        </Button>
-                                    )}
-                                    {currentStep === 'complete' && (
-                                        <Button
-                                            onClick={handleSubmit}
-                                            size="lg"
-                                            className="px-8 bg-green-600 hover:bg-green-700 shadow-green-200 shadow-lg font-bold"
-                                        >
-                                            <CheckCircle2 className="mr-2 h-5 w-5" />
-                                            SUBMIT TO ERP
-                                        </Button>
-                                    )}
+                            <CardFooter className="p-4 border-t bg-muted/10 flex flex-col gap-4">
+                                {showPreview && (
+                                    <div className="w-full bg-black/90 rounded-lg p-4 font-mono text-[10px] text-green-400 overflow-x-auto max-h-[300px]">
+                                        <div className="flex justify-between items-center mb-2 border-b border-green-400/30 pb-1">
+                                            <span className="font-bold">FINAL_TRANSACTION_PAYLOAD.JSON</span>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-6 text-[10px] text-green-400 hover:text-green-300 hover:bg-green-400/10"
+                                                onClick={() => {
+                                                    setShowPreview(false)
+                                                    setFullPayload(null)
+                                                }}
+                                            >
+                                                CLOSE
+                                            </Button>
+                                        </div>
+                                        {isPreviewLoading ? (
+                                            <div className="flex items-center gap-2 animate-pulse">
+                                                <div className="h-2 w-2 bg-green-400 rounded-full"></div>
+                                                <span>GENERATING FULL PAYLOAD...</span>
+                                            </div>
+                                        ) : (
+                                            <pre>{JSON.stringify(fullPayload || generatePayload(), null, 2)}</pre>
+                                        )}
+                                    </div>
+                                )}
+                                <div className="w-full flex justify-between items-center">
+                                    <Button onClick={onCancel} variant="ghost" className="text-muted-foreground hover:text-foreground">
+                                        Reset Process
+                                    </Button>
+                                    <div className="flex gap-3">
+                                        {(currentStep === 'scanning' || currentStep === 'complete') && (
+                                            <Button
+                                                onClick={async () => {
+                                                    if (!showPreview) {
+                                                        setShowPreview(true)
+                                                        setIsPreviewLoading(true)
+                                                        try {
+                                                            const context = generatePayload()
+                                                            if (context) {
+                                                                const result = await fetchFinalPayload({ payload: context })
+                                                                setFullPayload(result?.message || result)
+                                                            }
+                                                        } catch (err) {
+                                                            console.error("Failed to fetch final payload", err)
+                                                        } finally {
+                                                            setIsPreviewLoading(false)
+                                                        }
+                                                    } else {
+                                                        setShowPreview(false)
+                                                        setFullPayload(null)
+                                                    }
+                                                }}
+                                                variant="outline"
+                                                size="lg"
+                                                className="font-bold border-2"
+                                                disabled={isPreviewLoading}
+                                            >
+                                                <Search className="mr-2 h-4 w-4" />
+                                                {isPreviewLoading ? 'GENERATING...' : 'PREVIEW PAYLOAD'}
+                                            </Button>
+                                        )}
+                                        {currentStep === 'scanning' && (
+                                            <Button
+                                                onClick={handleMixingComplete}
+                                                size="lg"
+                                                className="px-8 bg-blue-600 hover:bg-blue-700 shadow-blue-200 shadow-lg font-bold"
+                                            >
+                                                <CheckCircle2 className="mr-2 h-5 w-5" />
+                                                COMPLETE MIXING
+                                            </Button>
+                                        )}
+                                        {currentStep === 'complete' && (
+                                            <Button
+                                                onClick={handleSubmit}
+                                                size="lg"
+                                                className="px-8 bg-green-600 hover:bg-green-700 shadow-green-200 shadow-lg font-bold"
+                                            >
+                                                <CheckCircle2 className="mr-2 h-5 w-5" />
+                                                SUBMIT TO ERP
+                                            </Button>
+                                        )}
+                                    </div>
                                 </div>
                             </CardFooter>
                         </Card>
