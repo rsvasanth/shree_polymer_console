@@ -261,13 +261,25 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 posting_time: endTime,
                 fg_item: producedItem,
                 fg_qty: parseFloat(producedQty),
-                consumption_items: scannedItems.map(item => ({
-                    item_code: item.item_code,
-                    qty: item.qty,
-                    batch_no: item.batch_no,
-                    spp_batch_no: item.spp_batch_no,
-                    barcode: item.barcode
-                }))
+                items: [
+                    // Consumption Items (Raw Materials)
+                    ...scannedItems.map(item => ({
+                        item_code: item.item_code,
+                        qty: item.qty,
+                        batch_no: item.batch_no,
+                        spp_batch_no: item.spp_batch_no,
+                        barcode: item.barcode,
+                        s_warehouse: item.warehouse,
+                        is_finished_item: 0
+                    })),
+                    // Finished Good Item (Produced)
+                    {
+                        item_code: producedItem,
+                        qty: parseFloat(producedQty),
+                        t_warehouse: workstation === 'Mixing Station' ? 'U3-Store - SPP INDIA' : 'U3-Store - SPP INDIA', // Fallback for now
+                        is_finished_item: 1
+                    }
+                ]
             }
         }
     }
