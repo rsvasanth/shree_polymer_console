@@ -26,10 +26,11 @@
           // If rendered, this will be a valid object literal
           window.frappe.boot = {{ boot | safe | default ('{}') }
         };
-      } catch (e) {
-        console.warn("Failed to parse rendered boot data", e);
-        window.frappe.boot = { sysdefaults: { date_format: "yyyy-mm-dd" } };
-      }
+      };
+    } catch (e) {
+      console.warn("Failed to parse rendered boot data", e);
+      window.frappe.boot = { sysdefaults: { date_format: "yyyy-mm-dd" } };
+    }
     } else {
       // Fallback for dev mode
       window.frappe.boot = { sysdefaults: { date_format: "yyyy-mm-dd", time_format: "HH:mm:ss" } };
