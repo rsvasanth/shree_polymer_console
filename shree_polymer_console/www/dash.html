@@ -13,30 +13,10 @@
 <body>
   <div id="root"></div>
   <script>
-    (function () {
-      // Safeguard against unrendered Jinja tags in dev mode (Vite)
-      const rawBoot = '{{ boot | safe }}';
-      const rawApp = '{{ app_name | safe }}';
-      const rawCsrf = '{{ csrf_token }}';
-
-      window.csrf_token = rawCsrf.startsWith('{{') ? '' : rawCsrf;
-      if (!window.frappe) window.frappe = {};
-      window.app_name = rawApp.startsWith('{{') ? 'MES Console' : rawApp;
-
-      if (!rawBoot.startsWith('{{')) {
-        try {
-          // If rendered, this will be a valid object literal
-          window.frappe.boot = {{ boot | safe | default ('{}') }
-        };
-      } catch (e) {
-        console.warn("Failed to parse rendered boot data", e);
-        window.frappe.boot = { sysdefaults: { date_format: "yyyy-mm-dd" } };
-      }
-    } else {
-      // Fallback for dev mode
-      window.frappe.boot = { sysdefaults: { date_format: "yyyy-mm-dd", time_format: "HH:mm:ss" } };
-    }
-    }) ();
+    window.csrf_token = '{{ csrf_token }}';
+    if (!window.frappe) window.frappe = {};
+    window.app_name = "{{ app_name }}";
+    window.frappe.boot = JSON.parse({{ boot }});
   </script>
 </body>
 
