@@ -6,17 +6,37 @@
   <link rel="icon" type="image/svg+xml" href="/assets/shree_polymer_console/dash/vite.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{ app_name }}</title>
-  <script type="module" crossorigin src="/assets/shree_polymer_console/dash/assets/index-CntElFIg.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/shree_polymer_console/dash/assets/index-BohC011b.css">
+  <script type="module" crossorigin src="/assets/shree_polymer_console/dash/assets/index-BELRgogQ.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/shree_polymer_console/dash/assets/index-av8aXkv9.css">
 </head>
 
 <body>
   <div id="root"></div>
   <script>
-    window.csrf_token = '{{ csrf_token }}';
-    if (!window.frappe) window.frappe = {};
-    window.app_name = "{{ app_name | safe }}";
-    frappe.boot = {{ boot | safe }};
+    (function () {
+      // Safeguard against unrendered Jinja tags in dev mode (Vite)
+      const rawBoot = '{{ boot | safe }}';
+      const rawApp = '{{ app_name | safe }}';
+      const rawCsrf = '{{ csrf_token }}';
+
+      window.csrf_token = rawCsrf.startsWith('{{') ? '' : rawCsrf;
+      if (!window.frappe) window.frappe = {};
+      window.app_name = rawApp.startsWith('{{') ? 'MES Console' : rawApp;
+
+      if (!rawBoot.startsWith('{{')) {
+        try {
+          // If rendered, this will be a valid object literal
+          window.frappe.boot = {{ boot | safe | default ('{}') }
+        };
+      } catch (e) {
+        console.warn("Failed to parse rendered boot data", e);
+        window.frappe.boot = { sysdefaults: { date_format: "yyyy-mm-dd" } };
+      }
+    } else {
+      // Fallback for dev mode
+      window.frappe.boot = { sysdefaults: { date_format: "yyyy-mm-dd", time_format: "HH:mm:ss" } };
+    }
+    }) ();
   </script>
 </body>
 
