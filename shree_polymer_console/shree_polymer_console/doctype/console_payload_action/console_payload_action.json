@@ -26,7 +26,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Action Type",
-   "options": "create_doc\\nsubmit_doc\\nmake_mapped_doc\\nupdate_doc"
+   "options": "create_doc\nsubmit_doc\nmake_mapped_doc\nupdate_doc"
   },
   {
    "fieldname": "target_doctype",
@@ -48,7 +48,7 @@
    "fieldname": "error_handling",
    "fieldtype": "Select",
    "label": "Error Handling",
-   "options": "Halt\\nContinue\\nRetry"
+   "options": "Halt\nContinue\nRetry"
   }
  ],
  "grid_page_length": 50,
