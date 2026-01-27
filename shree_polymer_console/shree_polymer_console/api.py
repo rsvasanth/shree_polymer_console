@@ -392,6 +392,18 @@ def build_transaction_payload(payload: dict) -> dict:
         payload = json.loads(payload)
         
     metadata = payload.get("metadata", {})
+    if not metadata.get("process_name"):
+        metadata["process_name"] = metadata.get("process_type")
+    
+    # Set references if explicitly provided or derived
+    if not metadata.get("reference_doctype"):
+        if payload.get("work_order_data", {}).get("name"):
+            metadata["reference_doctype"] = "Work Order"
+            metadata["reference_name"] = payload["work_order_data"]["name"]
+        elif payload.get("job_card_data", {}).get("name"):
+            metadata["reference_doctype"] = "Job Card"
+            metadata["reference_name"] = payload["job_card_data"]["name"]
+
     process_code = metadata.get("process_code")
     reference_id = payload.get("reference_id")
     
