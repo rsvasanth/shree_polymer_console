@@ -149,10 +149,19 @@ def handle_test_connection(url=None, api_key=None, api_secret=None):
         # Use provided args or fallback to settings
         url = url or settings.ops_site_url
         
+        # Diagnostic logging (Safe version)
+        # frappe.log_error(f"Test Connection Debug: Key={api_key}, Secret={'MASKED' if is_masked(api_secret) else 'PROVIDED'}")
+        
         # Determine credentials
-        # If API values from UI are masked or empty, fallback to saved settings
-        target_key = api_key if (api_key and api_key != "*****") else settings.get_password("ops_api_key", raise_exception=False)
-        target_secret = api_secret if (api_secret and api_secret != "*****") else settings.get_password("ops_api_secret", raise_exception=False)
+        # If API values from UI are masked (stars) or empty, fallback to saved settings
+        is_masked = lambda v: v and all(c == "*" for c in v)
+        
+        target_key = api_key if (api_key and not is_masked(api_key)) else settings.get_password("ops_api_key", raise_exception=False)
+        target_secret = api_secret if (api_secret and not is_masked(api_secret)) else settings.get_password("ops_api_secret", raise_exception=False)
+        
+        print(f"📡 Testing Connection to {url}/api/method/shree_polymer_ops.sync_api.get_console_bootstrap_data...")
+        # print(f"Target Key: {target_key}")
+        # print(f"Target Secret: {target_secret}")
 
         if not url:
             frappe.throw("Ops Site URL is required to test connection.")

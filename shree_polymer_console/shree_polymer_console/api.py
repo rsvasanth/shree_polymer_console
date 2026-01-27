@@ -517,7 +517,7 @@ def submit_process(payload: dict) -> dict:
             
     except Exception as e:
         error_msg = f"Error in submit_process: {str(e)}"
-        frappe.log_error(error_msg)
+        frappe.log_error(error_msg[:1000], "Console Process Error")
         return {"status": "Error", "message": error_msg}
 
 
