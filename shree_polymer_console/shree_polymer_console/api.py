@@ -469,9 +469,14 @@ def submit_process(payload: dict) -> dict:
         # ---------------------------------------------------------
         # 3. Send to Ops Transaction Engine
         # ---------------------------------------------------------
-        ops_site_url = frappe.get_site_config().get("ops_site_url", "http://spp15.local:8000")
-        ops_api_key = frappe.get_site_config().get("ops_api_key")
-        ops_api_secret = frappe.get_site_config().get("ops_api_secret")
+        # Try Console Device Settings first, fallback to site_config
+        settings = frappe.get_single("Console Device Settings")
+        ops_site_url = settings.ops_site_url or frappe.get_site_config().get("ops_site_url")
+        ops_api_key = settings.get_password("ops_api_key") or frappe.get_site_config().get("ops_api_key")
+        ops_api_secret = settings.get_password("ops_api_secret") or frappe.get_site_config().get("ops_api_secret")
+        
+        if not ops_site_url:
+            return {"status": "Error", "message": "Ops Site URL not configured"}
         
         if not ops_api_key or not ops_api_secret:
             return {"status": "Error", "message": "Ops integration not configured (API Key/Secret missing)"}
