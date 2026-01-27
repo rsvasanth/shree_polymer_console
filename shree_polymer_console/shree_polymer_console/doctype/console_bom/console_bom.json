@@ -10,6 +10,8 @@
         "item",
         "quantity",
         "uom",
+        "workstation",
+        "operation",
         "is_active_bom",
         "sync_section",
         "ops_name",
@@ -36,6 +38,16 @@
             "fieldtype": "Link",
             "label": "UOM",
             "options": "Console UOM"
+        },
+        {
+            "fieldname": "workstation",
+            "fieldtype": "Data",
+            "label": "Workstation"
+        },
+        {
+            "fieldname": "operation",
+            "fieldtype": "Data",
+            "label": "Operation"
         },
         {
             "default": "1",

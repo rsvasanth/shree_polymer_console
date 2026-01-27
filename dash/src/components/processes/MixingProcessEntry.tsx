@@ -145,9 +145,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 // Set default workstation and operation from config or BOM
                 const configWorkstation = processConfig?.workstation_mappings?.[0]?.workstation ||
                     getStepSetting('Workstation', 'default') ||
+                    result.bom.workstation || // Use BOM workstation if available
                     'Mixing Station'
+
                 const configOperation = processConfig?.workstation_mappings?.[0]?.operation ||
                     getStepSetting('Operation', 'default') ||
+                    result.bom.operation || // Use BOM operation if available
                     'Mixing'
 
                 setWorkstation(configWorkstation)

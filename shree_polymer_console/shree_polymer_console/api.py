@@ -21,7 +21,7 @@ def get_bom_for_produced_item(item_code: str) -> dict:
         bom_data = frappe.db.get_value(
             "Console BOM",
             {"item": item_code, "is_active": 1},
-            ["name", "item"],
+            ["name", "item", "workstation", "operation"],
             as_dict=True
         )
         
@@ -36,7 +36,9 @@ def get_bom_for_produced_item(item_code: str) -> dict:
         bom = {
             "name": bom_data.name,
             "item": bom_data.item,
-            "item_name": item_name
+            "item_name": item_name,
+            "workstation": bom_data.workstation,
+            "operation": bom_data.operation
         }
         
         # Get BOM items (raw materials)
@@ -317,7 +319,7 @@ def get_available_items(item_groups=None):
         
         return items
     except Exception as e:
-        frappe.log_error(f"Error in get_available_items: {str(e)}")
+        frappe.log_error(title="get_available_items", message=str(e))
         return []
 
 
@@ -517,7 +519,7 @@ def submit_process(payload: dict) -> dict:
             
     except Exception as e:
         error_msg = f"Error in submit_process: {str(e)}"
-        frappe.log_error(error_msg[:1000], "Console Process Error")
+        frappe.log_error(title="Console Process Error", message=error_msg)
         return {"status": "Error", "message": error_msg}
 
 

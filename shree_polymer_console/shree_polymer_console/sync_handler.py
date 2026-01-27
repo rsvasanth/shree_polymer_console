@@ -397,6 +397,8 @@ def _sync_boms(boms, bom_items):
             "item": bom.get("item"),
             "quantity": bom.get("quantity", 1.0),
             "uom": bom.get("uom"),
+            "workstation": bom.get("workstation"),
+            "operation": bom.get("operation"),
             "is_active_bom": 1
         })
     
@@ -485,6 +487,7 @@ def _upsert_doc(doctype, name, values):
         doc = frappe.get_doc(doctype, name)
         if doc.sync_hash != sync_hash:
             doc.update(values)
+            doc.flags.ignore_links = True
             doc.save(ignore_permissions=True)
         return doc
     else:
