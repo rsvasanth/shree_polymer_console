@@ -219,7 +219,7 @@ def sync_master_data(is_background=False):
         
         headers = {}
         if settings.ops_api_key and settings.ops_api_secret:
-            key = settings.ops_api_key
+            key = settings.get_password("ops_api_key", raise_exception=False)
             secret = settings.get_password("ops_api_secret", raise_exception=False)
             if key and secret:
                 headers["Authorization"] = f"token {key}:{secret}"
