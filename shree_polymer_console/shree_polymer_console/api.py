@@ -435,8 +435,9 @@ def build_transaction_payload(payload: dict) -> dict:
         # Resolve {{config.field}} placeholders immediately
         action_payload_str = json.dumps(action_payload)
         for key, value in config.items():
-            if value:
-                action_payload_str = action_payload_str.replace(f"{{{{config.{key}}}}}", str(value))
+            # Replace placeholder even if value is None/empty (use empty string)
+            val_to_use = str(value) if value is not None else ""
+            action_payload_str = action_payload_str.replace(f"{{{{config.{key}}}}}", val_to_use)
         
         sequence.append({
             "step_id": action.action_id,
@@ -451,10 +452,13 @@ def build_transaction_payload(payload: dict) -> dict:
     return {
         "metadata": {
             "process_name": f"{template.template_name} - {reference_id}",
-            "reference_doctype": None, 
-            "reference_name": reference_id
+            "reference_doctype": metadata.get("reference_doctype"), 
+            "reference_name": metadata.get("reference_name") or reference_id
         },
-        "context": payload,  # Original data (work_order_data, etc)
+        "context": {
+            **payload,
+            "config": config  # Include config in context for Ops-side resolution fallback
+        },
         "sequence": sequence
     }
 
