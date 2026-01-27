@@ -471,9 +471,18 @@ def submit_process(payload: dict) -> dict:
         # ---------------------------------------------------------
         # Try Console Device Settings first, fallback to site_config
         settings = frappe.get_single("Console Device Settings")
+        
+        # Get values with proper fallback handling (handle both None and empty strings)
         ops_site_url = settings.ops_site_url or frappe.get_site_config().get("ops_site_url")
-        ops_api_key = settings.get_password("ops_api_key") or frappe.get_site_config().get("ops_api_key")
-        ops_api_secret = settings.get_password("ops_api_secret") or frappe.get_site_config().get("ops_api_secret")
+        
+        # For API credentials, ensure we handle both None and empty string
+        ops_api_key = settings.get_password("ops_api_key")
+        if not ops_api_key:
+            ops_api_key = frappe.get_site_config().get("ops_api_key")
+        
+        ops_api_secret = settings.get_password("ops_api_secret")
+        if not ops_api_secret:
+            ops_api_secret = frappe.get_site_config().get("ops_api_secret")
         
         if not ops_site_url:
             return {"status": "Error", "message": "Ops Site URL not configured"}
