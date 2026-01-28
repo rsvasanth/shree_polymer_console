@@ -234,6 +234,21 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         if (!bomInfo || !operator || !producedItem || !producedQty) return null
 
         const referenceID = Date.now().toString()
+
+        // Identify primary input for batch/barcode inheritance
+        // Logic: 
+        // 1. Check if any step is explicitly marked as 'is_primary_input'
+        // 2. Fallback: If operation is "Master Batch Mixing", use the first scanned item
+        const primaryStep = template?.steps?.find(s => s.is_primary_input);
+
+        let primaryItem = null;
+        if (primaryStep) {
+            // For now, since we have a single scanning area, we assume the first item is primary if a primary step exists
+            primaryItem = scannedItems[0];
+        } else if (operation === "Master Batch Mixing") {
+            primaryItem = scannedItems[0];
+        }
+
         return {
             reference_id: referenceID,
             metadata: {
@@ -266,13 +281,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 fg_item: producedItem,
                 fg_qty: parseFloat(producedQty),
                 items: [
-                    // Consumption Items (Raw Materials)
+                    // Consumption Items (Raw Materials) - Using custom fields only, no native batch_no
                     ...scannedItems.map(item => ({
                         item_code: item.item_code,
                         qty: item.qty,
-                        batch_no: item.batch_no,
-                        spp_batch_no: item.spp_batch_no,
-                        barcode: item.barcode,
+                        spp_batch_number: item.spp_batch_no, // Custom batch tracking
+                        mix_barcode: item.barcode,           // Custom barcode tracking
                         s_warehouse: item.warehouse,
                         is_finished_item: 0
                     })),
@@ -281,7 +295,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         item_code: producedItem,
                         qty: parseFloat(producedQty),
                         t_warehouse: workstation === 'Mixing Station' ? 'U3-Store - SPP INDIA' : 'U3-Store - SPP INDIA', // Fallback for now
-                        is_finished_item: 1
+                        is_finished_item: 1,
+                        // Inherit custom fields from primary item if applicable
+                        spp_batch_number: primaryItem ? primaryItem.spp_batch_no : undefined,
+                        mix_barcode: primaryItem ? primaryItem.barcode : undefined,
+                        barcode_attach: primaryItem ? primaryItem.barcode : undefined,
+                        barcode_text: primaryItem ? primaryItem.barcode : undefined,
                     }
                 ]
             }

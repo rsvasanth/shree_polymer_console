@@ -701,3 +701,67 @@ def retry_pending_transactions():
             # Still offline or other error, skip and try next cycle
             frappe.log_error(title=f"Failed to retry transaction {log_data.name}", message=str(e))
             continue
+
+
+@frappe.whitelist()
+def retry_transaction(log_name: str):
+    """
+    Manually retry a single pending or failed transaction.
+    """
+    import requests
+    import json
+
+    log = frappe.get_doc("Console Transaction Log", log_name)
+    
+    settings = frappe.get_single("Console Device Settings")
+    ops_api_key = settings.get_password("ops_api_key")
+    ops_api_secret = settings.get_password("ops_api_secret")
+    
+    if not ops_api_key or not ops_api_secret:
+        frappe.throw("Ops API credentials not configured in Console Device Settings")
+
+    try:
+        response = requests.post(
+            f"{log.site_url}/api/method/shree_polymer_ops.api.process_transaction",
+            headers={
+                "Authorization": f"token {ops_api_key}:{ops_api_secret}",
+                "Content-Type": "application/json"
+            },
+            json={"payload": log.request_payload},
+            timeout=60
+        )
+        
+        if response.status_code == 200:
+            api_res = response.json()
+            msg = api_res.get("message", {})
+            
+            if msg.get("status") in ["success", "Success"]:
+                log.status = "Success"
+                log.submission_mode = "Queued" 
+                log.response_payload = json.dumps(api_res, default=str)
+                log.remote_log_name = msg.get("log_name")
+                log.remote_reference_doctype = msg.get("reference_doctype")
+                log.remote_reference_name = msg.get("reference_name")
+                log.detailed_error = None
+                log.error_message = None
+            else:
+                log.status = "Failed"
+                log.response_payload = json.dumps(api_res, default=str)
+                log.detailed_error = msg.get("message")
+                log.error_message = (msg.get("message")[:140] if msg.get("message") else None)
+        else:
+            log.status = "Failed"
+            log.detailed_error = response.text
+            log.error_message = (response.text[:140] if response.text else None)
+        
+        log.save(ignore_permissions=True)
+        frappe.db.commit()
+        return log.as_dict()
+            
+    except Exception as e:
+        error_msg = str(e)
+        log.status = "Failed"
+        log.detailed_error = error_msg
+        log.save(ignore_permissions=True)
+        frappe.db.commit()
+        frappe.throw(f"Retry failed: {error_msg}")

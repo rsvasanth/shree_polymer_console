@@ -14,6 +14,7 @@ interface ProcessStep {
     label: string;
     method?: string;
     validations?: string; // JSON string
+    is_primary_input?: number;
     output_mapping?: string;
     reference_data?: string;
     settings?: string; // JSON string
