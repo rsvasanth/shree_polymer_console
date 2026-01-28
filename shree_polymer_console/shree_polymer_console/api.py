@@ -145,8 +145,17 @@ def validate_rm_barcode(
     Refactored to use local 'Console Stock Cache' which is synced from Ops site.
     """
     try:
-        # Search for the barcode in local stock cache
-        # We check barcode, spp_batch_no, and batch_no fields for match
+        # Parse BOM items first (needed for smart matching)
+        allowed_items = []
+        if bom_items:
+            import json
+            allowed_items = json.loads(bom_items) if isinstance(bom_items, str) else bom_items
+            # Extract item_codes if it's a list of dicts
+            if allowed_items and isinstance(allowed_items[0], dict):
+                allowed_items = [item.get("item_code") for item in allowed_items]
+        
+        # Search for ALL matching records in local stock cache
+        # The same barcode (mix_barcode) can exist for B_xxx and MB_xxx items
         stock_info = frappe.db.sql("""
             SELECT 
                 item_code,
@@ -163,7 +172,6 @@ def validate_rm_barcode(
                OR spp_batch_no = %(barcode)s 
                OR batch_no = %(barcode)s
             ORDER BY synced_at DESC, creation DESC
-            LIMIT 1
         """, {"barcode": barcode}, as_dict=True)
         
         if not stock_info:
@@ -172,21 +180,30 @@ def validate_rm_barcode(
                 "message": f"Barcode {barcode} not found in local stock cache"
             }
         
-        stock = stock_info[0]
-        
-        # 1. Validation against BOM items if provided (Floor Requirement)
-        if bom_items:
-            import json
-            allowed_items = json.loads(bom_items) if isinstance(bom_items, str) else bom_items
-            # extract item_codes if it's a list of dicts
-            if allowed_items and isinstance(allowed_items[0], dict):
-                allowed_items = [item.get("item_code") for item in allowed_items]
-            
-            if stock.item_code not in allowed_items:
+        # BOM-Aware Selection: If BOM items provided & multiple matches found,
+        # select the stock record that matches a BOM item
+        stock = None
+        if allowed_items and len(stock_info) > 1:
+            # Filter to find records that match BOM items
+            bom_matches = [s for s in stock_info if s.item_code in allowed_items]
+            if bom_matches:
+                stock = bom_matches[0]  # Use the first BOM-matching record
+            else:
+                # None of the matches are in BOM - return descriptive error
+                found_items = list(set([s.item_code for s in stock_info]))
                 return {
                     "status": "Failed",
-                    "message": f"Scanned item {stock.item_code} is not required for this BOM. (Required: {', '.join(allowed_items)})"
+                    "message": f"Barcode {barcode} found for items {', '.join(found_items)}, but none are required for this BOM. (Required: {', '.join(allowed_items)})"
                 }
+        else:
+            stock = stock_info[0]
+        
+        # Validation against BOM items if provided (Floor Requirement)
+        if allowed_items and stock.item_code not in allowed_items:
+            return {
+                "status": "Failed",
+                "message": f"Scanned item {stock.item_code} is not required for this BOM. (Required: {', '.join(allowed_items)})"
+            }
 
         # 2. Check if stock is available
         if flt(stock.available_qty) <= 0:
