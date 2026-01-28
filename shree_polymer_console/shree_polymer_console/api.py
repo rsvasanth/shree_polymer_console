@@ -135,6 +135,7 @@ def get_available_batches(item_code: str, warehouse: str = None) -> dict:
 @frappe.whitelist()
 def validate_rm_barcode(
     barcode: str,
+    bom_items: str = None, # JSON list of item codes from chosen BOM
     expected_item_code: str = None,
     warehouse: str = None
 ) -> dict:
@@ -173,7 +174,21 @@ def validate_rm_barcode(
         
         stock = stock_info[0]
         
-        # Check if stock is available
+        # 1. Validation against BOM items if provided (Floor Requirement)
+        if bom_items:
+            import json
+            allowed_items = json.loads(bom_items) if isinstance(bom_items, str) else bom_items
+            # extract item_codes if it's a list of dicts
+            if allowed_items and isinstance(allowed_items[0], dict):
+                allowed_items = [item.get("item_code") for item in allowed_items]
+            
+            if stock.item_code not in allowed_items:
+                return {
+                    "status": "Failed",
+                    "message": f"Scanned item {stock.item_code} is not required for this BOM. (Required: {', '.join(allowed_items)})"
+                }
+
+        # 2. Check if stock is available
         if flt(stock.available_qty) <= 0:
             return {
                 "status": "Failed",
@@ -508,20 +523,27 @@ def submit_process(payload: dict) -> dict:
         if not ops_api_key or not ops_api_secret:
             return {"status": "Error", "message": "Ops integration not configured (API Key/Secret missing)"}
         
-        response = requests.post(
-            f"{ops_site_url}/api/method/shree_polymer_ops.api.process_transaction",
-            headers={
-                "Authorization": f"token {ops_api_key}:{ops_api_secret}",
-                "Content-Type": "application/json"
-            },
-            json={"payload": json.dumps(transaction_payload, default=str)},
-            timeout=60
-        )
-        
-        response.raise_for_status()
-        result = response.json()
-        
-        # Log successful transaction
+        try:
+            response = requests.post(
+                f"{ops_site_url}/api/method/shree_polymer_ops.api.process_transaction",
+                headers={
+                    "Authorization": f"token {ops_api_key}:{ops_api_secret}",
+                    "Content-Type": "application/json"
+                },
+                json={"payload": json.dumps(transaction_payload, default=str)},
+                timeout=30 # Shorter timeout for floor responsiveness
+            )
+            response.raise_for_status()
+            result = response.json()
+            status = result.get("message", {}).get("status") or "Success"
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as net_err:
+            # OFFICE SITE IS OFFLINE
+            # System remains functional: Log as 'Pending' for background retry
+            status = "Pending"
+            result = {"message": {"status": "Pending", "message": "ERP site unreachable. Transaction queued for sync."}}
+            frappe.log_error(title="Console Sync Offline", message=str(net_err))
+
+        # Log transaction (Success, Failed, or Pending)
         log_transaction(
             process_type=process_code,
             reference_id=reference_id,
@@ -558,4 +580,62 @@ def log_transaction(process_type, reference_id, status, site_url=None, request_p
         frappe.db.commit()
     except Exception as e:
         frappe.log_error(title="Failed to create transaction log", message=str(e))
+
+
+# ============================================================================
+# OFFLINE SYNC BACKGROUND JOB
+# ============================================================================
+
+@frappe.whitelist()
+def retry_pending_transactions():
+    """
+    Background worker to push 'Pending' transactions once site is online.
+    Scheduled in hooks.py
+    """
+    import requests
+    import json
+    
+    pending_logs = frappe.get_all(
+        "Console Transaction Log",
+        filters={"status": "Pending"},
+        fields=["name", "request_payload", "site_url", "reference_id"]
+    )
+    
+    if not pending_logs:
+        return
+        
+    settings = frappe.get_single("Console Device Settings")
+    ops_api_key = settings.get_password("ops_api_key")
+    ops_api_secret = settings.get_password("ops_api_secret")
+    
+    if not ops_api_key or not ops_api_secret:
+        return
+
+    for log in pending_logs:
+        try:
+            response = requests.post(
+                f"{log.site_url}/api/method/shree_polymer_ops.api.process_transaction",
+                headers={
+                    "Authorization": f"token {ops_api_key}:{ops_api_secret}",
+                    "Content-Type": "application/json"
+                },
+                json={"payload": log.request_payload},
+                timeout=60
+            )
+            
+            if response.status_code == 200:
+                result = response.json()
+                res_msg = result.get("message", {})
+                
+                # Update local log
+                frappe.db.set_value("Console Transaction Log", log.name, {
+                    "status": res_msg.get("status", "Success"),
+                    "response_payload": json.dumps(result, default=str),
+                    "error_message": None if res_msg.get("status") == "Success" else res_msg.get("message")
+                })
+                frappe.db.commit()
+                
+        except Exception as e:
+            # Still offline or other error, skip and try next cycle
+            continue
 

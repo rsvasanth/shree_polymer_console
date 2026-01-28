@@ -150,7 +150,8 @@ app_license = "mit"
 
 scheduler_events = {
     "all": [
-        "shree_polymer_console.shree_polymer_console.sync_handler.check_connection_health"
+        "shree_polymer_console.shree_polymer_console.sync_handler.check_connection_health",
+        "shree_polymer_console.shree_polymer_console.api.retry_pending_transactions"
     ],
     "hourly": [
         "shree_polymer_console.shree_polymer_console.sync_handler.scheduled_master_sync"
