@@ -449,25 +449,75 @@ def _sync_employees(employees):
 def _sync_users(users):
     print(f"- Users ({len(users)})")
     for user_data in users:
-        if not frappe.db.exists("User", user_data["name"]):
-            new_user = frappe.new_doc("User")
-            new_user.email = user_data["name"]
-            new_user.first_name = user_data.get("full_name") or user_data["name"]
-            new_user.send_welcome_email = 0
-            new_user.insert(ignore_permissions=True)
-            new_user.new_password = "ConsoleUser@2026!"
-            new_user.save()
-        
-        emp_id = frappe.db.get_value("Console Employee", {"user_id": user_data["name"]}, "name")
-        _upsert_doc("Console User", user_data["name"], {
-            "ops_name": user_data["name"],
-            "username": user_data["name"],
-            "full_name": user_data["full_name"],
-            "email": user_data["name"],
-            "roles": ", ".join(user_data.get("roles", [])),
-            "local_user": user_data["name"],
-            "employee_id": emp_id
-        })
+        try:
+            user_id = user_data["name"]
+            # 1. Create/Update the standard Frappe User
+            if not frappe.db.exists("User", user_id):
+                new_user = frappe.new_doc("User")
+                new_user.email = user_id
+                new_user.first_name = user_data.get("full_name") or user_id
+                new_user.send_welcome_email = 0
+                new_user.user_type = "System User"
+                new_user.enabled = 1
+                new_user.insert(ignore_permissions=True)
+                new_user.set_password("ConsoleUser@2026!")
+                print(f"   + Created system user: {user_id}")
+            else:
+                user_doc = frappe.get_doc("User", user_id)
+                needs_save = False
+                if user_doc.first_name != (user_data.get("full_name") or user_id):
+                    user_doc.first_name = user_data.get("full_name") or user_id
+                    needs_save = True
+                if not user_doc.enabled:
+                    user_doc.enabled = 1
+                    needs_save = True
+                if needs_save:
+                    user_doc.save(ignore_permissions=True)
+                    print(f"   ~ Updated system user: {user_id}")
+
+            # 2. Sync Password Hash (Secures identical login experience)
+            if user_data.get("password_hash"):
+                frappe.db.sql("""
+                    UPDATE `__Auth` 
+                    SET `password` = %s 
+                    WHERE `doctype` = 'User' AND `name` = %s AND `fieldname` = 'password'
+                """, (user_data["password_hash"], user_id))
+                frappe.db.commit()
+
+            # 3. Sync Roles
+            if user_data.get("roles"):
+                user_doc = frappe.get_doc("User", user_id)
+                existing_roles = [r.role for r in user_doc.roles]
+                target_roles = user_data["roles"]
+                
+                # Role "Desk User" is often required for UI access in some Frappe versions
+                if "Desk User" not in target_roles and frappe.db.exists("Role", "Desk User"):
+                    target_roles.append("Desk User")
+
+                added = 0
+                for role in target_roles:
+                    if role not in existing_roles and frappe.db.exists("Role", role):
+                        user_doc.add_roles(role)
+                        added += 1
+                
+                if added > 0:
+                    user_doc.save(ignore_permissions=True)
+                    print(f"   * Added {added} roles to {user_id}")
+
+            # 4. Link & Update Console User DocType
+            emp_id = frappe.db.get_value("Console Employee", {"user_id": user_id}, "name")
+            _upsert_doc("Console User", user_id, {
+                "ops_name": user_id,
+                "username": user_id,
+                "full_name": user_data["full_name"],
+                "email": user_id,
+                "roles": ", ".join(user_data.get("roles", [])),
+                "local_user": user_id,
+                "employee_id": emp_id
+            })
+        except Exception as user_err:
+            print(f"   ❌ Error syncing user {user_data.get('name')}: {str(user_err)}")
+            frappe.log_error(title="Console User Sync Error", message=f"User: {user_data.get('name')}\nError: {str(user_err)}")
 
 def _upsert_doc(doctype, name, values):
     sync_hash = _calculate_hash(values)
