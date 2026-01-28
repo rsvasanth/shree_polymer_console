@@ -143,19 +143,19 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     bom_items: result.bom_items
                 })
 
-                // Set default workstation and operation from config or BOM
-                const configWorkstation = processConfig?.workstation_mappings?.[0]?.workstation ||
+                // Set default workstation and operation (Prioritize BOM -> Template Default -> Config Fallback)
+                const finalWorkstation = result.bom.workstation ||
                     getStepSetting('Workstation', 'default') ||
-                    result.bom.workstation || // Use BOM workstation if available
+                    processConfig?.workstation_mappings?.[0]?.workstation ||
                     'Mixing Station'
 
-                const configOperation = processConfig?.workstation_mappings?.[0]?.operation ||
+                const finalOperation = result.bom.operation ||
                     getStepSetting('Operation', 'default') ||
-                    result.bom.operation || // Use BOM operation if available
+                    processConfig?.workstation_mappings?.[0]?.operation ||
                     'Mixing'
 
-                setWorkstation(configWorkstation)
-                setOperation(configOperation)
+                setWorkstation(finalWorkstation)
+                setOperation(finalOperation)
 
                 setCurrentStep('scanning')
                 setError('')
