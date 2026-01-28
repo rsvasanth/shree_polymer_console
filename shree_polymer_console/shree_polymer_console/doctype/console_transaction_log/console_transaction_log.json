@@ -9,11 +9,17 @@
         "process_type",
         "reference_id",
         "status",
-        "site_url",
         "submission_time",
         "column_break_5",
         "submitted_by",
+        "submission_mode",
+        "remote_log_name",
+        "remote_reference_doctype",
+        "remote_reference_name",
+        "site_url",
+        "remote_error_log",
         "error_message",
+        "detailed_error",
         "section_break_9",
         "request_payload",
         "response_payload"
@@ -53,6 +59,43 @@
             "fieldname": "error_message",
             "fieldtype": "Small Text",
             "label": "Error Message"
+        },
+        {
+            "fieldname": "remote_log_name",
+            "fieldtype": "Data",
+            "label": "Remote Log Name",
+            "read_only": 1
+        },
+        {
+            "fieldname": "remote_reference_doctype",
+            "fieldtype": "Data",
+            "label": "Remote Reference DocType",
+            "read_only": 1
+        },
+        {
+            "fieldname": "remote_reference_name",
+            "fieldtype": "Data",
+            "label": "Remote Reference Name",
+            "read_only": 1
+        },
+        {
+            "fieldname": "submission_mode",
+            "fieldtype": "Select",
+            "label": "Submission Mode",
+            "options": "Direct\nQueued",
+            "default": "Direct"
+        },
+        {
+            "fieldname": "remote_error_log",
+            "fieldtype": "Data",
+            "label": "Remote Error Log",
+            "read_only": 1
+        },
+        {
+            "fieldname": "detailed_error",
+            "fieldtype": "Long Text",
+            "label": "Detailed Error Details",
+            "read_only": 1
         },
         {
             "fieldname": "request_payload",

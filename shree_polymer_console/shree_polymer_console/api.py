@@ -533,25 +533,63 @@ def submit_process(payload: dict) -> dict:
                 json={"payload": json.dumps(transaction_payload, default=str)},
                 timeout=30 # Shorter timeout for floor responsiveness
             )
-            response.raise_for_status()
-            result = response.json()
-            status = result.get("message", {}).get("status") or "Success"
+            
+            # Handle non-200 responses (ERP Errors)
+            if response.status_code != 200:
+                try:
+                    error_data = response.json()
+                    detailed_error = error_data.get("_server_messages", "")
+                    if not detailed_error:
+                        detailed_error = error_data.get("exception", str(response.text))
+                except:
+                    detailed_error = response.text
+                
+                result = {"message": {"status": "Failed", "message": f"ERP Error: {detailed_error}"}}
+                normalized_status = "Failed"
+            else:
+                result = response.json()
+                # Normalize status (Capitalize like 'Success', 'Failed')
+                normalized_status = (result.get("message", {}).get("status") or "Success").title()
+                detailed_error = None
+
         except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as net_err:
             # OFFICE SITE IS OFFLINE
             # System remains functional: Log as 'Pending' for background retry
-            status = "Pending"
+            normalized_status = "Pending"
             result = {"message": {"status": "Pending", "message": "ERP site unreachable. Transaction queued for sync."}}
-            frappe.log_error(title="Console Sync Offline", message=str(net_err))
+            detailed_error = str(net_err)
+            frappe.log_error(title="Console Sync Offline", message=detailed_error)
+
+        except Exception as e:
+            normalized_status = "Failed"
+            detailed_error = str(e)
+            result = {"message": {"status": "Failed", "message": detailed_error}}
+            frappe.log_error(title="Console Submission Error", message=detailed_error)
+
+        # Capture remote references from Ops response (if available)
+        msg = result.get("message", {})
+        remote_log_name = msg.get("log_name")
+        remote_ref_doctype = msg.get("reference_doctype")
+        remote_ref_name = msg.get("reference_name")
 
         # Log transaction (Success, Failed, or Pending)
         log_transaction(
             process_type=process_code,
             reference_id=reference_id,
-            status=result.get("message", {}).get("status") or "Success",
+            status=normalized_status,
             site_url=ops_site_url,
             request_payload=transaction_payload,
-            response_payload=result
+            response_payload=result,
+            remote_log_name=remote_log_name,
+            remote_reference_doctype=remote_ref_doctype,
+            remote_reference_name=remote_ref_name,
+            submission_mode="Direct",
+            detailed_error=detailed_error
         )
+        
+        # Update result status for frontend consistency
+        if "message" in result:
+            result["message"]["status"] = normalized_status
         
         return result.get("message")
             
@@ -561,9 +599,10 @@ def submit_process(payload: dict) -> dict:
         return {"status": "Error", "message": error_msg}
 
 
-def log_transaction(process_type, reference_id, status, site_url=None, request_payload=None, response_payload=None, error_message=None):
+def log_transaction(process_type, reference_id, status, site_url=None, request_payload=None, response_payload=None, error_message=None, remote_log_name=None, remote_reference_doctype=None, remote_reference_name=None, submission_mode="Direct", detailed_error=None, remote_error_log=None):
     """Creates a Console Transaction Log entry."""
     try:
+        from frappe.utils import now
         log = frappe.get_doc({
             "doctype": "Console Transaction Log",
             "process_type": process_type,
@@ -574,7 +613,13 @@ def log_transaction(process_type, reference_id, status, site_url=None, request_p
             "submitted_by": frappe.session.user,
             "request_payload": frappe.as_json(request_payload) if request_payload else None,
             "response_payload": frappe.as_json(response_payload) if response_payload else None,
-            "error_message": error_message
+            "remote_log_name": remote_log_name,
+            "remote_reference_doctype": remote_reference_doctype,
+            "remote_reference_name": remote_reference_name,
+            "submission_mode": submission_mode,
+            "detailed_error": detailed_error,
+            "remote_error_log": remote_error_log,
+            "error_message": error_message or (detailed_error[:140] if detailed_error else None)
         })
         log.insert(ignore_permissions=True)
         frappe.db.commit()
@@ -611,8 +656,9 @@ def retry_pending_transactions():
     if not ops_api_key or not ops_api_secret:
         return
 
-    for log in pending_logs:
+    for log_data in pending_logs:
         try:
+            log = frappe.get_doc("Console Transaction Log", log_data.name)
             response = requests.post(
                 f"{log.site_url}/api/method/shree_polymer_ops.api.process_transaction",
                 headers={
@@ -624,18 +670,34 @@ def retry_pending_transactions():
             )
             
             if response.status_code == 200:
-                result = response.json()
-                res_msg = result.get("message", {})
+                api_res = response.json()
+                msg = api_res.get("message", {})
                 
-                # Update local log
-                frappe.db.set_value("Console Transaction Log", log.name, {
-                    "status": res_msg.get("status", "Success"),
-                    "response_payload": json.dumps(result, default=str),
-                    "error_message": None if res_msg.get("status") == "Success" else res_msg.get("message")
-                })
-                frappe.db.commit()
+                if msg.get("status") in ["success", "Success"]:
+                    log.status = "Success"
+                    log.submission_mode = "Queued"
+                    log.response_payload = json.dumps(api_res, default=str)
+                    log.remote_log_name = msg.get("log_name")
+                    log.remote_reference_doctype = msg.get("reference_doctype")
+                    log.remote_reference_name = msg.get("reference_name")
+                    log.detailed_error = None
+                    log.error_message = None
+                    log.save(ignore_permissions=True)
+                else:
+                    log.status = "Failed"
+                    log.response_payload = json.dumps(api_res, default=str)
+                    log.detailed_error = msg.get("message")
+                    log.error_message = (msg.get("message")[:140] if msg.get("message") else None)
+                    log.save(ignore_permissions=True)
+            else:
+                log.status = "Failed"
+                log.detailed_error = response.text
+                log.error_message = (response.text[:140] if response.text else None)
+                log.save(ignore_permissions=True)
+            
+            frappe.db.commit()
                 
         except Exception as e:
             # Still offline or other error, skip and try next cycle
+            frappe.log_error(title=f"Failed to retry transaction {log_data.name}", message=str(e))
             continue
-

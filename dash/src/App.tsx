@@ -11,11 +11,12 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { LoginPage } from "@/pages/LoginPage"
 import SettingsPage from "@/pages/SettingsPage"
+import HistoryPage from "@/pages/HistoryPage"
 import { getProcessComponent } from "@/lib/processRegistry"
 import { useEffect, useState } from 'react'
 import { useFrappeGetCall } from 'frappe-react-sdk'
 
-type Page = 'dashboard' | 'process' | 'settings'
+type Page = 'dashboard' | 'process' | 'settings' | 'history'
 
 interface AppState {
   activePage: Page
@@ -203,6 +204,37 @@ function App() {
 
         {appState.activePage === 'settings' && isSystemManager && (
           <SettingsPage />
+        )}
+
+        {appState.activePage === 'history' && (
+          <>
+            {/* Header with Breadcrumb */}
+            <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
+              <div className="flex items-center gap-2 flex-1">
+                <SidebarTrigger className="-ml-1" />
+                <Separator orientation="vertical" className="mr-2 h-4" />
+                <Breadcrumb>
+                  <BreadcrumbList>
+                    <BreadcrumbItem>
+                      <button
+                        onClick={() => handleNavigate('dashboard')}
+                        className="text-muted-foreground hover:text-foreground transition-colors"
+                      >
+                        Dashboard
+                      </button>
+                    </BreadcrumbItem>
+                    <BreadcrumbItem>
+                      <BreadcrumbPage>Transaction History</BreadcrumbPage>
+                    </BreadcrumbItem>
+                  </BreadcrumbList>
+                </Breadcrumb>
+              </div>
+              <ThemeToggle />
+            </header>
+            <div className="flex-1 overflow-hidden">
+              <HistoryPage />
+            </div>
+          </>
         )}
 
         {appState.activePage === 'process' && appState.processCode && (

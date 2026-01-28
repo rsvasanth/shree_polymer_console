@@ -73,7 +73,7 @@ const data = {
 }
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
-  onNavigate?: (page: 'dashboard' | 'process' | 'settings', processCode?: string) => void
+  onNavigate?: (page: 'dashboard' | 'process' | 'settings' | 'history', processCode?: string) => void
   isSystemManager?: boolean
 }
 
@@ -85,6 +85,8 @@ export function AppSidebar({ onNavigate, isSystemManager, ...props }: AppSidebar
       onNavigate?.('dashboard')
     } else if (url === '/settings') {
       onNavigate?.('settings')
+    } else if (url === '/transactions') {
+      onNavigate?.('history')
     }
   }
 

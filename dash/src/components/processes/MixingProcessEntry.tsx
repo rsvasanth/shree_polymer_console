@@ -302,9 +302,9 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             const apiResult = await submitProcess({ payload })
             const result = apiResult?.message || apiResult
 
-            if (result?.status === 'Success') {
+            if (result?.status?.toLowerCase() === 'success') {
                 onComplete?.(result)
-            } else if (result?.status === 'Pending') {
+            } else if (result?.status?.toLowerCase() === 'pending') {
                 // Background sync initiated
                 onComplete?.(result)
             } else {
