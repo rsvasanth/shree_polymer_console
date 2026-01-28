@@ -103,7 +103,7 @@ def sync_stock_snapshot():
         if not snapshot or not snapshot.get("data"):
             print("❌ [SYNC] No stock data received from ops site")
             frappe.logger().warning("No stock data received from ops site")
-            log_sync("Smart Snapshot", 0, "Failed", now(), "No data received")
+            log_sync("Full Snapshot", 0, "Failed", now(), "No data received")
             return
         
         total_records = len(snapshot["data"])
@@ -160,7 +160,7 @@ def sync_stock_snapshot():
         
         # Log successful sync
         log_sync(
-            "Smart Snapshot",
+            "Full Snapshot",
             snapshot["record_count"],
             "Success",
             snapshot["timestamp"]
@@ -173,7 +173,7 @@ def sync_stock_snapshot():
     except Exception as e:
         error_msg = str(e)
         frappe.logger().error(f"Smart stock sync failed: {error_msg}")
-        log_sync("Smart Snapshot", 0, "Failed", now(), error_msg)
+        log_sync("Full Snapshot", 0, "Failed", now(), error_msg)
         frappe.log_error("Smart stock sync failed", error_msg)
 
 
@@ -197,7 +197,7 @@ def sync_stock_deltas():
         )
         
         # Fallback to 5 minutes ago if no previous sync
-        since = last_sync or add_to_date(now(), minutes=-5)
+        since = str(last_sync or add_to_date(now(), minutes=-5))
         
         frappe.logger().info(f"Starting delta sync since {since}...")
         
