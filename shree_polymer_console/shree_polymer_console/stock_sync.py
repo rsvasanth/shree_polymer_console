@@ -38,7 +38,8 @@ def call_ops_api(method, **kwargs):
         raise Exception("Stock sync is disabled in Console Device Settings")
     
     ops_site_url = settings.ops_site_url
-    ops_api_key = settings.ops_api_key
+    # CRITICAL: ops_api_key is a Password field, must use get_password() to get actual value
+    ops_api_key = settings.get_password("ops_api_key")
     ops_api_secret = settings.get_password("ops_api_secret")
     
     if not ops_site_url:
