@@ -40,7 +40,7 @@
             "in_list_view": 1,
             "in_standard_filter": 1,
             "label": "Sync Type",
-            "options": "Full Snapshot\nDelta\nOn-Demand\nSmart Snapshot",
+            "options": "Full Snapshot\nDelta\nOn-Demand\nSmart Snapshot\nReal-time Trigger",
             "reqd": 1
         },
         {

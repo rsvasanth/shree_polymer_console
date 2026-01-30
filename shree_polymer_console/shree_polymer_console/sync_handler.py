@@ -70,6 +70,18 @@ def trigger_realtime_sync(doctype=None, docname=None, event=None):
 	print(f"🔔 Received Verified Real-time Trigger: {doctype} {docname} ({event})")
 	
 	try:
+		# Log the reception
+		frappe.get_doc({
+			"doctype": "Stock Sync Log",
+			"sync_type": "Real-time Trigger",
+			"status": "Success",
+			"sync_timestamp": frappe.utils.now(),
+			"ops_site_url": settings.ops_site_url,
+			"error_message": f"Received trigger for {doctype}: {docname} ({event})",
+			"sync_mode": "Webhook"
+		}).insert(ignore_permissions=True)
+		frappe.db.commit()
+
 		if doctype == "Stock Entry":
 			print(f"📦 Real-time Stock Update received. Enqueueing Delta Sync...")
 			frappe.enqueue(
