@@ -88,11 +88,16 @@ def sync_stock_snapshot():
     Full snapshot sync job - runs every 30 minutes as safety net.
     Downloads complete stock snapshot and replaces local cache.
     """
+    import time
+    import sys
+    
     settings = frappe.get_single("Console Device Settings")
     if not settings.is_sync_enabled and "shree_polymer_ops" not in frappe.get_installed_apps():
         frappe.logger().info("Stock sync is disabled in Console Device Settings")
         return
 
+    start_time = time.time()
+    
     try:
         print("🔄 [SYNC] Starting smart stock snapshot sync...")
         frappe.logger().info("Starting smart stock snapshot sync...")
@@ -104,13 +109,23 @@ def sync_stock_snapshot():
         if not snapshot or not snapshot.get("data"):
             print("❌ [SYNC] No stock data received from ops site")
             frappe.logger().warning("No stock data received from ops site")
-            log_sync("Full Snapshot", 0, "Failed", now(), "No data received")
+            log_sync(
+                sync_type="Full Snapshot", 
+                count=0, 
+                status="Failed", 
+                timestamp=now(), 
+                error_msg="No data received",
+                duration_ms=int((time.time() - start_time) * 1000)
+            )
             return
         
         total_records = len(snapshot["data"])
         sync_mode = snapshot.get("sync_mode", "unknown")
+        warehouse_count = snapshot.get("warehouse_count", 0)
+        data_size_kb = sys.getsizeof(snapshot["data"]) / 1024
+        
         print(f"✅ [SYNC] Received {total_records} records from Ops site (mode: {sync_mode})")
-        print(f"📊 [SYNC] Timestamp: {snapshot.get('timestamp')}")
+        print(f"📊 [SYNC] Timestamp: {snapshot.get('timestamp')}, Warehouses: {warehouse_count}")
         
         # Clear existing stock cache
         print("🗑️  [SYNC] Clearing existing Console Stock Cache...")
@@ -157,24 +172,42 @@ def sync_stock_snapshot():
                 continue
         
         frappe.db.commit()
+        
+        # Calculate final metrics
+        duration_ms = int((time.time() - start_time) * 1000)
+        
         print(f"✅ [SYNC] Insertion complete: {inserted_count} successful, {error_count} errors")
         
-        # Log successful sync
+        # Log successful sync with detailed metrics
         log_sync(
-            "Full Snapshot",
-            snapshot["record_count"],
-            "Success",
-            snapshot["timestamp"]
+            sync_type="Full Snapshot",
+            count=snapshot["record_count"],
+            status="Success",
+            timestamp=snapshot["timestamp"],
+            inserted_count=inserted_count,
+            error_count=error_count,
+            duration_ms=duration_ms,
+            sync_mode=sync_mode,
+            warehouse_count=warehouse_count,
+            data_size_kb=round(data_size_kb, 2)
         )
         
         print(f"🎉 [SYNC] Smart snapshot sync completed successfully!")
-        print(f"📈 [SYNC] Final stats: {inserted_count} records inserted, {error_count} errors")
-        frappe.logger().info(f"Smart snapshot sync completed: {snapshot['record_count']} records")
+        print(f"📈 [SYNC] Final stats: {inserted_count} records inserted, {error_count} errors, {duration_ms}ms")
+        frappe.logger().info(f"Smart snapshot sync completed: {snapshot['record_count']} records in {duration_ms}ms")
         
     except Exception as e:
         error_msg = str(e)
+        duration_ms = int((time.time() - start_time) * 1000)
         frappe.logger().error(f"Smart stock sync failed: {error_msg}")
-        log_sync("Full Snapshot", 0, "Failed", now(), error_msg)
+        log_sync(
+            sync_type="Full Snapshot", 
+            count=0, 
+            status="Failed", 
+            timestamp=now(), 
+            error_msg=error_msg,
+            duration_ms=duration_ms
+        )
         frappe.log_error("Smart stock sync failed", error_msg)
 
 
@@ -289,19 +322,48 @@ def sync_stock_deltas():
             frappe.log_error("Delta sync failed", error_msg)
 
 
-def log_sync(sync_type, count, status, timestamp, error_msg=None, checksum=None):
+def log_sync(
+    sync_type, 
+    count, 
+    status, 
+    timestamp, 
+    error_msg=None, 
+    checksum=None,
+    ops_site_url=None,
+    inserted_count=None,
+    error_count=None,
+    duration_ms=None,
+    sync_mode=None,
+    warehouse_count=None,
+    data_size_kb=None
+):
     """
-    Helper to log sync operations.
+    Helper to log sync operations with detailed metrics.
     
     Args:
-        sync_type: "Full Snapshot" or "Delta"
-        count: Number of records synced
-        status: "Success" or "Failed"
+        sync_type: "Full Snapshot", "Delta", "Smart Snapshot", or "On-Demand"
+        count: Number of records received from Ops
+        status: "Success", "Failed", or "In Progress"
         timestamp: Sync timestamp
         error_msg: Error message if failed
         checksum: Checksum for full snapshot
+        ops_site_url: URL of the Ops site synced from
+        inserted_count: Number of records successfully inserted
+        error_count: Number of records that failed to insert
+        duration_ms: Time taken for entire sync operation
+        sync_mode: Mode returned by Ops (e.g., "smart")
+        warehouse_count: Number of warehouses in snapshot
+        data_size_kb: Approximate size of received data
     """
     try:
+        # Get ops_site_url from settings if not provided
+        if not ops_site_url:
+            try:
+                settings = frappe.get_single("Console Device Settings")
+                ops_site_url = settings.ops_site_url
+            except:
+                ops_site_url = "Unknown"
+        
         log_doc = frappe.get_doc({
             "doctype": "Stock Sync Log",
             "sync_type": sync_type,
@@ -309,10 +371,19 @@ def log_sync(sync_type, count, status, timestamp, error_msg=None, checksum=None)
             "status": status,
             "sync_timestamp": timestamp,
             "error_message": error_msg,
-            "checksum": checksum
+            "checksum": checksum,
+            "ops_site_url": ops_site_url,
+            "inserted_count": inserted_count,
+            "error_count": error_count,
+            "duration_ms": duration_ms,
+            "sync_mode": sync_mode,
+            "warehouse_count": warehouse_count,
+            "data_size_kb": data_size_kb
         })
         log_doc.insert(ignore_permissions=True)
         frappe.db.commit()
+        
+        return log_doc.name
     except Exception as e:
         frappe.logger().error(f"Failed to create sync log: {str(e)}")
 

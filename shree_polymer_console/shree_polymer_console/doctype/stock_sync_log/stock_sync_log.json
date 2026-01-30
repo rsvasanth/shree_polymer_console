@@ -1,29 +1,46 @@
 {
     "actions": [],
-    "allow_rename": 1,
+    "allow_rename": 0,
     "autoname": "format:SYNC-{YYYY}-{#####}",
     "creation": "2026-01-20 11:18:00",
     "doctype": "DocType",
     "editable_grid": 1,
     "engine": "InnoDB",
     "field_order": [
+        "sync_info_section",
         "sync_type",
         "status",
-        "column_break_1",
+        "column_break_info",
         "sync_timestamp",
+        "ops_site_url",
+        "stats_section",
         "record_count",
-        "section_break_2",
+        "inserted_count",
+        "column_break_stats",
+        "error_count",
+        "duration_ms",
+        "details_section",
+        "sync_mode",
+        "warehouse_count",
+        "column_break_details",
+        "data_size_kb",
         "checksum",
+        "error_section",
         "error_message"
     ],
     "fields": [
+        {
+            "fieldname": "sync_info_section",
+            "fieldtype": "Section Break",
+            "label": "Sync Info"
+        },
         {
             "fieldname": "sync_type",
             "fieldtype": "Select",
             "in_list_view": 1,
             "in_standard_filter": 1,
             "label": "Sync Type",
-            "options": "Full Snapshot\nDelta\nOn-Demand",
+            "options": "Full Snapshot\nDelta\nOn-Demand\nSmart Snapshot",
             "reqd": 1
         },
         {
@@ -36,7 +53,7 @@
             "reqd": 1
         },
         {
-            "fieldname": "column_break_1",
+            "fieldname": "column_break_info",
             "fieldtype": "Column Break"
         },
         {
@@ -46,19 +63,78 @@
             "label": "Sync Timestamp"
         },
         {
+            "fieldname": "ops_site_url",
+            "fieldtype": "Data",
+            "label": "Ops Site URL"
+        },
+        {
+            "fieldname": "stats_section",
+            "fieldtype": "Section Break",
+            "label": "Statistics"
+        },
+        {
             "fieldname": "record_count",
             "fieldtype": "Int",
             "in_list_view": 1,
-            "label": "Record Count"
+            "label": "Records Received"
         },
         {
-            "fieldname": "section_break_2",
-            "fieldtype": "Section Break"
+            "fieldname": "inserted_count",
+            "fieldtype": "Int",
+            "in_list_view": 1,
+            "label": "Records Inserted"
+        },
+        {
+            "fieldname": "column_break_stats",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "error_count",
+            "fieldtype": "Int",
+            "label": "Insert Errors"
+        },
+        {
+            "fieldname": "duration_ms",
+            "fieldtype": "Int",
+            "in_list_view": 1,
+            "label": "Duration (ms)"
+        },
+        {
+            "fieldname": "details_section",
+            "fieldtype": "Section Break",
+            "label": "Details"
+        },
+        {
+            "fieldname": "sync_mode",
+            "fieldtype": "Data",
+            "label": "Sync Mode"
+        },
+        {
+            "fieldname": "warehouse_count",
+            "fieldtype": "Int",
+            "label": "Warehouse Count"
+        },
+        {
+            "fieldname": "column_break_details",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "data_size_kb",
+            "fieldtype": "Float",
+            "label": "Data Size (KB)",
+            "precision": "2"
         },
         {
             "fieldname": "checksum",
             "fieldtype": "Data",
             "label": "Checksum"
+        },
+        {
+            "fieldname": "error_section",
+            "fieldtype": "Section Break",
+            "collapsible": 1,
+            "collapsible_depends_on": "error_message",
+            "label": "Error Details"
         },
         {
             "fieldname": "error_message",
@@ -68,7 +144,7 @@
     ],
     "index_web_pages_for_search": 1,
     "links": [],
-    "modified": "2026-01-20 11:18:00",
+    "modified": "2026-01-30 08:30:00",
     "modified_by": "Administrator",
     "module": "Shree Polymer Console",
     "name": "Stock Sync Log",
@@ -88,8 +164,8 @@
             "write": 1
         }
     ],
-    "sort_field": "modified",
+    "sort_field": "creation",
     "sort_order": "DESC",
     "states": [],
-    "track_changes": 1
+    "track_changes": 0
 }
