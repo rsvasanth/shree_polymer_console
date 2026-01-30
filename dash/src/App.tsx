@@ -130,13 +130,19 @@ function App() {
   // Check if user is System Manager or Administrator
   const isSystemManager = !!(
     currentUser &&
-    (typeof currentUser === 'string'
-      ? (currentUser === 'Administrator' || currentUser === 'administrator')
-      : (
-        currentUser.email === 'Administrator' ||
-        currentUser.email === 'administrator' ||
-        currentUser.roles?.includes('System Manager') ||
-        currentUser.roles?.includes('Administrator')
+    (
+      // @ts-ignore - Check window.frappe (production)
+      window.frappe?.boot?.user?.roles?.includes('System Manager') ||
+      // @ts-ignore
+      window.frappe?.boot?.user?.roles?.includes('Administrator') ||
+      (typeof currentUser === 'string'
+        ? (currentUser === 'Administrator' || currentUser === 'administrator')
+        : (
+          currentUser.email === 'Administrator' ||
+          currentUser.email === 'administrator' ||
+          currentUser.roles?.includes('System Manager') ||
+          currentUser.roles?.includes('Administrator')
+        )
       )
     )
   );
