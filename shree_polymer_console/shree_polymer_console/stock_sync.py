@@ -216,11 +216,16 @@ def sync_stock_deltas():
     Delta sync job - runs every 30 seconds.
     Fetches only changed stock records and updates local cache.
     """
+    import time
+    import sys
+    
     settings = frappe.get_single("Console Device Settings")
     if not settings.is_sync_enabled and "shree_polymer_ops" not in frappe.get_installed_apps():
         frappe.logger().info("Stock sync is disabled in Console Device Settings")
         return
 
+    start_time = time.time()
+    
     try:
         # Get last successful sync time
         last_sync = frappe.db.get_value(
@@ -242,11 +247,19 @@ def sync_stock_deltas():
         )
         
         if not delta.get("has_changes"):
-            # Log no-change sync (don't create log entry for efficiency)
+            # Log no-change sync (don't create log entry for efficiency unless error)
             frappe.logger().debug("Delta sync: No changes")
             return
         
+        total_records = len(delta.get("changes", []))
+        sync_mode = delta.get("sync_mode", "delta")
+        data_size_kb = sys.getsizeof(delta.get("changes", [])) / 1024
+        
         # UPSERT changed records
+        inserted_count = 0
+        update_count = 0
+        error_count = 0
+        
         for record in delta["changes"]:
             try:
                 # Build unique key for lookup
@@ -279,6 +292,7 @@ def sync_stock_deltas():
                             "synced_at": delta["timestamp"]
                         }
                     )
+                    update_count += 1
                 else:
                     # Insert new record
                     frappe.get_doc({
@@ -301,22 +315,45 @@ def sync_stock_deltas():
                         "batch_manufacturing_date": record.get("batch_manufacturing_date"),
                         "synced_at": delta["timestamp"]
                     }).insert(ignore_permissions=True, ignore_mandatory=True)
+                    inserted_count += 1
             
             except Exception as e:
+                error_count += 1
                 frappe.logger().error(f"Error upserting stock record: {str(e)}")
                 continue
         
         frappe.db.commit()
         
-        # Log successful sync
-        log_sync("Delta", delta["change_count"], "Success", delta["timestamp"])
+        # Calculate duration
+        duration_ms = int((time.time() - start_time) * 1000)
         
-        frappe.logger().info(f"Delta sync completed: {delta['change_count']} records updated")
+        # Log successful sync
+        log_sync(
+            sync_type="Delta",
+            count=total_records,
+            status="Success",
+            timestamp=delta["timestamp"],
+            inserted_count=inserted_count + update_count,
+            error_count=error_count,
+            duration_ms=duration_ms,
+            sync_mode=sync_mode,
+            data_size_kb=round(data_size_kb, 2)
+        )
+        
+        frappe.logger().info(f"Delta sync completed: {total_records} records updated in {duration_ms}ms")
         
     except Exception as e:
         error_msg = str(e)
+        duration_ms = int((time.time() - start_time) * 1000)
         frappe.logger().error(f"Delta sync failed: {error_msg}")
-        log_sync("Delta", 0, "Failed", now(), error_msg)
+        log_sync(
+            sync_type="Delta", 
+            count=0, 
+            status="Failed", 
+            timestamp=now(), 
+            error_msg=error_msg,
+            duration_ms=duration_ms
+        )
         # Don't log error to Error Log for connectivity issues (too noisy)
         if "Connection" not in error_msg and "timeout" not in error_msg.lower():
             frappe.log_error("Delta sync failed", error_msg)
