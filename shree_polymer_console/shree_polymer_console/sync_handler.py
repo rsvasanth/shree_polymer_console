@@ -70,12 +70,19 @@ def trigger_realtime_sync(doctype=None, docname=None, event=None):
 	print(f"🔔 Received Verified Real-time Trigger: {doctype} {docname} ({event})")
 	
 	try:
-		# We enqueue the master sync to avoid blocking the webhook response
-		frappe.enqueue(
-			"shree_polymer_console.shree_polymer_console.sync_handler.sync_master_data",
-			now=frappe.flags.in_test
-		)
-		print("✅ Master sync enqueued.")
+		if doctype == "Stock Entry":
+			print(f"📦 Real-time Stock Update received. Enqueueing Delta Sync...")
+			frappe.enqueue(
+				"shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_deltas",
+				now=frappe.flags.in_test
+			)
+		else:
+			# Default: Trigger Master Data Sync for other doctypes
+			print(f"📑 Real-time Master Update ({doctype}) received. Enqueueing Master Sync...")
+			frappe.enqueue(
+				"shree_polymer_console.shree_polymer_console.sync_handler.sync_master_data",
+				now=frappe.flags.in_test
+			)
 	except Exception as e:
 		print(f"❌ Failed to enqueue sync: {str(e)}")
 		frappe.log_error(f"Failed to enqueue sync: {str(e)}", "Webhook Trigger Error")
