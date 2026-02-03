@@ -171,6 +171,16 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     const handleBarcodeScan = async () => {
         if (!barcode || !bomInfo) return
 
+        // 1. Check for duplicate scan in the current session
+        const isDuplicate = scannedItems.some(item =>
+            item.barcode === barcode || item.batch_no === barcode
+        )
+        if (isDuplicate) {
+            setError(`Barcode ${barcode} has already been scanned in this session.`)
+            setBarcode('')
+            return
+        }
+
         try {
             const validations = getStepValidations('Scan Consumption Mix Barcode')
             const apiResult = await validateBarcode({
@@ -181,10 +191,26 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             const result = apiResult?.message || apiResult
 
             if (result?.status === 'Success') {
+                const stockItem = result.stock;
+
+                // 2. BOM Fulfillment check
+                const matchingBOMItem = bomInfo.bom_items.find(bi => bi.item_code === stockItem.item_code);
+                if (matchingBOMItem) {
+                    const alreadyScannedQty = scannedItems
+                        .filter(si => si.item_code === stockItem.item_code)
+                        .reduce((sum, si) => sum + (si.qty || 0), 0);
+
+                    if (alreadyScannedQty >= matchingBOMItem.qty) {
+                        setError(`Requirement for ${stockItem.item_code} is already fulfilled (${alreadyScannedQty.toFixed(3)} / ${matchingBOMItem.qty.toFixed(3)}).`)
+                        setBarcode('')
+                        return;
+                    }
+                }
+
                 // Transform stock data to include qty field (copy from available_qty)
                 const scannedItem = {
-                    ...result.stock,
-                    qty: result.stock.available_qty || 0
+                    ...stockItem,
+                    qty: stockItem.available_qty || 0
                 }
 
                 setScannedItems(prev => [...prev, scannedItem])
@@ -504,9 +530,16 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                     </div>
                                     <Separator orientation="vertical" className="h-8" />
                                     <div className="text-right">
-                                        <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider leading-none mb-1">Total Items</div>
+                                        <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider leading-none mb-1">Satisfied Items</div>
                                         <div className="text-sm font-bold">
-                                            <span className="text-primary">{scannedItems.length}</span>
+                                            <span className="text-primary">
+                                                {bomInfo.bom_items.filter(item => {
+                                                    const scannedQty = scannedItems
+                                                        .filter(s => s.item_code === item.item_code)
+                                                        .reduce((sum, s) => sum + (s.qty || 0), 0);
+                                                    return scannedQty >= item.qty;
+                                                }).length}
+                                            </span>
                                             <span className="text-muted-foreground mx-1">/</span>
                                             <span>{bomInfo.bom_items.length}</span>
                                         </div>
