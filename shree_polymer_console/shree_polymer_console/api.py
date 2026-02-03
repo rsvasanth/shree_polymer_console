@@ -623,6 +623,14 @@ def submit_process(payload: dict) -> dict:
         if "message" in result:
             result["message"]["status"] = normalized_status
         
+        # PROACTIVE CACHE UPDATE
+        # If transaction succeeded, update local stock cache immediately
+        if normalized_status == "Success":
+            impacted_balances = msg.get("impacted_balances", [])
+            if impacted_balances:
+                from shree_polymer_console.stock_sync import update_cache_from_balances
+                update_cache_from_balances(impacted_balances)
+        
         return result.get("message")
             
     except Exception as e:

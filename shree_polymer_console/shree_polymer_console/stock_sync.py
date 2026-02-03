@@ -458,3 +458,48 @@ def get_sync_status():
         "cached_records": cache_count,
         "cache_status": "healthy" if cache_count > 0 else "empty"
     }
+
+
+def update_cache_from_balances(balances: list):
+    """
+    Proactively update Console Stock Cache with balances returned from a transaction.
+    This bypasses the sync delay.
+    """
+    if not balances:
+        return
+        
+    sync_time = now()
+    for record in balances:
+        try:
+            cache_key = {
+                "item_code": record["item_code"],
+                "warehouse": record["warehouse"],
+                "batch_no": record.get("batch_no")
+            }
+            
+            existing = frappe.db.get_value("Console Stock Cache", cache_key, "name")
+            
+            values = {
+                "item_name": record.get("item_name"),
+                "item_group": record.get("item_group"),
+                "actual_qty": record.get("actual_qty", 0),
+                "available_qty": record.get("available_qty", 0),
+                "stock_uom": record.get("stock_uom"),
+                "barcode": record.get("barcode") or record.get("batch_no"),
+                "synced_at": sync_time
+            }
+            
+            if existing:
+                frappe.db.set_value("Console Stock Cache", existing, values)
+            else:
+                frappe.get_doc({
+                    "doctype": "Console Stock Cache",
+                    **cache_key,
+                    **values
+                }).insert(ignore_permissions=True, ignore_mandatory=True)
+                
+        except Exception as e:
+            frappe.logger().error(f"Failed to proactively update stock cache: {str(e)}")
+            continue
+            
+    frappe.db.commit()
