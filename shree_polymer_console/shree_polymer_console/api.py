@@ -442,10 +442,10 @@ def build_transaction_payload(payload: dict) -> dict:
     if not process_code:
         raise ValueError("Missing process_code in metadata")
 
-    # Normalize items in stock_entry_data to ensure batch_no is present
+    # Normalize items in stock_entry_data to ensure batch_no is present (Raw Materials only)
     if "stock_entry_data" in payload and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
-            if not item.get("batch_no"):
+            if not item.get("batch_no") and not item.get("is_finished_item"):
                 if item.get("mix_barcode"):
                     item["batch_no"] = item.get("mix_barcode")
                 elif item.get("spp_batch_number"):
