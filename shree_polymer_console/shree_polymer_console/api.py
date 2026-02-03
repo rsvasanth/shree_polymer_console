@@ -442,14 +442,20 @@ def build_transaction_payload(payload: dict) -> dict:
     if not process_code:
         raise ValueError("Missing process_code in metadata")
 
-    # Normalize items in stock_entry_data to ensure batch_no is present (Raw Materials only)
+    # Normalize items in stock_entry_data (Raw Materials use scanned batch, Finished Items get generated)
     if "stock_entry_data" in payload and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
-            if not item.get("batch_no") and not item.get("is_finished_item"):
-                if item.get("mix_barcode"):
-                    item["batch_no"] = item.get("mix_barcode")
-                elif item.get("spp_batch_number"):
-                    item["batch_no"] = item.get("spp_batch_number")
+            if item.get("is_finished_item"):
+                # Clear batch_no for finished items so ERPNext can generate it
+                if "batch_no" in item:
+                    item["batch_no"] = None
+            else:
+                # Ensure raw materials have the scanned batch
+                if not item.get("batch_no"):
+                    if item.get("mix_barcode"):
+                        item["batch_no"] = item.get("mix_barcode")
+                    elif item.get("spp_batch_number"):
+                        item["batch_no"] = item.get("spp_batch_number")
 
     # 1. Fetch Template & Build Sequence
     template = frappe.get_doc("Console Process Template", process_code)
