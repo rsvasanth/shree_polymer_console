@@ -72,7 +72,7 @@ function JSONViewer({ data, title }: { data: any, title: string }) {
     };
 
     return (
-        <div className="flex flex-col h-full overflow-hidden border rounded-lg m-4 bg-muted/5">
+        <div className="flex flex-col flex-1 min-h-0 overflow-hidden border rounded-lg m-4 bg-muted/5">
             <div className="flex items-center justify-between px-3 py-2 bg-muted/30 border-b">
                 <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{title}</span>
                 <Button variant="ghost" size="sm" className="h-7 px-2 text-[9px] uppercase font-bold gap-1.5 hover:bg-primary/10 hover:text-primary transition-colors" onClick={copyToClipboard}>
@@ -227,7 +227,7 @@ export default function HistoryPage() {
                                                             'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.4)]'
                                                         }`} />
                                                     <span className={`font-black uppercase tracking-tighter text-[10px] ${log.status === 'Success' ? 'text-green-600' :
-                                                            log.status === 'Pending' ? 'text-orange-500' : 'text-red-500'
+                                                        log.status === 'Pending' ? 'text-orange-500' : 'text-red-500'
                                                         }`}>
                                                         {log.status}
                                                     </span>
@@ -348,8 +348,8 @@ export default function HistoryPage() {
                             <SheetHeader className="p-6 border-b bg-muted/5">
                                 <div className="flex items-center justify-between mb-2">
                                     <Badge className={`uppercase text-[10px] font-black px-3 py-1 ${selectedLog.status === 'Success' ? 'bg-green-500/10 text-green-600 border-green-500/20' :
-                                            selectedLog.status === 'Pending' ? 'bg-orange-500/10 text-orange-600 border-orange-500/20 animate-pulse' :
-                                                'bg-red-500/10 text-red-600 border-red-500/20'
+                                        selectedLog.status === 'Pending' ? 'bg-orange-500/10 text-orange-600 border-orange-500/20 animate-pulse' :
+                                            'bg-red-500/10 text-red-600 border-red-500/20'
                                         }`}>
                                         {selectedLog.status}
                                     </Badge>
@@ -390,7 +390,7 @@ export default function HistoryPage() {
                             </SheetHeader>
 
                             <div className="flex-1 min-h-0 flex flex-col p-4">
-                                <Tabs defaultValue="summary" className="flex-1 flex flex-col gap-4">
+                                <Tabs defaultValue="summary" className="flex-1 flex flex-col gap-4 min-h-0">
                                     <TabsList className="grid w-full grid-cols-3 h-10 bg-muted/20 p-1 border-none shadow-none">
                                         <TabsTrigger value="summary" className="font-bold uppercase text-[9px] tracking-widest gap-2 transition-all">
                                             <Info className="h-3 w-3" /> Summary
