@@ -131,18 +131,19 @@ function App() {
   const isSystemManager = !!(
     currentUser &&
     (
-      // @ts-ignore - Check window.frappe (production)
+      // @ts-ignore - Check window.frappe boot (usually available in production)
       window.frappe?.boot?.user?.roles?.includes('System Manager') ||
       // @ts-ignore
       window.frappe?.boot?.user?.roles?.includes('Administrator') ||
+      // Roles from useFrappeAuth object
+      (typeof currentUser !== 'string' && (
+        currentUser.roles?.includes('System Manager') ||
+        currentUser.roles?.includes('Administrator')
+      )) ||
+      // Email based fallback
       (typeof currentUser === 'string'
-        ? (currentUser === 'Administrator' || currentUser === 'administrator')
-        : (
-          currentUser.email === 'Administrator' ||
-          currentUser.email === 'administrator' ||
-          currentUser.roles?.includes('System Manager') ||
-          currentUser.roles?.includes('Administrator')
-        )
+        ? (currentUser.toLowerCase() === 'administrator')
+        : (currentUser.email?.toLowerCase() === 'administrator')
       )
     )
   );
