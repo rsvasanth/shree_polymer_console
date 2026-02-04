@@ -128,22 +128,35 @@ function App() {
   })
 
   // Check if user is System Manager or Administrator
+  const getRoles = (): string[] => {
+    // 1. From window.frappe (standard Frappe boot)
+    // @ts-ignore
+    const bootRoles = window.frappe?.boot?.user_roles || window.frappe?.user_roles || [];
+
+    // 2. From currentUser object (frappe-react-sdk)
+    let userRoles: string[] = [];
+    if (currentUser && typeof currentUser !== 'string') {
+      if (Array.isArray(currentUser.roles)) {
+        userRoles = currentUser.roles;
+      } else if (typeof currentUser.roles === 'string') {
+        // Handle comma-separated string from custom Console User doctype
+        userRoles = currentUser.roles.split(',').map((r: string) => r.trim());
+      }
+    }
+
+    return [...new Set([...bootRoles, ...userRoles])];
+  };
+
+  const roles = getRoles();
   const isSystemManager = !!(
     currentUser &&
     (
-      // @ts-ignore - Check window.frappe boot (usually available in production)
-      window.frappe?.boot?.user?.roles?.includes('System Manager') ||
-      // @ts-ignore
-      window.frappe?.boot?.user?.roles?.includes('Administrator') ||
-      // Roles from useFrappeAuth object
-      (typeof currentUser !== 'string' && (
-        currentUser.roles?.includes('System Manager') ||
-        currentUser.roles?.includes('Administrator')
-      )) ||
-      // Email based fallback
+      roles.includes('System Manager') ||
+      roles.includes('Administrator') ||
+      // Email or username based fallback
       (typeof currentUser === 'string'
         ? (currentUser.toLowerCase() === 'administrator')
-        : (currentUser.email?.toLowerCase() === 'administrator')
+        : (currentUser.email?.toLowerCase() === 'administrator' || currentUser.name?.toLowerCase() === 'administrator')
       )
     )
   );
