@@ -300,6 +300,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 bom_no: bomInfo.bom.name,
                 planned_start_date: `${startDate} ${startTime}`,
                 reference_id: referenceID,
+                referenceid: referenceID,
                 duration: duration,
                 workstation: workstation,
                 operation: operation,
