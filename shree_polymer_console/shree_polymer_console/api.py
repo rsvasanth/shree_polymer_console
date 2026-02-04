@@ -286,7 +286,7 @@ def get_stock_cache_data(start=0, page_length=20, filters=None):
     else:
         filters = {}
 
-    fields = ["name", "item_code", "item_name", "warehouse", "batch_no", "actual_qty", "reserved_qty", "available_qty", "uom", "modified"]
+    fields = ["name", "item_code", "item_name", "warehouse", "batch_no", "spp_batch_no", "barcode", "actual_qty", "reserved_qty", "available_qty", "stock_uom", "modified"]
     
     data = frappe.get_all("Console Stock Cache", 
         fields=fields,

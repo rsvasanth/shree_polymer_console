@@ -12,7 +12,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, ChevronLeft, ChevronRight, Package, Database, RefreshCw } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, Package, Database, RefreshCw, Barcode } from 'lucide-react';
 import { format } from 'date-fns';
 
 export function StockCacheTable() {
@@ -86,7 +86,7 @@ export function StockCacheTable() {
                         <TableRow>
                             <TableHead className="text-[10px] font-bold uppercase tracking-wider">Item Details</TableHead>
                             <TableHead className="text-[10px] font-bold uppercase tracking-wider">Warehouse</TableHead>
-                            <TableHead className="text-[10px] font-bold uppercase tracking-wider">Batch Info</TableHead>
+                            <TableHead className="text-[10px] font-bold uppercase tracking-wider w-[150px]">Batch Info</TableHead>
                             <TableHead className="text-[10px] font-bold uppercase tracking-wider text-right">Available Qty</TableHead>
                             <TableHead className="text-[10px] font-bold uppercase tracking-wider text-right">Last Sync</TableHead>
                         </TableRow>
@@ -125,21 +125,34 @@ export function StockCacheTable() {
                                         </Badge>
                                     </TableCell>
                                     <TableCell>
-                                        {record.batch_no ? (
-                                            <div className="flex flex-col">
-                                                <span className="font-mono text-xs text-blue-600 dark:text-blue-400 font-medium">{record.batch_no}</span>
-                                                <span className="text-[9px] text-muted-foreground uppercase">Batch Tracking</span>
-                                            </div>
-                                        ) : (
-                                            <span className="text-xs text-muted-foreground italic">No Batch</span>
-                                        )}
+                                        <div className="flex flex-col gap-1">
+                                            {record.batch_no ? (
+                                                <div className="font-mono text-[10px] bg-muted/50 px-1.5 py-0.5 rounded w-fit border text-blue-600 dark:text-blue-400 font-medium">
+                                                    {record.batch_no}
+                                                </div>
+                                            ) : (
+                                                <span className="text-xs text-muted-foreground italic">No Batch</span>
+                                            )}
+                                            {record.spp_batch_no && (
+                                                <div className="text-[9px] text-primary font-bold flex items-center gap-1">
+                                                    <span className="text-muted-foreground opacity-50 font-medium">SPP:</span>
+                                                    {record.spp_batch_no}
+                                                </div>
+                                            )}
+                                            {record.barcode && (
+                                                <div className="text-[9px] text-muted-foreground flex items-center gap-1">
+                                                    <Barcode className="h-2.5 w-2.5 opacity-50" />
+                                                    {record.barcode}
+                                                </div>
+                                            )}
+                                        </div>
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex flex-col items-end">
                                             <span className={`font-bold text-sm ${record.available_qty > 0 ? 'text-green-600' : 'text-red-500'}`}>
                                                 {record.available_qty.toFixed(3)}
                                             </span>
-                                            <span className="text-[10px] text-muted-foreground uppercase font-medium">{record.uom || 'Kg'}</span>
+                                            <span className="text-[10px] text-muted-foreground uppercase font-medium">{record.stock_uom || 'Kg'}</span>
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-right">

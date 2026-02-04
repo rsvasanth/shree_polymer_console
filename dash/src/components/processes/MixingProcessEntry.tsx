@@ -469,8 +469,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                                     <div className="font-mono text-[10px]">{balance.batch_no || 'No Batch'}</div>
                                                 </td>
                                                 <td className="p-3 text-right">
-                                                    <div className="font-black text-primary text-sm">{balance.new_balance.toFixed(3)}</div>
-                                                    <div className="text-[9px] text-muted-foreground uppercase font-medium">{balance.uom}</div>
+                                                    <div className="font-black text-primary text-sm">{(balance.actual_qty || 0).toFixed(3)}</div>
+                                                    <div className="text-[9px] text-muted-foreground uppercase font-medium">{balance.stock_uom}</div>
                                                 </td>
                                             </tr>
                                         ))}
