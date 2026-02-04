@@ -254,19 +254,19 @@ def validate_rm_barcode(
 
 
 def get_item_stock_summary(item_code: str) -> dict:
-    """Helper: Get stock summary for an item across all warehouses."""
+    """Helper: Get stock summary for an item across all warehouses from local cache."""
     try:
         stock = frappe.db.sql("""
             SELECT 
                 warehouse,
                 SUM(actual_qty) as qty
-            FROM `tabStock Ledger Entry`
+            FROM `tabConsole Stock Cache`
             WHERE item_code = %(item_code)s
             GROUP BY warehouse
             HAVING SUM(actual_qty) > 0
         """, {"item_code": item_code}, as_dict=True)
         
-        total_qty = sum(s.qty for s in stock)
+        total_qty = sum(flt(s.qty) for s in stock)
         
         return {
             "total_qty": total_qty,

@@ -83,7 +83,7 @@ def call_ops_api(method, **kwargs):
         raise Exception(f"Error calling ops API: {str(e)}")
 
 
-def sync_stock_snapshot():
+def sync_stock_snapshot(trigger_type="Background"):
     """
     Full snapshot sync job - runs every 30 minutes as safety net.
     Downloads complete stock snapshot and replaces local cache.
@@ -184,12 +184,9 @@ def sync_stock_snapshot():
             count=snapshot["record_count"],
             status="Success",
             timestamp=snapshot["timestamp"],
-            inserted_count=inserted_count,
-            error_count=error_count,
+            trigger_type=trigger_type,
             duration_ms=duration_ms,
-            sync_mode=sync_mode,
-            warehouse_count=warehouse_count,
-            data_size_kb=round(data_size_kb, 2)
+            details=f"Mode: {sync_mode}, Warehouses: {warehouse_count}, Size: {round(data_size_kb, 2)}KB"
         )
         
         print(f"🎉 [SYNC] Smart snapshot sync completed successfully!")
@@ -205,13 +202,14 @@ def sync_stock_snapshot():
             count=0, 
             status="Failed", 
             timestamp=now(), 
+            trigger_type=trigger_type,
             error_msg=error_msg,
             duration_ms=duration_ms
         )
         frappe.log_error("Smart stock sync failed", error_msg)
 
 
-def sync_stock_deltas():
+def sync_stock_deltas(trigger_type="Background"):
     """
     Delta sync job - runs every 30 seconds.
     Fetches only changed stock records and updates local cache.
@@ -229,10 +227,10 @@ def sync_stock_deltas():
     try:
         # Get last successful sync time
         last_sync = frappe.db.get_value(
-            "Stock Sync Log",
-            {"status": "Success"},
-            "sync_timestamp",
-            order_by="creation desc"
+            "Console Sync Log",
+            {"status": "Success", "sync_type": "Stock Deltas"},
+            "sync_time",
+            order_by="sync_time desc"
         )
         
         # Fallback to 5 minutes ago if no previous sync
@@ -333,11 +331,9 @@ def sync_stock_deltas():
             count=total_records,
             status="Success",
             timestamp=delta["timestamp"],
-            inserted_count=inserted_count + update_count,
-            error_count=error_count,
+            trigger_type=trigger_type,
             duration_ms=duration_ms,
-            sync_mode=sync_mode,
-            data_size_kb=round(data_size_kb, 2)
+            details=f"Upserted: {inserted_count + update_count}, Size: {round(data_size_kb, 2)}KB"
         )
         
         frappe.logger().info(f"Delta sync completed: {total_records} records updated in {duration_ms}ms")
@@ -351,6 +347,7 @@ def sync_stock_deltas():
             count=0, 
             status="Failed", 
             timestamp=now(), 
+            trigger_type=trigger_type,
             error_msg=error_msg,
             duration_ms=duration_ms
         )
@@ -365,57 +362,36 @@ def log_sync(
     status, 
     timestamp, 
     error_msg=None, 
-    checksum=None,
-    ops_site_url=None,
-    inserted_count=None,
-    error_count=None,
+    trigger_type="Background",
     duration_ms=None,
-    sync_mode=None,
-    warehouse_count=None,
-    data_size_kb=None
+    details=None
 ):
     """
-    Helper to log sync operations with detailed metrics.
-    
-    Args:
-        sync_type: "Full Snapshot", "Delta", "Smart Snapshot", or "On-Demand"
-        count: Number of records received from Ops
-        status: "Success", "Failed", or "In Progress"
-        timestamp: Sync timestamp
-        error_msg: Error message if failed
-        checksum: Checksum for full snapshot
-        ops_site_url: URL of the Ops site synced from
-        inserted_count: Number of records successfully inserted
-        error_count: Number of records that failed to insert
-        duration_ms: Time taken for entire sync operation
-        sync_mode: Mode returned by Ops (e.g., "smart")
-        warehouse_count: Number of warehouses in snapshot
-        data_size_kb: Approximate size of received data
+    Helper to log sync operations with detailed metrics using Console Sync Log.
     """
     try:
-        # Get ops_site_url from settings if not provided
-        if not ops_site_url:
-            try:
-                settings = frappe.get_single("Console Device Settings")
-                ops_site_url = settings.ops_site_url
-            except:
-                ops_site_url = "Unknown"
+        # Map sync types to Console Sync Log options
+        type_map = {
+            "Full Snapshot": "Full Stock Sync",
+            "Delta": "Stock Deltas",
+            "On-Demand": "Full Stock Sync",
+            "Smart Snapshot": "Full Stock Sync",
+            "Proactive": "Proactive Sync",
+            "Master Data": "Master Data"
+        }
+        
+        mapped_type = type_map.get(sync_type, sync_type)
         
         log_doc = frappe.get_doc({
-            "doctype": "Stock Sync Log",
-            "sync_type": sync_type,
-            "record_count": count,
+            "doctype": "Console Sync Log",
+            "sync_type": mapped_type,
+            "trigger_type": trigger_type,
             "status": status,
-            "sync_timestamp": timestamp,
-            "error_message": error_msg,
-            "checksum": checksum,
-            "ops_site_url": ops_site_url,
-            "inserted_count": inserted_count,
-            "error_count": error_count,
-            "duration_ms": duration_ms,
-            "sync_mode": sync_mode,
-            "warehouse_count": warehouse_count,
-            "data_size_kb": data_size_kb
+            "sync_time": timestamp or now(),
+            "items_synced": count or 0,
+            "duration": (duration_ms / 1000.0) if duration_ms else 0,
+            "error_log": error_msg,
+            "details": details
         })
         log_doc.insert(ignore_permissions=True)
         frappe.db.commit()
@@ -429,14 +405,23 @@ def log_sync(
 @frappe.whitelist()
 def trigger_full_sync():
     """Manually trigger a full snapshot sync (for testing)."""
-    sync_stock_snapshot()
+    # Triggering via scheduler logic but with Manual trigger type
+    frappe.enqueue(
+        "shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_snapshot",
+        trigger_type="Manual",
+        now=True
+    )
     return {"status": "success", "message": "Full sync triggered"}
 
 
 @frappe.whitelist()
 def trigger_delta_sync():
     """Manually trigger a delta sync (for testing)."""
-    sync_stock_deltas()
+    frappe.enqueue(
+        "shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_deltas",
+        trigger_type="Manual",
+        now=True
+    )
     return {"status": "success", "message": "Delta sync triggered"}
 
 
@@ -444,10 +429,10 @@ def trigger_delta_sync():
 def get_sync_status():
     """Get latest sync status and statistics."""
     latest_sync = frappe.db.get_value(
-        "Stock Sync Log",
+        "Console Sync Log",
         {},
-        ["sync_type", "status", "record_count", "sync_timestamp", "error_message"],
-        order_by="creation desc",
+        ["sync_type", "status", "items_synced", "sync_time", "error_log"],
+        order_by="sync_time desc",
         as_dict=True
     )
     
@@ -468,7 +453,12 @@ def update_cache_from_balances(balances: list):
     if not balances:
         return
         
+    import time
+    start_time = time.time()
     sync_time = now()
+    updated_count = 0
+    errors = []
+
     for record in balances:
         try:
             cache_key = {
@@ -497,9 +487,25 @@ def update_cache_from_balances(balances: list):
                     **cache_key,
                     **values
                 }).insert(ignore_permissions=True, ignore_mandatory=True)
+            
+            updated_count += 1
                 
         except Exception as e:
-            frappe.logger().error(f"Failed to proactively update stock cache: {str(e)}")
+            err_msg = f"Item {record.get('item_code')}: {str(e)}"
+            frappe.logger().error(f"Failed to proactively update stock cache: {err_msg}")
+            errors.append(err_msg)
             continue
             
     frappe.db.commit()
+
+    # Log this proactive sync
+    duration_ms = int((time.time() - start_time) * 1000)
+    log_sync(
+        sync_type="Proactive",
+        count=updated_count,
+        status="Success" if not errors else "Warning",
+        timestamp=sync_time,
+        trigger_type="Real-time",
+        duration_ms=duration_ms,
+        details=f"Errors: {', '.join(errors)}" if errors else "Direct cache update from transaction response."
+    )

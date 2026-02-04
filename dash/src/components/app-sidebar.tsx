@@ -74,10 +74,9 @@ const data = {
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   onNavigate?: (page: 'dashboard' | 'process' | 'settings' | 'history', processCode?: string) => void
-  isSystemManager?: boolean
 }
 
-export function AppSidebar({ onNavigate, isSystemManager, ...props }: AppSidebarProps) {
+export function AppSidebar({ onNavigate, ...props }: AppSidebarProps) {
   const handleItemClick = (url: string) => {
     if (url === '/mixing') {
       onNavigate?.('process', 'MIXING_PROCESS')
@@ -90,13 +89,7 @@ export function AppSidebar({ onNavigate, isSystemManager, ...props }: AppSidebar
     }
   }
 
-  // Filter nav items based on role
-  const navItems = data.navMain.filter(item => {
-    if (item.title === 'Settings') {
-      return !!isSystemManager
-    }
-    return true
-  })
+  const navItems = data.navMain
 
   return (
     <Sidebar collapsible="icon" {...props}>

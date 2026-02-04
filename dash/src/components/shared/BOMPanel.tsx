@@ -92,9 +92,23 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                                         </div>
                                     </div>
                                     {isComplete ? (
-                                        <CheckCircle2 className="h-4 w-4 text-green-500 flex-shrink-0" />
+                                        <Badge variant="outline" className="h-5 px-1.5 py-0 text-[9px] border-green-500 text-green-600 bg-green-50 flex items-center gap-1 shrink-0">
+                                            <CheckCircle2 className="h-2.5 w-2.5" />
+                                            COMPLETE
+                                        </Badge>
                                     ) : (
-                                        <Circle className="h-4 w-4 text-muted-foreground/30 flex-shrink-0" />
+                                        <div className="flex flex-col items-end gap-1 shrink-0">
+                                            <Badge
+                                                variant={item.available_qty && item.available_qty >= item.qty ? "outline" : "destructive"}
+                                                className={`h-5 px-1.5 py-0 text-[9px] flex items-center gap-1 ${item.available_qty && item.available_qty >= item.qty ? 'border-blue-500 text-blue-600 bg-blue-50' : ''}`}
+                                            >
+                                                <Package className="h-2.5 w-2.5" />
+                                                Stock: {item.available_qty?.toFixed(2) || '0.00'}
+                                            </Badge>
+                                            {(!item.available_qty || item.available_qty < item.qty) && (
+                                                <span className="text-[8px] font-bold text-destructive uppercase tracking-tighter animate-pulse">Insufficient</span>
+                                            )}
+                                        </div>
                                     )}
                                 </div>
 

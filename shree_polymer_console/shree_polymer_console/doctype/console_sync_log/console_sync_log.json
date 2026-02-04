@@ -23,7 +23,7 @@
             "fieldtype": "Select",
             "in_list_view": 1,
             "label": "Sync Type",
-            "options": "Master Data\nStock Deltas\nFull Stock Sync"
+            "options": "Master Data\nStock Deltas\nFull Stock Sync\nProactive Sync"
         },
         {
             "fieldname": "trigger_type",
