@@ -1,0 +1,161 @@
+
+import { useState } from 'react';
+import { useFrappeGetCall } from 'frappe-react-sdk';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Search, ChevronLeft, ChevronRight, Package, Database, RefreshCw } from 'lucide-react';
+import { format } from 'date-fns';
+
+export function StockCacheTable() {
+    const [page, setPage] = useState(0);
+    const [pageSize] = useState(20);
+    const [search, setSearch] = useState('');
+
+    const { data: cacheData, isLoading, mutate: refresh } = useFrappeGetCall(
+        'shree_polymer_console.shree_polymer_console.api.get_stock_cache_data',
+        {
+            start: page * pageSize,
+            page_length: pageSize,
+            filters: search ? JSON.stringify({ item_code: ['like', `%${search}%`] }) : undefined
+        }
+    );
+
+    const data = cacheData?.message?.data || [];
+    const total = cacheData?.message?.total || 0;
+    const totalPages = Math.ceil(total / pageSize);
+
+    return (
+        <div className="flex flex-col h-full space-y-4 pt-4">
+            <div className="flex items-center justify-between px-1">
+                <div className="flex items-center gap-4 flex-1 max-w-sm">
+                    <div className="relative w-full">
+                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            placeholder="Search item code..."
+                            value={search}
+                            onChange={(e) => {
+                                setSearch(e.target.value);
+                                setPage(0);
+                            }}
+                            className="pl-9 h-9"
+                        />
+                    </div>
+                    <Button variant="outline" size="icon" onClick={() => refresh()} className="h-9 w-9">
+                        <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+                    </Button>
+                </div>
+                <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground font-medium">
+                        Showing {page * pageSize + 1} - {Math.min((page + 1) * pageSize, total)} of {total} records
+                    </span>
+                    <div className="flex items-center gap-1">
+                        <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setPage(p => Math.max(0, p - 1))}
+                            disabled={page === 0}
+                            className="h-8 w-8"
+                        >
+                            <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
+                            disabled={page >= totalPages - 1}
+                            className="h-8 w-8"
+                        >
+                            <ChevronRight className="h-4 w-4" />
+                        </Button>
+                    </div>
+                </div>
+            </div>
+
+            <div className="border rounded-lg overflow-hidden flex-1 bg-card">
+                <Table>
+                    <TableHeader className="bg-muted/50">
+                        <TableRow>
+                            <TableHead className="text-[10px] font-bold uppercase tracking-wider">Item Details</TableHead>
+                            <TableHead className="text-[10px] font-bold uppercase tracking-wider">Warehouse</TableHead>
+                            <TableHead className="text-[10px] font-bold uppercase tracking-wider">Batch Info</TableHead>
+                            <TableHead className="text-[10px] font-bold uppercase tracking-wider text-right">Available Qty</TableHead>
+                            <TableHead className="text-[10px] font-bold uppercase tracking-wider text-right">Last Sync</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {isLoading && !data.length ? (
+                            <TableRow>
+                                <TableCell colSpan={5} className="h-24 text-center">
+                                    <div className="flex flex-col items-center justify-center gap-2 opacity-50">
+                                        <RefreshCw className="h-5 w-5 animate-spin" />
+                                        <p className="text-xs">Fetching cache data...</p>
+                                    </div>
+                                </TableCell>
+                            </TableRow>
+                        ) : data.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={5} className="h-24 text-center">
+                                    <div className="flex flex-col items-center justify-center gap-2 opacity-30">
+                                        <Package className="h-8 w-8" />
+                                        <p className="text-xs">No records found in stock cache</p>
+                                    </div>
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            data.map((record: any) => (
+                                <TableRow key={record.name} className="hover:bg-muted/30">
+                                    <TableCell>
+                                        <div className="flex flex-col">
+                                            <span className="font-bold text-sm tracking-tight">{record.item_code}</span>
+                                            <span className="text-[10px] text-muted-foreground truncate max-w-[200px]">{record.item_name}</span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>
+                                        <Badge variant="secondary" className="text-[10px] py-0 h-5 font-medium whitespace-nowrap">
+                                            {record.warehouse}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell>
+                                        {record.batch_no ? (
+                                            <div className="flex flex-col">
+                                                <span className="font-mono text-xs text-blue-600 dark:text-blue-400 font-medium">{record.batch_no}</span>
+                                                <span className="text-[9px] text-muted-foreground uppercase">Batch Tracking</span>
+                                            </div>
+                                        ) : (
+                                            <span className="text-xs text-muted-foreground italic">No Batch</span>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <div className="flex flex-col items-end">
+                                            <span className={`font-bold text-sm ${record.available_qty > 0 ? 'text-green-600' : 'text-red-500'}`}>
+                                                {record.available_qty.toFixed(3)}
+                                            </span>
+                                            <span className="text-[10px] text-muted-foreground uppercase font-medium">{record.uom || 'Kg'}</span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <div className="flex flex-col items-end">
+                                            <span className="text-xs">{format(new Date(record.modified), 'MMM d, HH:mm')}</span>
+                                            <span className="text-[9px] text-muted-foreground opacity-70">
+                                                {format(new Date(record.modified), 'yyyy')}
+                                            </span>
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                </Table>
+            </div>
+        </div>
+    );
+}

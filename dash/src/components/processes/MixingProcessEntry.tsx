@@ -10,6 +10,15 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { BOMPanel } from '@/components/shared/BOMPanel'
 import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, Search, Circle } from 'lucide-react'
 import { format } from 'date-fns'
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter,
+} from "@/components/ui/dialog"
+import { StockCacheTable } from '../shared/StockCacheTable' // For balance comparison
 
 import { SearchableSelect } from '@/components/ui/searchable-select'
 
@@ -59,6 +68,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     const [fullPayload, setFullPayload] = useState<any>(null)
     const [isPreviewLoading, setIsPreviewLoading] = useState<boolean>(false)
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
+    const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
+    const [submissionResult, setSubmissionResult] = useState<any>(null)
 
     // Fetch available items for selection
     const allowedItemGroups = getStepValidations('Produced Item')?.item_groups || ['Master Batch', 'Compound']
@@ -348,10 +359,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             const result = apiResult?.message || apiResult
 
             if (result?.status?.toLowerCase() === 'success') {
-                onComplete?.(result)
+                setSubmissionResult(result)
+                setShowSuccessModal(true)
             } else if (result?.status?.toLowerCase() === 'pending') {
                 // Background sync initiated
-                onComplete?.(result)
+                setSubmissionResult(result)
+                setShowSuccessModal(true)
             } else {
                 setError(result?.message || 'Submission failed')
             }
@@ -387,6 +400,108 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 
     return (
         <div className="h-full flex flex-col p-4 gap-6 bg-background/50 backdrop-blur-sm overflow-hidden relative">
+            {/* Success Summary Modal */}
+            <Dialog open={showSuccessModal} onOpenChange={(open) => {
+                if (!open) {
+                    setShowSuccessModal(false)
+                    onComplete?.(submissionResult)
+                }
+            }}>
+                <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+                    <DialogHeader>
+                        <div className="flex items-center gap-3 mb-2">
+                            <div className="h-10 w-10 rounded-full bg-green-500/10 flex items-center justify-center">
+                                <CheckCircle2 className="h-6 w-6 text-green-600" />
+                            </div>
+                            <div>
+                                <DialogTitle className="text-xl font-bold">Transaction Successful</DialogTitle>
+                                <DialogDescription>
+                                    Submitted to ERP with Reference ID: <span className="font-mono font-bold text-primary">{submissionResult?.reference_id}</span>
+                                </DialogDescription>
+                            </div>
+                        </div>
+                    </DialogHeader>
+
+                    <div className="space-y-6 py-4">
+                        {/* Summary Grid */}
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="p-4 rounded-xl bg-muted/30 border">
+                                <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Produced</Label>
+                                <div className="flex items-baseline gap-2">
+                                    <span className="text-2xl font-black">{producedQty}</span>
+                                    <span className="text-sm font-bold text-muted-foreground uppercase">{bomInfo?.bom.uom || 'Kg'}</span>
+                                </div>
+                                <div className="text-xs font-medium mt-1 truncate">{producedItem}</div>
+                            </div>
+                            <div className="p-4 rounded-xl bg-muted/30 border">
+                                <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Consumed</Label>
+                                <div className="flex items-baseline gap-2">
+                                    <span className="text-2xl font-black text-orange-600">{scannedItems.length}</span>
+                                    <span className="text-sm font-bold text-muted-foreground uppercase">Items</span>
+                                </div>
+                                <div className="text-xs font-medium mt-1">Total Input: {scannedItems.reduce((sum, item) => sum + (item.qty || 0), 0).toFixed(3)} Kg</div>
+                            </div>
+                        </div>
+
+                        {/* Live Stock Balances */}
+                        <div className="space-y-3">
+                            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-2">
+                                <Database className="h-3 w-3" />
+                                Updated Local Stock Balances
+                            </Label>
+                            <div className="border rounded-xl overflow-hidden">
+                                <table className="w-full text-xs">
+                                    <thead className="bg-muted/50 border-b">
+                                        <tr>
+                                            <th className="p-3 text-left font-bold uppercase tracking-tighter text-[9px]">Item / Warehouse</th>
+                                            <th className="p-3 text-left font-bold uppercase tracking-tighter text-[9px]">Batch</th>
+                                            <th className="p-3 text-right font-bold uppercase tracking-tighter text-[9px]">New Balance</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y">
+                                        {(submissionResult?.impacted_balances || []).map((balance: any, idx: number) => (
+                                            <tr key={idx} className="hover:bg-muted/30">
+                                                <td className="p-3">
+                                                    <div className="font-bold">{balance.item_code}</div>
+                                                    <div className="text-[9px] text-muted-foreground opacity-70 uppercase">{balance.warehouse}</div>
+                                                </td>
+                                                <td className="p-3">
+                                                    <div className="font-mono text-[10px]">{balance.batch_no || 'No Batch'}</div>
+                                                </td>
+                                                <td className="p-3 text-right">
+                                                    <div className="font-black text-primary text-sm">{balance.new_balance.toFixed(3)}</div>
+                                                    <div className="text-[9px] text-muted-foreground uppercase font-medium">{balance.uom}</div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                        {(!submissionResult?.impacted_balances || submissionResult.impacted_balances.length === 0) && (
+                                            <tr>
+                                                <td colSpan={3} className="p-8 text-center text-muted-foreground italic">
+                                                    No direct balance updates reported. Check Sync Logs for details.
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <DialogFooter className="sm:justify-start gap-3">
+                        <Button
+                            type="button"
+                            className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8"
+                            onClick={() => {
+                                setShowSuccessModal(false)
+                                onComplete?.(submissionResult)
+                            }}
+                        >
+                            Confirm & Continue
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             {/* Global Loading Overlay */}
             {isSubmitting && (
                 <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">

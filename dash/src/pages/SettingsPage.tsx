@@ -21,6 +21,7 @@ import {
     Terminal, CheckCircle2, RefreshCw, Save, Settings, Globe, Zap, Key, Loader2, Package, AlertTriangle, ShieldCheck, History, Activity, Database
 } from 'lucide-react';
 import { format } from 'date-fns';
+import { StockCacheTable } from '@/components/shared/StockCacheTable';
 
 export default function SettingsPage() {
     const { currentUser } = useFrappeAuth()
@@ -222,6 +223,10 @@ export default function SettingsPage() {
                             <TabsTrigger value="transactions" className="gap-2 px-4 py-1.5 text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm" onClick={() => refreshTransactionLogs()}>
                                 <Activity className="h-3.5 w-3.5" />
                                 Transaction Logs
+                            </TabsTrigger>
+                            <TabsTrigger value="cache" className="gap-2 px-4 py-1.5 text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm">
+                                <Database className="h-3.5 w-3.5" />
+                                Stock Cache
                             </TabsTrigger>
                         </TabsList>
 
@@ -501,6 +506,26 @@ export default function SettingsPage() {
                                             </TableBody>
                                         </Table>
                                     </div>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+
+                        {/* Stock Cache Tab */}
+                        <TabsContent value="cache" className="m-0 animate-in fade-in duration-300">
+                            <Card className="border shadow-none h-full flex flex-col">
+                                <CardHeader className="py-2 bg-muted/20 border-b flex flex-row items-center justify-between">
+                                    <div className="space-y-0.5">
+                                        <CardTitle className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
+                                            <Database className="h-3 w-3 text-primary" />
+                                            Local Stock Explorer
+                                        </CardTitle>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <Badge variant="outline" className="h-6 text-[9px] bg-primary/5">Source: Console Stock Cache</Badge>
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="flex-1 overflow-hidden p-4">
+                                    <StockCacheTable />
                                 </CardContent>
                             </Card>
                         </TabsContent>

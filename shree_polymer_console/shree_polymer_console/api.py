@@ -275,6 +275,34 @@ def get_item_stock_summary(item_code: str) -> dict:
     except Exception:
         return {"total_qty": 0, "warehouses": []}
 
+@frappe.whitelist()
+def get_stock_cache_data(start=0, page_length=20, filters=None):
+    """Fetch paginated and filtered data from Console Stock Cache."""
+    if filters:
+        try:
+            filters = frappe.parse_json(filters)
+        except Exception:
+            filters = {}
+    else:
+        filters = {}
+
+    fields = ["name", "item_code", "item_name", "warehouse", "batch_no", "actual_qty", "reserved_qty", "available_qty", "uom", "modified"]
+    
+    data = frappe.get_all("Console Stock Cache", 
+        fields=fields,
+        filters=filters,
+        start=start,
+        page_length=page_length,
+        order_by="modified desc"
+    )
+    
+    total_count = frappe.db.count("Console Stock Cache", filters=filters)
+    
+    return {
+        "data": data,
+        "total": total_count
+    }
+
 
 @frappe.whitelist()
 def get_process_config(process_template: str, material_type: str = None) -> dict:
