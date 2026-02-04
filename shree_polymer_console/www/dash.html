@@ -6,7 +6,7 @@
   <link rel="icon" type="image/svg+xml" href="/assets/shree_polymer_console/dash/vite.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{ app_name }}</title>
-  <script type="module" crossorigin src="/assets/shree_polymer_console/dash/assets/index-BIf2_7dB.js"></script>
+  <script type="module" crossorigin src="/assets/shree_polymer_console/dash/assets/index-BcXWdmFZ.js"></script>
   <link rel="stylesheet" crossorigin href="/assets/shree_polymer_console/dash/assets/index-CAD3nwLA.css">
 </head>
 
@@ -16,7 +16,7 @@
     window.csrf_token = '{{ csrf_token }}';
     if (!window.frappe) window.frappe = {};
     window.app_name = "{{ app_name }}";
-    window.frappe.boot = JSON.parse({{ boot }});
+    window.frappe.boot = {{ boot | safe }};
   </script>
 </body>
 
