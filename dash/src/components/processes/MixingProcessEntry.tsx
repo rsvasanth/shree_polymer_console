@@ -681,15 +681,15 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     )}
 
                     {bomInfo && (
-                        <Card className="flex-1 flex flex-col min-h-0 overflow-hidden border-none shadow-md">
-                            <CardHeader className="py-4 border-b flex flex-row items-center justify-between">
+                        <Card className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white border-2 border-slate-200 shadow-lg">
+                            <CardHeader className="py-4 border-b-2 border-slate-200 flex flex-row items-center justify-between bg-slate-50">
                                 <div>
-                                    <CardTitle className="text-lg">Material Scanning</CardTitle>
-                                    <CardDescription>Scan raw labels to confirm consumption</CardDescription>
+                                    <CardTitle className="text-lg font-bold text-slate-800">Material Scanning</CardTitle>
+                                    <CardDescription className="text-slate-500">Scan raw labels to confirm consumption</CardDescription>
                                 </div>
                                 <div className="flex items-center gap-4">
                                     <div className="text-right">
-                                        <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider leading-none mb-1">Produced Qty</div>
+                                        <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider leading-none mb-1">Produced Qty</div>
                                         <div className="flex items-center gap-2">
                                             <Input
                                                 type="number"
@@ -697,16 +697,16 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                                 placeholder="0.000"
                                                 value={producedQty}
                                                 onChange={(e) => setProducedQty(e.target.value)}
-                                                className="h-10 w-32 text-right font-bold text-lg border-2 border-primary/60 focus:border-primary bg-background shadow-md ring-primary/20"
+                                                className="h-10 w-32 text-right font-bold text-lg border-2 border-blue-500 focus:border-blue-600 bg-white shadow-md text-slate-800"
                                             />
-                                            <span className="text-base font-bold text-muted-foreground mr-2">Kg</span>
+                                            <span className="text-base font-bold text-slate-600 mr-2">Kg</span>
                                         </div>
                                     </div>
-                                    <Separator orientation="vertical" className="h-8" />
+                                    <Separator orientation="vertical" className="h-8 bg-slate-300" />
                                     <div className="text-right">
-                                        <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider leading-none mb-1">Satisfied Items</div>
+                                        <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider leading-none mb-1">Satisfied Items</div>
                                         <div className="text-sm font-bold">
-                                            <span className="text-primary">
+                                            <span className="text-blue-600">
                                                 {bomInfo.bom_items.filter(item => {
                                                     const scannedQty = scannedItems
                                                         .filter(s => s.item_code === item.item_code)
@@ -714,8 +714,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                                     return scannedQty >= item.qty;
                                                 }).length}
                                             </span>
-                                            <span className="text-muted-foreground mx-1">/</span>
-                                            <span>{bomInfo.bom_items.length}</span>
+                                            <span className="text-slate-400 mx-1">/</span>
+                                            <span className="text-slate-700">{bomInfo.bom_items.length}</span>
                                         </div>
                                     </div>
                                 </div>
