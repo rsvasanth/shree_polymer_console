@@ -686,12 +686,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                 {/* Combined Header + Barcode Input Area */}
                                 <div className="p-0 bg-gradient-to-b from-blue-50 to-slate-100 border-b-2 border-slate-200">
                                     {/* Title Row */}
-                                    <div className="px-4 py-2 border-b border-slate-200/50">
+                                    <div className="px-4 pt-1 pb-2 border-b border-slate-200/50">
                                         <h3 className="text-base font-bold text-slate-800">Material Scanning</h3>
                                         <p className="text-xs text-slate-500">Scan raw labels to confirm consumption</p>
                                     </div>
                                     {/* Scanning Controls Row */}
-                                    <div className="px-4 py-3">
+                                    <div className="px-4 pt-2 pb-3">
                                         <div className="flex items-center gap-4">
                                             {/* Barcode Scanner Input */}
                                             <div className="flex-1 relative">
