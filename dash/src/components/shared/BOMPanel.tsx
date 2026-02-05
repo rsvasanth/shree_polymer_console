@@ -56,20 +56,22 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
             {children}
 
             <Card className="flex-1 flex flex-col min-h-0 bg-white border-2 border-slate-200 shadow-md">
-                <CardHeader className="py-3 px-4 flex flex-col gap-1 bg-gradient-to-r from-blue-500 to-blue-600 rounded-t-lg">
+                {/* Zero Padding Header */}
+                <div className="flex flex-col gap-1 bg-gradient-to-r from-blue-500 to-blue-600 border-b border-blue-600 p-3">
                     <div className="flex items-center justify-between">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-white">
+                        <div className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-white">
                             <Package className="h-3.5 w-3.5" />
                             BOM Requirements
-                        </CardTitle>
+                        </div>
                         <Badge className="text-[9px] h-5 px-2 bg-white/20 text-white border-0 hover:bg-white/30">
                             {bomInfo.bom?.name}
                         </Badge>
                     </div>
-                    <div className="text-sm font-bold text-white truncate">
+                    <div className="text-sm font-bold text-white truncate text-shadow-sm">
                         {bomInfo.bom?.item_name || bomInfo.bom?.item}
                     </div>
-                </CardHeader>
+                </div>
+
                 <CardContent className="flex-1 overflow-y-auto p-3 space-y-2 bg-slate-50">
                     {bomInfo.bom_items?.map((item) => {
                         const scannedQty = scannedQtyMap[item.item_code] || 0
