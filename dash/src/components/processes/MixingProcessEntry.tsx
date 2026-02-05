@@ -551,49 +551,30 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 </div>
             )}
 
-            {/* Horizontal Compact Header */}
-            <header className="flex flex-wrap items-end gap-4 p-4 rounded-xl border bg-card shadow-sm">
-                <div className="flex-1 min-w-[200px] space-y-1.5">
-                    <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Produced Item</Label>
-                    <SearchableSelect
-                        placeholder="Select item..."
-                        options={(() => {
-                            const items = Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message;
-                            return Array.isArray(items) ? items.map((item: any) => ({
-                                value: item.name,
-                                label: `${item.item_name} (${item.item_code})`
-                            })) : [];
-                        })()}
-                        value={producedItem}
-                        onChange={handleProducedItemSelect}
-                        disabled={currentStep !== 'initial'}
-                    />
-                </div>
-
-                <div className="w-[180px] space-y-1.5">
-                    <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Operator</Label>
-                    <div className="flex gap-1.5">
-                        <Input
-                            placeholder="Employee ID"
-                            value={operator}
-                            onChange={(e) => setOperator(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && handleOperatorScan()}
-                            className="h-10 text-sm"
+            {/* Redesigned Header - 2 Row Grid with High Contrast */}
+            <header className="p-4 rounded-xl border-2 border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg space-y-4">
+                {/* Row 1: Produced Item, Date, Time, BOM Badge */}
+                <div className="grid grid-cols-12 gap-4 items-end">
+                    <div className="col-span-6 space-y-1.5">
+                        <Label className="text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400 font-bold">Produced Item</Label>
+                        <SearchableSelect
+                            placeholder="Select item to produce..."
+                            options={(() => {
+                                const items = Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message;
+                                return Array.isArray(items) ? items.map((item: any) => ({
+                                    value: item.name,
+                                    label: `${item.item_name} (${item.item_code})`
+                                })) : [];
+                            })()}
+                            value={producedItem}
+                            onChange={handleProducedItemSelect}
+                            disabled={currentStep !== 'initial'}
                         />
-                        <Button
-                            onClick={handleOperatorScan}
-                            variant="secondary"
-                            size="sm"
-                            className="h-10 px-3"
-                        >
-                            {operatorName ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Search className="h-4 w-4" />}
-                        </Button>
                     </div>
-                </div>
-
-                <div className="w-[240px] flex gap-2">
-                    <div className="flex-1 space-y-1.5">
-                        <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Date</Label>
+                    <div className="col-span-2 space-y-1.5">
+                        <Label className="text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400 font-bold flex items-center gap-1">
+                            <Calendar className="h-3 w-3" /> Date
+                        </Label>
                         <Input
                             type="date"
                             value={startDate}
@@ -601,32 +582,78 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             min={format(new Date(Date.now() - 86400000), 'yyyy-MM-dd')}
                             max={format(new Date(), 'yyyy-MM-dd')}
                             disabled={currentStep !== 'initial'}
-                            className="h-10"
+                            className="h-10 font-bold bg-zinc-50 dark:bg-zinc-800 border-2 border-zinc-300 dark:border-zinc-600"
                         />
                     </div>
-                    <div className="w-[100px] space-y-1.5">
-                        <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Time</Label>
+                    <div className="col-span-2 space-y-1.5">
+                        <Label className="text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400 font-bold flex items-center gap-1">
+                            <Clock className="h-3 w-3" /> Time
+                        </Label>
                         <Input
                             type="time"
                             value={startTime}
                             onChange={(e) => setStartTime(e.target.value)}
                             disabled={currentStep !== 'initial'}
-                            className="h-10 px-2"
+                            className="h-10 font-bold bg-zinc-50 dark:bg-zinc-800 border-2 border-zinc-300 dark:border-zinc-600"
                         />
+                    </div>
+                    <div className="col-span-2 flex items-center justify-end">
+                        {bomInfo && (
+                            <Badge className="h-9 px-4 text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md">
+                                {bomInfo.bom.name}
+                            </Badge>
+                        )}
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2 pb-1.5">
-                    {operatorName && (
-                        <Badge variant="outline" className="h-7 text-[10px] font-medium border-green-500/30 text-green-600 bg-green-50">
-                            {operatorName}
-                        </Badge>
-                    )}
-                    {bomInfo && (
-                        <Badge variant="outline" className="h-7 text-[10px] font-medium border-blue-500/30 text-blue-600 bg-blue-50">
-                            {bomInfo.bom.name}
-                        </Badge>
-                    )}
+                {/* Row 2: Operator, Workstation, Operation */}
+                <div className="grid grid-cols-12 gap-4 items-end pt-2 border-t border-zinc-200 dark:border-zinc-700">
+                    <div className="col-span-4 space-y-1.5">
+                        <Label className="text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400 font-bold flex items-center gap-1">
+                            <User className="h-3 w-3" /> Operator
+                        </Label>
+                        <div className="flex gap-2">
+                            <Input
+                                placeholder="Scan Employee ID..."
+                                value={operator}
+                                onChange={(e) => setOperator(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && handleOperatorScan()}
+                                className="h-10 font-bold bg-zinc-50 dark:bg-zinc-800 border-2 border-zinc-300 dark:border-zinc-600"
+                            />
+                            <Button
+                                onClick={handleOperatorScan}
+                                variant="secondary"
+                                className="h-10 px-4 bg-zinc-200 dark:bg-zinc-700 hover:bg-zinc-300 dark:hover:bg-zinc-600 border-2 border-zinc-300 dark:border-zinc-600"
+                            >
+                                {operatorName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
+                            </Button>
+                        </div>
+                    </div>
+                    <div className="col-span-2 flex items-center">
+                        {operatorName && (
+                            <Badge variant="outline" className="h-9 px-3 text-sm font-bold border-2 border-green-500 text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/30">
+                                {operatorName}
+                            </Badge>
+                        )}
+                    </div>
+                    <div className="col-span-3 space-y-1.5">
+                        <Label className="text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400 font-bold">Workstation</Label>
+                        <Input
+                            value={workstation}
+                            onChange={(e) => setWorkstation(e.target.value)}
+                            placeholder="Select workstation..."
+                            className="h-10 font-bold bg-zinc-50 dark:bg-zinc-800 border-2 border-zinc-300 dark:border-zinc-600"
+                        />
+                    </div>
+                    <div className="col-span-3 space-y-1.5">
+                        <Label className="text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400 font-bold">Operation</Label>
+                        <Input
+                            value={operation}
+                            onChange={(e) => setOperation(e.target.value)}
+                            placeholder="Select operation..."
+                            className="h-10 font-bold bg-zinc-50 dark:bg-zinc-800 border-2 border-zinc-300 dark:border-zinc-600"
+                        />
+                    </div>
                 </div>
             </header>
 
@@ -846,49 +873,21 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     )}
                 </div>
 
-                {/* Context Sidebar */}
-                <div className="lg:col-span-4 flex flex-col gap-6 overflow-hidden">
-                    <BOMPanel bomInfo={bomInfo} scannedItems={scannedItems}>
-                        {bomInfo && (
-                            <Card className="bg-card border-none shadow-sm flex-shrink-0">
-                                <CardHeader className="py-3 px-4 border-b bg-primary/5">
-                                    <CardTitle className="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
-                                        <Clock className="h-3.5 w-3.5 text-primary" />
-                                        Process Details
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent className="p-4 space-y-4">
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-1.5">
-                                            <label className="text-[10px] font-bold text-muted-foreground uppercase">Workstation</label>
-                                            <Input
-                                                value={workstation}
-                                                onChange={(e) => setWorkstation(e.target.value)}
-                                                className="h-9 text-xs bg-muted/30"
-                                            />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <label className="text-[10px] font-bold text-muted-foreground uppercase">Operation</label>
-                                            <Input
-                                                value={operation}
-                                                onChange={(e) => setOperation(e.target.value)}
-                                                className="h-9 text-xs bg-muted/30"
-                                            />
-                                        </div>
-                                    </div>
-                                    {currentStep === 'complete' && (
-                                        <div className="p-3 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-between">
-                                            <div className="flex items-center gap-2">
-                                                <Clock className="h-4 w-4 text-blue-600" />
-                                                <span className="text-xs font-bold text-blue-900 uppercase">Duration</span>
-                                            </div>
-                                            <span className="text-lg font-black text-blue-700 tracking-tight">{duration} m</span>
-                                        </div>
-                                    )}
-                                </CardContent>
-                            </Card>
-                        )}
-                    </BOMPanel>
+                {/* Context Sidebar - BOM Panel First */}
+                <div className="lg:col-span-4 flex flex-col gap-4 overflow-hidden">
+                    {/* Duration Indicator (shown when complete) */}
+                    {currentStep === 'complete' && (
+                        <div className="p-4 rounded-xl bg-blue-600 text-white shadow-lg flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <Clock className="h-5 w-5" />
+                                <span className="text-sm font-bold uppercase tracking-wide">Total Duration</span>
+                            </div>
+                            <span className="text-2xl font-black">{duration} min</span>
+                        </div>
+                    )}
+
+                    {/* BOM Panel - Now at top of sidebar */}
+                    <BOMPanel bomInfo={bomInfo} scannedItems={scannedItems} />
                 </div>
             </div>
         </div>
