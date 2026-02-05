@@ -476,6 +476,7 @@ def update_cache_from_balances(balances: list):
                 "available_qty": record.get("available_qty", 0),
                 "stock_uom": record.get("stock_uom"),
                 "barcode": record.get("barcode") or record.get("batch_no"),
+                "spp_batch_no": record.get("spp_batch_no"),
                 "synced_at": sync_time
             }
             
