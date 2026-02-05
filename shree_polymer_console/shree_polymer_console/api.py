@@ -636,11 +636,25 @@ def submit_process(payload: dict) -> dict:
             result = {"message": {"status": "Failed", "message": detailed_error}}
             frappe.log_error(title="Console Submission Error", message=detailed_error)
 
-        # Capture remote references from Ops response (if available)
+        # Capture remote references and metadata from Ops response
         msg = result.get("message", {})
         remote_log_name = msg.get("log_name")
+        remote_results = msg.get("results", {})
+        remote_warnings = msg.get("warnings", [])
+        remote_sync_error = msg.get("sync_error")
+        
+        # Determine remote reference from results if not explicitly provided
         remote_ref_doctype = msg.get("reference_doctype")
         remote_ref_name = msg.get("reference_name")
+        
+        if not remote_ref_name and remote_results:
+            # Fallback: Extract from last successful step (e.g., Stock Entry or Job Card)
+            for step_key in reversed(list(remote_results.keys())):
+                step_val = remote_results[step_key]
+                if isinstance(step_val, dict) and step_val.get("name"):
+                    remote_ref_doctype = step_val.get("doctype")
+                    remote_ref_name = step_val.get("name")
+                    break
 
         # Log transaction (Success, Failed, or Pending)
         log_transaction(
@@ -654,22 +668,29 @@ def submit_process(payload: dict) -> dict:
             remote_reference_doctype=remote_ref_doctype,
             remote_reference_name=remote_ref_name,
             submission_mode="Direct",
-            detailed_error=detailed_error
+            detailed_error=detailed_error or remote_sync_error
         )
         
-        # Update result status for frontend consistency
-        if "message" in result:
-            result["message"]["status"] = normalized_status
-        
-        # PROACTIVE CACHE UPDATE
-        # If transaction succeeded, update local stock cache immediately
-        if normalized_status == "Success":
-            impacted_balances = msg.get("impacted_balances", [])
-            if impacted_balances:
+        # PROACTIVE SYNC: Update local cache immediately if balance info is available
+        # This now triggers even on "Failed" status if partial results exist
+        impacted_balances = msg.get("impacted_balances", [])
+        if impacted_balances:
+            try:
                 from shree_polymer_console.shree_polymer_console.stock_sync import update_cache_from_balances
-                update_cache_from_balances(impacted_balances)
-        
-        return result.get("message")
+                update_cache_from_balances(impacted_balances, trigger_type="Proactive")
+            except Exception as sync_e:
+                frappe.log_error(title="Proactive Sync Failed", message=str(sync_e))
+
+        # Build final response for frontend
+        return {
+            "status": normalized_status,
+            "message": result.get("message", {}).get("message") or msg.get("message") or ("Process submitted successfully" if normalized_status == "Success" else "Process failed"),
+            "log_name": remote_log_name,
+            "reference_doctype": remote_ref_doctype,
+            "reference_name": remote_ref_name,
+            "results": remote_results,
+            "warnings": remote_warnings
+        }
             
     except Exception as e:
         error_msg = f"Error in submit_process: {str(e)}"

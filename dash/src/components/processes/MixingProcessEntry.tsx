@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { BOMPanel } from '@/components/shared/BOMPanel'
-import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, Search, Circle, Database } from 'lucide-react'
+import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, AlertTriangle, Search, Circle, Database } from 'lucide-react'
 import { format } from 'date-fns'
 import {
     Dialog,
@@ -359,7 +359,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             const apiResult = await submitProcess({ payload })
             const result = apiResult?.message || apiResult
 
-            if (result?.status?.toLowerCase() === 'success') {
+            if (result?.status?.toLowerCase() === 'success' || (result?.status?.toLowerCase() === 'failed' && Object.keys(result?.results || {}).length > 0)) {
                 setSubmissionResult(result)
                 setShowSuccessModal(true)
             } else if (result?.status?.toLowerCase() === 'pending') {
@@ -411,13 +411,19 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <div className="flex items-center gap-3 mb-2">
-                            <div className="h-10 w-10 rounded-full bg-green-500/10 flex items-center justify-center">
-                                <CheckCircle2 className="h-6 w-6 text-green-600" />
+                            <div className={`h-10 w-10 rounded-full flex items-center justify-center ${submissionResult?.status?.toLowerCase() === 'failed' ? 'bg-orange-500/10' : 'bg-green-500/10'}`}>
+                                {submissionResult?.status?.toLowerCase() === 'failed' ? (
+                                    <AlertCircle className="h-6 w-6 text-orange-600" />
+                                ) : (
+                                    <CheckCircle2 className="h-6 w-6 text-green-600" />
+                                )}
                             </div>
                             <div>
-                                <DialogTitle className="text-xl font-bold">Transaction Successful</DialogTitle>
+                                <DialogTitle className="text-xl font-bold">
+                                    {submissionResult?.status?.toLowerCase() === 'failed' ? 'Partial Success / Warning' : 'Transaction Successful'}
+                                </DialogTitle>
                                 <DialogDescription>
-                                    Submitted to ERP with Reference ID: <span className="font-mono font-bold text-primary">{submissionResult?.reference_id}</span>
+                                    Reference ID: <span className="font-mono font-bold text-primary">{submissionResult?.reference_id}</span>
                                 </DialogDescription>
                             </div>
                         </div>
@@ -485,21 +491,46 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                     </tbody>
                                 </table>
                             </div>
-                        </div>
-                    </div>
+                            {/* Warnings Section */}
+                            {submissionResult?.warnings && submissionResult.warnings.length > 0 && (
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] uppercase tracking-widest text-orange-600 font-bold flex items-center gap-2">
+                                        <AlertTriangle className="h-3 w-3" />
+                                        ERP Warnings / Critical Alerts
+                                    </Label>
+                                    <div className="space-y-1">
+                                        {submissionResult.warnings.map((warn: string, i: number) => (
+                                            <Alert key={i} variant="outline" className="py-2 bg-orange-50 border-orange-200">
+                                                <AlertDescription className="text-xs text-orange-800 leading-tight">
+                                                    {warn}
+                                                </AlertDescription>
+                                            </Alert>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
 
-                    <DialogFooter className="sm:justify-start gap-3">
-                        <Button
-                            type="button"
-                            className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8"
-                            onClick={() => {
-                                setShowSuccessModal(false)
-                                onComplete?.(submissionResult)
-                            }}
-                        >
-                            Confirm & Continue
-                        </Button>
-                    </DialogFooter>
+                            {/* Error Message (if partial success) */}
+                            {submissionResult?.status?.toLowerCase() === 'failed' && submissionResult?.message && (
+                                <div className="p-3 rounded-lg bg-destructive/5 border border-destructive/20">
+                                    <Label className="text-[9px] uppercase font-bold text-destructive mb-1 block">Termination Error</Label>
+                                    <div className="text-xs text-destructive/90 italic line-clamp-2">{submissionResult.message}</div>
+                                </div>
+                            )}
+                        </div>
+
+                        <DialogFooter className="sm:justify-start gap-3">
+                            <Button
+                                type="button"
+                                className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8"
+                                onClick={() => {
+                                    setShowSuccessModal(false)
+                                    onComplete?.(submissionResult)
+                                }}
+                            >
+                                Confirm & Continue
+                            </Button>
+                        </DialogFooter>
                 </DialogContent>
             </Dialog>
 
