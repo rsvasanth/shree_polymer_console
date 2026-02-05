@@ -681,7 +681,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     )}
 
                     {bomInfo && (
-                        <Card className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white border-2 border-slate-200 shadow-lg">
+                        <Card className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white border-2 border-slate-200 shadow-lg py-0 gap-0">
                             <CardContent className="flex-1 overflow-hidden p-0 flex flex-col">
                                 {/* Combined Header + Barcode Input Area */}
                                 <div className="p-0 bg-gradient-to-b from-blue-50 to-slate-100 border-b-2 border-slate-200">

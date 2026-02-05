@@ -55,7 +55,7 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
         <div className="flex flex-col gap-4 h-full">
             {children}
 
-            <Card className="flex-1 flex flex-col min-h-0 bg-white border-2 border-slate-200 shadow-md">
+            <Card className="flex-1 flex flex-col min-h-0 bg-white border-2 border-slate-200 shadow-md py-0 gap-0">
                 {/* Zero Padding Header */}
                 <div className="flex flex-col gap-1 bg-gradient-to-r from-blue-500 to-blue-600 border-b border-blue-600 p-3">
                     <div className="flex items-center justify-between">
