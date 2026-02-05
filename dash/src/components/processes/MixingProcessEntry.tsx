@@ -682,65 +682,68 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 
                     {bomInfo && (
                         <Card className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white border-2 border-slate-200 shadow-lg">
-                            <CardHeader className="py-4 border-b-2 border-slate-200 flex flex-row items-center justify-between bg-slate-50">
-                                <div>
-                                    <CardTitle className="text-lg font-bold text-slate-800">Material Scanning</CardTitle>
-                                    <CardDescription className="text-slate-500">Scan raw labels to confirm consumption</CardDescription>
-                                </div>
-                                <div className="flex items-center gap-4">
-                                    <div className="text-right">
-                                        <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider leading-none mb-1">Produced Qty</div>
-                                        <div className="flex items-center gap-2">
-                                            <Input
-                                                type="number"
-                                                step="0.001"
-                                                placeholder="0.000"
-                                                value={producedQty}
-                                                onChange={(e) => setProducedQty(e.target.value)}
-                                                className="h-10 w-32 text-right font-bold text-lg border-2 border-blue-500 focus:border-blue-600 bg-white shadow-md text-slate-800"
-                                            />
-                                            <span className="text-base font-bold text-slate-600 mr-2">Kg</span>
-                                        </div>
-                                    </div>
-                                    <Separator orientation="vertical" className="h-8 bg-slate-300" />
-                                    <div className="text-right">
-                                        <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider leading-none mb-1">Satisfied Items</div>
-                                        <div className="text-sm font-bold">
-                                            <span className="text-blue-600">
-                                                {bomInfo.bom_items.filter(item => {
-                                                    const scannedQty = scannedItems
-                                                        .filter(s => s.item_code === item.item_code)
-                                                        .reduce((sum, s) => sum + (s.qty || 0), 0);
-                                                    return scannedQty >= item.qty;
-                                                }).length}
-                                            </span>
-                                            <span className="text-slate-400 mx-1">/</span>
-                                            <span className="text-slate-700">{bomInfo.bom_items.length}</span>
-                                        </div>
-                                    </div>
-                                </div>
+                            <CardHeader className="py-3 px-4 border-b-2 border-slate-200 bg-slate-50">
+                                <CardTitle className="text-lg font-bold text-slate-800">Material Scanning</CardTitle>
+                                <CardDescription className="text-slate-500">Scan raw labels to confirm consumption</CardDescription>
                             </CardHeader>
                             <CardContent className="flex-1 overflow-hidden p-0 flex flex-col">
-                                {/* Barcode Input - Large & Prominent */}
-                                <div className="p-6 bg-muted/20 border-b">
-                                    <div className="relative group">
-                                        <Label className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2 text-muted-foreground pointer-events-none group-focus-within:text-primary transition-colors">
-                                            <Search className="h-5 w-5" />
-                                        </Label>
-                                        <Input
-                                            placeholder="SCAN MATERIAL BARCODE..."
-                                            value={barcode}
-                                            onChange={(e) => setBarcode(e.target.value)}
-                                            onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()}
-                                            autoFocus
-                                            className="h-16 pl-12 text-2xl font-mono tracking-widest bg-background shadow-inner focus-visible:ring-offset-0 focus-visible:ring-2"
-                                        />
+                                {/* Barcode Input with Qty Fields */}
+                                <div className="p-4 bg-slate-100 border-b-2 border-slate-200">
+                                    <div className="flex items-center gap-4">
+                                        {/* Barcode Scanner Input */}
+                                        <div className="flex-1 relative">
+                                            <Label className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2 text-slate-400 pointer-events-none">
+                                                <Search className="h-5 w-5" />
+                                            </Label>
+                                            <Input
+                                                placeholder="SCAN MATERIAL BARCODE..."
+                                                value={barcode}
+                                                onChange={(e) => setBarcode(e.target.value)}
+                                                onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()}
+                                                autoFocus
+                                                className="h-14 pl-12 text-xl font-mono tracking-widest bg-white border-2 border-slate-300 focus:border-blue-500 text-slate-800"
+                                            />
+                                        </div>
+                                        {/* ADD RAW Button */}
                                         <Button
                                             onClick={handleBarcodeScan}
-                                            className="absolute right-2 top-2 h-12 px-6 font-bold"
+                                            className="h-14 px-6 font-bold bg-emerald-500 hover:bg-emerald-600 text-white"
                                         >
                                             ADD RAW
                                         </Button>
+                                        {/* Divider */}
+                                        <Separator orientation="vertical" className="h-10 bg-slate-300" />
+                                        {/* Produced Qty */}
+                                        <div className="text-center">
+                                            <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Produced Qty</div>
+                                            <div className="flex items-center gap-1">
+                                                <Input
+                                                    type="number"
+                                                    step="0.001"
+                                                    placeholder="0.000"
+                                                    value={producedQty}
+                                                    onChange={(e) => setProducedQty(e.target.value)}
+                                                    className="h-10 w-28 text-center font-bold text-lg border-2 border-blue-500 focus:border-blue-600 bg-white text-slate-800"
+                                                />
+                                                <span className="text-sm font-bold text-slate-600">Kg</span>
+                                            </div>
+                                        </div>
+                                        {/* Satisfied Items */}
+                                        <div className="text-center px-4 py-2 bg-white rounded-lg border-2 border-slate-200">
+                                            <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Satisfied Items</div>
+                                            <div className="text-xl font-black">
+                                                <span className="text-emerald-600">
+                                                    {bomInfo.bom_items.filter(item => {
+                                                        const scannedQty = scannedItems
+                                                            .filter(s => s.item_code === item.item_code)
+                                                            .reduce((sum, s) => sum + (s.qty || 0), 0);
+                                                        return scannedQty >= item.qty;
+                                                    }).length}
+                                                </span>
+                                                <span className="text-slate-400 mx-1">/</span>
+                                                <span className="text-slate-700">{bomInfo.bom_items.length}</span>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
