@@ -58,7 +58,8 @@ def call_ops_api(method, **kwargs):
             f"{ops_site_url}/api/method/{method}",
             headers={
                 "Authorization": f"token {ops_api_key}:{ops_api_secret}",
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
+                "X-Console-ID": settings.instance_id
             },
             json=kwargs,
             timeout=600
