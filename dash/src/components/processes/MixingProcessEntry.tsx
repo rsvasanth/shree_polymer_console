@@ -400,7 +400,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     }
 
     return (
-        <div className="h-full flex flex-col p-4 gap-6 bg-background/50 backdrop-blur-sm overflow-hidden relative">
+        <div className="h-full flex flex-col p-4 gap-4 bg-[#e8eaed] overflow-hidden relative">
             {/* Success Summary Modal */}
             <Dialog open={showSuccessModal} onOpenChange={(open) => {
                 if (!open) {
@@ -551,12 +551,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 </div>
             )}
 
-            {/* Redesigned Header - 2 Row Grid with High Contrast */}
-            <header className="p-4 rounded-xl border-2 border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg space-y-4">
+            {/* Industrial Header - Navy Blue with Cyan Accents */}
+            <header className="p-4 rounded-lg border border-[#1e3a5f]/20 bg-[#1e3a5f] shadow-xl space-y-3">
                 {/* Row 1: Produced Item, Date, Time, BOM Badge */}
                 <div className="grid grid-cols-12 gap-4 items-end">
                     <div className="col-span-6 space-y-1.5">
-                        <Label className="text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400 font-bold">Produced Item</Label>
+                        <Label className="text-xs uppercase tracking-widest text-white/80 font-bold">Produced Item</Label>
                         <SearchableSelect
                             placeholder="Select item to produce..."
                             options={(() => {
@@ -572,7 +572,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         />
                     </div>
                     <div className="col-span-2 space-y-1.5">
-                        <Label className="text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400 font-bold flex items-center gap-1">
+                        <Label className="text-xs uppercase tracking-widest text-white/80 font-bold flex items-center gap-1">
                             <Calendar className="h-3 w-3" /> Date
                         </Label>
                         <Input
@@ -582,11 +582,11 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             min={format(new Date(Date.now() - 86400000), 'yyyy-MM-dd')}
                             max={format(new Date(), 'yyyy-MM-dd')}
                             disabled={currentStep !== 'initial'}
-                            className="h-10 font-bold bg-zinc-50 dark:bg-zinc-800 border-2 border-zinc-300 dark:border-zinc-600"
+                            className="h-10 font-bold bg-white border-2 border-[#00a0b0] text-[#1e3a5f]"
                         />
                     </div>
                     <div className="col-span-2 space-y-1.5">
-                        <Label className="text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400 font-bold flex items-center gap-1">
+                        <Label className="text-xs uppercase tracking-widest text-white/80 font-bold flex items-center gap-1">
                             <Clock className="h-3 w-3" /> Time
                         </Label>
                         <Input
@@ -594,12 +594,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={startTime}
                             onChange={(e) => setStartTime(e.target.value)}
                             disabled={currentStep !== 'initial'}
-                            className="h-10 font-bold bg-zinc-50 dark:bg-zinc-800 border-2 border-zinc-300 dark:border-zinc-600"
+                            className="h-10 font-bold bg-white border-2 border-[#00a0b0] text-[#1e3a5f]"
                         />
                     </div>
                     <div className="col-span-2 flex items-center justify-end">
                         {bomInfo && (
-                            <Badge className="h-9 px-4 text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md">
+                            <Badge className="h-9 px-4 text-sm font-bold bg-[#00a0b0] hover:bg-[#008a99] text-white shadow-md border-0">
                                 {bomInfo.bom.name}
                             </Badge>
                         )}
@@ -607,9 +607,9 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 </div>
 
                 {/* Row 2: Operator, Workstation, Operation */}
-                <div className="grid grid-cols-12 gap-4 items-end pt-2 border-t border-zinc-200 dark:border-zinc-700">
+                <div className="grid grid-cols-12 gap-4 items-end pt-3 border-t border-white/20">
                     <div className="col-span-4 space-y-1.5">
-                        <Label className="text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400 font-bold flex items-center gap-1">
+                        <Label className="text-xs uppercase tracking-widest text-white/80 font-bold flex items-center gap-1">
                             <User className="h-3 w-3" /> Operator
                         </Label>
                         <div className="flex gap-2">
@@ -618,40 +618,39 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                 value={operator}
                                 onChange={(e) => setOperator(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && handleOperatorScan()}
-                                className="h-10 font-bold bg-zinc-50 dark:bg-zinc-800 border-2 border-zinc-300 dark:border-zinc-600"
+                                className="h-10 font-bold bg-white border-2 border-[#00a0b0] text-[#1e3a5f] placeholder:text-gray-400"
                             />
                             <Button
                                 onClick={handleOperatorScan}
-                                variant="secondary"
-                                className="h-10 px-4 bg-zinc-200 dark:bg-zinc-700 hover:bg-zinc-300 dark:hover:bg-zinc-600 border-2 border-zinc-300 dark:border-zinc-600"
+                                className="h-10 px-4 bg-[#00a0b0] hover:bg-[#008a99] text-white border-0"
                             >
-                                {operatorName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
+                                {operatorName ? <CheckCircle2 className="h-5 w-5" /> : <Search className="h-5 w-5" />}
                             </Button>
                         </div>
                     </div>
                     <div className="col-span-2 flex items-center">
                         {operatorName && (
-                            <Badge variant="outline" className="h-9 px-3 text-sm font-bold border-2 border-green-500 text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/30">
+                            <Badge className="h-9 px-3 text-sm font-bold bg-green-500 text-white border-0">
                                 {operatorName}
                             </Badge>
                         )}
                     </div>
                     <div className="col-span-3 space-y-1.5">
-                        <Label className="text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400 font-bold">Workstation</Label>
+                        <Label className="text-xs uppercase tracking-widest text-white/80 font-bold">Workstation</Label>
                         <Input
                             value={workstation}
                             onChange={(e) => setWorkstation(e.target.value)}
                             placeholder="Select workstation..."
-                            className="h-10 font-bold bg-zinc-50 dark:bg-zinc-800 border-2 border-zinc-300 dark:border-zinc-600"
+                            className="h-10 font-bold bg-white border-2 border-[#00a0b0] text-[#1e3a5f] placeholder:text-gray-400"
                         />
                     </div>
                     <div className="col-span-3 space-y-1.5">
-                        <Label className="text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400 font-bold">Operation</Label>
+                        <Label className="text-xs uppercase tracking-widest text-white/80 font-bold">Operation</Label>
                         <Input
                             value={operation}
                             onChange={(e) => setOperation(e.target.value)}
                             placeholder="Select operation..."
-                            className="h-10 font-bold bg-zinc-50 dark:bg-zinc-800 border-2 border-zinc-300 dark:border-zinc-600"
+                            className="h-10 font-bold bg-white border-2 border-[#00a0b0] text-[#1e3a5f] placeholder:text-gray-400"
                         />
                     </div>
                 </div>
@@ -850,7 +849,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                             <Button
                                                 onClick={handleMixingComplete}
                                                 size="lg"
-                                                className="px-8 bg-blue-600 hover:bg-blue-700 shadow-blue-200 shadow-lg font-bold"
+                                                className="px-8 bg-[#00a0b0] hover:bg-[#008a99] text-white shadow-lg font-bold"
                                             >
                                                 <CheckCircle2 className="mr-2 h-5 w-5" />
                                                 COMPLETE MIXING
@@ -877,12 +876,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 <div className="lg:col-span-4 flex flex-col gap-4 overflow-hidden">
                     {/* Duration Indicator (shown when complete) */}
                     {currentStep === 'complete' && (
-                        <div className="p-4 rounded-xl bg-blue-600 text-white shadow-lg flex items-center justify-between">
+                        <div className="p-4 rounded-lg bg-[#1e3a5f] text-white shadow-lg flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <Clock className="h-5 w-5" />
+                                <Clock className="h-5 w-5 text-[#00a0b0]" />
                                 <span className="text-sm font-bold uppercase tracking-wide">Total Duration</span>
                             </div>
-                            <span className="text-2xl font-black">{duration} min</span>
+                            <span className="text-2xl font-black text-[#00a0b0]">{duration} min</span>
                         </div>
                     )}
 
