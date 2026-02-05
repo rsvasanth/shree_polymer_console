@@ -569,6 +569,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={producedItem}
                             onChange={handleProducedItemSelect}
                             disabled={currentStep !== 'initial'}
+                            className="bg-white text-slate-800 border-2 border-[#00a0b0] hover:bg-slate-50 placeholder:text-slate-400"
                         />
                     </div>
                     <div className="col-span-2 space-y-1.5">

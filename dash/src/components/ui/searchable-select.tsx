@@ -27,7 +27,9 @@ interface SearchableSelectProps {
     disabled?: boolean
     required?: boolean
     error?: string
+    error?: string
     isLoading?: boolean
+    className?: string
 }
 
 export function SearchableSelect({
@@ -41,6 +43,7 @@ export function SearchableSelect({
     required = false,
     error,
     isLoading = false,
+    className,
 }: SearchableSelectProps) {
     const [open, setOpen] = React.useState(false)
 
@@ -61,7 +64,8 @@ export function SearchableSelect({
                         className={cn(
                             "w-full justify-between font-bold bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-300 hover:border-slate-400",
                             !value && "text-slate-500",
-                            error && "border-destructive"
+                            error && "border-destructive",
+                            className
                         )}
                         disabled={disabled || isLoading}
                     >
