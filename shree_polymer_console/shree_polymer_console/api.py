@@ -594,18 +594,28 @@ def submit_process(payload: dict) -> dict:
                 timeout=30 # Shorter timeout for floor responsiveness
             )
             
-            # Handle non-200 responses (ERP Errors)
+            # Handle non-200 responses (ERP Errors or Warnings)
             if response.status_code != 200:
                 try:
                     error_data = response.json()
-                    detailed_error = error_data.get("_server_messages", "")
-                    if not detailed_error:
-                        detailed_error = error_data.get("exception", str(response.text))
+                    
+                    # RESILIENCE: Check if transaction actually succeeded despite non-200 
+                    # (e.g., ERPNext backdated warnings can trigger non-200 in some envs)
+                    if isinstance(error_data, dict) and error_data.get("message", {}).get("status") == "success":
+                        result = error_data
+                        normalized_status = "Success"
+                        detailed_error = None
+                    else:
+                        detailed_error = error_data.get("_server_messages", "")
+                        if not detailed_error:
+                            detailed_error = error_data.get("exception", str(response.text))
+                        
+                        result = {"message": {"status": "Failed", "message": f"ERP Error: {detailed_error}"}}
+                        normalized_status = "Failed"
                 except:
                     detailed_error = response.text
-                
-                result = {"message": {"status": "Failed", "message": f"ERP Error: {detailed_error}"}}
-                normalized_status = "Failed"
+                    result = {"message": {"status": "Failed", "message": f"ERP Error: {detailed_error}"}}
+                    normalized_status = "Failed"
             else:
                 result = response.json()
                 # Normalize status (Capitalize like 'Success', 'Failed')
