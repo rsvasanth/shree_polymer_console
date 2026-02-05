@@ -59,8 +59,8 @@ export function SearchableSelect({
                         role="combobox"
                         aria-expanded={open}
                         className={cn(
-                            "w-full justify-between font-normal",
-                            !value && "text-muted-foreground",
+                            "w-full justify-between font-bold bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-300 hover:border-slate-400",
+                            !value && "text-slate-500",
                             error && "border-destructive"
                         )}
                         disabled={disabled || isLoading}
@@ -70,20 +70,20 @@ export function SearchableSelect({
                             : selectedOption
                                 ? selectedOption.label
                                 : placeholder}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-slate-500" />
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                    <Command>
-                        <div className="flex items-center border-b px-3">
-                            <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white border-2 border-slate-200 shadow-xl" align="start">
+                    <Command className="bg-white">
+                        <div className="flex items-center border-b-2 border-slate-200 px-3 bg-slate-50">
+                            <Search className="mr-2 h-4 w-4 shrink-0 text-slate-500" />
                             <CommandInput
                                 placeholder={placeholder}
-                                className="flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                                className="flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none text-slate-800 placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-50"
                             />
                         </div>
-                        <CommandList>
-                            <CommandEmpty>{emptyMessage}</CommandEmpty>
+                        <CommandList className="bg-white max-h-[300px]">
+                            <CommandEmpty className="text-slate-500 py-6 text-center">{emptyMessage}</CommandEmpty>
                             <CommandGroup>
                                 {options.map((option) => (
                                     <CommandItem
@@ -93,10 +93,11 @@ export function SearchableSelect({
                                             onChange(option.value)
                                             setOpen(false)
                                         }}
+                                        className="text-slate-800 hover:bg-blue-50 aria-selected:bg-blue-100 aria-selected:text-blue-900"
                                     >
                                         <Check
                                             className={cn(
-                                                "mr-2 h-4 w-4",
+                                                "mr-2 h-4 w-4 text-blue-600",
                                                 value === option.value
                                                     ? "opacity-100"
                                                     : "opacity-0"
