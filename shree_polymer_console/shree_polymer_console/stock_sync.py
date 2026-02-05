@@ -269,6 +269,8 @@ def sync_stock_deltas(trigger_type="Background"):
                 
                 # Check if exists
                 existing = frappe.db.get_value("Console Stock Cache", cache_key, "name")
+                if record.get("batch_no") == "26A03X03":
+                    print(f"DEBUG: Found 26A03X03 in delta. Existing: {existing}, Qty: {record.get('available_qty')}")
                 
                 if existing:
                     # Update existing record
@@ -445,7 +447,7 @@ def get_sync_status():
     }
 
 
-def update_cache_from_balances(balances: list):
+def update_cache_from_balances(balances: list, trigger_type="Background"):
     """
     Proactively update Console Stock Cache with balances returned from a transaction.
     This bypasses the sync delay.

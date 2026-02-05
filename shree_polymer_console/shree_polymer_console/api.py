@@ -180,29 +180,36 @@ def validate_rm_barcode(
                 "message": f"Barcode {barcode} not found in local stock cache"
             }
         
-        # BOM-Aware Selection: If BOM items provided & multiple matches found,
-        # select the stock record that matches a BOM item
+        # BOM-Aware Selection: 
+        # 1. Filter out records with 0 stock (unless everything is 0, then we show the error)
+        active_stock = [s for s in stock_info if flt(s.available_qty) > 0]
+        
+        # 2. Determine best matching record
         stock = None
-        if allowed_items and len(stock_info) > 1:
-            # Filter to find records that match BOM items
-            bom_matches = [s for s in stock_info if s.item_code in allowed_items]
-            if bom_matches:
-                stock = bom_matches[0]  # Use the first BOM-matching record
+        if active_stock:
+            if allowed_items:
+                # Prioritize records that match BOM items AND have stock
+                bom_matches = [s for s in active_stock if s.item_code in allowed_items]
+                if bom_matches:
+                    stock = bom_matches[0]
+                else:
+                    # No active stock matches BOM - return descriptive error
+                    found_items = list(set([s.item_code for s in active_stock]))
+                    return {
+                        "status": "Failed",
+                        "message": f"Barcode {barcode} found with stock for {', '.join(found_items)}, but none are required for this BOM."
+                    }
             else:
-                # None of the matches are in BOM - return descriptive error
-                found_items = list(set([s.item_code for s in stock_info]))
-                return {
-                    "status": "Failed",
-                    "message": f"Barcode {barcode} found for items {', '.join(found_items)}, but none are required for this BOM. (Required: {', '.join(allowed_items)})"
-                }
+                stock = active_stock[0]
         else:
+            # Fallback if no active stock: use the first entry to trigger the "No stock available" error
             stock = stock_info[0]
         
         # Validation against BOM items if provided (Floor Requirement)
         if allowed_items and stock.item_code not in allowed_items:
             return {
                 "status": "Failed",
-                "message": f"Scanned item {stock.item_code} is not required for this BOM. (Required: {', '.join(allowed_items)})"
+                "message": f"Scanned item {stock.item_code} is not required for this BOM."
             }
 
         # 2. Check if stock is available
