@@ -684,7 +684,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         <Card className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white border-2 border-slate-200 shadow-lg py-0 gap-0">
                             <CardContent className="flex-1 overflow-hidden p-0 flex flex-col">
                                 {/* Combined Header + Barcode Input Area */}
-                                <div className="p-0 bg-gradient-to-b from-blue-50 to-slate-100 border-b-2 border-slate-200">
+                                <div className="p-0 bg-blue-50 border-b-2 border-slate-200">
                                     {/* Title Row */}
                                     <div className="px-4 pt-1 pb-2 border-b border-slate-200/50">
                                         <h3 className="text-base font-bold text-slate-800">Material Scanning</h3>
