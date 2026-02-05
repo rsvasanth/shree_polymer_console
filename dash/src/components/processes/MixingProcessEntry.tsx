@@ -518,19 +518,20 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                 </div>
                             )}
                         </div>
+                    </div>
 
-                        <DialogFooter className="sm:justify-start gap-3">
-                            <Button
-                                type="button"
-                                className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8"
-                                onClick={() => {
-                                    setShowSuccessModal(false)
-                                    onComplete?.(submissionResult)
-                                }}
-                            >
-                                Confirm & Continue
-                            </Button>
-                        </DialogFooter>
+                    <DialogFooter className="sm:justify-start gap-3">
+                        <Button
+                            type="button"
+                            className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8"
+                            onClick={() => {
+                                setShowSuccessModal(false)
+                                onComplete?.(submissionResult)
+                            }}
+                        >
+                            Confirm & Continue
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
 
