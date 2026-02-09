@@ -270,8 +270,26 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         }
     }
 
+    // Helper to check if all required BOM items are present in scanned list
+    const isBOMSatisfied = () => {
+        if (!bomInfo?.bom_items) return false;
+        return bomInfo.bom_items.every(requiredItem =>
+            scannedItems.some(scanned => scanned.item_code === requiredItem.item_code)
+        );
+    };
+
     // Handle "Mixing Complete" trigger
     const handleMixingComplete = () => {
+        // Final guard: Ensure all required items are present
+        if (!isBOMSatisfied()) {
+            const missingItems = bomInfo?.bom_items
+                .filter(req => !scannedItems.some(scanned => scanned.item_code === req.item_code))
+                .map(req => req.item_code)
+                .join(', ');
+            setError(`MANDATORY ITEMS MISSING: Please scan ${missingItems} before completing.`);
+            return;
+        }
+
         // Validate date/time before proceeding
         const start = new Date(`${startDate}T${startTime}`)
         const now = new Date()
@@ -930,7 +948,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                             <Button
                                                 onClick={handleMixingComplete}
                                                 size="lg"
-                                                className="px-8 bg-white text-[#2184c7] hover:bg-white/90 shadow-lg font-black"
+                                                className="px-8 bg-white text-[#2184c7] hover:bg-white/90 shadow-lg font-black disabled:opacity-50 disabled:bg-slate-100 disabled:text-slate-400"
+                                                disabled={!isBOMSatisfied()}
                                             >
                                                 <CheckCircle2 className="mr-2 h-5 w-5" />
                                                 COMPLETE MIXING
