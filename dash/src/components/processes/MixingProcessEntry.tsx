@@ -184,12 +184,29 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     // Handle individual item quantity updates and auto-sync production total
     const updateScannedItemQty = (index: number, newQty: string) => {
         const val = parseFloat(newQty) || 0
+        const item = scannedItems[index]
+
+        // Validation: Prevent over-consumption
+        if (val > (item.available_qty || 0)) {
+            setError(`OVER-CONSUMPTION: Max available for batch ${item.batch_no} is ${(item.available_qty || 0).toFixed(3)}${item.uom || 'Kg'}.`)
+
+            // Revert value in the UI state to available_qty
+            const updatedItems = [...scannedItems]
+            updatedItems[index].qty = item.available_qty
+            setScannedItems(updatedItems)
+
+            const total = updatedItems.reduce((sum, si) => sum + (si.qty || 0), 0)
+            setProducedQty(total.toFixed(3))
+            return
+        }
+
         const updatedItems = [...scannedItems]
         updatedItems[index].qty = val
         setScannedItems(updatedItems)
+        setError('')
 
         // Sync total produced quantity
-        const total = updatedItems.reduce((sum, item) => sum + (item.qty || 0), 0)
+        const total = updatedItems.reduce((sum, si) => sum + (si.qty || 0), 0)
         setProducedQty(total.toFixed(3))
     }
 
