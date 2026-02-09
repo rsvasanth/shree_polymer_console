@@ -421,9 +421,9 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     if (!template) {
         return (
             <div className="p-6 text-center">
-                <Alert variant="destructive" className="mb-4">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>Failed to load process template for {processCode}</AlertDescription>
+                <Alert className="mb-4 bg-red-50 border-l-4 border-red-600 shadow-lg font-bold">
+                    <AlertCircle className="h-5 w-5 text-red-600" />
+                    <AlertDescription className="text-red-900 ml-2">Failed to load process template for {processCode}</AlertDescription>
                 </Alert>
                 <Button onClick={onCancel} variant="outline">Back to Dashboard</Button>
             </div>
@@ -689,9 +689,9 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             </header>
 
             {error && (
-                <Alert variant="destructive" className="py-2 animate-in fade-in slide-in-from-top-1">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription className="text-xs font-medium">
+                <Alert className="py-3 px-4 bg-red-50 border-l-4 border-red-600 shadow-xl animate-in font-bold">
+                    <AlertCircle className="h-5 w-5 text-red-600" />
+                    <AlertDescription className="text-sm text-red-900 ml-2">
                         {typeof error === 'string' ? error : JSON.stringify(error)}
                     </AlertDescription>
                 </Alert>
