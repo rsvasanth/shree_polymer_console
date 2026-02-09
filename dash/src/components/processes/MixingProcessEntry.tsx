@@ -181,6 +181,18 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     }
 
     // Handle barcode scan
+    // Handle individual item quantity updates and auto-sync production total
+    const updateScannedItemQty = (index: number, newQty: string) => {
+        const val = parseFloat(newQty) || 0
+        const updatedItems = [...scannedItems]
+        updatedItems[index].qty = val
+        setScannedItems(updatedItems)
+
+        // Sync total produced quantity
+        const total = updatedItems.reduce((sum, item) => sum + (item.qty || 0), 0)
+        setProducedQty(total.toFixed(3))
+    }
+
     const handleBarcodeScan = async () => {
         if (!barcode || !bomInfo) return
 
@@ -809,8 +821,18 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                                             <div className="text-xs text-slate-600 italic font-medium">{item.barcode}</div>
                                                         </td>
                                                         <td className="p-4 text-right">
-                                                            <div className="font-black text-2xl text-blue-700">{(item.qty || item.actual_qty).toFixed(3)}</div>
-                                                            <div className="text-xs text-slate-700 uppercase font-bold tracking-wider">{item.uom || 'Kg'}</div>
+                                                            <div className="flex flex-col items-end gap-1">
+                                                                <div className="flex items-center gap-1">
+                                                                    <Input
+                                                                        type="number"
+                                                                        step="0.001"
+                                                                        value={item.qty}
+                                                                        onChange={(e) => updateScannedItemQty(idx, e.target.value)}
+                                                                        className="h-10 w-32 text-right font-black text-2xl border-2 border-blue-500/30 focus:border-blue-700 bg-blue-50/50 text-blue-700"
+                                                                    />
+                                                                </div>
+                                                                <div className="text-xs text-slate-700 uppercase font-bold tracking-wider">{item.uom || 'Kg'}</div>
+                                                            </div>
                                                         </td>
                                                     </tr>
                                                 ))}
