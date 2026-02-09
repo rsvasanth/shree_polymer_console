@@ -791,6 +791,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                                 <tr className="border-b">
                                                     <th className="p-4 text-left font-bold uppercase tracking-tighter text-[10px]">Material</th>
                                                     <th className="p-4 text-left font-bold uppercase tracking-tighter text-[10px]">Batch Info</th>
+                                                    <th className="p-4 text-left font-bold uppercase tracking-tighter text-[10px]">Barcode Info</th>
                                                     <th className="p-4 text-right font-bold uppercase tracking-tighter text-[10px]">Quantity</th>
                                                 </tr>
                                             </thead>
@@ -803,6 +804,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                                         </td>
                                                         <td className="p-4">
                                                             <div className="font-mono text-base font-bold text-slate-800">{item.batch_no}</div>
+                                                        </td>
+                                                        <td className="p-4">
                                                             <div className="text-xs text-slate-600 italic font-medium">{item.barcode}</div>
                                                         </td>
                                                         <td className="p-4 text-right">
