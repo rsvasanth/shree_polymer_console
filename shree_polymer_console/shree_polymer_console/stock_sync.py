@@ -448,11 +448,17 @@ def get_sync_status():
     }
 
 
-def update_cache_from_balances(balances: list, trigger_type="Background"):
+def update_cache_from_balances(balances: list, trigger_type="Background", bundles=None):
     """
     Proactively update Console Stock Cache with balances returned from a transaction.
     This bypasses the sync delay.
     """
+    if bundles:
+        try:
+            _sync_impacted_bundles(bundles)
+        except Exception as bundle_e:
+            frappe.logger().error(f"Failed to proactively sync bundles: {str(bundle_e)}")
+            
     if not balances:
         return
         
@@ -513,3 +519,52 @@ def update_cache_from_balances(balances: list, trigger_type="Background"):
         duration_ms=duration_ms,
         details=f"Errors: {', '.join(errors)}" if errors else "Direct cache update from transaction response."
     )
+
+
+def _sync_impacted_bundles(bundles):
+    """Upsert Serial and Batch Bundle data from Ops into Console."""
+    if not bundles:
+        return
+        
+    for bundle_data in bundles:
+        ops_name = bundle_data.get("name")
+        if not ops_name:
+            continue
+            
+        existing = frappe.db.get_value("Console Serial and Batch Bundle", {"ops_name": ops_name}, "name")
+        
+        bundle_fields = {
+            "voucher_type": bundle_data.get("voucher_type"),
+            "voucher_no": bundle_data.get("voucher_no"),
+            "item_code": bundle_data.get("item_code"),
+            "warehouse": bundle_data.get("warehouse"),
+            "type": bundle_data.get("type"),
+            "total_qty": bundle_data.get("total_qty", 0),
+            "is_cancelled": bundle_data.get("is_cancelled", 0),
+            "ops_name": ops_name,
+            "last_synced": now()
+        }
+        
+        if existing:
+            doc = frappe.get_doc("Console Serial and Batch Bundle", existing)
+            doc.update(bundle_fields)
+            doc.set("entries", []) # Refresh entries
+        else:
+            doc = frappe.get_doc({
+                "doctype": "Console Serial and Batch Bundle",
+                **bundle_fields
+            })
+            
+        # Add entries
+        for entry in bundle_data.get("entries", []):
+            doc.append("entries", {
+                "batch_no": entry.get("batch_no"),
+                "serial_no": entry.get("serial_no"),
+                "qty": entry.get("qty", 0),
+                "warehouse": entry.get("warehouse"),
+                "incoming_rate": entry.get("incoming_rate", 0)
+            })
+            
+        doc.save(ignore_permissions=True)
+    
+    frappe.db.commit()

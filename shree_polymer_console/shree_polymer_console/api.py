@@ -684,7 +684,7 @@ def submit_process(payload: dict) -> dict:
         if impacted_balances:
             try:
                 from shree_polymer_console.shree_polymer_console.stock_sync import update_cache_from_balances
-                update_cache_from_balances(impacted_balances, trigger_type="Proactive")
+                update_cache_from_balances(impacted_balances, trigger_type="Proactive", bundles=msg.get("impacted_bundles"))
             except Exception as sync_e:
                 frappe.log_error(title="Proactive Sync Failed", message=str(sync_e))
 

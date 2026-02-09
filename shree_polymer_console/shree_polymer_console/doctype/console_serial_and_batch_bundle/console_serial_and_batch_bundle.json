@@ -1,0 +1,130 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "creation": "2026-02-09 09:00:00.000000",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "voucher_section",
+        "voucher_type",
+        "voucher_no",
+        "item_code",
+        "warehouse",
+        "type",
+        "column_break_voucher",
+        "total_qty",
+        "is_cancelled",
+        "entries_section",
+        "entries",
+        "sync_section",
+        "ops_name",
+        "last_synced"
+    ],
+    "fields": [
+        {
+            "fieldname": "voucher_section",
+            "fieldtype": "Section Break",
+            "label": "References"
+        },
+        {
+            "fieldname": "voucher_type",
+            "fieldtype": "Data",
+            "label": "Voucher Type"
+        },
+        {
+            "fieldname": "voucher_no",
+            "fieldtype": "Data",
+            "label": "Voucher No"
+        },
+        {
+            "fieldname": "item_code",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Item Code"
+        },
+        {
+            "fieldname": "warehouse",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Warehouse"
+        },
+        {
+            "fieldname": "type",
+            "fieldtype": "Select",
+            "label": "Type",
+            "options": "Inward\nOutward"
+        },
+        {
+            "fieldname": "column_break_voucher",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "total_qty",
+            "fieldtype": "Float",
+            "in_list_view": 1,
+            "label": "Total Qty",
+            "precision": "3"
+        },
+        {
+            "default": "0",
+            "fieldname": "is_cancelled",
+            "fieldtype": "Check",
+            "label": "Is Cancelled"
+        },
+        {
+            "fieldname": "entries_section",
+            "fieldtype": "Section Break",
+            "label": "Batch Entries"
+        },
+        {
+            "fieldname": "entries",
+            "fieldtype": "Table",
+            "label": "Entries",
+            "options": "Console Serial and Batch Entry"
+        },
+        {
+            "fieldname": "sync_section",
+            "fieldtype": "Section Break",
+            "label": "Sync Details"
+        },
+        {
+            "fieldname": "ops_name",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Original Name (Ops)",
+            "unique": 1
+        },
+        {
+            "fieldname": "last_synced",
+            "fieldtype": "Datetime",
+            "label": "Last Synced",
+            "read_only": 1
+        }
+    ],
+    "index_web_pages_for_search": 1,
+    "links": [],
+    "modified": "2026-02-09 09:00:00.000000",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Serial and Batch Bundle",
+    "naming_rule": "By fieldname",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "System Manager",
+            "share": 1,
+            "write": 1
+        }
+    ],
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": []
+}

@@ -70,6 +70,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
     const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
+    const [currentReferenceID, setCurrentReferenceID] = useState<string>('')
 
     // Fetch available items for selection
     const allowedItemGroups = getStepValidations('Produced Item')?.item_groups || ['Master Batch', 'Compound']
@@ -169,6 +170,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 setOperation(finalOperation)
 
                 setCurrentStep('scanning')
+                setCurrentReferenceID(Date.now().toString()) // Initialize reference ID once
                 setError('')
             } else {
                 setError(result?.message || 'Failed to fetch BOM')
@@ -270,7 +272,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     const generatePayload = () => {
         if (!bomInfo || !operator || !producedItem || !producedQty) return null
 
-        const referenceID = Date.now().toString()
+        // Use persisted ID if available, otherwise generate (though it should be set by now)
+        const referenceID = currentReferenceID || Date.now().toString()
 
         // Identify primary input for batch/barcode inheritance
         // Logic: 
@@ -359,7 +362,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             const apiResult = await submitProcess({ payload })
             const result = apiResult?.message || apiResult
 
-            if (result?.status?.toLowerCase() === 'success' || (result?.status?.toLowerCase() === 'failed' && Object.keys(result?.results || {}).length > 0)) {
+            if (result?.status?.toLowerCase() === 'success') {
                 setSubmissionResult(result)
                 setShowSuccessModal(true)
             } else if (result?.status?.toLowerCase() === 'pending') {
@@ -367,7 +370,9 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 setSubmissionResult(result)
                 setShowSuccessModal(true)
             } else {
+                // If failed, but has partial results, we still show the error UI, NOT the success modal
                 setError(result?.message || 'Submission failed')
+                setCurrentReferenceID('') // Reset reference ID so next attempt gets a new one
             }
         } catch (err: any) {
             setError(err.message || String(err))
