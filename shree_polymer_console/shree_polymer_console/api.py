@@ -4,6 +4,20 @@
 import frappe
 from frappe import _
 from frappe.utils import flt, cint, now
+from frappe.utils.oauth import get_oauth2_authorize_url
+
+
+@frappe.whitelist(allow_guest=True)
+def initiate_oauth_login(provider: str):
+    """Initiate OAuth login flow by redirecting to the provider's authorize URL."""
+    if not frappe.db.exists("Social Login Key", provider):
+        frappe.throw(_("Social Login Provider {0} not found").format(provider))
+        
+    redirect_to = frappe.local.request.args.get("redirect_to") or "/"
+    authorize_url = get_oauth2_authorize_url(provider, redirect_to)
+    
+    frappe.local.response["type"] = "redirect"
+    frappe.local.response["location"] = authorize_url
 
 
 @frappe.whitelist()

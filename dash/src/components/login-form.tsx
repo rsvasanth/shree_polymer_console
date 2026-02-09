@@ -97,7 +97,7 @@ export function LoginForm({
             variant="outline"
             className="w-full"
             onClick={() => {
-              window.location.href = "/api/method/frappe.integrations.oauth2_logins.login_via_custom?provider=spp_ops";
+              window.location.href = "/api/method/shree_polymer_console.shree_polymer_console.api.initiate_oauth_login?provider=spp_ops";
             }}
           >
             Login with Ops Site
