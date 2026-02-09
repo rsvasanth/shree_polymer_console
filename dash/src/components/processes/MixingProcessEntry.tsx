@@ -269,6 +269,32 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         setDuration(durationMins)
     }
 
+    const handleReset = () => {
+        setCurrentStep('initial')
+        setStartDate(format(new Date(), 'yyyy-MM-dd'))
+        setStartTime(format(new Date(), 'HH:mm'))
+        setEndDate('')
+        setEndTime('')
+        setOperator('')
+        setOperatorName('')
+        setProducedItem('')
+        setProducedQty('')
+        setBarcode('')
+        setBomInfo(null)
+        setScannedItems([])
+        setError('')
+        setDuration(0)
+        setWorkstation('')
+        setOperation('')
+        setShowPreview(false)
+        setFullPayload(null)
+        setIsPreviewLoading(false)
+        setIsSubmitting(false)
+        setShowSuccessModal(false)
+        setSubmissionResult(null)
+        setCurrentReferenceID('')
+    }
+
     const generatePayload = () => {
         if (!bomInfo || !operator || !producedItem || !producedQty) return null
 
@@ -556,8 +582,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 </div>
             )}
 
-            {/* Industrial Header - Navy Blue with Cyan Accents */}
-            <header className="p-4 rounded-lg border border-[#1e3a5f]/20 bg-[#1e3a5f] shadow-xl space-y-3">
+            {/* Industrial Header - Brand Blue */}
+            <header className="p-4 rounded-xl border-2 border-[#1a6699] bg-[#2184c7] shadow-xl space-y-3">
                 {/* Row 1: Produced Item, Date, Time, BOM Badge */}
                 <div className="grid grid-cols-12 gap-4 items-end">
                     <div className="col-span-6 space-y-1.5">
@@ -574,7 +600,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={producedItem}
                             onChange={handleProducedItemSelect}
                             disabled={currentStep !== 'initial'}
-                            className="bg-white text-slate-800 border-2 border-[#00a0b0] hover:bg-slate-50 placeholder:text-slate-400"
+                            className="bg-white text-slate-800 border-2 border-white/20 hover:bg-slate-50 placeholder:text-slate-400 rounded-lg"
                         />
                     </div>
                     <div className="col-span-2 space-y-1.5">
@@ -588,7 +614,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             min={format(new Date(Date.now() - 86400000), 'yyyy-MM-dd')}
                             max={format(new Date(), 'yyyy-MM-dd')}
                             disabled={currentStep !== 'initial'}
-                            className="h-10 font-bold bg-white border-2 border-[#00a0b0] text-[#1e3a5f]"
+                            className="h-10 font-bold bg-white border-2 border-white/20 text-slate-900 rounded-lg"
                         />
                     </div>
                     <div className="col-span-2 space-y-1.5">
@@ -600,12 +626,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={startTime}
                             onChange={(e) => setStartTime(e.target.value)}
                             disabled={currentStep !== 'initial'}
-                            className="h-10 font-bold bg-white border-2 border-[#00a0b0] text-[#1e3a5f]"
+                            className="h-10 font-bold bg-white border-2 border-white/20 text-slate-900 rounded-lg"
                         />
                     </div>
                     <div className="col-span-2 flex items-center justify-end">
                         {bomInfo && (
-                            <Badge className="h-9 px-4 text-sm font-bold bg-[#00a0b0] hover:bg-[#008a99] text-white shadow-md border-0">
+                            <Badge className="h-9 px-4 text-sm font-bold bg-white/20 hover:bg-white/30 text-white shadow-md border-0 rounded-lg">
                                 {bomInfo.bom.name}
                             </Badge>
                         )}
@@ -624,11 +650,11 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                 value={operator}
                                 onChange={(e) => setOperator(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && handleOperatorScan()}
-                                className="h-10 font-bold bg-white border-2 border-[#00a0b0] text-[#1e3a5f] placeholder:text-gray-400"
+                                className="h-10 font-bold bg-white border-2 border-white/20 text-slate-900 placeholder:text-gray-400 rounded-lg"
                             />
                             <Button
                                 onClick={handleOperatorScan}
-                                className="h-10 px-4 bg-[#00a0b0] hover:bg-[#008a99] text-white border-0"
+                                className="h-10 px-4 bg-white/20 hover:bg-white/30 text-white border-0 rounded-lg"
                             >
                                 {operatorName ? <CheckCircle2 className="h-5 w-5" /> : <Search className="h-5 w-5" />}
                             </Button>
@@ -647,7 +673,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={workstation}
                             onChange={(e) => setWorkstation(e.target.value)}
                             placeholder="Select workstation..."
-                            className="h-10 font-bold bg-white border-2 border-[#00a0b0] text-[#1e3a5f] placeholder:text-gray-400"
+                            className="h-10 font-bold bg-white border-2 border-white/20 text-slate-900 placeholder:text-gray-400 rounded-lg"
                         />
                     </div>
                     <div className="col-span-3 space-y-1.5">
@@ -656,7 +682,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={operation}
                             onChange={(e) => setOperation(e.target.value)}
                             placeholder="Select operation..."
-                            className="h-10 font-bold bg-white border-2 border-[#00a0b0] text-[#1e3a5f] placeholder:text-gray-400"
+                            className="h-10 font-bold bg-white border-2 border-white/20 text-slate-900 placeholder:text-gray-400 rounded-lg"
                         />
                     </div>
                 </div>
@@ -691,10 +717,10 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             <CardContent className="flex-1 overflow-hidden p-0 flex flex-col">
                                 {/* Combined Header + Barcode Input Area */}
                                 <div className="p-0 border-b-2 border-slate-200">
-                                    {/* Title Row - Custom Sky Blue */}
-                                    <div className="px-4 pt-2 pb-2 bg-[hsl(200.4,98%,39.4%)] border-b border-sky-600">
-                                        <h3 className="text-base font-bold text-white">Material Scanning</h3>
-                                        <p className="text-xs text-sky-100">Scan raw labels to confirm consumption</p>
+                                    {/* Title Row - Brand Blue */}
+                                    <div className="px-4 pt-2 pb-2 bg-[#2184c7] border-b border-[#1a6699]">
+                                        <h3 className="text-base font-bold text-white uppercase tracking-tight">Material Scanning</h3>
+                                        <p className="text-[10px] text-white/80 uppercase tracking-widest font-bold">Scan raw labels to confirm consumption</p>
                                     </div>
                                     {/* Scanning Controls Row */}
                                     <div className="px-4 pt-3 pb-3 bg-slate-50">
@@ -716,7 +742,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                             {/* ADD RAW Button */}
                                             <Button
                                                 onClick={handleBarcodeScan}
-                                                className="h-14 px-6 font-bold bg-emerald-500 hover:bg-emerald-600 text-white"
+                                                className="h-14 px-6 font-bold bg-gray-500 hover:bg-gray-600 text-white"
                                             >
                                                 ADD RAW
                                             </Button>
@@ -772,16 +798,16 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                                 {scannedItems.map((item, idx) => (
                                                     <tr key={idx} className="hover:bg-muted/30 transition-colors">
                                                         <td className="p-4">
-                                                            <div className="font-bold">{item.item_code}</div>
-                                                            <div className="text-[10px] text-muted-foreground max-w-[200px] truncate">{item.item_name}</div>
+                                                            <div className="font-bold text-lg text-slate-900">{item.item_code}</div>
+                                                            <div className="text-sm text-slate-700 max-w-[300px] truncate">{item.item_name}</div>
                                                         </td>
                                                         <td className="p-4">
-                                                            <div className="font-mono text-xs">{item.batch_no}</div>
-                                                            <div className="text-[10px] text-muted-foreground opacity-70 italic">{item.barcode}</div>
+                                                            <div className="font-mono text-base font-bold text-slate-800">{item.batch_no}</div>
+                                                            <div className="text-xs text-slate-600 italic font-medium">{item.barcode}</div>
                                                         </td>
                                                         <td className="p-4 text-right">
-                                                            <div className="font-bold text-primary">{item.qty || item.actual_qty}</div>
-                                                            <div className="text-[10px] text-muted-foreground uppercase font-medium">{item.uom || 'Kg'}</div>
+                                                            <div className="font-black text-2xl text-blue-700">{(item.qty || item.actual_qty).toFixed(3)}</div>
+                                                            <div className="text-xs text-slate-700 uppercase font-bold tracking-wider">{item.uom || 'Kg'}</div>
                                                         </td>
                                                     </tr>
                                                 ))}
@@ -795,7 +821,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                     )}
                                 </div>
                             </CardContent>
-                            <CardFooter className="p-4 border-t bg-muted/10 flex flex-col gap-4">
+                            <CardFooter className="p-4 border-t-2 border-[#1a6699] bg-[#2184c7] flex flex-col gap-4">
                                 {showPreview && (
                                     <div className="w-full bg-black/90 rounded-lg p-4 font-mono text-[10px] text-green-400 overflow-x-auto max-h-[300px]">
                                         <div className="flex justify-between items-center mb-2 border-b border-green-400/30 pb-1">
@@ -823,7 +849,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                     </div>
                                 )}
                                 <div className="w-full flex justify-between items-center">
-                                    <Button onClick={onCancel} variant="ghost" className="text-muted-foreground hover:text-foreground">
+                                    <Button onClick={handleReset} variant="ghost" className="text-white font-bold hover:text-red-200 hover:bg-white/10 text-sm">
                                         Reset Process
                                     </Button>
                                     <div className="flex gap-3">
@@ -851,7 +877,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                                 }}
                                                 variant="outline"
                                                 size="lg"
-                                                className="font-bold border-2"
+                                                className="font-bold border-white/20 bg-slate-800/40 text-white hover:bg-slate-800/60 hover:text-white"
                                                 disabled={isPreviewLoading}
                                             >
                                                 <Search className="mr-2 h-4 w-4" />
@@ -862,7 +888,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                             <Button
                                                 onClick={handleMixingComplete}
                                                 size="lg"
-                                                className="px-8 bg-[#00a0b0] hover:bg-[#008a99] text-white shadow-lg font-bold"
+                                                className="px-8 bg-white text-[#2184c7] hover:bg-white/90 shadow-lg font-black"
                                             >
                                                 <CheckCircle2 className="mr-2 h-5 w-5" />
                                                 COMPLETE MIXING
