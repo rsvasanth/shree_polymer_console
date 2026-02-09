@@ -365,7 +365,7 @@ def get_process_config(process_template: str, material_type: str = None) -> dict
         return {"status": "Failed", "message": str(e)}
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist()
 def get_available_items(item_groups=None):
     """
     Get items filtered by item groups.

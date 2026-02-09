@@ -81,6 +81,28 @@ export function LoginForm({
             {loading ? "Signing in..." : "Sign In"}
           </Button>
         </Field>
+
+        <div className="relative my-2">
+          <div className="absolute inset-0 flex items-center">
+            <span className="w-full border-t" />
+          </div>
+          <div className="relative flex justify-center text-xs uppercase">
+            <span className="bg-muted px-2 text-muted-foreground">Or continue with</span>
+          </div>
+        </div>
+
+        <Field>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              window.location.href = "/api/method/frappe.integrations.oauth2_logins.login_via_custom?provider=spp_ops";
+            }}
+          >
+            Login with Ops Site
+          </Button>
+        </Field>
       </FieldGroup>
     </form>
   )
