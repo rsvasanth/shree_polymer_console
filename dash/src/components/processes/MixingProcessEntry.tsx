@@ -600,7 +600,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={producedItem}
                             onChange={handleProducedItemSelect}
                             disabled={currentStep !== 'initial'}
-                            className="bg-white text-slate-800 border-2 border-white/20 hover:bg-slate-50 placeholder:text-slate-400 rounded-lg"
+                            className="bg-white text-slate-900 font-bold border-2 border-white/30 hover:bg-white disabled:bg-white disabled:opacity-100 disabled:text-slate-900 placeholder:text-slate-400 rounded-lg shadow-sm"
                         />
                     </div>
                     <div className="col-span-2 space-y-1.5">
@@ -614,7 +614,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             min={format(new Date(Date.now() - 86400000), 'yyyy-MM-dd')}
                             max={format(new Date(), 'yyyy-MM-dd')}
                             disabled={currentStep !== 'initial'}
-                            className="h-10 font-bold bg-white border-2 border-white/20 text-slate-900 rounded-lg"
+                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 disabled:bg-white disabled:opacity-100 disabled:text-slate-900 rounded-lg shadow-sm"
                         />
                     </div>
                     <div className="col-span-2 space-y-1.5">
@@ -626,12 +626,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={startTime}
                             onChange={(e) => setStartTime(e.target.value)}
                             disabled={currentStep !== 'initial'}
-                            className="h-10 font-bold bg-white border-2 border-white/20 text-slate-900 rounded-lg"
+                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 disabled:bg-white disabled:opacity-100 disabled:text-slate-900 rounded-lg shadow-sm"
                         />
                     </div>
                     <div className="col-span-2 flex items-center justify-end">
                         {bomInfo && (
-                            <Badge className="h-9 px-4 text-sm font-bold bg-white/20 hover:bg-white/30 text-white shadow-md border-0 rounded-lg">
+                            <Badge className="h-9 px-4 text-sm font-black bg-white text-[#2184c7] shadow-xl border-0 rounded-lg ring-2 ring-[#1a6699]/20">
                                 {bomInfo.bom.name}
                             </Badge>
                         )}
@@ -650,7 +650,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                 value={operator}
                                 onChange={(e) => setOperator(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && handleOperatorScan()}
-                                className="h-10 font-bold bg-white border-2 border-white/20 text-slate-900 placeholder:text-gray-400 rounded-lg"
+                                className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-lg shadow-sm"
                             />
                             <Button
                                 onClick={handleOperatorScan}
@@ -673,7 +673,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={workstation}
                             onChange={(e) => setWorkstation(e.target.value)}
                             placeholder="Select workstation..."
-                            className="h-10 font-bold bg-white border-2 border-white/20 text-slate-900 placeholder:text-gray-400 rounded-lg"
+                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-lg shadow-sm"
                         />
                     </div>
                     <div className="col-span-3 space-y-1.5">
@@ -682,7 +682,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={operation}
                             onChange={(e) => setOperation(e.target.value)}
                             placeholder="Select operation..."
-                            className="h-10 font-bold bg-white border-2 border-white/20 text-slate-900 placeholder:text-gray-400 rounded-lg"
+                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-lg shadow-sm"
                         />
                     </div>
                 </div>
