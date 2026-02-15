@@ -32,7 +32,13 @@
         "default_printer",
         "printer_ip",
         "column_break_3",
-        "offline_mode"
+        "offline_mode",
+        "oauth_section",
+        "oauth_client_id",
+        "oauth_client_secret",
+        "column_break_oauth",
+        "oauth_status",
+        "oauth_redirect_uri"
     ],
     "fields": [
         {
@@ -189,6 +195,42 @@
             "fieldname": "test_connection",
             "fieldtype": "Button",
             "label": "Test Connection"
+        },
+        {
+            "fieldname": "oauth_section",
+            "fieldtype": "Section Break",
+            "label": "OAuth 2.0 (User Identity)"
+        },
+        {
+            "fieldname": "oauth_client_id",
+            "fieldtype": "Data",
+            "label": "OAuth Client ID",
+            "description": "Client ID from the ERP OAuth Client registration."
+        },
+        {
+            "fieldname": "oauth_client_secret",
+            "fieldtype": "Password",
+            "label": "OAuth Client Secret",
+            "description": "Client secret from the ERP OAuth Client registration."
+        },
+        {
+            "fieldname": "column_break_oauth",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "oauth_status",
+            "fieldtype": "Select",
+            "label": "OAuth Status",
+            "options": "Not Configured\nConfigured\nError",
+            "default": "Not Configured",
+            "read_only": 1
+        },
+        {
+            "fieldname": "oauth_redirect_uri",
+            "fieldtype": "Data",
+            "label": "OAuth Redirect URI",
+            "read_only": 1,
+            "description": "Auto-generated. Provide this when registering the OAuth Client on ERP."
         }
     ],
     "grid_page_length": 50,

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { StockCacheTable } from '@/components/shared/StockCacheTable';
+import { ERPAuthBadge } from '@/components/shared/ERPAuthBadge';
 
 export default function SettingsPage() {
     const { currentUser } = useFrappeAuth()
@@ -196,6 +197,7 @@ export default function SettingsPage() {
                     </Badge>
                 </div>
                 <div className="flex items-center gap-4">
+                    <ERPAuthBadge variant="compact" />
                     <div className="flex items-center gap-2 text-[10px] text-muted-foreground mr-4">
                         <span className="flex items-center gap-1">
                             <div className={`w-1.5 h-1.5 rounded-full ${settings?.connection_status === 'Online' ? 'bg-green-500' : 'bg-red-500'}`} />
@@ -246,6 +248,9 @@ export default function SettingsPage() {
 
                     <div className="flex-1 p-6">
                         <TabsContent value="config" className="m-0 space-y-6 animate-in fade-in duration-300">
+                            {/* ERP User Identity */}
+                            <ERPAuthBadge variant="full" />
+
                             <form onSubmit={handleSave} className="space-y-6 max-w-none">
                                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                                     {/* Connection Settings */}

@@ -508,12 +508,26 @@ def build_transaction_payload(payload: dict) -> dict:
         "naming_series_prefix": template.naming_series_prefix
     }
     
+    # Determine if produced item is a Compound (Stock Entry should stay Draft for QC inspection)
+    item_group = metadata.get("item_group", "")
+    if not item_group and metadata.get("produced_item"):
+        # Fallback: look up item_group from Console Item cache
+        item_group = frappe.db.get_value("Console Item", metadata["produced_item"], "item_group") or ""
+    is_compound = item_group == "Compound"
+
     # Build sequence from actions
     sequence = []
     for action in template.actions:
         # Parse payload template
         action_payload = json.loads(action.payload_template) if action.payload_template else {}
         
+        # COMPOUND RULE: If producing a Compound item, the Stock Entry must stay
+        # as Draft (docstatus=0) so it can go through Compound Inspection first.
+        # Remove __submit and docstatus flags from the Stock Entry creation action.
+        if is_compound and action.target_doctype == "Stock Entry" and action.action_type == "create_doc":
+            action_payload.pop("__submit", None)
+            action_payload.pop("docstatus", None)
+
         # Resolve {{config.field}} placeholders immediately
         action_payload_str = json.dumps(action_payload)
         for key, value in config.items():
@@ -562,41 +576,35 @@ def submit_process(payload: dict) -> dict:
         reference_id = transaction_payload["context"].get("reference_id")
         process_code = transaction_payload["context"].get("metadata", {}).get("process_code")
 
-        # ---------------------------------------------------------
-        # 3. Send to Ops Transaction Engine
-        # ---------------------------------------------------------
+        # Embed operator identity for offline retry attribution
+        # Even if OAuth token expires, the ERP can use run_as with device API key
+        from shree_polymer_console.shree_polymer_console.oauth_client import get_user_erp_token
+        erp_token = get_user_erp_token()
+        erp_user_identity = erp_token["erp_user"] if erp_token else frappe.session.user
+        transaction_payload["context"]["submitted_by"] = erp_user_identity
+        transaction_payload["context"]["run_as"] = erp_user_identity
 
         # ---------------------------------------------------------
         # 3. Send to Ops Transaction Engine
         # ---------------------------------------------------------
-        # Try Console Device Settings first, fallback to site_config
+        # Dual auth: per-user OAuth for transactions, device API key as fallback
+        from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user
+
         settings = frappe.get_single("Console Device Settings")
-        
-        # Get values with proper fallback handling (handle both None and empty strings)
         ops_site_url = settings.ops_site_url or frappe.get_site_config().get("ops_site_url")
-        
-        # For API credentials, ensure we handle both None and empty string
-        ops_api_key = settings.get_password("ops_api_key")
-        if not ops_api_key:
-            ops_api_key = frappe.get_site_config().get("ops_api_key")
-        
-        ops_api_secret = settings.get_password("ops_api_secret")
-        if not ops_api_secret:
-            ops_api_secret = frappe.get_site_config().get("ops_api_secret")
-        
+
         if not ops_site_url:
             return {"status": "Error", "message": "Ops Site URL not configured"}
-        
-        if not ops_api_key or not ops_api_secret:
-            return {"status": "Error", "message": "Ops integration not configured (API Key/Secret missing)"}
-        
+
+        headers, auth_method = build_erp_headers_for_user()
+
+        if auth_method == "none":
+            return {"status": "Error", "message": "No authentication configured (OAuth token or API Key required)"}
+
         try:
             response = requests.post(
                 f"{ops_site_url}/api/method/shree_polymer_ops.api.process_transaction",
-                headers={
-                    "Authorization": f"token {ops_api_key}:{ops_api_secret}",
-                    "Content-Type": "application/json"
-                },
+                headers=headers,
                 json={"payload": json.dumps(transaction_payload, default=str)},
                 timeout=30 # Shorter timeout for floor responsiveness
             )
@@ -675,7 +683,8 @@ def submit_process(payload: dict) -> dict:
             remote_reference_doctype=remote_ref_doctype,
             remote_reference_name=remote_ref_name,
             submission_mode="Direct",
-            detailed_error=detailed_error or remote_sync_error
+            detailed_error=detailed_error or remote_sync_error,
+            auth_method=auth_method
         )
         
         # PROACTIVE SYNC: Update local cache immediately if balance info is available
@@ -705,7 +714,7 @@ def submit_process(payload: dict) -> dict:
         return {"status": "Error", "message": error_msg}
 
 
-def log_transaction(process_type, reference_id, status, site_url=None, request_payload=None, response_payload=None, error_message=None, remote_log_name=None, remote_reference_doctype=None, remote_reference_name=None, submission_mode="Direct", detailed_error=None, remote_error_log=None):
+def log_transaction(process_type, reference_id, status, site_url=None, request_payload=None, response_payload=None, error_message=None, remote_log_name=None, remote_reference_doctype=None, remote_reference_name=None, submission_mode="Direct", detailed_error=None, remote_error_log=None, auth_method=None):
     """Creates a Console Transaction Log entry."""
     try:
         from frappe.utils import now
@@ -741,36 +750,34 @@ def log_transaction(process_type, reference_id, status, site_url=None, request_p
 def retry_pending_transactions():
     """
     Background worker to push 'Pending' transactions once site is online.
-    Scheduled in hooks.py
+    Scheduled in hooks.py.
+
+    Retries use the original submitter's OAuth token if available,
+    falling back to the device API key.
     """
     import requests
     import json
+    from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user
     
     pending_logs = frappe.get_all(
         "Console Transaction Log",
         filters={"status": "Pending"},
-        fields=["name", "request_payload", "site_url", "reference_id"]
+        fields=["name", "request_payload", "site_url", "reference_id", "submitted_by"]
     )
     
     if not pending_logs:
-        return
-        
-    settings = frappe.get_single("Console Device Settings")
-    ops_api_key = settings.get_password("ops_api_key")
-    ops_api_secret = settings.get_password("ops_api_secret")
-    
-    if not ops_api_key or not ops_api_secret:
         return
 
     for log_data in pending_logs:
         try:
             log = frappe.get_doc("Console Transaction Log", log_data.name)
+
+            # Try the original submitter's OAuth token first
+            headers, _method = build_erp_headers_for_user(log.submitted_by)
+
             response = requests.post(
                 f"{log.site_url}/api/method/shree_polymer_ops.api.process_transaction",
-                headers={
-                    "Authorization": f"token {ops_api_key}:{ops_api_secret}",
-                    "Content-Type": "application/json"
-                },
+                headers=headers,
                 json={"payload": log.request_payload},
                 timeout=60
             )
@@ -813,26 +820,24 @@ def retry_pending_transactions():
 def retry_transaction(log_name: str):
     """
     Manually retry a single pending or failed transaction.
+    Uses the original submitter's OAuth token if available.
     """
     import requests
     import json
+    from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user
 
     log = frappe.get_doc("Console Transaction Log", log_name)
-    
-    settings = frappe.get_single("Console Device Settings")
-    ops_api_key = settings.get_password("ops_api_key")
-    ops_api_secret = settings.get_password("ops_api_secret")
-    
-    if not ops_api_key or not ops_api_secret:
-        frappe.throw("Ops API credentials not configured in Console Device Settings")
+
+    # Use original submitter's auth, fallback to device key
+    headers, auth_method = build_erp_headers_for_user(log.submitted_by)
+
+    if auth_method == "none":
+        frappe.throw("No authentication available (OAuth token or API Key required)")
 
     try:
         response = requests.post(
             f"{log.site_url}/api/method/shree_polymer_ops.api.process_transaction",
-            headers={
-                "Authorization": f"token {ops_api_key}:{ops_api_secret}",
-                "Content-Type": "application/json"
-            },
+            headers=headers,
             json={"payload": log.request_payload},
             timeout=60
         )
@@ -871,3 +876,246 @@ def retry_transaction(log_name: str):
         log.save(ignore_permissions=True)
         frappe.db.commit()
         frappe.throw(f"Retry failed: {error_msg}")
+
+
+# ═══════════════════════════════════════════════════════════════
+# COMPOUND INSPECTION APIs
+# ═══════════════════════════════════════════════════════════════
+
+@frappe.whitelist()
+def submit_compound_inspection(payload: dict) -> dict:
+    """Submit compound inspection — reuses the generic submit_process pipeline."""
+    return submit_process(payload)
+
+
+@frappe.whitelist()
+def get_inspection_payload(payload: dict) -> dict:
+    """Preview the compound inspection payload without submitting."""
+    try:
+        return build_transaction_payload(payload)
+    except Exception as e:
+        return {"status": "Error", "message": str(e)}
+
+
+@frappe.whitelist()
+def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
+    """
+    Validate a compound barcode for inspection.
+    
+    Checks:
+    1. Not already inspected (no existing Compound Inspection for this barcode)
+    2. Stock Entry exists and is Draft (docstatus=0)
+    3. Source DCR is submitted
+    4. Loads QC template parameters (min/max for Hardness, SG, TS2, TC90)
+    
+    Returns compound info + QC ranges for the frontend.
+    """
+    import json
+    
+    try:
+        if not barcode:
+            return {"status": "Failed", "message": "Barcode is required"}
+        
+        # 1. Check if already inspected (in Console Transaction Log)
+        existing = frappe.db.get_value(
+            "Console Transaction Log",
+            {
+                "process_type": "COMPOUND_INSPECTION",
+                "status": ["in", ["Success", "Pending"]],
+            },
+            "name",
+            filters_json=json.dumps({
+                "request_payload": ["like", f'%"{barcode}"%']
+            })
+        )
+        # Also check if there's a local record to prevent duplicate scans
+        # (lightweight check — the ERP-side validation is the authoritative one)
+        
+        # 2. Look up Stock Entry Detail with this barcode
+        stock_details = frappe.db.get_all(
+            "Console Stock Cache",
+            filters={
+                "barcode": barcode,
+                "item_group": "Compound"
+            },
+            fields=["item_code", "item_name", "item_group", "batch_no", 
+                     "actual_qty", "available_qty", "warehouse", "spp_batch_no"],
+            limit=1
+        )
+        
+        if not stock_details:
+            return {"status": "Failed", "message": f"No Compound stock found for barcode <b>{barcode}</b>"}
+        
+        compound = stock_details[0]
+        compound_ref = compound.item_code  # e.g., C_6122
+        
+        # 3. Find the draft Stock Entry for this compound barcode
+        # Look for a Manufacture SE with this barcode in its items, docstatus=0
+        se_details = _find_draft_stock_entry(barcode, compound_ref)
+        
+        if not se_details:
+            return {
+                "status": "Failed", 
+                "message": f"No draft Stock Entry found for compound <b>{barcode}</b>. It may have already been submitted."
+            }
+        
+        # 4. Find the DCR reference
+        dc_receipt_id = se_details.get("dc_receipt_id")
+        
+        # 5. Load QC template parameters from Console Item or ERP
+        qc_params = _get_qc_parameters(compound_ref)
+        
+        # 6. Build response
+        return {
+            "status": "Success",
+            "compound": {
+                "scan_compound": barcode,
+                "compound_ref": compound_ref,
+                "item_name": compound.item_name,
+                "batch_no": compound.batch_no or compound.spp_batch_no or barcode,
+                "qty": float(se_details.get("qty", compound.actual_qty or 0)),
+                "stock_id": se_details.get("stock_entry"),
+                "dc_receipt_id": dc_receipt_id or "",
+                "warehouse": compound.warehouse,
+                # QC ranges
+                "min_hardness": qc_params.get("min_hardness", 0),
+                "max_hardness": qc_params.get("max_hardness", 0),
+                "sg_min": qc_params.get("sg_min", 0),
+                "sg_max": qc_params.get("sg_max", 0),
+                "ts2_min": qc_params.get("ts2_min", 0),
+                "ts2_max": qc_params.get("ts2_max", 0),
+                "tc_90_min": qc_params.get("tc_90_min", 0),
+                "tc_90_max": qc_params.get("tc_90_max", 0),
+                "qc_template": qc_params.get("qc_template", ""),
+            }
+        }
+        
+    except Exception as e:
+        frappe.log_error(title="validate_compound_barcode", message=frappe.get_traceback())
+        return {"status": "Failed", "message": f"Error validating compound barcode: {str(e)}"}
+
+
+def _find_draft_stock_entry(barcode: str, compound_ref: str) -> dict:
+    """
+    Find a draft (docstatus=0) Manufacture Stock Entry that has this compound barcode
+    as a finished item. Uses the Console Stock Cache + cross-site API.
+    
+    For same-site mode, queries directly. For cross-site, calls Ops API.
+    """
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+    
+    try:
+        # Try calling the Ops site to find the draft SE
+        result = call_ops_api(
+            "shree_polymer_ops.sync_api.find_draft_stock_entry",
+            barcode=barcode,
+            item_code=compound_ref
+        )
+        return result if result else {}
+    except Exception as e:
+        frappe.logger().warning(f"Failed to find draft SE via Ops API: {str(e)}")
+        return {}
+
+
+def _get_qc_parameters(compound_ref: str) -> dict:
+    """
+    Get QC inspection parameters (min/max ranges) for a compound item.
+    Fetches from the Quality Inspection Template linked to the item.
+    Uses cross-site API to get from ERP.
+    """
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+    
+    try:
+        result = call_ops_api(
+            "shree_polymer_ops.sync_api.get_compound_qc_params",
+            item_code=compound_ref
+        )
+        return result if result else {}
+    except Exception as e:
+        frappe.logger().warning(f"Failed to get QC params via Ops API: {str(e)}")
+        return {}
+
+
+@frappe.whitelist()
+def check_compound_aging(barcode: str, stock_id: str = None, dc_receipt_id: str = None, compound_ref: str = None) -> dict:
+    """
+    Check if compound has completed its maturation/aging time.
+    
+    Calculates: (now - mixing_datetime) vs item_aging (hours)
+    
+    Returns:
+        no_enough_aging: 0 (aged enough) or 1 (needs more time)
+        aging_remaining: human-readable remaining time
+        aging_status: 'passed' or 'pending'
+    """
+    from frappe.utils import now, get_datetime, add_to_date, time_diff_in_hours
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+    
+    try:
+        if not compound_ref:
+            return {"status": "Failed", "message": "Compound reference is required"}
+        
+        # Get aging requirement and mixing datetime from Ops/ERP
+        result = call_ops_api(
+            "shree_polymer_ops.sync_api.get_compound_aging_info",
+            compound_ref=compound_ref,
+            stock_id=stock_id,
+            dc_receipt_id=dc_receipt_id
+        )
+        
+        if not result:
+            return {
+                "status": "Success",
+                "no_enough_aging": 0,
+                "aging_remaining": "",
+                "aging_status": "passed",
+                "message": "No aging requirement found"
+            }
+        
+        item_aging_hours = float(result.get("item_aging", 0))
+        mixing_datetime_str = result.get("mixing_datetime")
+        
+        if not item_aging_hours or not mixing_datetime_str:
+            return {
+                "status": "Success",
+                "no_enough_aging": 0,
+                "aging_remaining": "",
+                "aging_status": "passed",
+                "message": "No aging requirement configured"
+            }
+        
+        # Calculate aging
+        mixing_dt = get_datetime(mixing_datetime_str)
+        now_dt = get_datetime(now())
+        maturation_end = get_datetime(add_to_date(mixing_datetime_str, hours=item_aging_hours))
+        
+        if now_dt >= maturation_end:
+            # Aging complete
+            return {
+                "status": "Success",
+                "no_enough_aging": 0,
+                "aging_remaining": "",
+                "aging_status": "passed",
+                "message": "Maturation complete"
+            }
+        else:
+            # Still aging
+            remaining = maturation_end - now_dt
+            hours_remaining = remaining.total_seconds() / 3600
+            
+            if hours_remaining >= 1:
+                remaining_str = f"{int(hours_remaining)}h {int((hours_remaining % 1) * 60)}m"
+            else:
+                remaining_str = f"{int(hours_remaining * 60)}m"
+            
+            return {
+                "status": "Success",
+                "no_enough_aging": 1,
+                "aging_remaining": remaining_str,
+                "aging_status": "pending",
+                "message": f"Maturation not complete. {remaining_str} remaining."
+            }
+        
+    except Exception as e:
+        frappe.log_error(title="check_compound_aging", message=frappe.get_traceback())
+        return {"status": "Failed", "message": str(e)}

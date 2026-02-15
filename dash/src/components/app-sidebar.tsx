@@ -47,6 +47,10 @@ const data = {
           title: "Mixing Process",
           url: "/mixing",
         },
+        {
+          title: "Compound Inspection",
+          url: "/compound-inspection",
+        },
       ],
     },
     {
@@ -80,6 +84,8 @@ export function AppSidebar({ onNavigate, ...props }: AppSidebarProps) {
   const handleItemClick = (url: string) => {
     if (url === '/mixing') {
       onNavigate?.('process', 'MIXING_PROCESS')
+    } else if (url === '/compound-inspection') {
+      onNavigate?.('process', 'COMPOUND_INSPECTION')
     } else if (url === '/') {
       onNavigate?.('dashboard')
     } else if (url === '/settings') {

@@ -1,0 +1,139 @@
+{
+    "actions": [],
+    "autoname": "hash",
+    "creation": "2026-02-15 11:00:00.000000",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "user",
+        "erp_user",
+        "column_break_auth",
+        "status",
+        "token_type",
+        "section_tokens",
+        "access_token",
+        "refresh_token",
+        "column_break_expiry",
+        "expires_at",
+        "last_refreshed",
+        "section_meta",
+        "oauth_client_id",
+        "erp_site_url"
+    ],
+    "fields": [
+        {
+            "fieldname": "user",
+            "fieldtype": "Link",
+            "label": "Console User",
+            "options": "User",
+            "reqd": 1,
+            "in_list_view": 1,
+            "in_standard_filter": 1,
+            "unique": 1,
+            "description": "Local console user this token belongs to."
+        },
+        {
+            "fieldname": "erp_user",
+            "fieldtype": "Data",
+            "label": "ERP User",
+            "read_only": 1,
+            "in_list_view": 1,
+            "description": "The user identity on the ERP site (email)."
+        },
+        {
+            "fieldname": "column_break_auth",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "status",
+            "fieldtype": "Select",
+            "label": "Status",
+            "options": "Active\nExpired\nRevoked\nError",
+            "default": "Active",
+            "in_list_view": 1,
+            "in_standard_filter": 1
+        },
+        {
+            "fieldname": "token_type",
+            "fieldtype": "Data",
+            "label": "Token Type",
+            "default": "Bearer",
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_tokens",
+            "fieldtype": "Section Break",
+            "label": "Tokens"
+        },
+        {
+            "fieldname": "access_token",
+            "fieldtype": "Password",
+            "label": "Access Token",
+            "description": "OAuth 2.0 Bearer access token for ERP API calls."
+        },
+        {
+            "fieldname": "refresh_token",
+            "fieldtype": "Password",
+            "label": "Refresh Token",
+            "description": "OAuth 2.0 refresh token for obtaining new access tokens."
+        },
+        {
+            "fieldname": "column_break_expiry",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "expires_at",
+            "fieldtype": "Datetime",
+            "label": "Expires At",
+            "read_only": 1,
+            "description": "When the access token expires."
+        },
+        {
+            "fieldname": "last_refreshed",
+            "fieldtype": "Datetime",
+            "label": "Last Refreshed",
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_meta",
+            "fieldtype": "Section Break",
+            "label": "Connection Info",
+            "collapsible": 1
+        },
+        {
+            "fieldname": "oauth_client_id",
+            "fieldtype": "Data",
+            "label": "OAuth Client ID",
+            "read_only": 1,
+            "description": "The OAuth client used to obtain this token."
+        },
+        {
+            "fieldname": "erp_site_url",
+            "fieldtype": "Data",
+            "label": "ERP Site URL",
+            "read_only": 1
+        }
+    ],
+    "index_web_pages_for_search": 0,
+    "links": [],
+    "modified": "2026-02-15 11:00:00.000000",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console User Token",
+    "naming_rule": "Random",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "read": 1,
+            "role": "System Manager",
+            "write": 1
+        }
+    ],
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": [],
+    "track_changes": 0
+}

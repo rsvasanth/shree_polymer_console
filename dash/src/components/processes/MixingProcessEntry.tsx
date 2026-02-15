@@ -362,6 +362,11 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             primaryItem = scannedItems[0];
         }
 
+        // Determine item group from available items list
+        const itemsList = Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message
+        const selectedItemData = Array.isArray(itemsList) ? itemsList.find((i: any) => i.name === producedItem) : null
+        const itemGroup = selectedItemData?.item_group || ''
+
         return {
             reference_id: referenceID,
             metadata: {
@@ -369,6 +374,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 process_code: processCode,
                 entry_role: getStepValidations('Operator')?.required_role || "Mixing Operator",
                 produced_item: producedItem,
+                item_group: itemGroup,
             },
             work_order_data: {
                 item_to_manufacture: producedItem,

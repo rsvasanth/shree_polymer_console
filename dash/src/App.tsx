@@ -243,7 +243,7 @@ function App() {
                     </BreadcrumbItem>
                     <BreadcrumbItem>
                       <BreadcrumbPage>
-                        {appState.processCode === 'MIXING_PROCESS' ? 'Mixing Process Entry' : 'Process Entry'}
+                        {appState.processCode === 'MIXING_PROCESS' ? 'Mixing Process Entry' : appState.processCode === 'COMPOUND_INSPECTION' ? 'Compound Inspection' : 'Process Entry'}
                       </BreadcrumbPage>
                     </BreadcrumbItem>
                   </BreadcrumbList>

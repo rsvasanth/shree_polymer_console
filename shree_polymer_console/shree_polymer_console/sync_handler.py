@@ -57,15 +57,35 @@ def scheduled_master_sync():
 def trigger_realtime_sync(doctype=None, docname=None, event=None):
 	"""
 	Webhook receiver for real-time updates from Ops site.
+	Verifies HMAC-SHA256 signature (preferred) or falls back to legacy secret header.
 	"""
-	# Security Check: Verify Shared Secret
+	import hmac as _hmac
+
 	settings = frappe.get_single("Console Device Settings")
-	received_secret = frappe.request.headers.get("X-Webhook-Secret")
 	stored_secret = settings.get_password("webhook_secret")
-	
-	if not received_secret or received_secret != stored_secret:
+
+	# --- Auth: prefer HMAC-SHA256 signature, fall back to legacy header ---
+	hmac_header = frappe.request.headers.get("X-Hub-Signature-256")
+	legacy_header = frappe.request.headers.get("X-Webhook-Secret")
+	authenticated = False
+
+	if hmac_header and hmac_header.startswith("sha256="):
+		# Verify HMAC-SHA256 over the raw request body
+		expected_sig = hmac_header[7:]  # strip "sha256=" prefix
+		body = frappe.request.get_data(as_text=True)
+		computed = _hmac.new(
+			stored_secret.encode("utf-8"),
+			body.encode("utf-8"),
+			hashlib.sha256
+		).hexdigest()
+		authenticated = _hmac.compare_digest(computed, expected_sig)
+	elif legacy_header:
+		# Legacy: direct secret comparison (backward compat during migration)
+		authenticated = (legacy_header == stored_secret)
+
+	if not authenticated:
 		frappe.local.response["http_status_code"] = 401
-		return {"status": "error", "message": "Unauthorized: Invalid Webhook Secret"}
+		return {"status": "error", "message": "Unauthorized: Invalid Webhook Signature"}
 
 	print(f"🔔 Received Verified Real-time Trigger: {doctype} {docname} ({event})")
 	
@@ -149,12 +169,64 @@ def register_with_ops():
 		settings.save()
 		frappe.db.commit()
 		
-		return {"status": "success", "message": "Console registered with Ops successfully!"}
+		# --- Also register OAuth Client for per-user auth ---
+		oauth_result = _register_oauth_client(settings, headers)
+		oauth_msg = ""
+		if oauth_result:
+			oauth_msg = f" OAuth: {oauth_result.get('message', 'configured')}"
+		
+		return {"status": "success", "message": f"Console registered with Ops successfully!{oauth_msg}"}
 	except Exception as e:
 		settings.registration_status = "Failed"
 		settings.save()
 		frappe.db.commit()
 		frappe.throw(f"Registration failed: {str(e)}")
+
+
+def _register_oauth_client(settings, headers):
+	"""
+	Register an OAuth 2.0 Client on the ERP for per-user transaction auth.
+	Called automatically during device registration.
+	"""
+	from frappe.utils import get_url
+	from frappe.integrations.utils import make_post_request
+
+	try:
+		console_url = get_url()
+		redirect_uri = f"{console_url}/api/method/shree_polymer_console.shree_polymer_console.oauth_client.oauth_callback"
+		client_name = f"MES Console - {settings.device_name or settings.instance_id}"
+
+		url = f"{settings.ops_site_url}/api/method/shree_polymer_ops.sync_api.register_oauth_client"
+
+		result = make_post_request(url, headers=headers, data={
+			"client_name": client_name,
+			"redirect_uri": redirect_uri,
+			"instance_id": settings.instance_id,
+		})
+
+		# Unwrap Frappe response
+		data = result.get("message", result) if isinstance(result, dict) else result
+
+		if data.get("status") == "success":
+			# Store OAuth credentials in device settings
+			settings.oauth_client_id = data["client_id"]
+			if data.get("client_secret"):
+				settings.oauth_client_secret = data["client_secret"]
+			settings.oauth_redirect_uri = redirect_uri
+			settings.oauth_status = "Configured"
+			settings.save()
+			frappe.db.commit()
+			print(f"✅ OAuth Client registered: {data['client_id']}")
+			return data
+		else:
+			print(f"⚠️ OAuth registration response: {data}")
+			return None
+
+	except Exception as e:
+		# OAuth registration failure should NOT block device registration
+		print(f"⚠️ OAuth registration failed (non-blocking): {str(e)}")
+		frappe.log_error(title="OAuth Client Registration Failed", message=str(e))
+		return None
 
 @frappe.whitelist()
 def handle_test_connection(url=None, api_key=None, api_secret=None):
@@ -494,14 +566,8 @@ def _sync_users(users):
                     user_doc.save(ignore_permissions=True)
                     print(f"   ~ Updated system user: {user_id}")
 
-            # 2. Sync Password Hash (Secures identical login experience)
-            if user_data.get("password_hash"):
-                frappe.db.sql("""
-                    UPDATE `__Auth` 
-                    SET `password` = %s 
-                    WHERE `doctype` = 'User' AND `name` = %s AND `fieldname` = 'password'
-                """, (user_data["password_hash"], user_id))
-                frappe.db.commit()
+            # 2. Password sync removed — password hashes are no longer exposed by the ERP API.
+            #    Console users authenticate locally or via OAuth/API key.
 
             # 3. Sync Roles
             if user_data.get("roles"):
