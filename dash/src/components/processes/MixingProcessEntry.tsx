@@ -822,10 +822,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                                 <div className="text-xl font-black">
                                                     <span className="text-emerald-600">
                                                         {bomInfo.bom_items.filter(item => {
-                                                            const scannedQty = scannedItems
-                                                                .filter(s => s.item_code === item.item_code)
-                                                                .reduce((sum, s) => sum + (s.qty || 0), 0);
-                                                            return scannedQty >= item.qty;
+                                                            return scannedItems.some(s => s.item_code === item.item_code && (s.qty || 0) > 0);
                                                         }).length}
                                                     </span>
                                                     <span className="text-slate-400 mx-1">/</span>

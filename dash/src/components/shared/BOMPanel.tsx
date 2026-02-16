@@ -76,7 +76,7 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                     {bomInfo.bom_items?.map((item) => {
                         const scannedQty = scannedQtyMap[item.item_code] || 0
                         const itemQty = item.qty || 0
-                        const isComplete = scannedQty >= itemQty
+                        const isComplete = scannedQty > 0
                         const progress = itemQty > 0 ? Math.min((scannedQty / itemQty) * 100, 100) : 0
 
                         return (
@@ -137,9 +137,9 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                         <span className="text-white font-black uppercase tracking-tight text-sm">Total Items</span>
                         <div className="flex items-center gap-2">
                             <span className="text-white font-black text-xl">
-                                {(bomInfo.bom_items || []).filter(item => (scannedQtyMap[item.item_code] || 0) >= (item.qty || 0)).length} / {(bomInfo.bom_items || []).length}
+                                {(bomInfo.bom_items || []).filter(item => (scannedQtyMap[item.item_code] || 0) > 0).length} / {(bomInfo.bom_items || []).length}
                             </span>
-                            <div className={`h-5 w-5 rounded-full ${(bomInfo.bom_items || []).every(item => (scannedQtyMap[item.item_code] || 0) >= (item.qty || 0)) ? 'bg-emerald-500 shadow-sm' : 'bg-white/20 shadow-inner'}`} />
+                            <div className={`h-5 w-5 rounded-full ${(bomInfo.bom_items || []).every(item => (scannedQtyMap[item.item_code] || 0) > 0) ? 'bg-emerald-500 shadow-sm' : 'bg-white/20 shadow-inner'}`} />
                         </div>
                     </div>
                 </CardFooter>

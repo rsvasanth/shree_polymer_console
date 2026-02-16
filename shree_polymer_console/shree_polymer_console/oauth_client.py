@@ -19,6 +19,38 @@ import requests
 import json
 from urllib.parse import urlencode, quote
 from frappe.utils import now_datetime, add_to_date, get_url
+from frappe.auth import LoginManager
+
+
+# ---------------------------------------------------------------------------
+# Social Login / Identity (Public API)
+# ---------------------------------------------------------------------------
+
+@frappe.whitelist(allow_guest=True)
+def initiate_oauth_login(provider="frappe"):
+    """
+    Initiate the Social Login flow for the specified provider.
+    Redirects the user to the ERP's authorization page.
+    """
+    from frappe.utils.oauth import get_oauth2_authorize_url
+    
+    # redirect_to is where the user goes AFTER the local callback logs them in
+    redirect_to = "/dash"
+    
+    try:
+        url = get_oauth2_authorize_url(provider, redirect_to)
+        
+        # Ensure redirect_uri is what we want (custom callback)
+        if "redirect_uri=" in url:
+            import re
+            custom_callback = _get_redirect_uri()
+            url = re.sub(r'redirect_uri=[^&]+', f'redirect_uri={quote(custom_callback)}', url)
+
+        frappe.local.response["type"] = "redirect"
+        frappe.local.response["location"] = url
+    except Exception as e:
+        frappe.log_error(title="OAuth Initiation Failed", message=frappe.get_traceback())
+        frappe.throw(_("Could not initiate OAuth login. Please check Social Login Key configuration."))
 
 
 # ---------------------------------------------------------------------------
@@ -139,19 +171,64 @@ def oauth_callback(code=None, state=None, error=None, error_description=None):
         frappe.local.response["location"] = f"/dash?oauth_error={quote(str(e)[:100])}"
         return
 
-    # Resolve the ERP user identity from the token
-    erp_user = _resolve_erp_user(settings, token_data["access_token"])
+    # Resolve the ERP user identity and roles
+    erp_profile = _resolve_erp_user(settings, token_data["access_token"])
+    erp_user = erp_profile.get("email")
 
-    # Persist
+    # Persist tokens per-user
     _store_token(
-        console_user=console_user,
-        erp_user=erp_user or console_user,
+        console_user=erp_user, # Use the ERP identity as the local link
+        erp_user=erp_user,
         access_token=token_data["access_token"],
         refresh_token=token_data.get("refresh_token"),
         expires_in=token_data.get("expires_in", 3600),
         oauth_client_id=settings.oauth_client_id,
         erp_site_url=settings.ops_site_url,
     )
+
+    # Perform Local Site Login
+    if not frappe.db.exists("User", erp_user):
+        # Create a basic user if missing (Sync identity)
+        new_user = frappe.get_doc({
+            "doctype": "User",
+            "email": erp_user,
+            "first_name": erp_profile.get("first_name") or erp_user.split("@")[0],
+            "last_name": erp_profile.get("last_name"),
+            "user_type": "Website User",
+            "enabled": 1
+        })
+        new_user.flags.ignore_permissions = True
+        new_user.insert()
+    else:
+        # Update existing user details
+        local_user = frappe.get_doc("User", erp_user)
+        local_user.first_name = erp_profile.get("first_name") or local_user.first_name
+        local_user.last_name = erp_profile.get("last_name") or local_user.last_name
+        local_user.save(ignore_permissions=True)
+
+    # Sync Roles
+    # We only sync roles that ALREADY EXIST on the local site to avoid errors
+    erp_roles = erp_profile.get("roles", [])
+    if erp_roles:
+        local_roles = [r.name for r in frappe.get_all("Role")]
+        user_doc = frappe.get_doc("User", erp_user)
+        
+        # Clear existing roles (optional, but cleaner for a sync)
+        user_doc.set("roles", [])
+        
+        for role in erp_roles:
+            if role in local_roles:
+                user_doc.append("roles", {"role": role})
+        
+        # Ensure they have "Website User" at minimum
+        if "Website User" not in [r.role for r in user_doc.roles]:
+            user_doc.append("roles", {"role": "Website User"})
+            
+        user_doc.save(ignore_permissions=True)
+    
+    # Log the user into the session
+    login_manager = LoginManager()
+    login_manager.login_as(erp_user)
 
     # Update OAuth status
     settings.oauth_status = "Configured"
@@ -288,8 +365,21 @@ def _build_authorize_url(settings):
 
 
 def _resolve_erp_user(settings, access_token):
-    """Use the access token to fetch the ERP user's identity."""
+    """
+    Use the access token to fetch the ERP user's identity and roles.
+    
+    Returns:
+        dict: {
+            "email": "...",
+            "first_name": "...",
+            "last_name": "...",
+            "roles": [...]
+        }
+    """
+    profile_data = {"email": None, "first_name": None, "last_name": None, "roles": []}
+    
     try:
+        # 1. Get basic identity
         resp = requests.get(
             f"{settings.ops_site_url}/api/method/frappe.integrations.oauth2.openid_profile",
             headers={"Authorization": f"Bearer {access_token}"},
@@ -297,23 +387,28 @@ def _resolve_erp_user(settings, access_token):
         )
         if resp.status_code == 200:
             profile = resp.json()
-            return profile.get("email") or profile.get("sub")
+            email = profile.get("email") or profile.get("sub")
+            profile_data["email"] = email
+            profile_data["first_name"] = profile.get("given_name") or profile.get("first_name")
+            profile_data["last_name"] = profile.get("family_name") or profile.get("last_name")
+            
+            # 2. Fetch full User record to get roles
+            # We use the /api/resource/User endpoint which is allowed by "all" scope
+            user_resp = requests.get(
+                f"{settings.ops_site_url}/api/resource/User/{quote(email)}",
+                headers={"Authorization": f"Bearer {access_token}"},
+                timeout=10,
+            )
+            if user_resp.status_code == 200:
+                user_doc = user_resp.json().get("data", {})
+                profile_data["roles"] = [r.get("role") for r in user_doc.get("roles", [])]
+                profile_data["first_name"] = profile_data["first_name"] or user_doc.get("first_name")
+                profile_data["last_name"] = profile_data["last_name"] or user_doc.get("last_name")
+
     except Exception as e:
-        frappe.log_error(title="OAuth Profile Fetch Error", message=str(e))
+        frappe.log_error(title="OAuth Profile Sync Error", message=frappe.get_traceback())
 
-    # Fallback: try logged_user
-    try:
-        resp = requests.get(
-            f"{settings.ops_site_url}/api/method/frappe.auth.get_logged_user",
-            headers={"Authorization": f"Bearer {access_token}"},
-            timeout=10,
-        )
-        if resp.status_code == 200:
-            return resp.json().get("message")
-    except Exception:
-        pass
-
-    return None
+    return profile_data
 
 
 def _store_token(
