@@ -220,9 +220,10 @@ def oauth_callback(code=None, state=None, error=None, error_description=None):
             if role in local_roles:
                 user_doc.append("roles", {"role": role})
         
-        # Ensure they have "Website User" at minimum
-        if "Website User" not in [r.role for r in user_doc.roles]:
-            user_doc.append("roles", {"role": "Website User"})
+        # Ensure they have "Website User" at minimum (if it exists on this site)
+        if frappe.db.exists("Role", "Website User"):
+            if "Website User" not in [r.role for r in user_doc.roles]:
+                user_doc.append("roles", {"role": "Website User"})
             
         user_doc.save(ignore_permissions=True)
     
