@@ -28,6 +28,8 @@
         "connection_status",
         "last_health_check",
         "background_sync_status",
+        "sync_configurations_section",
+        "sync_configurations",
         "printer_section",
         "default_printer",
         "printer_ip",
@@ -165,6 +167,17 @@
             "fieldtype": "Data",
             "label": "Background Sync Status",
             "read_only": 1
+        },
+        {
+            "fieldname": "sync_configurations_section",
+            "fieldtype": "Section Break",
+            "label": "Granular Sync Control"
+        },
+        {
+            "fieldname": "sync_configurations",
+            "fieldtype": "Table",
+            "label": "Sync Configurations",
+            "options": "Console Sync Configuration"
         },
         {
             "fieldname": "printer_section",

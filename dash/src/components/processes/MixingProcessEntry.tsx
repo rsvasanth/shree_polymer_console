@@ -484,7 +484,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     }
 
     return (
-        <div className="h-full flex flex-col p-4 gap-4 bg-[#e8eaed] overflow-hidden relative">
+        <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
             {/* Success Summary Modal */}
             <Dialog open={showSuccessModal} onOpenChange={(open) => {
                 if (!open) {
@@ -636,11 +636,11 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             )}
 
             {/* Industrial Header - Brand Blue */}
-            <header className="p-4 rounded-xl border-2 border-[#1a6699] bg-[#2184c7] shadow-xl space-y-3">
+            <header className="p-4 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-3">
                 {/* Row 1: Produced Item, Date, Time, BOM Badge */}
                 <div className="grid grid-cols-12 gap-4 items-end">
                     <div className="col-span-6 space-y-1.5">
-                        <Label className="text-xs uppercase tracking-widest text-white/80 font-bold">Produced Item</Label>
+                        <Label className="text-sm uppercase tracking-widest text-white font-bold">Produced Item</Label>
                         <SearchableSelect
                             placeholder="Select item to produce..."
                             options={(() => {
@@ -657,7 +657,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         />
                     </div>
                     <div className="col-span-2 space-y-1.5">
-                        <Label className="text-xs uppercase tracking-widest text-white/80 font-bold flex items-center gap-1">
+                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
                             <Calendar className="h-3 w-3" /> Date
                         </Label>
                         <Input
@@ -671,7 +671,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         />
                     </div>
                     <div className="col-span-2 space-y-1.5">
-                        <Label className="text-xs uppercase tracking-widest text-white/80 font-bold flex items-center gap-1">
+                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
                             <Clock className="h-3 w-3" /> Time
                         </Label>
                         <Input
@@ -684,7 +684,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     </div>
                     <div className="col-span-2 flex items-center justify-end">
                         {bomInfo && (
-                            <Badge className="h-9 px-4 text-sm font-black bg-white text-[#2184c7] shadow-xl border-0 rounded-lg ring-2 ring-[#1a6699]/20">
+                            <Badge className="h-9 px-4 text-sm font-black bg-white text-primary shadow-xl border-0 rounded-lg ring-2 ring-secondary/20">
                                 {bomInfo.bom.name}
                             </Badge>
                         )}
@@ -694,7 +694,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 {/* Row 2: Operator, Workstation, Operation */}
                 <div className="grid grid-cols-12 gap-4 items-end pt-3 border-t border-white/20">
                     <div className="col-span-4 space-y-1.5">
-                        <Label className="text-xs uppercase tracking-widest text-white/80 font-bold flex items-center gap-1">
+                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
                             <User className="h-3 w-3" /> Operator
                         </Label>
                         <div className="flex gap-2">
@@ -721,7 +721,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         )}
                     </div>
                     <div className="col-span-3 space-y-1.5">
-                        <Label className="text-xs uppercase tracking-widest text-white/80 font-bold">Workstation</Label>
+                        <Label className="text-sm uppercase tracking-widest text-white font-bold">Workstation</Label>
                         <Input
                             value={workstation}
                             onChange={(e) => setWorkstation(e.target.value)}
@@ -730,7 +730,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         />
                     </div>
                     <div className="col-span-3 space-y-1.5">
-                        <Label className="text-xs uppercase tracking-widest text-white/80 font-bold">Operation</Label>
+                        <Label className="text-sm uppercase tracking-widest text-white font-bold">Operation</Label>
                         <Input
                             value={operation}
                             onChange={(e) => setOperation(e.target.value)}
@@ -771,9 +771,9 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                 {/* Combined Header + Barcode Input Area */}
                                 <div className="p-0 border-b-2 border-slate-200">
                                     {/* Title Row - Brand Blue */}
-                                    <div className="px-4 pt-2 pb-2 bg-[#2184c7] border-b border-[#1a6699]">
-                                        <h3 className="text-base font-bold text-white uppercase tracking-tight">Material Scanning</h3>
-                                        <p className="text-[10px] text-white/80 uppercase tracking-widest font-bold">Scan raw labels to confirm consumption</p>
+                                    <div className="px-4 pt-2 pb-2 bg-primary border-b border-secondary">
+                                        <h3 className="text-lg font-bold text-white uppercase tracking-tight">Material Scanning</h3>
+                                        <p className="text-xs text-white uppercase tracking-widest font-bold">Scan raw labels to confirm consumption</p>
                                     </div>
                                     {/* Scanning Controls Row */}
                                     <div className="px-4 pt-3 pb-3 bg-slate-50">

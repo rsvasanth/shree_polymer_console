@@ -85,6 +85,10 @@ app_license = "mit"
 # before_install = "shree_polymer_console.install.before_install"
 # after_install = "shree_polymer_console.install.after_install"
 
+after_migrate = [
+    "shree_polymer_console.shree_polymer_console.seed_sync_configs.initialize_sync_configs"
+]
+
 # Uninstallation
 # ------------
 

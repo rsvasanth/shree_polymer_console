@@ -1,0 +1,80 @@
+{
+    "actions": [],
+    "autoname": "field:template_name",
+    "creation": "2026-02-16 15:22:00",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "template_name",
+        "ops_name",
+        "last_synced",
+        "sync_hash",
+        "parameters_section",
+        "parameters"
+    ],
+    "fields": [
+        {
+            "fieldname": "template_name",
+            "fieldtype": "Data",
+            "label": "Template Name",
+            "reqd": 1,
+            "unique": 1
+        },
+        {
+            "fieldname": "ops_name",
+            "fieldtype": "Data",
+            "label": "Ops Site Reference Name",
+            "read_only": 1
+        },
+        {
+            "fieldname": "last_synced",
+            "fieldtype": "Datetime",
+            "label": "Last Synced",
+            "read_only": 1
+        },
+        {
+            "fieldname": "sync_hash",
+            "fieldtype": "Data",
+            "label": "Sync Hash",
+            "read_only": 1
+        },
+        {
+            "fieldname": "parameters_section",
+            "fieldtype": "Section Break",
+            "label": "Inspection Parameters"
+        },
+        {
+            "fieldname": "parameters",
+            "fieldtype": "Table",
+            "label": "Parameters",
+            "options": "Console Quality Inspection Template Parameter",
+            "reqd": 0
+        }
+    ],
+    "index_web_pages_for_search": 1,
+    "links": [],
+    "modified": "2026-02-16 15:22:00",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Quality Inspection Template",
+    "naming_rule": "By \"Template Name\" field",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "System Manager",
+            "share": 1,
+            "write": 1
+        }
+    ],
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": []
+}

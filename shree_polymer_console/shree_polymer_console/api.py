@@ -962,10 +962,13 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         # 4. Find the DCR reference
         dc_receipt_id = se_details.get("dc_receipt_id")
         
-        # 5. Load QC template parameters from Console Item or ERP
+        # 5. Load QC template parameters from local shadow doctypes
         qc_params = _get_qc_parameters(compound_ref)
         
-        # 6. Build response
+        # 6. Get item_aging locally
+        item_aging = frappe.db.get_value("Console Item", compound_ref, "item_aging") or 0
+        
+        # 7. Build response
         return {
             "status": "Success",
             "compound": {
@@ -977,7 +980,8 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
                 "stock_id": se_details.get("stock_entry"),
                 "dc_receipt_id": dc_receipt_id or "",
                 "warehouse": compound.warehouse,
-                # QC ranges
+                "item_aging": float(item_aging),
+                # Legacy QC ranges (backward compat for current frontend)
                 "min_hardness": qc_params.get("min_hardness", 0),
                 "max_hardness": qc_params.get("max_hardness", 0),
                 "sg_min": qc_params.get("sg_min", 0),
@@ -987,6 +991,8 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
                 "tc_90_min": qc_params.get("tc_90_min", 0),
                 "tc_90_max": qc_params.get("tc_90_max", 0),
                 "qc_template": qc_params.get("qc_template", ""),
+                # New dynamic parameters for future UI
+                "parameters": qc_params.get("parameters", []),
             }
         }
         
@@ -1018,22 +1024,55 @@ def _find_draft_stock_entry(barcode: str, compound_ref: str) -> dict:
 
 
 def _get_qc_parameters(compound_ref: str) -> dict:
-    """
-    Get QC inspection parameters (min/max ranges) for a compound item.
-    Fetches from the Quality Inspection Template linked to the item.
-    Uses cross-site API to get from ERP.
-    """
-    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
-    
-    try:
-        result = call_ops_api(
-            "shree_polymer_ops.sync_api.get_compound_qc_params",
-            item_code=compound_ref
-        )
-        return result if result else {}
-    except Exception as e:
-        frappe.logger().warning(f"Failed to get QC params via Ops API: {str(e)}")
-        return {}
+	"""
+	Get QC inspection parameters (min/max ranges) for a compound item.
+	Reads from local shadow doctypes (Console Quality Inspection Template).
+	Fully offline-capable — no Ops API calls needed.
+	"""
+	try:
+		# 1. Get template name from local Console Item
+		template_name = frappe.db.get_value(
+			"Console Item", compound_ref, "quality_inspection_template"
+		)
+		if not template_name:
+			return {}
+		
+		# 2. Load parameters from Console Quality Inspection Template Parameter
+		parameters = frappe.get_all(
+			"Console Quality Inspection Template Parameter",
+			filters={"parent": template_name},
+			fields=["specification", "min_value", "max_value", "idx"],
+			order_by="idx asc"
+		)
+		
+		if not parameters:
+			return {"qc_template": template_name, "parameters": []}
+		
+		# 3. Build backward-compatible hardcoded fields + new dynamic array
+		result = {
+			"qc_template": template_name,
+			"parameters": parameters  # New dynamic array for future UI
+		}
+		
+		# Backward compat: map known specifications to legacy field names
+		spec_map = {
+			"hardness": ("min_hardness", "max_hardness"),
+			"specific gravity": ("sg_min", "sg_max"),
+			"ts2": ("ts2_min", "ts2_max"),
+			"tc 90": ("tc_90_min", "tc_90_max"),
+		}
+		
+		for param in parameters:
+			spec_lower = (param.get("specification") or "").strip().lower()
+			if spec_lower in spec_map:
+				min_key, max_key = spec_map[spec_lower]
+				result[min_key] = param.get("min_value", 0)
+				result[max_key] = param.get("max_value", 0)
+		
+		return result
+	except Exception as e:
+		frappe.logger().warning(f"Failed to get QC params locally: {str(e)}")
+		return {}
 
 
 @frappe.whitelist()
@@ -1055,7 +1094,19 @@ def check_compound_aging(barcode: str, stock_id: str = None, dc_receipt_id: str 
         if not compound_ref:
             return {"status": "Failed", "message": "Compound reference is required"}
         
-        # Get aging requirement and mixing datetime from Ops/ERP
+        # 1. Get item_aging locally from Console Item (no API call needed)
+        item_aging_hours = float(frappe.db.get_value("Console Item", compound_ref, "item_aging") or 0)
+        
+        if not item_aging_hours:
+            return {
+                "status": "Success",
+                "no_enough_aging": 0,
+                "aging_remaining": "",
+                "aging_status": "passed",
+                "message": "No aging requirement configured"
+            }
+        
+        # 2. Get mixing datetime from Ops API (Stock Entry / DCR data lives on ERP)
         result = call_ops_api(
             "shree_polymer_ops.sync_api.get_compound_aging_info",
             compound_ref=compound_ref,
@@ -1063,17 +1114,7 @@ def check_compound_aging(barcode: str, stock_id: str = None, dc_receipt_id: str 
             dc_receipt_id=dc_receipt_id
         )
         
-        if not result:
-            return {
-                "status": "Success",
-                "no_enough_aging": 0,
-                "aging_remaining": "",
-                "aging_status": "passed",
-                "message": "No aging requirement found"
-            }
-        
-        item_aging_hours = float(result.get("item_aging", 0))
-        mixing_datetime_str = result.get("mixing_datetime")
+        mixing_datetime_str = result.get("mixing_datetime") if result else None
         
         if not item_aging_hours or not mixing_datetime_str:
             return {

@@ -26,12 +26,23 @@ import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
+interface QCParameter {
+    specification: string
+    min_value: number
+    max_value: number
+    idx: number
+}
+
 interface CompoundData {
     compound_ref: string
     batch_no: string
     qty: number
     stock_id: string
     dc_receipt_id: string
+    item_aging: number
+    qc_template: string
+    parameters: QCParameter[]
+    // Legacy fields (backward compat)
     min_hardness: number
     max_hardness: number
     sg_min: number
@@ -68,21 +79,15 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
     const [maturationApprover, setMaturationApprover] = useState<string>('')
     const [maturationApproverName, setMaturationApproverName] = useState<string>('')
 
-    // QC Measurements
-    const [hardness, setHardness] = useState<string>('')
-    const [sg, setSg] = useState<string>('')
-    const [ts2, setTs2] = useState<string>('')
-    const [tc90, setTc90] = useState<string>('')
+    // QC Measurements — dynamic keyed by specification
+    const [measurements, setMeasurements] = useState<Record<string, string>>({})
 
     // Quality Approver
     const [qualityApprover, setQualityApprover] = useState<string>('')
     const [qualityApproverName, setQualityApproverName] = useState<string>('')
 
-    // Quality Approver Readings
-    const [qHardness, setQHardness] = useState<string>('')
-    const [qSg, setQSg] = useState<string>('')
-    const [qTs2, setQTs2] = useState<string>('')
-    const [qTc90, setQTc90] = useState<string>('')
+    // Quality Approver Readings — dynamic keyed by specification
+    const [qMeasurements, setQMeasurements] = useState<Record<string, string>>({})
 
     // Remarks
     const [remarks, setRemarks] = useState<string>('')
@@ -122,31 +127,31 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
         'shree_polymer_console.shree_polymer_console.api.get_inspection_payload'
     )
 
-    // ── Derived state ─────────────────────────────────────────────────────
+    // ── Derived state (dynamic) ────────────────────────────────────────
 
-    const noEnoughHardness: 0 | 1 = compoundData && hardness !== ''
-        ? (parseFloat(hardness) < compoundData.min_hardness || parseFloat(hardness) > compoundData.max_hardness ? 1 : 0)
-        : 0
+    const paramFailures: Record<string, boolean> = {}
+    if (compoundData) {
+        for (const p of compoundData.parameters) {
+            const val = measurements[p.specification]
+            if (val !== undefined && val !== '') {
+                const v = parseFloat(val)
+                paramFailures[p.specification] = v < p.min_value || v > p.max_value
+            }
+        }
+    }
 
-    const noEnoughSg: 0 | 1 = compoundData && sg !== ''
-        ? (parseFloat(sg) < compoundData.sg_min || parseFloat(sg) > compoundData.sg_max ? 1 : 0)
-        : 0
-
-    const noEnoughTs2: 0 | 1 = compoundData && ts2 !== ''
-        ? (parseFloat(ts2) < compoundData.ts2_min || parseFloat(ts2) > compoundData.ts2_max ? 1 : 0)
-        : 0
-
-    const noEnoughTc90: 0 | 1 = compoundData && tc90 !== ''
-        ? (parseFloat(tc90) < compoundData.tc_90_min || parseFloat(tc90) > compoundData.tc_90_max ? 1 : 0)
-        : 0
-
-    const anyQcFailed = noEnoughHardness === 1 || noEnoughSg === 1 || noEnoughTs2 === 1 || noEnoughTc90 === 1
+    const anyQcFailed = Object.values(paramFailures).some(f => f)
 
     const needsMaturationApprover = agingData?.no_enough_aging === 1
     const needsQualityApprover = anyQcFailed
     const qualityApproverScanned = qualityApproverName !== ''
 
-    const allMeasurementsEntered = hardness !== '' && sg !== '' && ts2 !== '' && tc90 !== ''
+    const allMeasurementsEntered = compoundData
+        ? compoundData.parameters.length > 0 && compoundData.parameters.every(p => {
+            const val = measurements[p.specification]
+            return val !== undefined && val !== ''
+        })
+        : false
 
     // ── Handlers ──────────────────────────────────────────────────────────
 
@@ -185,22 +190,34 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
             const result = apiResult?.message || apiResult
 
             if (result?.status === 'Success') {
+                const compound = result.compound || result
                 const data: CompoundData = {
-                    compound_ref: result.compound_ref || result.item_code,
-                    batch_no: result.batch_no,
-                    qty: result.qty,
-                    stock_id: result.stock_id,
-                    dc_receipt_id: result.dc_receipt_id,
-                    min_hardness: result.min_hardness ?? 0,
-                    max_hardness: result.max_hardness ?? 0,
-                    sg_min: result.sg_min ?? 0,
-                    sg_max: result.sg_max ?? 0,
-                    ts2_min: result.ts2_min ?? 0,
-                    ts2_max: result.ts2_max ?? 0,
-                    tc_90_min: result.tc_90_min ?? 0,
-                    tc_90_max: result.tc_90_max ?? 0,
+                    compound_ref: compound.compound_ref || compound.item_code,
+                    batch_no: compound.batch_no,
+                    qty: compound.qty,
+                    stock_id: compound.stock_id,
+                    dc_receipt_id: compound.dc_receipt_id,
+                    item_aging: compound.item_aging ?? 0,
+                    qc_template: compound.qc_template ?? '',
+                    parameters: (compound.parameters || []).map((p: any) => ({
+                        specification: p.specification,
+                        min_value: p.min_value ?? 0,
+                        max_value: p.max_value ?? 0,
+                        idx: p.idx ?? 0,
+                    })),
+                    // Legacy fields
+                    min_hardness: compound.min_hardness ?? 0,
+                    max_hardness: compound.max_hardness ?? 0,
+                    sg_min: compound.sg_min ?? 0,
+                    sg_max: compound.sg_max ?? 0,
+                    ts2_min: compound.ts2_min ?? 0,
+                    ts2_max: compound.ts2_max ?? 0,
+                    tc_90_min: compound.tc_90_min ?? 0,
+                    tc_90_max: compound.tc_90_max ?? 0,
                 }
                 setCompoundData(data)
+                setMeasurements({})
+                setQMeasurements({})
                 setCurrentReferenceID(Date.now().toString())
 
                 // Auto-trigger aging check
@@ -292,16 +309,10 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
         setAgingData(null)
         setMaturationApprover('')
         setMaturationApproverName('')
-        setHardness('')
-        setSg('')
-        setTs2('')
-        setTc90('')
+        setMeasurements({})
         setQualityApprover('')
         setQualityApproverName('')
-        setQHardness('')
-        setQSg('')
-        setQTs2('')
-        setQTc90('')
+        setQMeasurements({})
         setRemarks('')
         setError('')
         setShowPreview(false)
@@ -320,6 +331,15 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
 
         const referenceID = currentReferenceID || Date.now().toString()
 
+        // Build dynamic parameter readings
+        const parameterReadings = compoundData.parameters.map(p => ({
+            specification: p.specification,
+            min_value: p.min_value,
+            max_value: p.max_value,
+            observed_value: parseFloat(measurements[p.specification] || '0') || 0,
+            is_failed: paramFailures[p.specification] ? 1 : 0,
+        }))
+
         const payload: any = {
             reference_id: referenceID,
             metadata: {
@@ -337,10 +357,14 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                 posting_time: postingTime,
                 operator_id: operator,
                 operator_name: operatorName,
-                hardness_observed: parseFloat(hardness) || 0,
-                sg_observed: parseFloat(sg) || 0,
-                ts2_observed: parseFloat(ts2) || 0,
-                tc_90_observed: parseFloat(tc90) || 0,
+                qc_template: compoundData.qc_template,
+                // Dynamic parameter readings
+                parameter_readings: parameterReadings,
+                // Legacy hardcoded fields for backward compat
+                hardness_observed: parseFloat(measurements['HARDNESS'] || measurements['hardness'] || '0') || 0,
+                sg_observed: parseFloat(measurements['specific gravity'] || measurements['Specific Gravity'] || '0') || 0,
+                ts2_observed: parseFloat(measurements['TS2'] || measurements['ts2'] || '0') || 0,
+                tc_90_observed: parseFloat(measurements['TC 90'] || measurements['tc 90'] || '0') || 0,
                 min_hardness: compoundData.min_hardness,
                 max_hardness: compoundData.max_hardness,
                 sg_min: compoundData.sg_min,
@@ -350,10 +374,10 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                 tc_90_min: compoundData.tc_90_min,
                 tc_90_max: compoundData.tc_90_max,
                 no_enough_aging: agingData?.no_enough_aging ?? 0,
-                no_enough_hardness: noEnoughHardness,
-                no_enough_sg: noEnoughSg,
-                no_enough_ts2: noEnoughTs2,
-                no_enough_tc90: noEnoughTc90,
+                no_enough_hardness: paramFailures['HARDNESS'] || paramFailures['hardness'] ? 1 : 0,
+                no_enough_sg: paramFailures['specific gravity'] || paramFailures['Specific Gravity'] ? 1 : 0,
+                no_enough_ts2: paramFailures['TS2'] || paramFailures['ts2'] ? 1 : 0,
+                no_enough_tc90: paramFailures['TC 90'] || paramFailures['tc 90'] ? 1 : 0,
                 m_remarks: remarks || undefined,
             }
         }
@@ -370,10 +394,16 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
             payload.compound_inspection_data.scan_quality_approver = qualityApprover
             payload.compound_inspection_data.quality_approver_id = qualityApprover
             payload.compound_inspection_data.quality_approver_name = qualityApproverName
-            payload.compound_inspection_data.q_hardness_observed = parseFloat(qHardness) || 0
-            payload.compound_inspection_data.q_sg_observed = parseFloat(qSg) || 0
-            payload.compound_inspection_data.q_ts2_observed = parseFloat(qTs2) || 0
-            payload.compound_inspection_data.q_tc_90_observed = parseFloat(qTc90) || 0
+            // Dynamic quality approver readings
+            payload.compound_inspection_data.q_parameter_readings = compoundData.parameters.map(p => ({
+                specification: p.specification,
+                observed_value: parseFloat(qMeasurements[p.specification] || '0') || 0,
+            }))
+            // Legacy fields
+            payload.compound_inspection_data.q_hardness_observed = parseFloat(qMeasurements['HARDNESS'] || qMeasurements['hardness'] || '0') || 0
+            payload.compound_inspection_data.q_sg_observed = parseFloat(qMeasurements['specific gravity'] || qMeasurements['Specific Gravity'] || '0') || 0
+            payload.compound_inspection_data.q_ts2_observed = parseFloat(qMeasurements['TS2'] || qMeasurements['ts2'] || '0') || 0
+            payload.compound_inspection_data.q_tc_90_observed = parseFloat(qMeasurements['TC 90'] || qMeasurements['tc 90'] || '0') || 0
         }
 
         return payload
@@ -768,26 +798,13 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y">
-                                                <tr>
-                                                    <td className="p-3 font-bold">Hardness</td>
-                                                    <td className="p-3 text-center font-mono">{compoundData.min_hardness}</td>
-                                                    <td className="p-3 text-center font-mono">{compoundData.max_hardness}</td>
-                                                </tr>
-                                                <tr>
-                                                    <td className="p-3 font-bold">Specific Gravity</td>
-                                                    <td className="p-3 text-center font-mono">{compoundData.sg_min}</td>
-                                                    <td className="p-3 text-center font-mono">{compoundData.sg_max}</td>
-                                                </tr>
-                                                <tr>
-                                                    <td className="p-3 font-bold">TS2</td>
-                                                    <td className="p-3 text-center font-mono">{compoundData.ts2_min}</td>
-                                                    <td className="p-3 text-center font-mono">{compoundData.ts2_max}</td>
-                                                </tr>
-                                                <tr>
-                                                    <td className="p-3 font-bold">TC90</td>
-                                                    <td className="p-3 text-center font-mono">{compoundData.tc_90_min}</td>
-                                                    <td className="p-3 text-center font-mono">{compoundData.tc_90_max}</td>
-                                                </tr>
+                                                {compoundData.parameters.map((param) => (
+                                                    <tr key={param.specification}>
+                                                        <td className="p-3 font-bold">{param.specification}</td>
+                                                        <td className="p-3 text-center font-mono">{param.min_value}</td>
+                                                        <td className="p-3 text-center font-mono">{param.max_value}</td>
+                                                    </tr>
+                                                ))}
                                             </tbody>
                                         </table>
                                     </div>
@@ -795,87 +812,28 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
 
                                 <Separator className="mx-4 my-4" />
 
-                                {/* QC Measurement Inputs */}
+                                {/* QC Measurement Inputs — Dynamic */}
                                 <div className="mx-4 space-y-4 pb-4">
-                                    {/* Hardness */}
-                                    <div className="flex items-end gap-4">
-                                        <div className="flex-1 space-y-1.5">
-                                            <Label className="text-xs uppercase tracking-widest text-slate-600 font-bold">
-                                                Hardness <span className="text-muted-foreground">({compoundData.min_hardness} – {compoundData.max_hardness})</span>
-                                            </Label>
-                                            <Input
-                                                type="number"
-                                                step="0.01"
-                                                placeholder="Enter observed value..."
-                                                value={hardness}
-                                                onChange={(e) => setHardness(e.target.value)}
-                                                className="h-12 text-lg font-bold border-2 border-slate-300 focus:border-blue-500 bg-white text-slate-900"
-                                            />
+                                    {compoundData.parameters.map((param) => (
+                                        <div key={param.specification} className="flex items-end gap-4">
+                                            <div className="flex-1 space-y-1.5">
+                                                <Label className="text-xs uppercase tracking-widest text-slate-600 font-bold">
+                                                    {param.specification} <span className="text-muted-foreground">({param.min_value} – {param.max_value})</span>
+                                                </Label>
+                                                <Input
+                                                    type="number"
+                                                    step="0.01"
+                                                    placeholder={`Enter ${param.specification} value...`}
+                                                    value={measurements[param.specification] || ''}
+                                                    onChange={(e) => setMeasurements(prev => ({ ...prev, [param.specification]: e.target.value }))}
+                                                    className="h-12 text-lg font-bold border-2 border-slate-300 focus:border-blue-500 bg-white text-slate-900"
+                                                />
+                                            </div>
+                                            <div className="pb-2">
+                                                {renderParamBadge(measurements[param.specification] || '', param.min_value, param.max_value, param.specification)}
+                                            </div>
                                         </div>
-                                        <div className="pb-2">
-                                            {renderParamBadge(hardness, compoundData.min_hardness, compoundData.max_hardness, 'Hardness')}
-                                        </div>
-                                    </div>
-
-                                    {/* Specific Gravity */}
-                                    <div className="flex items-end gap-4">
-                                        <div className="flex-1 space-y-1.5">
-                                            <Label className="text-xs uppercase tracking-widest text-slate-600 font-bold">
-                                                Specific Gravity <span className="text-muted-foreground">({compoundData.sg_min} – {compoundData.sg_max})</span>
-                                            </Label>
-                                            <Input
-                                                type="number"
-                                                step="0.001"
-                                                placeholder="Enter observed value..."
-                                                value={sg}
-                                                onChange={(e) => setSg(e.target.value)}
-                                                className="h-12 text-lg font-bold border-2 border-slate-300 focus:border-blue-500 bg-white text-slate-900"
-                                            />
-                                        </div>
-                                        <div className="pb-2">
-                                            {renderParamBadge(sg, compoundData.sg_min, compoundData.sg_max, 'SG')}
-                                        </div>
-                                    </div>
-
-                                    {/* TS2 */}
-                                    <div className="flex items-end gap-4">
-                                        <div className="flex-1 space-y-1.5">
-                                            <Label className="text-xs uppercase tracking-widest text-slate-600 font-bold">
-                                                TS2 <span className="text-muted-foreground">({compoundData.ts2_min} – {compoundData.ts2_max})</span>
-                                            </Label>
-                                            <Input
-                                                type="number"
-                                                step="0.01"
-                                                placeholder="Enter observed value..."
-                                                value={ts2}
-                                                onChange={(e) => setTs2(e.target.value)}
-                                                className="h-12 text-lg font-bold border-2 border-slate-300 focus:border-blue-500 bg-white text-slate-900"
-                                            />
-                                        </div>
-                                        <div className="pb-2">
-                                            {renderParamBadge(ts2, compoundData.ts2_min, compoundData.ts2_max, 'TS2')}
-                                        </div>
-                                    </div>
-
-                                    {/* TC90 */}
-                                    <div className="flex items-end gap-4">
-                                        <div className="flex-1 space-y-1.5">
-                                            <Label className="text-xs uppercase tracking-widest text-slate-600 font-bold">
-                                                TC90 <span className="text-muted-foreground">({compoundData.tc_90_min} – {compoundData.tc_90_max})</span>
-                                            </Label>
-                                            <Input
-                                                type="number"
-                                                step="0.01"
-                                                placeholder="Enter observed value..."
-                                                value={tc90}
-                                                onChange={(e) => setTc90(e.target.value)}
-                                                className="h-12 text-lg font-bold border-2 border-slate-300 focus:border-blue-500 bg-white text-slate-900"
-                                            />
-                                        </div>
-                                        <div className="pb-2">
-                                            {renderParamBadge(tc90, compoundData.tc_90_min, compoundData.tc_90_max, 'TC90')}
-                                        </div>
-                                    </div>
+                                    ))}
 
                                     {/* Quality Approver — conditional */}
                                     {needsQualityApprover && allMeasurementsEntered && (
@@ -907,57 +865,26 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                                         </>
                                     )}
 
-                                    {/* Quality Approver Readings — conditional */}
+                                    {/* Quality Approver Readings — dynamic */}
                                     {qualityApproverScanned && (
                                         <div className="p-4 rounded-lg bg-slate-50 border-2 border-slate-300 space-y-3 animate-in slide-in-from-top duration-300">
                                             <Label className="text-xs uppercase tracking-widest text-slate-700 font-bold flex items-center gap-1">
                                                 <FlaskConical className="h-3 w-3" /> Quality Approver Readings
                                             </Label>
                                             <div className="grid grid-cols-2 gap-3">
-                                                <div className="space-y-1">
-                                                    <Label className="text-[10px] uppercase text-muted-foreground font-bold">Hardness</Label>
-                                                    <Input
-                                                        type="number"
-                                                        step="0.01"
-                                                        placeholder="Q. Hardness"
-                                                        value={qHardness}
-                                                        onChange={(e) => setQHardness(e.target.value)}
-                                                        className="h-10 font-bold border-2 border-slate-300 focus:border-blue-500"
-                                                    />
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <Label className="text-[10px] uppercase text-muted-foreground font-bold">Specific Gravity</Label>
-                                                    <Input
-                                                        type="number"
-                                                        step="0.001"
-                                                        placeholder="Q. SG"
-                                                        value={qSg}
-                                                        onChange={(e) => setQSg(e.target.value)}
-                                                        className="h-10 font-bold border-2 border-slate-300 focus:border-blue-500"
-                                                    />
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <Label className="text-[10px] uppercase text-muted-foreground font-bold">TS2</Label>
-                                                    <Input
-                                                        type="number"
-                                                        step="0.01"
-                                                        placeholder="Q. TS2"
-                                                        value={qTs2}
-                                                        onChange={(e) => setQTs2(e.target.value)}
-                                                        className="h-10 font-bold border-2 border-slate-300 focus:border-blue-500"
-                                                    />
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <Label className="text-[10px] uppercase text-muted-foreground font-bold">TC90</Label>
-                                                    <Input
-                                                        type="number"
-                                                        step="0.01"
-                                                        placeholder="Q. TC90"
-                                                        value={qTc90}
-                                                        onChange={(e) => setQTc90(e.target.value)}
-                                                        className="h-10 font-bold border-2 border-slate-300 focus:border-blue-500"
-                                                    />
-                                                </div>
+                                                {compoundData.parameters.map((param) => (
+                                                    <div key={param.specification} className="space-y-1">
+                                                        <Label className="text-[10px] uppercase text-muted-foreground font-bold">{param.specification}</Label>
+                                                        <Input
+                                                            type="number"
+                                                            step="0.01"
+                                                            placeholder={`Q. ${param.specification}`}
+                                                            value={qMeasurements[param.specification] || ''}
+                                                            onChange={(e) => setQMeasurements(prev => ({ ...prev, [param.specification]: e.target.value }))}
+                                                            className="h-10 font-bold border-2 border-slate-300 focus:border-blue-500"
+                                                        />
+                                                    </div>
+                                                ))}
                                             </div>
                                         </div>
                                     )}
@@ -1114,8 +1041,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                     {/* Aging Status Card */}
                     {agingData && (
                         <Card className={`border-2 shadow-lg py-0 gap-0 ${agingData.no_enough_aging === 1
-                                ? 'border-amber-400 bg-amber-50'
-                                : 'border-green-400 bg-green-50'
+                            ? 'border-amber-400 bg-amber-50'
+                            : 'border-green-400 bg-green-50'
                             }`}>
                             <div className={`px-4 pt-3 pb-2 rounded-t-xl ${agingData.no_enough_aging === 1 ? 'bg-amber-600' : 'bg-green-600'
                                 }`}>
@@ -1129,8 +1056,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                                         {agingData.no_enough_aging === 1 ? 'Aging Not Sufficient' : 'Aging OK'}
                                     </span>
                                     <Badge className={`font-bold ${agingData.no_enough_aging === 1
-                                            ? 'bg-amber-500 text-white'
-                                            : 'bg-green-600 text-white'
+                                        ? 'bg-amber-500 text-white'
+                                        : 'bg-green-600 text-white'
                                         }`}>
                                         {agingData.aging_status || (agingData.no_enough_aging === 1 ? 'PENDING' : 'PASSED')}
                                     </Badge>
@@ -1158,25 +1085,26 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                                 </h3>
                             </div>
                             <CardContent className="p-4 space-y-2">
-                                {[
-                                    { label: 'Hardness', value: hardness, min: compoundData.min_hardness, max: compoundData.max_hardness, flag: noEnoughHardness },
-                                    { label: 'Specific Gravity', value: sg, min: compoundData.sg_min, max: compoundData.sg_max, flag: noEnoughSg },
-                                    { label: 'TS2', value: ts2, min: compoundData.ts2_min, max: compoundData.ts2_max, flag: noEnoughTs2 },
-                                    { label: 'TC90', value: tc90, min: compoundData.tc_90_min, max: compoundData.tc_90_max, flag: noEnoughTc90 },
-                                ].map((param) => (
-                                    <div key={param.label} className="flex items-center justify-between py-1">
-                                        <span className="text-xs font-bold uppercase tracking-wider text-slate-600">{param.label}</span>
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-sm font-mono font-bold">{param.value}</span>
-                                            <Badge className={`text-[10px] px-1.5 ${param.flag === 0
+                                {compoundData.parameters.map((param) => {
+                                    const val = measurements[param.specification] || ''
+                                    const failed = paramFailures[param.specification] ? 1 : 0
+                                    return (
+                                        <div key={param.specification} className="flex items-center justify-between py-1">
+                                            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">{param.specification}</span>
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-sm font-mono font-bold">{val}</span>
+                                                <Badge className={`text-[10px] px-1.5 ${failed === 0
                                                     ? 'bg-green-100 text-green-800'
                                                     : 'bg-red-100 text-red-800'
-                                                }`}>
-                                                {param.flag === 0 ? '✓' : '✗'}
-                                            </Badge>
+                                                    }`}>
+                                                    {failed === 0 ? '✓' : '✗'}
+                                                </Badge>
+                                            </div>
                                         </div>
-                                    </div>
-                                ))}
+                                    )
+                                })}
+
+
 
                                 {needsQualityApprover && qualityApproverName && (
                                     <>

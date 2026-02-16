@@ -57,61 +57,65 @@
 
 @layer base {
 
-  /* Dark theme - the default for this app */
+  /* Industrial Blue Theme - Matches Mixing Process - High Contrast Version */
   .dark {
-    /* Deep navy background */
-    --color-background: hsl(222 47% 11%);
-    --color-foreground: hsl(210 40% 98%);
+    /* Industrial light gray background - Slightly lighter for better contrast with dark text */
+    --color-background: hsl(210 20% 96%);
+    --color-foreground: hsl(222 47% 5%);
+    /* Near black for maximum readability */
 
-    /* Cards - slightly lighter navy */
-    --color-card: hsl(217 33% 17%);
-    --color-card-foreground: hsl(210 40% 98%);
+    /* Cards - White with sharper defined borders */
+    --color-card: hsl(0 0% 100%);
+    --color-card-foreground: hsl(222 47% 5%);
 
     /* Popovers/dropdowns */
-    --color-popover: hsl(217 33% 17%);
-    --color-popover-foreground: hsl(210 40% 98%);
+    --color-popover: hsl(0 0% 100%);
+    --color-popover-foreground: hsl(222 47% 5%);
 
-    /* Primary - Purple accent */
-    --color-primary: hsl(263 70% 50%);
-    --color-primary-foreground: hsl(0 0% 98%);
+    /* Primary - Brand Blue #2184c7 - Slightly deeper for text contrast on white */
+    --color-primary: hsl(203 71% 40%);
+    --color-primary-foreground: hsl(0 0% 100%);
 
-    /* Secondary - Slightly lighter navy */
-    --color-secondary: hsl(217 33% 22%);
-    --color-secondary-foreground: hsl(210 40% 98%);
+    /* Secondary - Darker Blue #1a6699 */
+    --color-secondary: hsl(203 71% 30%);
+    --color-secondary-foreground: hsl(0 0% 100%);
 
-    /* Muted text/backgrounds */
-    --color-muted: hsl(217 33% 17%);
-    --color-muted-foreground: hsl(215 20% 65%);
+    /* Muted text/backgrounds - Boosted contrast for readability */
+    --color-muted: hsl(210 20% 90%);
+    --color-muted-foreground: hsl(222 20% 30%);
+    /* Much darker muted text */
 
-    /* Accent - Purple tint */
-    --color-accent: hsl(263 30% 25%);
-    --color-accent-foreground: hsl(210 40% 98%);
+    /* Accent - Lighter blue tint */
+    --color-accent: hsl(203 71% 92%);
+    --color-accent-foreground: hsl(203 71% 40%);
 
-    /* Destructive red */
-    --color-destructive: hsl(0 62.8% 45%);
-    --color-destructive-foreground: hsl(0 0% 98%);
+    /* Destructive red - Higher contrast */
+    --color-destructive: hsl(0 84.2% 40%);
+    --color-destructive-foreground: hsl(0 0% 100%);
 
-    /* Borders - subtle navy */
-    --color-border: hsl(217 33% 25%);
-    --color-input: hsl(217 33% 20%);
-    --color-ring: hsl(263 70% 50%);
+    /* Borders - Sharper definition */
+    --color-border: hsl(210 20% 80%);
+    --color-input: hsl(0 0% 100%);
+    --color-ring: hsl(203 71% 40%);
 
     /* Charts */
-    --color-chart-1: hsl(152 69% 45%);
-    --color-chart-2: hsl(263 70% 50%);
-    --color-chart-3: hsl(221 83% 53%);
-    --color-chart-4: hsl(38 92% 50%);
-    --color-chart-5: hsl(0 84% 60%);
+    --color-chart-1: hsl(203 71% 40%);
+    --color-chart-2: hsl(203 71% 30%);
+    --color-chart-3: hsl(142 71% 35%);
+    /* Darker industrial green */
+    --color-chart-4: hsl(38 92% 40%);
+    /* Darker orange */
+    --color-chart-5: hsl(0 84% 40%);
 
-    /* Sidebar - Deep navy */
-    --color-sidebar: hsl(222 47% 8%);
+    /* Sidebar - Deep blue with high contrast navigation */
+    --color-sidebar: hsl(203 71% 25%);
     --color-sidebar-foreground: hsl(210 40% 98%);
-    --color-sidebar-primary: hsl(263 70% 50%);
-    --color-sidebar-primary-foreground: hsl(0 0% 100%);
-    --color-sidebar-accent: hsl(217 33% 15%);
+    --color-sidebar-primary: hsl(0 0% 100%);
+    --color-sidebar-primary-foreground: hsl(203 71% 25%);
+    --color-sidebar-accent: hsl(203 71% 35%);
     --color-sidebar-accent-foreground: hsl(210 40% 98%);
-    --color-sidebar-border: hsl(217 33% 20%);
-    --color-sidebar-ring: hsl(263 70% 50%);
+    --color-sidebar-border: hsl(203 71% 20%);
+    --color-sidebar-ring: hsl(0 0% 100%);
   }
 
   * {
@@ -134,9 +138,9 @@
 
 @layer utilities {
 
-  /* Header gradient - Purple to deep purple */
+  /* Header gradient - Blue to deeper blue */
   .header-gradient {
-    background: linear-gradient(135deg, hsl(263 70% 50%) 0%, hsl(280 70% 40%) 100%);
+    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-secondary) 100%);
   }
 
   /* Success green button (like SCAN button) */
@@ -172,17 +176,18 @@
 
   /* Stat cards */
   .stat-success {
-    background: hsl(152 69% 45%);
+    background: hsl(142 71% 45%);
+    /* Industrial Green */
     color: white;
   }
 
   .stat-purple {
-    background: hsl(263 70% 50%);
+    background: var(--color-primary);
     color: white;
   }
 
   .stat-blue {
-    background: hsl(221 83% 53%);
+    background: var(--color-secondary);
     color: white;
   }
 
@@ -218,6 +223,6 @@
   .input-focus-purple:focus {
     outline: none;
     ring: 2px;
-    ring-color: hsl(263 70% 50%);
+    ring-color: var(--color-primary);
   }
 }
