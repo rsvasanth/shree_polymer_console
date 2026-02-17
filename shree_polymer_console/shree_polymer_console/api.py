@@ -585,127 +585,132 @@ def submit_process(payload: dict) -> dict:
         transaction_payload["context"]["run_as"] = erp_user_identity
 
         # ---------------------------------------------------------
-        # 3. Send to Ops Transaction Engine
+        # 3. Routing & Submission
         # ---------------------------------------------------------
-        # Dual auth: per-user OAuth for transactions, device API key as fallback
-        from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user
-
         settings = frappe.get_single("Console Device Settings")
+        sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
+        
         ops_site_url = settings.ops_site_url or frappe.get_site_config().get("ops_site_url")
+        bridge_url = settings.legacy_bridge_url
+        
+        # Determine targets
+        targets = []
+        if sync_strategy in ["Legacy Bridge Only", "Both (Parallel)"]:
+            if bridge_url:
+                targets.append({"url": bridge_url, "type": "Legacy", "method": "shree_polymer_legacy_bridge.sync_api.sync_process_transaction"})
+            else:
+                return {"status": "Error", "message": "Legacy Bridge URL not configured"}
+        
+        if sync_strategy in ["New ERP Only", "Both (Parallel)"]:
+            if ops_site_url:
+                targets.append({"url": ops_site_url, "type": "New ERP", "method": "shree_polymer_ops.api.process_transaction"})
+            else:
+                return {"status": "Error", "message": "Ops Site URL not configured"}
 
-        if not ops_site_url:
-            return {"status": "Error", "message": "Ops Site URL not configured"}
+        final_result = {"status": "Pending", "message": "Initialization"}
+        
+        # Build headers for both sites
+        from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user, build_legacy_bridge_headers
+        ops_headers, ops_auth_method = build_erp_headers_for_user()
+        legacy_headers, legacy_auth_method = build_legacy_bridge_headers()
 
-        headers, auth_method = build_erp_headers_for_user()
+        # Execute submissions
 
-        if auth_method == "none":
-            return {"status": "Error", "message": "No authentication configured (OAuth token or API Key required)"}
+        # Execute submissions
+        results_list = []
+        for target in targets:
+            try:
+                # Prepare payload for target
+                url = f"{target['url']}/api/method/{target['method']}"
+                
+                req_params = {}
+                if target['type'] == "Legacy":
+                    req_params = {
+                        "payload": json.dumps(transaction_payload, default=str),
+                        "process_type": "Mixing", 
+                        "reference_id": reference_id
+                    }
+                else:
+                    req_params = {"payload": json.dumps(transaction_payload, default=str)}
 
-        try:
-            response = requests.post(
-                f"{ops_site_url}/api/method/shree_polymer_ops.api.process_transaction",
-                headers=headers,
-                json={"payload": json.dumps(transaction_payload, default=str)},
-                timeout=30 # Shorter timeout for floor responsiveness
+                response = requests.post(
+                    url,
+                    headers=legacy_headers if target['type'] == "Legacy" else ops_headers,
+                    json=req_params,
+                    timeout=30
+                )
+                
+                # Handle response
+                if response.status_code != 200:
+                    try:
+                        error_data = response.json()
+                        if isinstance(error_data, dict) and error_data.get("message", {}).get("status") == "success":
+                            res = error_data
+                            status = "Success"
+                            err = None
+                        else:
+                            err = error_data.get("_server_messages") or error_data.get("exception") or response.text
+                            res = {"message": {"status": "Failed", "message": f"{target['type']} Error: {err}"}}
+                            status = "Failed"
+                    except:
+                        err = response.text
+                        res = {"message": {"status": "Failed", "message": f"{target['type']} Error: {err}"}}
+                        status = "Failed"
+                else:
+                    res = response.json()
+                    status = (res.get("message", {}).get("status") or "Success").title()
+                    err = None
+
+            except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as net_err:
+                status = "Pending"
+                res = {"message": {"status": "Pending", "message": f"{target['type']} unreachable. Queued."}}
+                err = str(net_err)
+            except Exception as e:
+                status = "Failed"
+                err = str(e)
+                res = {"message": {"status": "Failed", "message": err}}
+
+            # Log this specific target's transaction
+            captured_msg = res.get("message", {})
+            log_transaction(
+                process_type=process_code,
+                reference_id=reference_id,
+                status=status,
+                site_url=target['url'],
+                remote_method=target['method'],
+                request_payload=req_params if target['type'] == "Legacy" else transaction_payload,
+                response_payload=res,
+                remote_log_name=captured_msg.get("log_name"),
+                remote_reference_doctype=captured_msg.get("reference_doctype"),
+                remote_reference_name=captured_msg.get("reference_name"),
+                submission_mode="Direct",
+                detailed_error=err or captured_msg.get("sync_error"),
+                auth_method=legacy_auth_method if target['type'] == "Legacy" else ops_auth_method
             )
             
-            # Handle non-200 responses (ERP Errors or Warnings)
-            if response.status_code != 200:
-                try:
-                    error_data = response.json()
-                    
-                    # RESILIENCE: Check if transaction actually succeeded despite non-200 
-                    # (e.g., ERPNext backdated warnings can trigger non-200 in some envs)
-                    if isinstance(error_data, dict) and error_data.get("message", {}).get("status") == "success":
-                        result = error_data
-                        normalized_status = "Success"
-                        detailed_error = None
-                    else:
-                        detailed_error = error_data.get("_server_messages", "")
-                        if not detailed_error:
-                            detailed_error = error_data.get("exception", str(response.text))
-                        
-                        result = {"message": {"status": "Failed", "message": f"ERP Error: {detailed_error}"}}
-                        normalized_status = "Failed"
-                except:
-                    detailed_error = response.text
-                    result = {"message": {"status": "Failed", "message": f"ERP Error: {detailed_error}"}}
-                    normalized_status = "Failed"
-            else:
-                result = response.json()
-                # Normalize status (Capitalize like 'Success', 'Failed')
-                normalized_status = (result.get("message", {}).get("status") or "Success").title()
-                detailed_error = None
+            results_list.append({"target": target['type'], "status": status, "result": res})
 
-        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as net_err:
-            # OFFICE SITE IS OFFLINE
-            # System remains functional: Log as 'Pending' for background retry
-            normalized_status = "Pending"
-            result = {"message": {"status": "Pending", "message": "ERP site unreachable. Transaction queued for sync."}}
-            detailed_error = str(net_err)
-            frappe.log_error(title="Console Sync Offline", message=detailed_error)
+        # Final unified response for the UI (prioritize "Failed" or "Success")
+        # For simplicity, if any failed, return first failure, else first success
+        final_ui_res = results_list[0]["result"]
+        final_ui_status = results_list[0]["status"]
+        if any(r["status"] == "Failed" for r in results_list):
+            failed_res = next(r for r in results_list if r["status"] == "Failed")
+            final_ui_res = failed_res["result"]
+            final_ui_status = "Failed"
+        elif any(r["status"] == "Success" for r in results_list):
+            success_res = next(r for r in results_list if r["status"] == "Success")
+            final_ui_res = success_res["result"]
+            final_ui_status = "Success"
 
-        except Exception as e:
-            normalized_status = "Failed"
-            detailed_error = str(e)
-            result = {"message": {"status": "Failed", "message": detailed_error}}
-            frappe.log_error(title="Console Submission Error", message=detailed_error)
-
-        # Capture remote references and metadata from Ops response
-        msg = result.get("message", {})
-        remote_log_name = msg.get("log_name")
-        remote_results = msg.get("results", {})
-        remote_warnings = msg.get("warnings", [])
-        remote_sync_error = msg.get("sync_error")
-        
-        # Determine remote reference from results if not explicitly provided
-        remote_ref_doctype = msg.get("reference_doctype")
-        remote_ref_name = msg.get("reference_name")
-        
-        if not remote_ref_name and remote_results:
-            # Fallback: Extract from last successful step (e.g., Stock Entry or Job Card)
-            for step_key in reversed(list(remote_results.keys())):
-                step_val = remote_results[step_key]
-                if isinstance(step_val, dict) and step_val.get("name"):
-                    remote_ref_doctype = step_val.get("doctype")
-                    remote_ref_name = step_val.get("name")
-                    break
-
-        # Log transaction (Success, Failed, or Pending)
-        log_transaction(
-            process_type=process_code,
-            reference_id=reference_id,
-            status=normalized_status,
-            site_url=ops_site_url,
-            request_payload=transaction_payload,
-            response_payload=result,
-            remote_log_name=remote_log_name,
-            remote_reference_doctype=remote_ref_doctype,
-            remote_reference_name=remote_ref_name,
-            submission_mode="Direct",
-            detailed_error=detailed_error or remote_sync_error,
-            auth_method=auth_method
-        )
-        
-        # PROACTIVE SYNC: Update local cache immediately if balance info is available
-        # This now triggers even on "Failed" status if partial results exist
-        impacted_balances = msg.get("impacted_balances", [])
-        if impacted_balances:
-            try:
-                from shree_polymer_console.shree_polymer_console.stock_sync import update_cache_from_balances
-                update_cache_from_balances(impacted_balances, trigger_type="Proactive", bundles=msg.get("impacted_bundles"))
-            except Exception as sync_e:
-                frappe.log_error(title="Proactive Sync Failed", message=str(sync_e))
-
-        # Build final response for frontend
+        msg = final_ui_res.get("message", {})
         return {
-            "status": normalized_status,
-            "message": result.get("message", {}).get("message") or msg.get("message") or ("Process submitted successfully" if normalized_status == "Success" else "Process failed"),
-            "log_name": remote_log_name,
-            "reference_doctype": remote_ref_doctype,
-            "reference_name": remote_ref_name,
-            "results": remote_results,
-            "warnings": remote_warnings
+            "status": final_ui_status,
+            "message": msg.get("message") or ("Process submitted" if final_ui_status == "Success" else "Process failed"),
+            "log_name": msg.get("log_name"),
+            "reference_name": msg.get("reference_name"),
+            "results": msg.get("results", {}),
+            "warnings": msg.get("warnings", [])
         }
             
     except Exception as e:
@@ -714,7 +719,7 @@ def submit_process(payload: dict) -> dict:
         return {"status": "Error", "message": error_msg}
 
 
-def log_transaction(process_type, reference_id, status, site_url=None, request_payload=None, response_payload=None, error_message=None, remote_log_name=None, remote_reference_doctype=None, remote_reference_name=None, submission_mode="Direct", detailed_error=None, remote_error_log=None, auth_method=None):
+def log_transaction(process_type, reference_id, status, site_url=None, remote_method=None, request_payload=None, response_payload=None, error_message=None, remote_log_name=None, remote_reference_doctype=None, remote_reference_name=None, submission_mode="Direct", detailed_error=None, remote_error_log=None, auth_method=None):
     """Creates a Console Transaction Log entry."""
     try:
         from frappe.utils import now
@@ -724,9 +729,10 @@ def log_transaction(process_type, reference_id, status, site_url=None, request_p
             "reference_id": reference_id,
             "status": status,
             "site_url": site_url,
+            "remote_method": remote_method,
             "submission_time": now(),
             "submitted_by": frappe.session.user,
-            "request_payload": frappe.as_json(request_payload) if request_payload else None,
+            "request_payload": frappe.as_json(request_payload) if isinstance(request_payload, (dict, list)) else request_payload,
             "response_payload": frappe.as_json(response_payload) if response_payload else None,
             "remote_log_name": remote_log_name,
             "remote_reference_doctype": remote_reference_doctype,
@@ -772,13 +778,22 @@ def retry_pending_transactions():
         try:
             log = frappe.get_doc("Console Transaction Log", log_data.name)
 
-            # Try the original submitter's OAuth token first
-            headers, _method = build_erp_headers_for_user(log.submitted_by)
+            # Use the specific remote method stored in the log
+            method = log.remote_method or "shree_polymer_ops.api.process_transaction"
+            
+            # Determine which auth to use based on the site URL
+            from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user, build_legacy_bridge_headers
+            settings = frappe.get_single("Console Device Settings")
+            
+            if log.site_url == settings.legacy_bridge_url:
+                current_headers, _ = build_legacy_bridge_headers()
+            else:
+                current_headers, _ = build_erp_headers_for_user(log.submitted_by)
 
             response = requests.post(
-                f"{log.site_url}/api/method/shree_polymer_ops.api.process_transaction",
-                headers=headers,
-                json={"payload": log.request_payload},
+                f"{log.site_url}/api/method/{method}",
+                headers=current_headers,
+                json=json.loads(log.request_payload) if isinstance(log.request_payload, str) and log.request_payload.startswith("{") else {"payload": log.request_payload},
                 timeout=60
             )
             
@@ -1160,3 +1175,14 @@ def check_compound_aging(barcode: str, stock_id: str = None, dc_receipt_id: str 
     except Exception as e:
         frappe.log_error(title="check_compound_aging", message=frappe.get_traceback())
         return {"status": "Failed", "message": str(e)}
+
+@frappe.whitelist()
+def get_test_payload():
+    """Returns a recent successful transaction payload for cross-site verification."""
+    log = frappe.db.get_value(
+        "Console Transaction Log", 
+        {"status": "Success"}, 
+        ["process_type", "request_payload", "reference_id"], 
+        as_dict=True
+    )
+    return log

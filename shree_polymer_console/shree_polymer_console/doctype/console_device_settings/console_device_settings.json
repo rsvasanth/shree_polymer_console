@@ -28,6 +28,10 @@
         "connection_status",
         "last_health_check",
         "background_sync_status",
+        "legacy_bridge_section",
+        "legacy_bridge_url",
+        "legacy_bridge_api_key",
+        "legacy_bridge_api_secret",
         "sync_configurations_section",
         "sync_configurations",
         "printer_section",
@@ -167,6 +171,27 @@
             "fieldtype": "Data",
             "label": "Background Sync Status",
             "read_only": 1
+        },
+        {
+            "fieldname": "legacy_bridge_section",
+            "fieldtype": "Section Break",
+            "label": "Legacy Bridge Configuration"
+        },
+        {
+            "fieldname": "legacy_bridge_url",
+            "fieldtype": "Data",
+            "label": "Legacy Bridge URL",
+            "description": "URL of the legacy spp15.local site."
+        },
+        {
+            "fieldname": "legacy_bridge_api_key",
+            "fieldtype": "Password",
+            "label": "Legacy API Key"
+        },
+        {
+            "fieldname": "legacy_bridge_api_secret",
+            "fieldtype": "Password",
+            "label": "Legacy API Secret"
         },
         {
             "fieldname": "sync_configurations_section",

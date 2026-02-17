@@ -341,6 +341,27 @@ def build_erp_headers_for_user(user=None):
         )
 
     return ({"Content-Type": "application/json"}, "none")
+    
+
+def build_legacy_bridge_headers():
+    """
+    Build HTTP Authorization headers for the Legacy Bridge site.
+    Uses the dedicated legacy_bridge_api_key/secret from Console Device Settings.
+    """
+    settings = frappe.get_single("Console Device Settings")
+    api_key = settings.get_password("legacy_bridge_api_key")
+    api_secret = settings.get_password("legacy_bridge_api_secret")
+
+    if api_key and api_secret:
+        return (
+            {
+                "Authorization": f"token {api_key}:{api_secret}",
+                "Content-Type": "application/json",
+            },
+            "api_key:legacy_bridge",
+        )
+
+    return ({"Content-Type": "application/json"}, "none")
 
 
 # ---------------------------------------------------------------------------

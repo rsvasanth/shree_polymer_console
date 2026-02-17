@@ -21,6 +21,11 @@ def setup_staging_env():
 	from shree_polymer_console.shree_polymer_console.seed_sync_configs import initialize_sync_configs
 	initialize_sync_configs()
 
+	# Step 1b: Seed Compound Inspection process template
+	print("\n📋 Step 1b: Seeding Compound Inspection process template...")
+	from shree_polymer_console.shree_polymer_console.seed_compound_inspection import seed_compound_inspection_template
+	seed_compound_inspection_template()
+
 	# Step 2: Verify Console Device Settings has Ops URL
 	print("\n🔗 Step 2: Checking Ops site connection...")
 	settings = frappe.get_single("Console Device Settings")
