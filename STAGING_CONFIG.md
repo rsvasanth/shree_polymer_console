@@ -21,9 +21,8 @@ To allow operators to "Login with Frappe" on the Console using their Ops site cr
    - **User:** `Administrator` (or a dedicated system user)
    - **Grant Type:** `Authorization Code`
    - **Response Type:** `Code`
-   - **Redirect URIs:** (Add BOTH of these)
-     1. `https://25spp.frappe.cloud/api/method/shree_polymer_console.shree_polymer_console.oauth_client.oauth_callback` (Custom Flow - Recommended)
-     2. `https://25spp.frappe.cloud/api/method/frappe.integrations.oauth2_logins.login_via_frappe` (Native Flow - Fallback)
+   - **Redirect URIs:** (Use a single space to separate them)
+     `https://25spp.frappe.cloud/api/method/shree_polymer_console.shree_polymer_console.oauth_client.oauth_callback https://25spp.frappe.cloud/api/method/frappe.integrations.oauth2_logins.login_via_frappe`
    - **Skip Authorization:** Checked (Optional, for seamless login)
 3. Save and copy the **Client ID** and **Client Secret**.
 
