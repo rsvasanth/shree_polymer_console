@@ -17,6 +17,8 @@
         "remote_reference_doctype",
         "remote_reference_name",
         "site_url",
+        "remote_method",
+        "auth_method",
         "remote_error_log",
         "error_message",
         "detailed_error",
@@ -119,6 +121,18 @@
             "fieldname": "site_url",
             "fieldtype": "Data",
             "label": "Remote Site URL"
+        },
+        {
+            "fieldname": "remote_method",
+            "fieldtype": "Data",
+            "label": "Remote Method",
+            "read_only": 1
+        },
+        {
+            "fieldname": "auth_method",
+            "fieldtype": "Data",
+            "label": "Auth Method",
+            "read_only": 1
         },
         {
             "fieldname": "section_break_9",

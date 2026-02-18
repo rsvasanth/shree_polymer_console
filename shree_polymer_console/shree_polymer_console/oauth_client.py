@@ -89,6 +89,37 @@ def get_authorize_url():
 
 
 @frappe.whitelist(allow_guest=True)
+def get_frappe_social_login_url(redirect_to="/dash"):
+    """
+    Return the correct initiation URL for 'Login with Frappe' social login.
+    This avoids calling the callback method directly.
+    """
+    from frappe.utils.oauth import get_oauth2_authorize_url
+    try:
+        url = get_oauth2_authorize_url("frappe", redirect_to)
+        return {"url": url}
+    except Exception:
+        # Fallback if social login not configured properly
+        return {"url": "/login#social"}
+
+
+@frappe.whitelist(allow_guest=True)
+def initiate_frappe_login(redirect_to="/dash"):
+    """
+    Redirect the user to the correct Social Login initiation URL.
+    """
+    from frappe.utils.oauth import get_oauth2_authorize_url
+    try:
+        url = get_oauth2_authorize_url("frappe", redirect_to)
+        frappe.local.response["type"] = "redirect"
+        frappe.local.response["location"] = url
+    except Exception as e:
+        frappe.log_error("initiate_frappe_login", str(e))
+        frappe.local.response["type"] = "redirect"
+        frappe.local.response["location"] = "/login#social"
+
+
+@frappe.whitelist(allow_guest=True)
 def oauth_callback(code=None, state=None, error=None, error_description=None):
     """
     OAuth 2.0 callback handler.

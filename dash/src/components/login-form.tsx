@@ -97,8 +97,8 @@ export function LoginForm({
           type="button"
           className="w-full gap-2 font-bold"
           onClick={() => {
-            // Use Frappe's native Social Login for authentication
-            window.location.href = "/api/method/frappe.integrations.oauth2_logins.login_via_frappe?redirect_to=/dash"
+            // Use our custom initiation endpoint to get the correct OAuth authorize URL
+            window.location.href = "/api/method/shree_polymer_console.shree_polymer_console.oauth_client.initiate_frappe_login?redirect_to=/dash"
           }}
         >
           <ShieldCheck className="h-4 w-4 text-[#2184c7]" />
