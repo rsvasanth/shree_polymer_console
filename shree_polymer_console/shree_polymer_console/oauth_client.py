@@ -17,40 +17,21 @@ OAuth Bearer Token (this module) handles user-initiated transactions:
 import frappe
 import requests
 import json
+import secrets
 from urllib.parse import urlencode, quote
 from frappe.utils import now_datetime, add_to_date, get_url
 from frappe.auth import LoginManager
 
+# Restrict auto-created users to these email domains.
+# Set to None to allow any domain (not recommended for production).
+ALLOWED_EMAIL_DOMAINS = None  # e.g. ["shreepolymer.com", "spp.com"]
+
 
 # ---------------------------------------------------------------------------
-# Social Login / Identity (Public API)
+# NOTE: Frappe's native "Login with Frappe" (Social Login) on the desk
+# is handled by Frappe's built-in oauth2_logins module. We do NOT override
+# or intercept it here. This module only handles the custom React /dash flow.
 # ---------------------------------------------------------------------------
-
-@frappe.whitelist(allow_guest=True)
-def initiate_oauth_login(provider="frappe"):
-    """
-    Initiate the Social Login flow for the specified provider.
-    Redirects the user to the ERP's authorization page.
-    """
-    from frappe.utils.oauth import get_oauth2_authorize_url
-    
-    # redirect_to is where the user goes AFTER the local callback logs them in
-    redirect_to = "/dash"
-    
-    try:
-        url = get_oauth2_authorize_url(provider, redirect_to)
-        
-        # Ensure redirect_uri is what we want (custom callback)
-        if "redirect_uri=" in url:
-            import re
-            custom_callback = _get_redirect_uri()
-            url = re.sub(r'redirect_uri=[^&]+', f'redirect_uri={quote(custom_callback)}', url)
-
-        frappe.local.response["type"] = "redirect"
-        frappe.local.response["location"] = url
-    except Exception as e:
-        frappe.log_error(title="OAuth Initiation Failed", message=frappe.get_traceback())
-        frappe.throw(_("Could not initiate OAuth login. Please check Social Login Key configuration."))
 
 
 # ---------------------------------------------------------------------------
@@ -130,12 +111,22 @@ def oauth_callback(code=None, state=None, error=None, error_description=None):
         frappe.local.response["location"] = "/dash?oauth_error=no_code"
         return
 
-    # Decode state — contains the console user email
-    console_user = state
-    if not console_user:
+    # CSRF Validation — verify state token matches what we generated
+    if not state:
         frappe.local.response["type"] = "redirect"
         frappe.local.response["location"] = "/dash?oauth_error=missing_state"
         return
+
+    cached = frappe.cache.get_value(f"oauth_state:{state}")
+    if not cached:
+        frappe.log_error(title="OAuth CSRF Validation Failed", message=f"State token not found or expired: {state}")
+        frappe.local.response["type"] = "redirect"
+        frappe.local.response["location"] = "/dash?oauth_error=invalid_state"
+        return
+
+    # State validated — extract the console user and clear the token
+    console_user = cached
+    frappe.cache.delete_value(f"oauth_state:{state}")
 
     settings = frappe.get_single("Console Device Settings")
     redirect_uri = _get_redirect_uri()
@@ -188,6 +179,15 @@ def oauth_callback(code=None, state=None, error=None, error_description=None):
 
     # Perform Local Site Login
     if not frappe.db.exists("User", erp_user):
+        # Domain allowlist check
+        if ALLOWED_EMAIL_DOMAINS:
+            domain = erp_user.split("@")[-1].lower() if "@" in erp_user else ""
+            if domain not in [d.lower() for d in ALLOWED_EMAIL_DOMAINS]:
+                frappe.log_error(title="OAuth User Blocked", message=f"User {erp_user} blocked: domain '{domain}' not in allowlist")
+                frappe.local.response["type"] = "redirect"
+                frappe.local.response["location"] = "/dash?oauth_error=unauthorized_domain"
+                return
+
         # Create a basic user if missing (Sync identity)
         new_user = frappe.get_doc({
             "doctype": "User",
@@ -374,13 +374,21 @@ def _get_redirect_uri():
 
 
 def _build_authorize_url(settings):
-    """Construct the ERP OAuth authorization URL."""
+    """Construct the ERP OAuth authorization URL with CSRF-safe state token."""
+    # Generate a random state token and cache it with the user identity
+    state_token = secrets.token_urlsafe(32)
+    frappe.cache.set_value(
+        f"oauth_state:{state_token}",
+        frappe.session.user,
+        expires_in_sec=600  # 10 minute validity
+    )
+
     params = {
         "client_id": settings.oauth_client_id,
         "redirect_uri": _get_redirect_uri(),
         "response_type": "code",
         "scope": "all openid",
-        "state": frappe.session.user,  # Pass console user identity through state
+        "state": state_token,
     }
 
     return f"{settings.ops_site_url}/api/method/frappe.integrations.oauth2.authorize?{urlencode(params)}"
