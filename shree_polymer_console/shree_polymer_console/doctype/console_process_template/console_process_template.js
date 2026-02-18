@@ -3,6 +3,27 @@
 
 frappe.ui.form.on("Console Process Template", {
     refresh(frm) {
+        if (!frm.is_new()) {
+            frm.add_custom_button(__("Push to Legacy"), () => {
+                frappe.confirm(__("Are you sure you want to push this template and its mappings to the Legacy Bridge?"), () => {
+                    frappe.call({
+                        method: "shree_polymer_console.shree_polymer_console.doctype.console_process_template.console_process_template.push_template_to_legacy",
+                        args: {
+                            template_name: frm.doc.name
+                        },
+                        callback: (r) => {
+                            if (!r.exc && r.message.status === "Success") {
+                                frappe.show_alert({
+                                    message: r.message.message,
+                                    indicator: "green"
+                                });
+                            }
+                        }
+                    });
+                });
+            }).addClass("btn-primary");
+        }
+
         frm.add_custom_button(__("Import from JSON"), () => {
             frappe.prompt([
                 {

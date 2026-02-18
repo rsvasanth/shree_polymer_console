@@ -1,6 +1,6 @@
-# OAuth & Social Login Setup Guide
-
-Complete guide for configuring OAuth 2.0 authentication between the **Console site** and the **ERP site** (Frappe Cloud or self-hosted).
+> [!IMPORTANT]
+> This guide applies **ONLY** to the connection between the Console and the **ERP Site (newspp)**.
+> For the **Legacy Bridge** (sppmaster), please refer to [LEGACY_BRIDGE_SETUP.md](./LEGACY_BRIDGE_SETUP.md) which uses API Keys.
 
 ---
 
