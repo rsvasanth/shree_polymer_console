@@ -21,7 +21,9 @@ To allow operators to "Login with Frappe" on the Console using their Ops site cr
    - **User:** `Administrator` (or a dedicated system user)
    - **Grant Type:** `Authorization Code`
    - **Response Type:** `Code`
-   - **Redirect URI:** `https://25spp.frappe.cloud/api/method/shree_polymer_console.shree_polymer_console.oauth_client.oauth_callback`
+   - **Redirect URIs:** (Add BOTH of these)
+     1. `https://25spp.frappe.cloud/api/method/shree_polymer_console.shree_polymer_console.oauth_client.oauth_callback` (Custom Flow - Recommended)
+     2. `https://25spp.frappe.cloud/api/method/frappe.integrations.oauth2_logins.login_via_frappe` (Native Flow - Fallback)
    - **Skip Authorization:** Checked (Optional, for seamless login)
 3. Save and copy the **Client ID** and **Client Secret**.
 
@@ -70,3 +72,29 @@ To allow the Console to push transactions to Legacy and Ops sites.
 ## 3. Verification Steps
 - **Login:** Visit `https://25spp.frappe.cloud/dash` and click "Login with Frappe". You should be redirected to the Ops site for authentication.
 - **Sync:** Perform a test submission (e.g., Mixing Process) and check the **Console Transaction Log** to ensure the status is `Success` and `site_url` matches the target site.
+
+---
+
+## 4. Deployment Prerequisites
+If you are still seeing "Mismatching redirect URI" or old behavior, ensure the following:
+
+### A. Pull Latest Code
+On the Console staging server, ensure the `shree_polymer_console` app is on the latest `develop` branch.
+```bash
+cd apps/shree_polymer_console
+git pull origin develop
+```
+
+### B. Rebuild Frontend
+The dash is a React application and must be rebuilt after code changes.
+```bash
+cd apps/shree_polymer_console/dash
+npm install
+npm run build
+```
+
+### C. Restart Services
+Ensure the bench is restarted to pick up the Python logic changes.
+```bash
+bench restart
+```
