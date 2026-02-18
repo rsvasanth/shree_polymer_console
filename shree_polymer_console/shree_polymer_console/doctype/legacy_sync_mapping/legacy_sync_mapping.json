@@ -10,6 +10,7 @@
         "console_process_code",
         "legacy_doctype",
         "is_active",
+        "fetch_fields_from_legacy",
         "mapping_section",
         "field_mappings"
     ],
@@ -32,10 +33,14 @@
             "reqd": 1
         },
         {
-            "default": "1",
             "fieldname": "is_active",
             "fieldtype": "Check",
             "label": "Is Active"
+        },
+        {
+            "fieldname": "fetch_fields_from_legacy",
+            "fieldtype": "Button",
+            "label": "Fetch Fields from Legacy"
         },
         {
             "fieldname": "mapping_section",
