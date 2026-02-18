@@ -25,7 +25,8 @@
         "actions",
         "component_name",
         "entry_role",
-        "output_doctypes"
+        "output_doctypes",
+        "sync_strategy"
     ],
     "fields": [
         {
@@ -132,6 +133,13 @@
             "fieldname": "output_doctypes",
             "fieldtype": "Small Text",
             "label": "Output Doctypes"
+        },
+        {
+            "default": "Legacy Bridge Only",
+            "fieldname": "sync_strategy",
+            "fieldtype": "Select",
+            "label": "Sync Strategy",
+            "options": "Legacy Bridge Only\nNew ERP Only\nBoth (Parallel)"
         }
     ],
     "grid_page_length": 50,
