@@ -106,11 +106,17 @@ def get_frappe_social_login_url(redirect_to="/dash"):
 @frappe.whitelist(allow_guest=True)
 def initiate_frappe_login(redirect_to="/dash"):
     """
-    Redirect the user to the correct Social Login initiation URL.
+    Redirect the user to the correct custom OAuth initiation URL.
+    This ensures we use our custom callback for role sync and token storage.
     """
-    from frappe.utils.oauth import get_oauth2_authorize_url
+    settings = frappe.get_single("Console Device Settings")
+    if not settings.oauth_client_id:
+        frappe.local.response["type"] = "redirect"
+        frappe.local.response["location"] = "/login#social"
+        return
+
     try:
-        url = get_oauth2_authorize_url("frappe", redirect_to)
+        url = _build_authorize_url(settings)
         frappe.local.response["type"] = "redirect"
         frappe.local.response["location"] = url
     except Exception as e:
