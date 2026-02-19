@@ -154,14 +154,16 @@ after_migrate = [
 # ---------------
 
 scheduler_events = {
-    "all": [
-        "shree_polymer_console.shree_polymer_console.sync_handler.check_connection_health",
-        "shree_polymer_console.shree_polymer_console.api.retry_pending_transactions"
-    ],
     "hourly": [
         "shree_polymer_console.shree_polymer_console.sync_handler.scheduled_master_sync"
     ],
     "cron": {
+        # High-frequency Master Data sync & Health Check (15 seconds)
+        "*/15 * * * * *": [
+            "shree_polymer_console.shree_polymer_console.sync_handler.scheduled_master_sync",
+            "shree_polymer_console.shree_polymer_console.sync_handler.check_connection_health",
+            "shree_polymer_console.shree_polymer_console.api.retry_pending_transactions"
+        ],
         # Delta stock sync every 30 seconds
         "*/30 * * * * *": [
             "shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_deltas"

@@ -567,11 +567,11 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                             <div className="grid grid-cols-1 gap-2">
                                 {(submissionResult?.results || []).map((res: any, idx: number) => (
                                     <div key={idx} className={`flex items-center justify-between p-3 rounded-xl border-2 ${res.status === 'Success' ? 'bg-green-50 border-green-200' :
-                                            res.status === 'Pending' ? 'bg-blue-50 border-blue-200' : 'bg-red-50 border-red-200'
+                                        res.status === 'Pending' ? 'bg-blue-50 border-blue-200' : 'bg-red-50 border-red-200'
                                         }`}>
                                         <div className="flex items-center gap-3">
                                             <div className={`h-8 w-8 rounded-full flex items-center justify-center ${res.status === 'Success' ? 'bg-green-500/20' :
-                                                    res.status === 'Pending' ? 'bg-blue-500/20' : 'bg-red-500/20'
+                                                res.status === 'Pending' ? 'bg-blue-500/20' : 'bg-red-500/20'
                                                 }`}>
                                                 {res.target === 'Legacy' ? <Database className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} /> :
                                                     <Shield className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} />}
@@ -582,7 +582,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                                             </div>
                                         </div>
                                         <Badge className={`font-bold ${res.status === 'Success' ? 'bg-green-600' :
-                                                res.status === 'Pending' ? 'bg-blue-600' : 'bg-red-600'
+                                            res.status === 'Pending' ? 'bg-blue-600' : 'bg-red-600'
                                             }`}>
                                             {res.status}
                                         </Badge>
@@ -659,7 +659,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                             onChange={(e) => setPostingDate(e.target.value)}
                             min={format(new Date(Date.now() - 86400000), 'yyyy-MM-dd')}
                             max={format(new Date(), 'yyyy-MM-dd')}
-                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 disabled:bg-white disabled:opacity-100 disabled:text-slate-900 rounded-lg shadow-sm"
+                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 disabled:bg-white disabled:opacity-100 disabled:text-slate-900 rounded-none shadow-none border-2 border-primary/40"
                         />
                     </div>
                     {/* Time */}
@@ -671,7 +671,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                             type="time"
                             value={postingTime}
                             onChange={(e) => setPostingTime(e.target.value)}
-                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 disabled:bg-white disabled:opacity-100 disabled:text-slate-900 rounded-lg shadow-sm"
+                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 disabled:bg-white disabled:opacity-100 disabled:text-slate-900 rounded-none shadow-none border-2 border-primary/40"
                         />
                     </div>
                     {/* Operator */}
@@ -685,7 +685,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                                 value={operator}
                                 onChange={(e) => setOperator(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && handleOperatorScan()}
-                                className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-lg shadow-sm"
+                                className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none border-2 border-primary/40"
                             />
                             <Button
                                 onClick={handleOperatorScan}

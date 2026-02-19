@@ -395,16 +395,24 @@ def sync_master_data(is_background=False):
 				processor_map[key](records)
 				total_items += len(records)
 		
-		# Update sync timestamps in settings
-		_update_config_timestamps(data.keys())
-        
-		# Reload settings to avoid "document modified" errors after a long sync
+		# Consolidate all settings updates and save once to prevent "Document Modified" conflicts
+		server_time = data.get("server_time")
 		settings = frappe.get_single("Console Device Settings")
-		settings.last_sync_time = now()
+		
+		# 1. Update child sync configurations
+		synced_doctypes = data.keys()
+		update_time = server_time or now()
+		for config in settings.sync_configurations:
+			if config.sync_doctype in synced_doctypes:
+				config.last_synced_on = update_time
+		
+		# 2. Update global sync status
+		settings.last_sync_time = update_time
 		if is_background:
 			settings.background_sync_status = f"Success: {total_items} items synced ({now()})"
-			settings.save()
-			frappe.db.commit()
+		
+		settings.save(ignore_permissions=True)
+		frappe.db.commit()
 		print(f"\n✅ Sync Complete. Total items: {total_items}")
 		
 	except Exception as e:
@@ -424,10 +432,11 @@ def sync_master_data(is_background=False):
 		status="Success" if not error_msg else "Failed",
 		items_synced=total_items,
 		duration=time.time() - start_time,
-		error_log=error_msg
+		error_log=error_msg,
+		details=f"Server Time: {data.get('server_time')}" if data else None
 	)
 
-def _log_sync(sync_type, trigger_type, status, items_synced=0, duration=0, error_log=None):
+def _log_sync(sync_type, trigger_type, status, items_synced=0, duration=0, error_log=None, details=None):
     """Creates a Console Sync Log entry."""
     try:
         log = frappe.get_doc({
@@ -438,7 +447,8 @@ def _log_sync(sync_type, trigger_type, status, items_synced=0, duration=0, error
             "sync_time": now(),
             "items_synced": items_synced,
             "duration": flt(duration, 2),
-            "error_log": error_log
+            "error_log": error_log,
+            "details": details
         })
         log.insert(ignore_permissions=True)
         frappe.db.commit()
@@ -700,15 +710,7 @@ def _sync_quality_config_template_params(template_params):
 			print(f"   ❌ Error syncing parameters for {template_name}: {str(e)}")
 			frappe.log_error(title="QI Template Parameters Sync Error", message=f"Template: {template_name}\nError: {str(e)}")
 
-def _update_config_timestamps(synced_doctypes):
-	# Reload settings to ensure we have the latest version and avoid "Modified" errors
-	settings = frappe.get_single("Console Device Settings")
-	update_time = now()
-	for config in settings.sync_configurations:
-		if config.sync_doctype in synced_doctypes:
-			config.last_synced_on = update_time
-	settings.save()
-	frappe.db.commit()
+# Removed _update_config_timestamps as it is now integrated into sync_master_data to prevent conflicts
 
 def _upsert_doc(doctype, name, values):
     sync_hash = _calculate_hash(values)

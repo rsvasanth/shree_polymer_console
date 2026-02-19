@@ -544,11 +544,11 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             <div className="grid grid-cols-1 gap-2">
                                 {(submissionResult?.results || []).map((res: any, idx: number) => (
                                     <div key={idx} className={`flex items-center justify-between p-3 rounded-xl border-2 ${res.status === 'Success' ? 'bg-green-50 border-green-200' :
-                                            res.status === 'Pending' ? 'bg-blue-50 border-blue-200' : 'bg-red-50 border-red-200'
+                                        res.status === 'Pending' ? 'bg-blue-50 border-blue-200' : 'bg-red-50 border-red-200'
                                         }`}>
                                         <div className="flex items-center gap-3">
                                             <div className={`h-8 w-8 rounded-full flex items-center justify-center ${res.status === 'Success' ? 'bg-green-500/20' :
-                                                    res.status === 'Pending' ? 'bg-blue-500/20' : 'bg-red-500/20'
+                                                res.status === 'Pending' ? 'bg-blue-500/20' : 'bg-red-500/20'
                                                 }`}>
                                                 {res.target === 'Legacy' ? <Database className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} /> :
                                                     <Package className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} />}
@@ -559,7 +559,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                             </div>
                                         </div>
                                         <Badge className={`font-bold ${res.status === 'Success' ? 'bg-green-600' :
-                                                res.status === 'Pending' ? 'bg-blue-600' : 'bg-red-600'
+                                            res.status === 'Pending' ? 'bg-blue-600' : 'bg-red-600'
                                             }`}>
                                             {res.status}
                                         </Badge>
@@ -687,7 +687,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={producedItem}
                             onChange={handleProducedItemSelect}
                             disabled={currentStep !== 'initial'}
-                            className="bg-white text-slate-900 font-bold border-2 border-white/30 hover:bg-white disabled:bg-white disabled:opacity-100 disabled:text-slate-900 placeholder:text-slate-400 rounded-lg shadow-sm"
+                            className="bg-white text-slate-900 font-bold border-2 border-white/30 hover:bg-white disabled:bg-white disabled:opacity-100 disabled:text-slate-900 placeholder:text-slate-400 rounded-none shadow-none border-2 border-primary/40"
                         />
                     </div>
                     <div className="col-span-2 space-y-1.5">
@@ -701,7 +701,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             min={format(new Date(Date.now() - 86400000), 'yyyy-MM-dd')}
                             max={format(new Date(), 'yyyy-MM-dd')}
                             disabled={currentStep !== 'initial'}
-                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 disabled:bg-white disabled:opacity-100 disabled:text-slate-900 rounded-lg shadow-sm"
+                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 disabled:bg-white disabled:opacity-100 disabled:text-slate-900 rounded-none shadow-none border-2 border-primary/40"
                         />
                     </div>
                     <div className="col-span-2 space-y-1.5">
@@ -713,7 +713,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={startTime}
                             onChange={(e) => setStartTime(e.target.value)}
                             disabled={currentStep !== 'initial'}
-                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 disabled:bg-white disabled:opacity-100 disabled:text-slate-900 rounded-lg shadow-sm"
+                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 disabled:bg-white disabled:opacity-100 disabled:text-slate-900 rounded-none shadow-none border-2 border-primary/40"
                         />
                     </div>
                     <div className="col-span-2 flex items-center justify-end">
@@ -737,7 +737,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                 value={operator}
                                 onChange={(e) => setOperator(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && handleOperatorScan()}
-                                className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-lg shadow-sm"
+                                className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none border-2 border-primary/40"
                             />
                             <Button
                                 onClick={handleOperatorScan}
@@ -760,7 +760,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={workstation}
                             onChange={(e) => setWorkstation(e.target.value)}
                             placeholder="Select workstation..."
-                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-lg shadow-sm"
+                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none border-2 border-primary/40"
                         />
                     </div>
                     <div className="col-span-3 space-y-1.5">
@@ -769,7 +769,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={operation}
                             onChange={(e) => setOperation(e.target.value)}
                             placeholder="Select operation..."
-                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-lg shadow-sm"
+                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none border-2 border-primary/40"
                         />
                     </div>
                 </div>

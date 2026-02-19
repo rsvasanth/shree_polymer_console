@@ -12,6 +12,7 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { LoginPage } from "@/pages/LoginPage"
 import SettingsPage from "@/pages/SettingsPage"
 import HistoryPage from "@/pages/HistoryPage"
+import { ConnectivityStatus } from "@/components/shared/ConnectivityStatus"
 import { getProcessComponent } from "@/lib/processRegistry"
 import { useEffect, useState } from 'react'
 import { useFrappeGetCall } from 'frappe-react-sdk'
@@ -81,26 +82,29 @@ function DashboardContent({ onNavigate }: { onNavigate: (page: Page, processCode
             </BreadcrumbList>
           </Breadcrumb>
         </div>
-        <ThemeToggle />
+        <div className="flex items-center gap-4">
+          <ConnectivityStatus />
+          <ThemeToggle />
+        </div>
       </header>
 
       {/* Main Content */}
       <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
         {/* Stats Grid */}
         <div className="grid auto-rows-min gap-4 md:grid-cols-4 mt-4">
-          <div className="stat-success rounded-xl p-4 shadow-sm">
+          <div className="stat-success rounded-lg p-4 border-4 border-green-900">
             <div className="text-3xl font-bold">761</div>
             <div className="text-xs uppercase opacity-90 mt-1">Active Bins</div>
           </div>
-          <div className="stat-blue rounded-xl p-4 shadow-sm">
+          <div className="stat-blue rounded-lg p-4 border-4 border-blue-900">
             <div className="text-3xl font-bold">505</div>
             <div className="text-xs uppercase opacity-90 mt-1">Unique Batches</div>
           </div>
-          <div className="stat-purple rounded-xl p-4 shadow-sm">
+          <div className="stat-purple rounded-lg p-4 border-4 border-purple-900">
             <div className="text-3xl font-bold">121</div>
             <div className="text-xs uppercase opacity-90 mt-1">Unique Items</div>
           </div>
-          <div className="stat-orange rounded-xl p-4 shadow-sm">
+          <div className="stat-orange rounded-lg p-4 border-4 border-orange-900">
             <div className="text-3xl font-bold">105</div>
             <div className="text-xs uppercase opacity-90 mt-1">Racks in Use</div>
           </div>
@@ -108,7 +112,7 @@ function DashboardContent({ onNavigate }: { onNavigate: (page: Page, processCode
 
         {/* Content Area */}
         <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 p-4">
-          <div className="rounded-xl bg-card p-6 shadow-sm">
+          <div className="border-4 border-primary/20 bg-background p-6">
             <h2 className="text-2xl font-bold mb-2">Welcome to MES Console</h2>
             <p className="text-muted-foreground">
               Select an operation from the sidebar to begin your shopfloor tasks.
@@ -215,8 +219,11 @@ function App() {
                     </BreadcrumbItem>
                   </BreadcrumbList>
                 </Breadcrumb>
+                <div className="flex items-center gap-4">
+                  <ConnectivityStatus />
+                  <ThemeToggle />
+                </div>
               </div>
-              <ThemeToggle />
             </header>
             <div className="flex-1 overflow-hidden">
               <HistoryPage />
@@ -248,8 +255,11 @@ function App() {
                     </BreadcrumbItem>
                   </BreadcrumbList>
                 </Breadcrumb>
+                <div className="flex items-center gap-4">
+                  <ConnectivityStatus />
+                  <ThemeToggle />
+                </div>
               </div>
-              <ThemeToggle />
             </header>
 
             {/* Process Content */}

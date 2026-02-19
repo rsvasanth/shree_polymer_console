@@ -161,7 +161,7 @@ export default function HistoryPage() {
                 </div>
             </header>
 
-            <Card className="flex-1 flex flex-col min-h-0 border-none shadow-sm overflow-hidden bg-card/50 backdrop-blur-sm">
+            <Card className="flex-1 flex flex-col min-h-0 border-4 border-primary/20 shadow-none overflow-hidden bg-background">
                 <CardHeader className="py-3 px-4 border-b bg-muted/10">
                     <CardTitle className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center justify-between w-full">
                         <span>Recent Submissions</span>
@@ -387,7 +387,7 @@ export default function HistoryPage() {
                                         <Button
                                             variant="secondary"
                                             size="sm"
-                                            className="h-10 px-4 font-bold uppercase text-[10px] gap-2 border hover:bg-primary/10 hover:border-primary/30 transition-all shadow-sm"
+                                            className="h-10 px-4 font-bold uppercase text-[10px] gap-2 border-2 border-primary/40 hover:bg-primary/10 hover:border-primary/60 transition-all shadow-none"
                                             onClick={() => handleOpenRemote(selectedLog.site_url, selectedLog.remote_reference_doctype, selectedLog.remote_reference_name)}
                                         >
                                             <ExternalLink className="h-3.5 w-3.5" />

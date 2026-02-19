@@ -120,19 +120,35 @@
 
   * {
     border-color: var(--color-border);
+    box-shadow: none !important;
+    text-shadow: none !important;
   }
 
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-weight: 700;
+    /* Bold by default for industrial visibility */
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-weight: 900 !important;
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
   }
 
   code,
   .code {
     font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+    font-weight: 800;
   }
 }
 
@@ -174,49 +190,41 @@
     background-color: hsl(0 84% 60%);
   }
 
-  /* Stat cards */
+  /* Stat cards - Flat & Ultra Bold */
   .stat-success {
-    background: hsl(142 71% 45%);
-    /* Industrial Green */
-    color: white;
+    background: #10B981;
+    color: #FFFFFF;
+    border: 3px solid #064E3B;
   }
 
   .stat-purple {
-    background: var(--color-primary);
-    color: white;
+    background: #6D28D9;
+    color: #FFFFFF;
+    border: 3px solid #2E1065;
   }
 
   .stat-blue {
-    background: var(--color-secondary);
-    color: white;
+    background: #2184C7;
+    color: #FFFFFF;
+    border: 3px solid #1A6699;
   }
 
   .stat-orange {
-    background: hsl(38 92% 50%);
-    color: white;
+    background: #F59E0B;
+    color: #000000;
+    border: 3px solid #78350F;
   }
 
-  /* Tab styles */
-  .tab-active {
-    background-color: hsl(152 69% 45%);
-    color: white;
+  /* Industrial Accent */
+  .bg-industrial-yellow {
+    background-color: #FACD12;
+    color: #000000;
   }
 
-  /* Section headers with dot indicator */
-  .section-header {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-size: 0.75rem;
-    color: hsl(210 20% 70%);
-  }
-
-  /* Card glow effect on hover */
+  /* Card glow effect - REMOVED for industrial */
   .card-glow:hover {
-    box-shadow: 0 0 20px hsl(263 70% 50% / 0.15);
+    box-shadow: none;
+    border-color: var(--color-primary);
   }
 
   /* Input focus ring */

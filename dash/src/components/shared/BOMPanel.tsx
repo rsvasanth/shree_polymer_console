@@ -55,7 +55,7 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
         <div className="flex flex-col gap-4 h-full">
             {children}
 
-            <Card className="flex-1 flex flex-col min-h-0 bg-white border-2 border-slate-200 shadow-md py-0 gap-0 rounded-xl overflow-hidden">
+            <Card className="flex-1 flex flex-col min-h-0 bg-white border-4 border-slate-900 shadow-none py-0 gap-0 rounded-none overflow-hidden">
                 {/* Zero Padding Header - Flat Custom Sky Blue */}
                 <div className="flex flex-col gap-1 bg-[#2184c7] border-b border-[#1a6699] p-3">
                     <div className="flex items-center justify-between">
@@ -67,7 +67,7 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                             {bomInfo.bom?.name}
                         </Badge>
                     </div>
-                    <div className="text-sm font-bold text-white truncate text-shadow-sm">
+                    <div className="text-sm font-black text-white truncate">
                         {bomInfo.bom?.item_name || bomInfo.bom?.item}
                     </div>
                 </div>
@@ -82,7 +82,7 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                         return (
                             <div
                                 key={item.item_code}
-                                className={`p-3 border-2 rounded-lg space-y-2 transition-all ${isComplete ? 'bg-emerald-50 border-emerald-300' : 'bg-white border-slate-200 shadow-sm'}`}
+                                className={`p-3 border-2 rounded-none space-y-2 transition-all ${isComplete ? 'bg-emerald-50 border-emerald-500' : 'bg-white border-slate-400 shadow-none'}`}
                             >
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="flex-1 min-w-0">
@@ -139,7 +139,7 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                             <span className="text-white font-black text-xl">
                                 {(bomInfo.bom_items || []).filter(item => (scannedQtyMap[item.item_code] || 0) > 0).length} / {(bomInfo.bom_items || []).length}
                             </span>
-                            <div className={`h-5 w-5 rounded-full ${(bomInfo.bom_items || []).every(item => (scannedQtyMap[item.item_code] || 0) > 0) ? 'bg-emerald-500 shadow-sm' : 'bg-white/20 shadow-inner'}`} />
+                            <div className={`h-5 w-5 rounded-none border-2 border-white/40 ${(bomInfo.bom_items || []).every(item => (scannedQtyMap[item.item_code] || 0) > 0) ? 'bg-emerald-500 shadow-none' : 'bg-white/20'}`} />
                         </div>
                     </div>
                 </CardFooter>

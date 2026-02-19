@@ -80,7 +80,7 @@ export function StockCacheTable() {
                 </div>
             </div>
 
-            <div className="border rounded-lg overflow-hidden flex-1 bg-card">
+            <div className="border-4 border-primary/20 rounded-none overflow-hidden flex-1 bg-background">
                 <Table>
                     <TableHeader className="bg-muted/50">
                         <TableRow>
