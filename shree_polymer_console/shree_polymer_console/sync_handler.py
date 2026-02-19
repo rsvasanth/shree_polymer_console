@@ -396,8 +396,10 @@ def sync_master_data(is_background=False):
 				total_items += len(records)
 		
 		# Update sync timestamps in settings
-		_update_config_timestamps(settings, data.keys())
+		_update_config_timestamps(data.keys())
         
+		# Reload settings to avoid "document modified" errors after a long sync
+		settings = frappe.get_single("Console Device Settings")
 		settings.last_sync_time = now()
 		if is_background:
 			settings.background_sync_status = f"Success: {total_items} items synced ({now()})"
@@ -582,7 +584,8 @@ def _sync_users(users):
                 new_user.user_type = "System User"
                 new_user.enabled = 1
                 new_user.insert(ignore_permissions=True)
-                new_user.set_password("ConsoleUser@2026!")
+                from frappe.utils.password import update_password
+                update_password(user_id, "ConsoleUser@2026!")
                 print(f"   + Created system user: {user_id}")
             else:
                 user_doc = frappe.get_doc("User", user_id)
@@ -697,7 +700,9 @@ def _sync_quality_config_template_params(template_params):
 			print(f"   ❌ Error syncing parameters for {template_name}: {str(e)}")
 			frappe.log_error(title="QI Template Parameters Sync Error", message=f"Template: {template_name}\nError: {str(e)}")
 
-def _update_config_timestamps(settings, synced_doctypes):
+def _update_config_timestamps(synced_doctypes):
+	# Reload settings to ensure we have the latest version and avoid "Modified" errors
+	settings = frappe.get_single("Console Device Settings")
 	update_time = now()
 	for config in settings.sync_configurations:
 		if config.sync_doctype in synced_doctypes:

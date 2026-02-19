@@ -181,29 +181,29 @@ def validate_rm_barcode(
             }
         
         # BOM-Aware Selection: 
-        # 1. Filter out records with 0 stock (unless everything is 0, then we show the error)
-        active_stock = [s for s in stock_info if flt(s.available_qty) > 0]
-        
-        # 2. Determine best matching record
+        # 1. Prioritize records that match the BOM (allowed_items)
         stock = None
-        if active_stock:
-            if allowed_items:
-                # Prioritize records that match BOM items AND have stock
-                bom_matches = [s for s in active_stock if s.item_code in allowed_items]
-                if bom_matches:
-                    stock = bom_matches[0]
-                else:
-                    # No active stock matches BOM - return descriptive error
+        if allowed_items:
+            # Check for ANY record matching the BOM (even with 0 stock)
+            bom_matches = [s for s in stock_info if s.item_code in allowed_items]
+            if bom_matches:
+                # Of those matching the BOM, prioritize the one with stock
+                active_bom_matches = [s for s in bom_matches if flt(s.available_qty) > 0]
+                stock = active_bom_matches[0] if active_bom_matches else bom_matches[0]
+            else:
+                # No records match the BOM - if we have items with stock, give a descriptive error
+                active_stock = [s for s in stock_info if flt(s.available_qty) > 0]
+                if active_stock:
                     found_items = list(set([s.item_code for s in active_stock]))
                     return {
                         "status": "Failed",
                         "message": f"Barcode {barcode} found with stock for {', '.join(found_items)}, but none are required for this BOM."
                     }
-            else:
-                stock = active_stock[0]
-        else:
-            # Fallback if no active stock: use the first entry to trigger the "No stock available" error
-            stock = stock_info[0]
+        
+        # 2. Fallback if no BOM match or no BOM provided
+        if not stock:
+            active_stock = [s for s in stock_info if flt(s.available_qty) > 0]
+            stock = active_stock[0] if active_stock else stock_info[0]
         
         # Validation against BOM items if provided (Floor Requirement)
         if allowed_items and stock.item_code not in allowed_items:
