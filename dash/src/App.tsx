@@ -14,6 +14,11 @@ import SettingsPage from "@/pages/SettingsPage"
 import HistoryPage from "@/pages/HistoryPage"
 import { ConnectivityStatus } from "@/components/shared/ConnectivityStatus"
 import { getProcessComponent } from "@/lib/processRegistry"
+import { QuickActions } from "@/components/dashboard/QuickActions"
+import { ActivityPulse } from "@/components/dashboard/ActivityPulse"
+import { ShiftProgress } from "@/components/dashboard/ShiftProgress"
+import { MaterialWatch } from "@/components/dashboard/MaterialWatch"
+import { SyncHealth } from "@/components/dashboard/SyncHealth"
 import { useEffect, useState } from 'react'
 import { useFrappeGetCall } from 'frappe-react-sdk'
 
@@ -68,16 +73,16 @@ function ProcessComponentLoader({ processCode, onComplete, onCancel }: ProcessCo
 
 function DashboardContent({ onNavigate }: { onNavigate: (page: Page, processCode?: string) => void }) {
   return (
-    <>
+    <div className="flex flex-1 flex-col h-full bg-slate-950/20">
       {/* Header with Breadcrumb */}
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
+      <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-background/50 px-4 backdrop-blur-sm">
         <div className="flex items-center gap-2 flex-1">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-2 h-4" />
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
-                <BreadcrumbPage>Dashboard</BreadcrumbPage>
+                <BreadcrumbPage className="font-black uppercase tracking-widest text-xs">Command Center</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
@@ -88,39 +93,67 @@ function DashboardContent({ onNavigate }: { onNavigate: (page: Page, processCode
         </div>
       </header>
 
-      {/* Main Content */}
-      <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-        {/* Stats Grid */}
-        <div className="grid auto-rows-min gap-4 md:grid-cols-4 mt-4">
-          <div className="stat-success rounded-lg p-4 border-4 border-green-900">
-            <div className="text-3xl font-bold">761</div>
-            <div className="text-xs uppercase opacity-90 mt-1">Active Bins</div>
-          </div>
-          <div className="stat-blue rounded-lg p-4 border-4 border-blue-900">
-            <div className="text-3xl font-bold">505</div>
-            <div className="text-xs uppercase opacity-90 mt-1">Unique Batches</div>
-          </div>
-          <div className="stat-purple rounded-lg p-4 border-4 border-purple-900">
-            <div className="text-3xl font-bold">121</div>
-            <div className="text-xs uppercase opacity-90 mt-1">Unique Items</div>
-          </div>
-          <div className="stat-orange rounded-lg p-4 border-4 border-orange-900">
-            <div className="text-3xl font-bold">105</div>
-            <div className="text-xs uppercase opacity-90 mt-1">Racks in Use</div>
-          </div>
-        </div>
+      {/* Main Dashboard Grid */}
+      <main className="flex-1 overflow-auto p-4 lg:p-6 custom-scrollbar">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-[1600px] mx-auto">
 
-        {/* Content Area */}
-        <div className="min-h-[100vh] flex-1 rounded-xl bg-muted/50 p-4">
-          <div className="border-4 border-primary/20 bg-background p-6">
-            <h2 className="text-2xl font-bold mb-2">Welcome to MES Console</h2>
-            <p className="text-muted-foreground">
-              Select an operation from the sidebar to begin your shopfloor tasks.
-            </p>
+          {/* Left Column: Awareness & Pulse (8/12) */}
+          <div className="lg:col-span-8 flex flex-col gap-6">
+
+            {/* Top Row: Numeric Stats (Existing) */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-emerald-900/10 border-4 border-emerald-900/30 p-4 transition-all hover:bg-emerald-900/20">
+                <div className="text-3xl font-black tabular-nums text-emerald-500">761</div>
+                <div className="text-[10px] uppercase font-black tracking-tighter opacity-70 mt-1">Active Bins</div>
+              </div>
+              <div className="bg-blue-900/10 border-4 border-blue-900/30 p-4 transition-all hover:bg-blue-900/20">
+                <div className="text-3xl font-black tabular-nums text-blue-500">505</div>
+                <div className="text-[10px] uppercase font-black tracking-tighter opacity-70 mt-1">Unique Batches</div>
+              </div>
+              <div className="bg-purple-900/10 border-4 border-purple-900/30 p-4 transition-all hover:bg-purple-900/20">
+                <div className="text-3xl font-black tabular-nums text-purple-500">121</div>
+                <div className="text-[10px] uppercase font-black tracking-tighter opacity-70 mt-1">Unique Items</div>
+              </div>
+              <div className="bg-orange-900/10 border-4 border-orange-900/30 p-4 transition-all hover:bg-orange-900/20">
+                <div className="text-3xl font-black tabular-nums text-orange-500">105</div>
+                <div className="text-[10px] uppercase font-black tracking-tighter opacity-70 mt-1">Racks in Use</div>
+              </div>
+            </div>
+
+            {/* Middle Row: Live Pulse & Shift Progress */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <ActivityPulse />
+              <div className="flex flex-col gap-6">
+                <ShiftProgress />
+                <div className="flex-1 p-6 border-4 border-primary/10 bg-primary/5 flex flex-col justify-center">
+                  <h3 className="text-lg font-black uppercase tracking-tighter mb-2">Industrial Policy</h3>
+                  <p className="text-[11px] font-bold opacity-70 leading-relaxed uppercase">
+                    All shopfloor transitions must be logged in real-time. Scan barcodes for 100% accuracy. Zero-shadow mode active for visibility.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: Actions & Alerts (4/12) */}
+          <div className="lg:col-span-4 flex flex-col gap-6">
+
+            {/* Quick Actions Grid */}
+            <section className="flex flex-col gap-3">
+              <h4 className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-50 ml-1">Quick Start Commands</h4>
+              <QuickActions onNavigate={onNavigate} />
+            </section>
+
+            {/* Critical Alerts */}
+            <MaterialWatch />
+
+            {/* System Pulse */}
+            <SyncHealth />
+
           </div>
         </div>
-      </div>
-    </>
+      </main>
+    </div>
   )
 }
 
