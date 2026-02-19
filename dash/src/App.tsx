@@ -20,6 +20,7 @@ import { ShiftProgress } from "@/components/dashboard/ShiftProgress"
 import { MaterialWatch } from "@/components/dashboard/MaterialWatch"
 import { SyncHealth } from "@/components/dashboard/SyncHealth"
 import { DashboardStats } from "@/components/dashboard/DashboardStats"
+import { UserBadge } from "@/components/shared/UserBadge"
 import { useEffect, useState } from 'react'
 import { useFrappeGetCall } from 'frappe-react-sdk'
 
@@ -90,6 +91,7 @@ function DashboardContent({ onNavigate }: { onNavigate: (page: Page, processCode
         </div>
         <div className="flex items-center gap-4">
           <ConnectivityStatus />
+          <UserBadge />
           <ThemeToggle />
         </div>
       </header>
@@ -238,6 +240,7 @@ function App() {
                 </Breadcrumb>
                 <div className="flex items-center gap-4">
                   <ConnectivityStatus />
+                  <UserBadge />
                   <ThemeToggle />
                 </div>
               </div>
@@ -274,6 +277,7 @@ function App() {
                 </Breadcrumb>
                 <div className="flex items-center gap-4">
                   <ConnectivityStatus />
+                  <UserBadge />
                   <ThemeToggle />
                 </div>
               </div>
