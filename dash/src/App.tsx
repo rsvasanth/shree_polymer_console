@@ -19,6 +19,7 @@ import { ActivityPulse } from "@/components/dashboard/ActivityPulse"
 import { ShiftProgress } from "@/components/dashboard/ShiftProgress"
 import { MaterialWatch } from "@/components/dashboard/MaterialWatch"
 import { SyncHealth } from "@/components/dashboard/SyncHealth"
+import { DashboardStats } from "@/components/dashboard/DashboardStats"
 import { useEffect, useState } from 'react'
 import { useFrappeGetCall } from 'frappe-react-sdk'
 
@@ -100,25 +101,8 @@ function DashboardContent({ onNavigate }: { onNavigate: (page: Page, processCode
           {/* Left Column: Awareness & Pulse (8/12) */}
           <div className="lg:col-span-8 flex flex-col gap-6">
 
-            {/* Top Row: Numeric Stats (Existing) */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-emerald-900/10 border-4 border-emerald-900/30 p-4 transition-all hover:bg-emerald-900/20">
-                <div className="text-3xl font-black tabular-nums text-emerald-500">761</div>
-                <div className="text-[10px] uppercase font-black tracking-tighter opacity-70 mt-1">Active Bins</div>
-              </div>
-              <div className="bg-blue-900/10 border-4 border-blue-900/30 p-4 transition-all hover:bg-blue-900/20">
-                <div className="text-3xl font-black tabular-nums text-blue-500">505</div>
-                <div className="text-[10px] uppercase font-black tracking-tighter opacity-70 mt-1">Unique Batches</div>
-              </div>
-              <div className="bg-purple-900/10 border-4 border-purple-900/30 p-4 transition-all hover:bg-purple-900/20">
-                <div className="text-3xl font-black tabular-nums text-purple-500">121</div>
-                <div className="text-[10px] uppercase font-black tracking-tighter opacity-70 mt-1">Unique Items</div>
-              </div>
-              <div className="bg-orange-900/10 border-4 border-orange-900/30 p-4 transition-all hover:bg-orange-900/20">
-                <div className="text-3xl font-black tabular-nums text-orange-500">105</div>
-                <div className="text-[10px] uppercase font-black tracking-tighter opacity-70 mt-1">Racks in Use</div>
-              </div>
-            </div>
+            {/* Top Row: Numeric Stats (Live Data) */}
+            <DashboardStats />
 
             {/* Middle Row: Live Pulse & Shift Progress */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
