@@ -193,7 +193,14 @@ def _register_oauth_client(settings, headers):
 
 	try:
 		console_url = get_url()
-		redirect_uri = f"{console_url}/api/method/shree_polymer_console.shree_polymer_console.oauth_client.oauth_callback"
+		# 1. Custom callback for identity sync / token storage
+		custom_callback = f"{console_url}/api/method/shree_polymer_console.shree_polymer_console.oauth_client.oauth_callback"
+		# 2. Standard Frappe Social Login callback
+		standard_callback = f"{console_url}/api/method/frappe.integrations.oauth2_logins.login_via_frappe"
+		
+		# Combine with space for Frappe's OAuth Client field
+		redirect_uri = f"{custom_callback} {standard_callback}"
+		
 		client_name = f"MES Console - {settings.device_name or settings.instance_id}"
 
 		url = f"{settings.ops_site_url}/api/method/shree_polymer_ops.sync_api.register_oauth_client"
@@ -212,7 +219,7 @@ def _register_oauth_client(settings, headers):
 			settings.oauth_client_id = data["client_id"]
 			if data.get("client_secret"):
 				settings.oauth_client_secret = data["client_secret"]
-			settings.oauth_redirect_uri = redirect_uri
+			settings.oauth_redirect_uri = custom_callback  # Store the primary one we use
 			settings.oauth_status = "Configured"
 			settings.save()
 			frappe.db.commit()
