@@ -1,6 +1,6 @@
-
 import frappe
 import json
+from shree_polymer_console.shree_polymer_console.sync_handler import check_connection_health
 
 @frappe.whitelist()
 def update_console_settings(settings):
@@ -36,6 +36,10 @@ def update_console_settings(settings):
 
         doc.save(ignore_permissions=True)
         frappe.db.commit()
+
+        # Trigger immediate health check if connection info changed
+        if any(f in settings for f in ["ops_site_url", "ops_api_key", "ops_api_secret"]):
+            frappe.enqueue(check_connection_health, now=frappe.flags.in_test)
 
         return {"status": "success", "message": "Settings updated successfully"}
 

@@ -23,6 +23,9 @@ import {
 import { format } from 'date-fns';
 import { StockCacheTable } from '@/components/shared/StockCacheTable';
 import { ERPAuthBadge } from '@/components/shared/ERPAuthBadge';
+import { ConnectivityStatus } from '@/components/shared/ConnectivityStatus';
+import { UserBadge } from '@/components/shared/UserBadge';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 export default function SettingsPage() {
     const { currentUser } = useFrappeAuth()
@@ -197,15 +200,9 @@ export default function SettingsPage() {
                     </Badge>
                 </div>
                 <div className="flex items-center gap-4">
-                    <ERPAuthBadge variant="compact" />
-                    <div className="flex items-center gap-2 text-[10px] text-muted-foreground mr-4">
-                        <span className="flex items-center gap-1">
-                            <div className={`w-1.5 h-1.5 rounded-full ${settings?.connection_status === 'Online' ? 'bg-green-500' : 'bg-red-500'}`} />
-                            {settings?.connection_status || 'Offline'}
-                        </span>
-                        <span className="mx-2 opacity-30">|</span>
-                        <span>User: {currentUser}</span>
-                    </div>
+                    <ConnectivityStatus />
+                    <UserBadge />
+                    <ThemeToggle />
                 </div>
             </header>
 
