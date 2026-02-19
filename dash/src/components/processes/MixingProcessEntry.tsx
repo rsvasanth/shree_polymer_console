@@ -504,7 +504,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             </div>
                             <div>
                                 <DialogTitle className="text-xl font-bold">
-                                    {submissionResult?.status?.toLowerCase() === 'failed' ? 'Partial Success / Warning' : 'Transaction Successful'}
+                                    {submissionResult?.status === 'Success' ? 'Transaction Successful' :
+                                        submissionResult?.status === 'Partial Success' ? 'Partial Sync Success' : 'Transaction Failed'}
                                 </DialogTitle>
                                 <DialogDescription>
                                     Reference ID: <span className="font-mono font-bold text-primary">{submissionResult?.reference_id}</span>
@@ -531,6 +532,39 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                     <span className="text-sm font-bold text-muted-foreground uppercase">Items</span>
                                 </div>
                                 <div className="text-xs font-medium mt-1">Total Input: {scannedItems.reduce((sum, item) => sum + (item.qty || 0), 0).toFixed(3)} Kg</div>
+                            </div>
+                        </div>
+
+                        {/* System Status Breakdown */}
+                        <div className="space-y-3">
+                            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-2">
+                                <Search className="h-3 w-3" />
+                                Sync Status by Target System
+                            </Label>
+                            <div className="grid grid-cols-1 gap-2">
+                                {(submissionResult?.results || []).map((res: any, idx: number) => (
+                                    <div key={idx} className={`flex items-center justify-between p-3 rounded-xl border-2 ${res.status === 'Success' ? 'bg-green-50 border-green-200' :
+                                            res.status === 'Pending' ? 'bg-blue-50 border-blue-200' : 'bg-red-50 border-red-200'
+                                        }`}>
+                                        <div className="flex items-center gap-3">
+                                            <div className={`h-8 w-8 rounded-full flex items-center justify-center ${res.status === 'Success' ? 'bg-green-500/20' :
+                                                    res.status === 'Pending' ? 'bg-blue-500/20' : 'bg-red-500/20'
+                                                }`}>
+                                                {res.target === 'Legacy' ? <Database className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} /> :
+                                                    <Package className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} />}
+                                            </div>
+                                            <div>
+                                                <div className="text-xs font-black uppercase tracking-tight">{res.target} System</div>
+                                                <div className="text-[10px] text-muted-foreground font-medium">{res.status === 'Pending' ? 'Queued for background sync' : res.status}</div>
+                                            </div>
+                                        </div>
+                                        <Badge className={`font-bold ${res.status === 'Success' ? 'bg-green-600' :
+                                                res.status === 'Pending' ? 'bg-blue-600' : 'bg-red-600'
+                                            }`}>
+                                            {res.status}
+                                        </Badge>
+                                    </div>
+                                ))}
                             </div>
                         </div>
 

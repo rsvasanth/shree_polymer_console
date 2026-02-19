@@ -64,7 +64,9 @@ To allow the Console to push transactions to Legacy and Ops sites.
    - **Ops Site URL:** `https://newspp.m.frappe.cloud`
    - **API Key:** (From Step 2B)
    - **API Secret:** (From Step 2B)
-5. Save the settings.
+6. **OAuth Integration:**
+    - **OAuth Client ID:** `c3nni76fu` (From Step 1A)
+7. Save the settings.
 
 ---
 

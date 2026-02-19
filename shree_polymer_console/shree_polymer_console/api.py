@@ -675,6 +675,7 @@ def submit_process(payload: dict) -> dict:
             log_transaction(
                 process_type=process_code,
                 reference_id=reference_id,
+                target_system=target['type'],
                 status=status,
                 site_url=target['url'],
                 remote_method=target['method'],
@@ -690,27 +691,12 @@ def submit_process(payload: dict) -> dict:
             
             results_list.append({"target": target['type'], "status": status, "result": res})
 
-        # Final unified response for the UI (prioritize "Failed" or "Success")
-        # For simplicity, if any failed, return first failure, else first success
-        final_ui_res = results_list[0]["result"]
-        final_ui_status = results_list[0]["status"]
-        if any(r["status"] == "Failed" for r in results_list):
-            failed_res = next(r for r in results_list if r["status"] == "Failed")
-            final_ui_res = failed_res["result"]
-            final_ui_status = "Failed"
-        elif any(r["status"] == "Success" for r in results_list):
-            success_res = next(r for r in results_list if r["status"] == "Success")
-            final_ui_res = success_res["result"]
-            final_ui_status = "Success"
-
-        msg = final_ui_res.get("message", {})
+        # Final unified response for the UI
+        # We now return the list of results so the UI can show status for each site
         return {
-            "status": final_ui_status,
-            "message": msg.get("message") or ("Process submitted" if final_ui_status == "Success" else "Process failed"),
-            "log_name": msg.get("log_name"),
-            "reference_name": msg.get("reference_name"),
-            "results": msg.get("results", {}),
-            "warnings": msg.get("warnings", [])
+            "status": "Success" if all(r["status"] == "Success" for r in results_list) else "Partial Success" if any(r["status"] == "Success" for r in results_list) else "Failed",
+            "results": results_list,
+            "reference_id": reference_id
         }
             
     except Exception as e:
@@ -719,7 +705,7 @@ def submit_process(payload: dict) -> dict:
         return {"status": "Error", "message": error_msg}
 
 
-def log_transaction(process_type, reference_id, status, site_url=None, remote_method=None, request_payload=None, response_payload=None, error_message=None, remote_log_name=None, remote_reference_doctype=None, remote_reference_name=None, submission_mode="Direct", detailed_error=None, remote_error_log=None, auth_method=None):
+def log_transaction(process_type, reference_id, status, target_system=None, site_url=None, remote_method=None, request_payload=None, response_payload=None, error_message=None, remote_log_name=None, remote_reference_doctype=None, remote_reference_name=None, submission_mode="Direct", detailed_error=None, remote_error_log=None, auth_method=None):
     """Creates a Console Transaction Log entry."""
     try:
         from frappe.utils import now
@@ -727,6 +713,7 @@ def log_transaction(process_type, reference_id, status, site_url=None, remote_me
             "doctype": "Console Transaction Log",
             "process_type": process_type,
             "reference_id": reference_id,
+            "target_system": target_system,
             "status": status,
             "site_url": site_url,
             "remote_method": remote_method,

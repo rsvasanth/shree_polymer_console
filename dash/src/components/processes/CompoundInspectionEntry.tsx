@@ -525,7 +525,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                             </div>
                             <div>
                                 <DialogTitle className="text-xl font-bold">
-                                    {submissionResult?.status?.toLowerCase() === 'failed' ? 'Partial Success / Warning' : 'Inspection Submitted'}
+                                    {submissionResult?.status === 'Success' ? 'Inspection Submitted' :
+                                        submissionResult?.status === 'Partial Success' ? 'Partial Sync Success' : 'Inspection Failed'}
                                 </DialogTitle>
                                 <DialogDescription>
                                     Reference ID: <span className="font-mono font-bold text-primary">{submissionResult?.reference_id || currentReferenceID}</span>
@@ -554,6 +555,39 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: C
                                 {agingData?.no_enough_aging === 1 && (
                                     <div className="text-xs mt-1 text-orange-600 font-bold">Aging deviation noted</div>
                                 )}
+                            </div>
+                        </div>
+
+                        {/* System Status Breakdown */}
+                        <div className="space-y-3">
+                            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-2">
+                                <Search className="h-3 w-3" />
+                                Sync Status by Target System
+                            </Label>
+                            <div className="grid grid-cols-1 gap-2">
+                                {(submissionResult?.results || []).map((res: any, idx: number) => (
+                                    <div key={idx} className={`flex items-center justify-between p-3 rounded-xl border-2 ${res.status === 'Success' ? 'bg-green-50 border-green-200' :
+                                            res.status === 'Pending' ? 'bg-blue-50 border-blue-200' : 'bg-red-50 border-red-200'
+                                        }`}>
+                                        <div className="flex items-center gap-3">
+                                            <div className={`h-8 w-8 rounded-full flex items-center justify-center ${res.status === 'Success' ? 'bg-green-500/20' :
+                                                    res.status === 'Pending' ? 'bg-blue-500/20' : 'bg-red-500/20'
+                                                }`}>
+                                                {res.target === 'Legacy' ? <Database className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} /> :
+                                                    <Shield className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} />}
+                                            </div>
+                                            <div>
+                                                <div className="text-xs font-black uppercase tracking-tight">{res.target} System</div>
+                                                <div className="text-[10px] text-muted-foreground font-medium">{res.status === 'Pending' ? 'Queued for background sync' : res.status}</div>
+                                            </div>
+                                        </div>
+                                        <Badge className={`font-bold ${res.status === 'Success' ? 'bg-green-600' :
+                                                res.status === 'Pending' ? 'bg-blue-600' : 'bg-red-600'
+                                            }`}>
+                                            {res.status}
+                                        </Badge>
+                                    </div>
+                                ))}
                             </div>
                         </div>
 

@@ -8,6 +8,7 @@
     "field_order": [
         "process_type",
         "reference_id",
+        "target_system",
         "status",
         "submission_time",
         "column_break_5",
@@ -38,6 +39,13 @@
             "fieldtype": "Data",
             "in_list_view": 1,
             "label": "Reference ID"
+        },
+        {
+            "fieldname": "target_system",
+            "fieldtype": "Select",
+            "in_list_view": 1,
+            "label": "Target System",
+            "options": "Legacy\nOps"
         },
         {
             "fieldname": "status",
