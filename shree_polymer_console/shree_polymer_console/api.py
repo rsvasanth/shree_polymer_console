@@ -812,7 +812,7 @@ def retry_pending_transactions():
     """
     import requests
     import json
-    from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user
+    from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user, build_legacy_bridge_headers
     
     pending_logs = frappe.get_all(
         "Console Transaction Log",
@@ -891,52 +891,77 @@ def retry_transaction(log_name: str):
     from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user
 
     log = frappe.get_doc("Console Transaction Log", log_name)
+    settings = frappe.get_single("Console Device Settings")
 
-    # Use original submitter's auth, fallback to device key
-    headers, auth_method = build_erp_headers_for_user(log.submitted_by)
+    # 1. Determine Auth & Headers
+    if log.target_system == "Legacy" or log.site_url == settings.legacy_bridge_url:
+        headers, auth_method = build_legacy_bridge_headers()
+    else:
+        headers, auth_method = build_erp_headers_for_user(log.submitted_by)
 
     if auth_method == "none":
-        frappe.throw("No authentication available (OAuth token or API Key required)")
+        frappe.throw("No authentication available for target system.")
+
+    # 2. Prepare Payload
+    try:
+        if isinstance(log.request_payload, str) and log.request_payload.startswith("{"):
+            req_params = json.loads(log.request_payload)
+        else:
+            req_params = {"payload": log.request_payload}
+    except:
+        req_params = {"payload": log.request_payload}
+
+    # 3. Execute Request
+    method = log.remote_method or ("shree_polymer_legacy_bridge.sync_api.sync_process_transaction" if log.target_system == "Legacy" else "shree_polymer_ops.api.process_transaction")
+    url = f"{log.site_url}/api/method/{method}"
 
     try:
         response = requests.post(
-            f"{log.site_url}/api/method/shree_polymer_ops.api.process_transaction",
+            url,
             headers=headers,
-            json={"payload": log.request_payload},
-            timeout=60
+            json=req_params,
+            timeout=120
         )
         
-        if response.status_code == 200:
-            api_res = response.json()
-            msg = api_res.get("message", {})
-            
-            if msg.get("status") in ["success", "Success"]:
-                log.status = "Success"
-                log.submission_mode = "Queued" 
-                log.response_payload = json.dumps(api_res, default=str)
-                log.remote_log_name = msg.get("log_name")
-                log.remote_reference_doctype = msg.get("reference_doctype")
-                log.remote_reference_name = msg.get("reference_name")
-                log.detailed_error = None
-                log.error_message = None
-            else:
-                log.status = "Failed"
-                log.response_payload = json.dumps(api_res, default=str)
-                log.detailed_error = msg.get("message")
-                log.error_message = (msg.get("message")[:140] if msg.get("message") else None)
+        status = "Failed"
+        res = {}
+        err = None
+
+        if response.status_code != 200:
+            try:
+                error_data = response.json()
+                if isinstance(error_data, dict) and error_data.get("message", {}).get("status") == "success":
+                    res = error_data
+                    status = "Success"
+                else:
+                    err = error_data.get("_server_messages") or error_data.get("exception") or response.text
+                    res = {"message": {"status": "Failed", "message": f"{log.target_system} Error: {err}"}}
+            except:
+                err = response.text
+                res = {"message": {"status": "Failed", "message": f"{log.target_system} Error: {err}"}}
         else:
-            log.status = "Failed"
-            log.detailed_error = response.text
-            log.error_message = (response.text[:140] if response.text else None)
-        
+            res = response.json()
+            status = (res.get("message", {}).get("status") or "Success").title()
+
+        # 4. Update Log
+        captured_msg = res.get("message", {})
+        log.status = status
+        log.response_payload = json.dumps(res, default=str)
+        log.remote_log_name = captured_msg.get("log_name")
+        log.remote_reference_doctype = captured_msg.get("reference_doctype")
+        log.remote_reference_name = captured_msg.get("reference_name")
+        log.detailed_error = err or captured_msg.get("sync_error") or captured_msg.get("message")
+        log.error_message = (log.detailed_error[:140] if log.detailed_error else None) if status == "Failed" else None
         log.save(ignore_permissions=True)
         frappe.db.commit()
+        
         return log.as_dict()
             
     except Exception as e:
         error_msg = str(e)
         log.status = "Failed"
         log.detailed_error = error_msg
+        log.error_message = error_msg[:140]
         log.save(ignore_permissions=True)
         frappe.db.commit()
         frappe.throw(f"Retry failed: {error_msg}")
