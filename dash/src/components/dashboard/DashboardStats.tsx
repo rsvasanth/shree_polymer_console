@@ -19,20 +19,6 @@ export function DashboardStats() {
         { refreshInterval: 30000 }
     )
 
-    // 2. Inspection Today
-    const { data: inspectData } = useFrappeGetCall(
-        'frappe.client.get_count',
-        {
-            doctype: 'Console Transaction Log',
-            filters: JSON.stringify([
-                ['process_type', '=', 'COMPOUND_INSPECTION'],
-                ['submission_time', '>=', `${today} 00:00:00`],
-                ['status', '=', 'Success']
-            ])
-        },
-        'count-inspect-today',
-        { refreshInterval: 30000 }
-    )
 
     // 3. Unique Batches (Cache)
     const { data: batchData } = useFrappeGetCall(
@@ -83,18 +69,10 @@ export function DashboardStats() {
             borderColor: "border-purple-900/30",
             bgColor: "bg-purple-900/10"
         },
-        {
-            label: "Inspections (Shift)",
-            value: inspectData?.message || 0,
-            icon: ClipboardCheck,
-            color: "text-orange-500",
-            borderColor: "border-orange-900/30",
-            bgColor: "bg-orange-900/10"
-        }
     ]
 
     return (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {stats.map((stat) => (
                 <div
                     key={stat.label}

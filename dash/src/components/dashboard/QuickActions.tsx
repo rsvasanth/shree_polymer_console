@@ -14,12 +14,6 @@ export function QuickActions({ onNavigate }: QuickActionsProps) {
             onClick: () => onNavigate('process', 'MIXING_PROCESS')
         },
         {
-            label: "Inspect Batch",
-            icon: ClipboardCheck,
-            color: "bg-blue-600 hover:bg-blue-700",
-            onClick: () => onNavigate('process', 'COMPOUND_INSPECTION')
-        },
-        {
             label: "Stock Inquiry",
             icon: Search,
             color: "bg-purple-600 hover:bg-purple-700",
