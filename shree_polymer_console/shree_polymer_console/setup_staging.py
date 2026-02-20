@@ -26,6 +26,11 @@ def setup_staging_env():
 	from shree_polymer_console.shree_polymer_console.seed_compound_inspection import seed_compound_inspection_template
 	seed_compound_inspection_template()
 
+	# Step 1c: Seed Legacy Sync Mappings (DCR Barcode Fix)
+	print("\n📋 Step 1c: Seeding Legacy Sync Mappings...")
+	from shree_polymer_console.shree_polymer_console.shree_polymer_console.api import seed_legacy_mappings
+	seed_legacy_mappings()
+
 	# Step 2: Verify Console Device Settings has Ops URL
 	print("\n🔗 Step 2: Checking Ops site connection...")
 	settings = frappe.get_single("Console Device Settings")
