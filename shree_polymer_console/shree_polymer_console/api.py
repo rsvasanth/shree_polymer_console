@@ -560,143 +560,203 @@ def build_transaction_payload(payload: dict) -> dict:
 
 
 @frappe.whitelist()
-def submit_process(payload: dict) -> dict:
+def initialize_submission(payload: dict) -> dict:
     """
-    Handle process submission.
-    1. Fetches Console Process Template from local DB
-    2. Builds action sequence
-    3. Sends full payload (context + sequence) to Ops Transaction Engine
+    Initial step for Live Feedback submission.
+    1. Builds the full transaction payload.
+    2. Identifies targets based on template sync strategy.
+    3. Creates 'Pending' log entries for each target to ensure visibility.
+    4. Returns payload and target list for frontend to iterate.
     """
-    import requests
     import json
-    
     try:
-        # 1. Build Transaction Payload
         transaction_payload = build_transaction_payload(payload)
         reference_id = transaction_payload["context"].get("reference_id")
         process_code = transaction_payload["context"].get("metadata", {}).get("process_code")
 
-        # Embed operator identity for offline retry attribution
-        # Even if OAuth token expires, the ERP can use run_as with device API key
         from shree_polymer_console.shree_polymer_console.oauth_client import get_user_erp_token
         erp_token = get_user_erp_token()
         erp_user_identity = erp_token["erp_user"] if erp_token else frappe.session.user
         transaction_payload["context"]["submitted_by"] = erp_user_identity
         transaction_payload["context"]["run_as"] = erp_user_identity
 
-        # ---------------------------------------------------------
-        # 3. Routing & Submission
-        # ---------------------------------------------------------
         settings = frappe.get_single("Console Device Settings")
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
         
         ops_site_url = settings.ops_site_url or frappe.get_site_config().get("ops_site_url")
         bridge_url = settings.legacy_bridge_url
         
-        # Determine targets
         targets = []
         if sync_strategy in ["Legacy Bridge Only", "Both (Parallel)"]:
             if bridge_url:
                 targets.append({"url": bridge_url, "type": "Legacy", "method": "shree_polymer_legacy_bridge.sync_api.sync_process_transaction"})
             else:
-                return {"status": "Error", "message": "Legacy Bridge URL not configured"}
+                frappe.throw("Legacy Bridge URL not configured")
         
         if sync_strategy in ["New ERP Only", "Both (Parallel)"]:
             if ops_site_url:
-                targets.append({"url": ops_site_url, "type": "New ERP", "method": "shree_polymer_ops.api.process_transaction"})
+                targets.append({"url": ops_site_url, "type": "Ops", "method": "shree_polymer_ops.api.process_transaction"})
             else:
-                return {"status": "Error", "message": "Ops Site URL not configured"}
+                frappe.throw("Ops Site URL not configured")
 
-        final_result = {"status": "Pending", "message": "Initialization"}
-        
-        # Build headers for both sites
+        # Create 'Pending' logs for all targets
         from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user, build_legacy_bridge_headers
         ops_headers, ops_auth_method = build_erp_headers_for_user()
         legacy_headers, legacy_auth_method = build_legacy_bridge_headers()
 
-        # Execute submissions
-
-        # Execute submissions
-        results_list = []
+        target_logs = []
         for target in targets:
-            try:
-                # Prepare payload for target
-                url = f"{target['url']}/api/method/{target['method']}"
-                
-                req_params = {}
-                if target['type'] == "Legacy":
-                    req_params = {
-                        "payload": json.dumps(transaction_payload, default=str),
-                        "process_type": process_code, 
-                        "reference_id": reference_id
-                    }
-                else:
-                    req_params = {"payload": json.dumps(transaction_payload, default=str)}
+            req_params = {}
+            if target['type'] == "Legacy":
+                req_params = {
+                    "payload": json.dumps(transaction_payload, default=str),
+                    "process_type": process_code, 
+                    "reference_id": reference_id
+                }
+            else:
+                req_params = {"payload": json.dumps(transaction_payload, default=str)}
 
-                response = requests.post(
-                    url,
-                    headers=legacy_headers if target['type'] == "Legacy" else ops_headers,
-                    json=req_params,
-                    timeout=30
-                )
-                
-                # Handle response
-                if response.status_code != 200:
-                    try:
-                        error_data = response.json()
-                        if isinstance(error_data, dict) and error_data.get("message", {}).get("status") == "success":
-                            res = error_data
-                            status = "Success"
-                            err = None
-                        else:
-                            err = error_data.get("_server_messages") or error_data.get("exception") or response.text
-                            res = {"message": {"status": "Failed", "message": f"{target['type']} Error: {err}"}}
-                            status = "Failed"
-                    except:
-                        err = response.text
-                        res = {"message": {"status": "Failed", "message": f"{target['type']} Error: {err}"}}
-                        status = "Failed"
-                else:
-                    res = response.json()
-                    status = (res.get("message", {}).get("status") or "Success").title()
-                    err = None
-
-            except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as net_err:
-                status = "Pending"
-                res = {"message": {"status": "Pending", "message": f"{target['type']} unreachable. Queued."}}
-                err = str(net_err)
-            except Exception as e:
-                status = "Failed"
-                err = str(e)
-                res = {"message": {"status": "Failed", "message": err}}
-
-            # Log this specific target's transaction
-            captured_msg = res.get("message", {})
-            log_transaction(
+            log_name = log_transaction(
                 process_type=process_code,
                 reference_id=reference_id,
                 target_system=target['type'],
-                status=status,
+                status="Pending",
                 site_url=target['url'],
                 remote_method=target['method'],
                 request_payload=req_params if target['type'] == "Legacy" else transaction_payload,
-                response_payload=res,
-                remote_log_name=captured_msg.get("log_name"),
-                remote_reference_doctype=captured_msg.get("reference_doctype"),
-                remote_reference_name=captured_msg.get("reference_name"),
                 submission_mode="Direct",
-                detailed_error=err or captured_msg.get("sync_error"),
                 auth_method=legacy_auth_method if target['type'] == "Legacy" else ops_auth_method
             )
             
-            results_list.append({"target": target['type'], "status": status, "result": res})
+            if log_name:
+                target_logs.append({
+                    "target": target['type'],
+                    "log_name": log_name,
+                    "url": target['url'],
+                    "method": target['method'],
+                    "req_params": req_params
+                })
+            else:
+                frappe.log_error(title="Log Initialization Failed", message=f"Target {target['type']} failed to create a log entry.")
 
-        # Final unified response for the UI
-        # We now return the list of results so the UI can show status for each site
+        if not target_logs:
+            return {"status": "Error", "message": "Failed to initialize any system for submission. Check Console Error Logs."}
+
+        return {
+            "status": "Success",
+            "transaction_payload": transaction_payload,
+            "reference_id": reference_id,
+            "process_code": process_code,
+            "target_logs": target_logs
+        }
+    except Exception as e:
+        frappe.log_error(title="Initialize Submission Error", message=frappe.get_traceback())
+        return {"status": "Error", "message": str(e)}
+
+@frappe.whitelist()
+def execute_submission_step(log_name: str, target_info: dict) -> dict:
+    """
+    Executes a single submission step for a specific target log.
+    Used by frontend for 'Live Feedback'.
+    """
+    import requests
+    import json
+    
+    if not log_name:
+        return {"status": "Failed", "message": "Missing log reference for this step."}
+
+    try:
+        if not frappe.db.exists("Console Transaction Log", log_name):
+            return {"status": "Failed", "message": f"Log entry {log_name} not found."}
+            
+        log = frappe.get_doc("Console Transaction Log", log_name)
+        if log.status == "Success":
+            return {"status": "Success", "message": "Already synced", "log_name": log_name}
+
+        from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user, build_legacy_bridge_headers
+        ops_headers, ops_auth_method = build_erp_headers_for_user()
+        legacy_headers, legacy_auth_method = build_legacy_bridge_headers()
+
+        url = f"{target_info['url']}/api/method/{target_info['method']}"
+        headers = legacy_headers if target_info['target'] == "Legacy" else ops_headers
+        req_params = target_info['req_params']
+
+        response = requests.post(
+            url,
+            headers=headers,
+            json=req_params,
+            timeout=120
+        )
+        
+        status = "Failed"
+        res = {}
+        err = None
+
+        if response.status_code != 200:
+            try:
+                error_data = response.json()
+                if isinstance(error_data, dict) and error_data.get("message", {}).get("status") == "success":
+                    res = error_data
+                    status = "Success"
+                else:
+                    err = error_data.get("_server_messages") or error_data.get("exception") or response.text
+                    res = {"message": {"status": "Failed", "message": f"{target_info['target']} Error: {err}"}}
+            except:
+                err = response.text
+                res = {"message": {"status": "Failed", "message": f"{target_info['target']} Error: {err}"}}
+        else:
+            res = response.json()
+            status = (res.get("message", {}).get("status") or "Success").title()
+
+        # Update Log
+        captured_msg = res.get("message", {})
+        log.status = status
+        log.response_payload = json.dumps(res, default=str)
+        log.remote_log_name = captured_msg.get("log_name")
+        log.remote_reference_doctype = captured_msg.get("reference_doctype")
+        log.remote_reference_name = captured_msg.get("reference_name")
+        log.detailed_error = err or captured_msg.get("sync_error")
+        log.error_message = (log.detailed_error[:140] if log.detailed_error else None) if status == "Failed" else None
+        log.save(ignore_permissions=True)
+        frappe.db.commit()
+
+        return {"status": status, "result": res, "log_name": log_name}
+
+    except Exception as e:
+        error_msg = str(e)
+        if log_name:
+            frappe.db.set_value("Console Transaction Log", log_name, {
+                "status": "Failed",
+                "detailed_error": frappe.get_traceback(),
+                "error_message": error_msg[:140]
+            })
+            frappe.db.commit()
+        return {"status": "Failed", "message": error_msg}
+
+@frappe.whitelist()
+def submit_process(payload: dict) -> dict:
+    """
+    Legacy wrapper for submit_process. 
+    Maintains backward compatibility by calling initialization and execution internally.
+    """
+    try:
+        init_res = initialize_submission(payload)
+        if init_res.get("status") == "Error":
+            return init_res
+        
+        results_list = []
+        for log_info in init_res.get("target_logs", []):
+            res = execute_submission_step(log_info["log_name"], log_info)
+            results_list.append({
+                "target": log_info["target"],
+                "status": res["status"],
+                "result": res.get("result", {"message": {"status": res["status"], "message": res.get("message")}})
+            })
+
         return {
             "status": "Success" if all(r["status"] == "Success" for r in results_list) else "Partial Success" if any(r["status"] == "Success" for r in results_list) else "Failed",
             "results": results_list,
-            "reference_id": reference_id
+            "reference_id": init_res["reference_id"]
         }
             
     except Exception as e:
@@ -731,8 +791,10 @@ def log_transaction(process_type, reference_id, status, target_system=None, site
         })
         log.insert(ignore_permissions=True)
         frappe.db.commit()
+        return log.name
     except Exception as e:
         frappe.log_error(title="Failed to create transaction log", message=str(e))
+        return None
 
 
 # ============================================================================

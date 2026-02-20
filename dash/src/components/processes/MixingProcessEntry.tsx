@@ -108,9 +108,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         'shree_polymer_console.shree_polymer_console.api.validate_rm_barcode'
     )
 
-    // Submit process
-    const { call: submitProcess } = useFrappePostCall(
-        'shree_polymer_console.shree_polymer_console.api.submit_mixing_process'
+    // Live Feedback Submission APIs
+    const { call: initializeSubmission } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.initialize_submission'
+    )
+    const { call: executeSubmissionStep } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.execute_submission_step'
     )
 
     // Get final payload for preview
@@ -427,7 +430,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         }
     }
 
-    // Handle final submission
+    // Handle final submission with Live Feedback
     const handleSubmit = async () => {
         const payload = generatePayload()
         if (!payload) {
@@ -437,24 +440,83 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 
         setIsSubmitting(true)
         setError('')
-        try {
-            const apiResult = await submitProcess({ payload })
-            const result = apiResult?.message || apiResult
 
-            if (result?.status?.toLowerCase() === 'success') {
-                setSubmissionResult(result)
-                setShowSuccessModal(true)
-            } else if (result?.status?.toLowerCase() === 'pending') {
-                // Background sync initiated
-                setSubmissionResult(result)
-                setShowSuccessModal(true)
-            } else {
-                // If failed, but has partial results, we still show the error UI, NOT the success modal
-                setError(result?.message || 'Submission failed')
-                setCurrentReferenceID('') // Reset reference ID so next attempt gets a new one
+        try {
+            // 1. Initialize Submission (Creates 'Pending' logs)
+            const initApiResult = await initializeSubmission({ payload })
+            const initResult = initApiResult?.message || initApiResult
+
+            if (initResult?.status !== 'Success') {
+                throw new Error(initResult?.message || 'Failed to initialize submission')
             }
+
+            const { target_logs, reference_id } = initResult
+            const individualResults: any[] = []
+
+            // Initial state for overlay (handled via submissionResult update)
+            setSubmissionResult({
+                status: 'Processing',
+                reference_id,
+                results: target_logs.map((tl: any) => ({ target: tl.target, status: 'Pending' }))
+            })
+            setShowSuccessModal(true) // Show the modal immediately as an overlay
+
+            // 2. Execute steps sequentially for real-time feedback
+            for (const logInfo of target_logs) {
+                try {
+                    // Update specific target to 'Processing' status in UI
+                    setSubmissionResult((prev: any) => ({
+                        ...prev,
+                        results: prev.results.map((r: any) =>
+                            r.target === logInfo.target ? { ...r, status: 'Processing' } : r
+                        )
+                    }))
+
+                    const stepApiResult = await executeSubmissionStep({
+                        log_name: logInfo.log_name,
+                        target_info: logInfo
+                    })
+                    const stepResult = stepApiResult?.message || stepApiResult
+
+                    individualResults.push({
+                        target: logInfo.target,
+                        status: stepResult.status,
+                        result: stepResult.result
+                    })
+                } catch (stepErr: any) {
+                    console.error(`Submission step failed for ${logInfo.target}:`, stepErr)
+                    individualResults.push({
+                        target: logInfo.target,
+                        status: 'Failed',
+                        result: { message: { status: 'Failed', message: stepErr.message || String(stepErr) } }
+                    })
+                }
+
+                // Update UI with final status for this target
+                const latestResult = individualResults[individualResults.length - 1]
+                setSubmissionResult((prev: any) => ({
+                    ...prev,
+                    results: prev.results.map((r: any) =>
+                        r.target === logInfo.target ? { ...r, status: latestResult.status } : r
+                    )
+                }))
+            }
+
+            // 3. Finalize Status
+            const finalStatus = individualResults.every(r => r.status === 'Success') ? 'Success' :
+                individualResults.some(r => r.status === 'Success') ? 'Partial Success' : 'Failed'
+
+            setSubmissionResult((prev: any) => ({
+                ...prev,
+                status: finalStatus,
+                results: individualResults,
+                impacted_balances: individualResults.find(r => r.target === 'Ops' || r.target === 'Legacy')?.result?.impacted_balances || []
+            }))
+
         } catch (err: any) {
             setError(err.message || String(err))
+            setIsSubmitting(false)
+            setShowSuccessModal(false) // Hide if initialization fails completely
         } finally {
             setIsSubmitting(false)
         }
@@ -505,7 +567,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             <div>
                                 <DialogTitle className="text-xl font-bold">
                                     {submissionResult?.status === 'Success' ? 'Transaction Successful' :
-                                        submissionResult?.status === 'Partial Success' ? 'Partial Sync Success' : 'Transaction Failed'}
+                                        submissionResult?.status === 'Processing' ? 'Synchronizing Systems...' :
+                                            submissionResult?.status === 'Partial Success' ? 'Partial Sync Success' : 'Transaction Failed'}
                                 </DialogTitle>
                                 <DialogDescription>
                                     Reference ID: <span className="font-mono font-bold text-primary">{submissionResult?.reference_id}</span>
@@ -548,18 +611,23 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                         }`}>
                                         <div className="flex items-center gap-3">
                                             <div className={`h-8 w-8 rounded-full flex items-center justify-center ${res.status === 'Success' ? 'bg-green-500/20' :
-                                                res.status === 'Pending' ? 'bg-blue-500/20' : 'bg-red-500/20'
+                                                res.status === 'Processing' ? 'bg-orange-500/20' :
+                                                    res.status === 'Pending' ? 'bg-blue-500/20' : 'bg-red-500/20'
                                                 }`}>
                                                 {res.target === 'Legacy' ? <Database className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} /> :
                                                     <Package className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} />}
                                             </div>
                                             <div>
                                                 <div className="text-xs font-black uppercase tracking-tight">{res.target} System</div>
-                                                <div className="text-[10px] text-muted-foreground font-medium">{res.status === 'Pending' ? 'Queued for background sync' : res.status}</div>
+                                                <div className="text-[10px] text-muted-foreground font-medium">
+                                                    {res.status === 'Processing' ? 'Syncing now...' :
+                                                        res.status === 'Pending' ? 'Waiting in queue' : res.status}
+                                                </div>
                                             </div>
                                         </div>
                                         <Badge className={`font-bold ${res.status === 'Success' ? 'bg-green-600' :
-                                            res.status === 'Pending' ? 'bg-blue-600' : 'bg-red-600'
+                                            res.status === 'Processing' ? 'bg-orange-600 animate-pulse' :
+                                                res.status === 'Pending' ? 'bg-blue-600' : 'bg-red-600'
                                             }`}>
                                             {res.status}
                                         </Badge>
