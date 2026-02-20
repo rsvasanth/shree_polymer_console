@@ -41,19 +41,34 @@ def setup_staging_env():
 	# Step 3: Run initial full sync
 	print("\n🔄 Step 3: Running initial full master data sync...")
 	try:
-		from shree_polymer_console.shree_polymer_console.sync_handler import SyncHandler
-		handler = SyncHandler()
-		handler.sync_master_data()
+		# Reset all sync timestamps to force a full refresh
+		print("   Resetting sync timestamps to force full data pull...")
+		for config in settings.sync_configurations:
+			config.last_synced_on = None
+		settings.save()
+		frappe.db.commit()
+
+		from shree_polymer_console.shree_polymer_console.sync_handler import sync_master_data
+		sync_master_data(is_background=False)
+		
+		print("\n🔄 Step 3b: Running initial stock snapshot sync...")
+		from shree_polymer_console.shree_polymer_console.stock_sync import sync_stock_snapshot
+		sync_stock_snapshot(trigger_type="Manual")
+		
 		print("✅ Initial sync completed successfully.")
 	except Exception as e:
 		print(f"⚠️  Sync failed: {str(e)}")
-		print("   You can retry manually with:")
-		print(f"   bench --site {frappe.local.site} execute shree_polymer_console.shree_polymer_console.sync_handler.scheduled_master_sync")
+		import traceback
+		traceback.print_exc()
+		print("\n   You can retry manually with:")
+		print(f"   bench --site {frappe.local.site} execute shree_polymer_console.shree_polymer_console.sync_handler.sync_master_data")
 
 	# Step 4: Verify key data counts
 	print("\n📊 Step 4: Verifying synced data...")
 	doctypes_to_check = [
 		"Console Item",
+		"Console BOM",
+		"Console Stock Cache",
 		"Console Quality Parameter",
 		"Console Quality Inspection Template",
 	]
