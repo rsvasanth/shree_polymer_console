@@ -148,7 +148,7 @@ export default function SettingsPage() {
         setIsSyncingMaster(true)
         setStatusMessage(null)
         try {
-            await syncMaster({})
+            await syncMaster({ force: true })
             setStatusMessage({ type: 'success', text: 'Master data sync initiated.' })
             setTimeout(() => {
                 refreshSyncLogs()

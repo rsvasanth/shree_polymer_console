@@ -289,10 +289,10 @@ def handle_test_connection(url=None, api_key=None, api_secret=None):
         frappe.throw(f"Connection test failed: {str(e)}")
 
 @frappe.whitelist()
-def sync_master_data(is_background=False):
+def sync_master_data(is_background=False, force=False):
 	"""Main entry point for pulling master data via HTTP."""
 	settings = frappe.get_single("Console Device Settings")
-	status_label = "Background" if is_background else "Manual"
+	status_label = "Background" if is_background else ("Forced" if force else "Manual")
 	print(f"🔄 Starting {status_label} Master Data Sync (Target: {settings.ops_site_url or 'Not Set'})")
 	
 	if is_background:
@@ -331,26 +331,27 @@ def sync_master_data(is_background=False):
 			if key and secret:
 				headers["Authorization"] = f"token {key}:{secret}"
 		
-		# Find the minimum last_sync_time. If any config is None, we need to fetch everything (or at least handle it).
-		# To be safe, if ANY enabled config has None, we fetch from beginning for this consolidated pull.
+		# Find the minimum last_sync_time. If any config is None, we need to fetch everything.
+		# If 'force' is True, we ignore all timestamps.
 		min_last_sync = None
-		all_recent = True
-		for ts in sync_map.values():
-			if ts is None:
-				all_recent = False
-				break
-			if not min_last_sync or ts < min_last_sync:
-				min_last_sync = ts
-		
-		if not all_recent:
-			min_last_sync = None
+		if not force:
+			all_recent = True
+			for ts in sync_map.values():
+				if ts is None:
+					all_recent = False
+					break
+				if not min_last_sync or ts < min_last_sync:
+					min_last_sync = ts
+			
+			if not all_recent:
+				min_last_sync = None
 				
 		payload = {
 			"doctypes": json.dumps(list(sync_map.keys())),
 			"last_sync_time": min_last_sync
 		}
 		
-		print(f"📡 Fetching updates from {settings.ops_site_url} (Since: {min_last_sync or 'Beginning'})...")
+		print(f"📡 Fetching updates from {settings.ops_site_url} (Since: {min_last_sync or 'Beginning - FULL SYNC'})...")
 		response = make_get_request(url, headers=headers, data=payload)
 		data = response
                 
