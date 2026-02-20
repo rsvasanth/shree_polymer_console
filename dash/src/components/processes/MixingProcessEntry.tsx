@@ -461,8 +461,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             })
             setShowSuccessModal(true) // Show the modal immediately as an overlay
 
-            // 2. Execute steps sequentially for real-time feedback
-            for (const logInfo of target_logs) {
+            // 2. Execute steps concurrently for real-time feedback
+            const submissionPromises = target_logs.map(async (logInfo: any) => {
                 try {
                     // Update specific target to 'Processing' status in UI
                     setSubmissionResult((prev: any) => ({
@@ -478,39 +478,54 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     })
                     const stepResult = stepApiResult?.message || stepApiResult
 
-                    individualResults.push({
+                    const individualResult = {
                         target: logInfo.target,
                         status: stepResult.status,
                         result: stepResult.result
-                    })
+                    }
+
+                    // Update UI with final status for this target immediately
+                    setSubmissionResult((prev: any) => ({
+                        ...prev,
+                        results: prev.results.map((r: any) =>
+                            r.target === logInfo.target ? { ...r, status: individualResult.status } : r
+                        )
+                    }))
+
+                    return individualResult
+
                 } catch (stepErr: any) {
                     console.error(`Submission step failed for ${logInfo.target}:`, stepErr)
-                    individualResults.push({
+                    const errorResult = {
                         target: logInfo.target,
                         status: 'Failed',
                         result: { message: { status: 'Failed', message: stepErr.message || String(stepErr) } }
-                    })
-                }
+                    }
 
-                // Update UI with final status for this target
-                const latestResult = individualResults[individualResults.length - 1]
-                setSubmissionResult((prev: any) => ({
-                    ...prev,
-                    results: prev.results.map((r: any) =>
-                        r.target === logInfo.target ? { ...r, status: latestResult.status } : r
-                    )
-                }))
-            }
+                    // Update UI with failed status immediately
+                    setSubmissionResult((prev: any) => ({
+                        ...prev,
+                        results: prev.results.map((r: any) =>
+                            r.target === logInfo.target ? { ...r, status: 'Failed' } : r
+                        )
+                    }))
+
+                    return errorResult
+                }
+            })
+
+            // Wait for all concurrent submissions to finish
+            const finalResults = await Promise.all(submissionPromises)
 
             // 3. Finalize Status
-            const finalStatus = individualResults.every(r => r.status === 'Success') ? 'Success' :
-                individualResults.some(r => r.status === 'Success') ? 'Partial Success' : 'Failed'
+            const finalStatus = finalResults.every(r => r.status === 'Success') ? 'Success' :
+                finalResults.some(r => r.status === 'Success') ? 'Partial Success' : 'Failed'
 
             setSubmissionResult((prev: any) => ({
                 ...prev,
                 status: finalStatus,
-                results: individualResults,
-                impacted_balances: individualResults.find(r => r.target === 'Ops' || r.target === 'Legacy')?.result?.impacted_balances || []
+                results: finalResults,
+                impacted_balances: finalResults.find(r => r.target === 'Ops' || r.target === 'Legacy')?.result?.impacted_balances || []
             }))
 
         } catch (err: any) {
