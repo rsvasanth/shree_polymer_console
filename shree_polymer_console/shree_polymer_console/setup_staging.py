@@ -28,7 +28,7 @@ def setup_staging_env():
 
 	# Step 1c: Seed Legacy Sync Mappings (DCR Barcode Fix)
 	print("\n📋 Step 1c: Seeding Legacy Sync Mappings...")
-	from shree_polymer_console.shree_polymer_console.shree_polymer_console.api import seed_legacy_mappings
+	from shree_polymer_console.shree_polymer_console.api import seed_legacy_mappings
 	seed_legacy_mappings()
 
 	# Step 2: Verify Console Device Settings has Ops URL
