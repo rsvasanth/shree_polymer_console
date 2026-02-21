@@ -19,6 +19,7 @@ def seed_legacy_mappings():
                 {"console_field": "stock_entry_data.posting_time", "legacy_field": "mixing_time"},
                 {"console_field": "config.source_warehouse", "legacy_field": "source_warehouse"},
                 {"console_field": "config.operation", "legacy_field": "operation"},
+                {"console_field": "config.scan_barcode", "legacy_field": "scan_barcode"},
                 {"console_field": "metadata.produced_item", "legacy_field": "item_to_manufacture"},
                 {"console_field": "metadata.item_group", "legacy_field": "inward_material_type"},
                 {"console_field": None, "legacy_field": "is_internal_mixing", "default_value": 0},

@@ -382,6 +382,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             config: {
                 source_warehouse: scannedItems[0]?.warehouse || "",
                 operation: operation,
+                scan_barcode: primaryItem?.barcode || referenceID,
             },
             work_order_data: {
                 item_to_manufacture: producedItem,
