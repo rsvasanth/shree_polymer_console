@@ -408,6 +408,15 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 posting_time: endTime,
                 fg_item: producedItem,
                 fg_qty: parseFloat(producedQty),
+                consumption_items: scannedItems.map(item => ({
+                    item_code: item.item_code,
+                    qty: item.qty,
+                    batch_no: item.batch_no,              // Native batch tracking for Legacy
+                    spp_batch_number: item.spp_batch_no, // Custom batch tracking
+                    mix_barcode: item.barcode,           // Custom barcode tracking
+                    s_warehouse: item.warehouse,
+                    is_finished_item: 0
+                })),
                 items: [
                     // Consumption Items (Raw Materials) - Using custom fields only, no native batch_no
                     ...scannedItems.map(item => ({
