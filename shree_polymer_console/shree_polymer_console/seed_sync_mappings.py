@@ -12,7 +12,7 @@ def seed_legacy_mappings():
             "legacy_doctype": "Delivery Challan Receipt",
             "is_active": 1,
             "field_mappings": [
-                # Global fields (mapped from context)
+                # Global fields (mapped from enriched config/metadata)
                 {"console_field": "reference_id", "legacy_field": "reference_id"},
                 {"console_field": "reference_id", "legacy_field": "dc_no"},
                 {"console_field": "stock_entry_data.posting_date", "legacy_field": "dc_receipt_date"},
@@ -24,7 +24,7 @@ def seed_legacy_mappings():
                 {"console_field": None, "legacy_field": "is_internal_mixing", "default_value": 0},
                 {"console_field": None, "legacy_field": "enter_manually", "default_value": 0},
                 
-                # Child Table fields (replicated for each item in stock_entry_data.items)
+                # Child Table fields (replicated from stock_entry_data.items)
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.items.item_code", "legacy_field": "item_code"},
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.items.qty", "legacy_field": "qty"},
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.items.batch_no", "legacy_field": "batch_no"},
@@ -32,7 +32,7 @@ def seed_legacy_mappings():
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.items.mix_barcode", "legacy_field": "scan_barcode"},
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": None, "legacy_field": "qty_uom", "default_value": "Kg"},
                 
-                # Replicate header values to child rows (required for legacy DCR grouping logic)
+                # Grouping values (required by legacy DCR grouping logic in child rows)
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "reference_id", "legacy_field": "dc_no"},
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "config.operation", "legacy_field": "operation"},
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "metadata.produced_item", "legacy_field": "item_to_manufacture"}

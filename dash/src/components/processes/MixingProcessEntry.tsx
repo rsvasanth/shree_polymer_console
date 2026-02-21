@@ -379,6 +379,10 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 produced_item: producedItem,
                 item_group: itemGroup,
             },
+            config: {
+                source_warehouse: scannedItems[0]?.warehouse || "",
+                operation: operation,
+            },
             work_order_data: {
                 item_to_manufacture: producedItem,
                 qty_to_manufacture: parseFloat(producedQty),
@@ -408,6 +412,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     ...scannedItems.map(item => ({
                         item_code: item.item_code,
                         qty: item.qty,
+                        batch_no: item.batch_no,              // Native batch tracking for Legacy
                         spp_batch_number: item.spp_batch_no, // Custom batch tracking
                         mix_barcode: item.barcode,           // Custom barcode tracking
                         s_warehouse: item.warehouse,
