@@ -88,9 +88,11 @@ def sync_stock_snapshot(trigger_type="Background"):
     """
     Full snapshot sync job - runs every 30 minutes as safety net.
     Downloads complete stock snapshot and replaces local cache.
+    Refactored to be atomic: Deletion/Insertion happens in one transaction.
     """
     import time
     import sys
+    import pymysql
     
     settings = frappe.get_single("Console Device Settings")
     if not settings.is_sync_enabled and "shree_polymer_ops" not in frappe.get_installed_apps():
@@ -98,106 +100,116 @@ def sync_stock_snapshot(trigger_type="Background"):
         return
 
     start_time = time.time()
+    max_retries = 3
+    retry_count = 0
     
     try:
-        print("🔄 [SYNC] Starting smart stock snapshot sync...")
+        print("🔄 [SYNC] Step 1: Requesting data from Ops site...")
         frappe.logger().info("Starting smart stock snapshot sync...")
         
-        # Call new smart sync API that includes zero-stock barcodes
-        print("📡 [SYNC] Calling Ops API: get_smart_stock_snapshot...")
+        # 1. Fetch data FIRST - if this fails, we haven't touched the cache yet!
         snapshot = call_ops_api("shree_polymer_ops.sync_api.get_smart_stock_snapshot")
         
         if not snapshot or not snapshot.get("data"):
-            print("❌ [SYNC] No stock data received from ops site")
-            frappe.logger().warning("No stock data received from ops site")
+            error_msg = "No stock data received from ops site (API returned empty)"
+            print(f"❌ [SYNC] {error_msg}")
             log_sync(
                 sync_type="Full Snapshot", 
                 count=0, 
                 status="Failed", 
                 timestamp=now(), 
-                error_msg="No data received",
+                error_msg=error_msg,
                 duration_ms=int((time.time() - start_time) * 1000)
             )
             return
-        
+
         total_records = len(snapshot["data"])
         sync_mode = snapshot.get("sync_mode", "unknown")
         warehouse_count = snapshot.get("warehouse_count", 0)
         data_size_kb = sys.getsizeof(snapshot["data"]) / 1024
         
-        print(f"✅ [SYNC] Received {total_records} records from Ops site (mode: {sync_mode})")
-        print(f"📊 [SYNC] Timestamp: {snapshot.get('timestamp')}, Warehouses: {warehouse_count}")
-        
-        # Clear existing stock cache
-        print("🗑️  [SYNC] Clearing existing Console Stock Cache...")
-        frappe.db.sql("DELETE FROM `tabConsole Stock Cache`")
-        frappe.db.commit()
-        print("✅ [SYNC] Cache cleared successfully")
-        
-        # Bulk insert new records
-        print(f"💾 [SYNC] Inserting {total_records} records into Console Stock Cache...")
-        inserted_count = 0
-        error_count = 0
-        
-        for idx, record in enumerate(snapshot["data"], 1):
+        print(f"✅ [SYNC] Step 1 Complete: Received {total_records} records ({round(data_size_kb, 2)} KB)")
+
+        # 2. Start Atomic Transaction with Retry for Deadlocks
+        while retry_count < max_retries:
             try:
-                frappe.get_doc({
-                    "doctype": "Console Stock Cache",
-                    "item_code": record.get("item_code"),
-                    "item_name": record.get("item_name"),
-                    "item_group": record.get("item_group"),
-                    "warehouse": record.get("warehouse"),
-                    "batch_no": record.get("batch_no"),
-                    "actual_qty": record.get("actual_qty", 0),
-                    "reserved_qty": record.get("reserved_qty", 0),
-                    "available_qty": record.get("available_qty", 0),
-                    "projected_qty": record.get("projected_qty", 0),
-                    "valuation_rate": record.get("valuation_rate", 0),
-                    "stock_uom": record.get("stock_uom"),
-                    "has_batch_no": record.get("has_batch_no", 0),
-                    "spp_batch_no": record.get("spp_batch_no"),
-                    "barcode": record.get("barcode"),
-                    "batch_expiry": record.get("batch_expiry"),
-                    "batch_manufacturing_date": record.get("batch_manufacturing_date"),
-                    "synced_at": snapshot["timestamp"]
-                }).insert(ignore_permissions=True, ignore_mandatory=True)
-                inserted_count += 1
+                # We use a manual transaction block to ensure atomicity
+                frappe.db.begin()
                 
-                # Progress update every 1000 records
-                if idx % 1000 == 0:
-                    print(f"⏳ [SYNC] Progress: {idx}/{total_records} ({int(idx/total_records*100)}%)")
+                print(f"🗑️  [SYNC] Step 2: Clearing existing cache (Attempt {retry_count + 1})...")
+                frappe.db.sql("DELETE FROM `tabConsole Stock Cache`")
+                
+                print(f"💾 [SYNC] Step 3: Inserting {total_records} records...")
+                inserted_count = 0
+                
+                # Using a faster insert method if possible, otherwise standard insert
+                for idx, record in enumerate(snapshot["data"], 1):
+                    doc = frappe.get_doc({
+                        "doctype": "Console Stock Cache",
+                        "item_code": record.get("item_code"),
+                        "item_name": record.get("item_name"),
+                        "item_group": record.get("item_group"),
+                        "warehouse": record.get("warehouse"),
+                        "batch_no": record.get("batch_no"),
+                        "actual_qty": record.get("actual_qty", 0),
+                        "reserved_qty": record.get("reserved_qty", 0),
+                        "available_qty": record.get("available_qty", 0),
+                        "projected_qty": record.get("projected_qty", 0),
+                        "valuation_rate": record.get("valuation_rate", 0),
+                        "stock_uom": record.get("stock_uom"),
+                        "has_batch_no": record.get("has_batch_no", 0),
+                        "spp_batch_no": record.get("spp_batch_no"),
+                        "barcode": record.get("barcode"),
+                        "batch_expiry": record.get("batch_expiry"),
+                        "batch_manufacturing_date": record.get("batch_manufacturing_date"),
+                        "synced_at": snapshot["timestamp"]
+                    })
+                    # Low-level insert to bypass standard controller logic for speed
+                    doc.db_insert()
+                    inserted_count += 1
                     
-            except Exception as e:
-                error_count += 1
-                frappe.logger().error(f"Error inserting stock record: {str(e)}")
-                continue
-        
-        frappe.db.commit()
-        
-        # Calculate final metrics
+                    if idx % 1000 == 0:
+                        print(f"⏳ [SYNC] Progress: {idx}/{total_records}...")
+
+                # 4. Final Commit - Only happens if EVERY record was inserted
+                frappe.db.commit()
+                print("🎉 [SYNC] Step 4: Transaction committed successfully!")
+                break # Success! Exit retry loop
+
+            except pymysql.err.OperationalError as e:
+                # Handle MySQL Deadlocks (Error Code 1213)
+                frappe.db.rollback()
+                if e.args[0] == 1213:
+                    retry_count += 1
+                    print(f"⚠️ [SYNC] Deadlock detected. Retrying ({retry_count}/{max_retries})...")
+                    time.sleep(2) # Small backoff
+                    if retry_count >= max_retries:
+                        raise
+                else:
+                    raise
+            except Exception:
+                frappe.db.rollback()
+                raise
+
+        # 5. Success Logging
         duration_ms = int((time.time() - start_time) * 1000)
-        
-        print(f"✅ [SYNC] Insertion complete: {inserted_count} successful, {error_count} errors")
-        
-        # Log successful sync with detailed metrics
         log_sync(
             sync_type="Full Snapshot",
-            count=snapshot["record_count"],
+            count=total_records,
             status="Success",
             timestamp=snapshot["timestamp"],
             trigger_type=trigger_type,
             duration_ms=duration_ms,
-            details=f"Mode: {sync_mode}, Warehouses: {warehouse_count}, Size: {round(data_size_kb, 2)}KB"
+            details=f"Atomic Sync: {inserted_count} records, Size: {round(data_size_kb, 2)}KB"
         )
-        
-        print(f"🎉 [SYNC] Smart snapshot sync completed successfully!")
-        print(f"📈 [SYNC] Final stats: {inserted_count} records inserted, {error_count} errors, {duration_ms}ms")
-        frappe.logger().info(f"Smart snapshot sync completed: {snapshot['record_count']} records in {duration_ms}ms")
+        print(f"📈 [SYNC] Final Stats: {inserted_count} records in {duration_ms}ms")
         
     except Exception as e:
         error_msg = str(e)
         duration_ms = int((time.time() - start_time) * 1000)
-        frappe.logger().error(f"Smart stock sync failed: {error_msg}")
+        print(f"❌ [SYNC] Fatal Error: {error_msg}")
+        frappe.logger().error(f"Atomic stock sync failed: {error_msg}")
+        
         log_sync(
             sync_type="Full Snapshot", 
             count=0, 
@@ -207,7 +219,7 @@ def sync_stock_snapshot(trigger_type="Background"):
             error_msg=error_msg,
             duration_ms=duration_ms
         )
-        frappe.log_error("Smart stock sync failed", error_msg)
+        frappe.log_error("Atomic stock sync failed", error_msg)
 
 
 def sync_stock_deltas(trigger_type="Background"):
