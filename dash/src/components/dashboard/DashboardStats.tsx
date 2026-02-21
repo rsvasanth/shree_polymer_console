@@ -33,12 +33,13 @@ export function DashboardStats() {
 
     // 4. Unique Items (Cache)
     const { data: itemData } = useFrappeGetCall(
-        'frappe.client.get_count',
+        'frappe.client.get_list',
         {
             doctype: 'Console Stock Cache',
             filters: JSON.stringify([]),
-            distinct: true,
-            fieldname: 'item_code'
+            fields: JSON.stringify(['item_code']),
+            distinct: 1,
+            limit: 10000
         },
         'count-unique-items',
         { refreshInterval: 60000 }
@@ -63,7 +64,7 @@ export function DashboardStats() {
         },
         {
             label: "Active Items",
-            value: itemData?.message || 0,
+            value: Array.isArray(itemData?.message) ? itemData.message.length : 0,
             icon: Package,
             color: "text-purple-500",
             borderColor: "border-purple-900/30",
