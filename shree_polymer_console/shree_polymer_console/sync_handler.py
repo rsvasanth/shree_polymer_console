@@ -393,7 +393,8 @@ def sync_master_data(is_background=False, force=False):
 			"User": _sync_users,
 			"Quality Parameter": _sync_quality_config_params,
 			"Quality Inspection Template": _sync_quality_config_templates,
-			"Quality Template Parameter": _sync_quality_config_template_params
+			"Quality Template Parameter": _sync_quality_config_template_params,
+			"Batch": _sync_batches
 		}
 		
 		for config in sync_configs:
@@ -655,6 +656,24 @@ def _sync_users(users):
         except Exception as user_err:
             print(f"   ❌ Error syncing user {user_data.get('name')}: {str(user_err)}")
             frappe.log_error(title="Console User Sync Error", message=f"User: {user_data.get('name')}\nError: {user_err}")
+
+def _sync_batches(batches):
+	print(f"- Batches ({len(batches)})")
+	valid_batches = 0
+	for b in batches:
+		item_code = b.get("item_code")
+		if not item_code:
+			continue
+			
+		_upsert_doc("Console Batch", b["name"], {
+			"ops_name": b["name"],
+			"item_code": item_code,
+			"batch_id": b.get("batch_id"),
+			"expiry_date": b.get("expiry_date"),
+			"manufacturing_date": b.get("manufacturing_date"),
+			"spp_batch_no": b.get("spp_batch_no"),
+			"barcode": b.get("barcode")
+		})
 
 def _sync_quality_config_params(params):
 	print(f"- Quality Parameters ({len(params)})")

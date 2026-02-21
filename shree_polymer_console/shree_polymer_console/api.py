@@ -719,6 +719,10 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
         log.error_message = (log.detailed_error[:140] if log.detailed_error else None) if status == "Failed" else None
         log.save(ignore_permissions=True)
         frappe.db.commit()
+        
+        # APPLY TARGETED STOCK UPDATES
+        if status == "Success" and captured_msg.get("impacted_balances"):
+            apply_stock_updates(captured_msg.get("impacted_balances"))
 
         return {"status": status, "result": res, "log_name": log_name}
 
@@ -732,6 +736,65 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
             })
             frappe.db.commit()
         return {"status": "Failed", "message": error_msg}
+
+
+def apply_stock_updates(impacted_balances: list):
+    """
+    Instantly updates the Console Stock Cache from a list of balances returned by Ops.
+    Called immediately after a transaction succeeds.
+    """
+    if not impacted_balances: return
+    
+    from frappe.utils import now
+    timestamp = now()
+    
+    for record in impacted_balances:
+        try:
+            cache_key = {
+                "item_code": record.get("item_code"),
+                "warehouse": record.get("warehouse"),
+                "batch_no": record.get("batch_no")
+            }
+            existing = frappe.db.get_value("Console Stock Cache", cache_key, "name")
+            
+            if existing:
+                frappe.db.set_value("Console Stock Cache", existing, {
+                    "item_name": record.get("item_name"),
+                    "item_group": record.get("item_group"),
+                    "actual_qty": record.get("actual_qty", 0),
+                    "reserved_qty": record.get("reserved_qty", 0),
+                    "available_qty": record.get("available_qty", 0),
+                    "projected_qty": record.get("projected_qty", 0),
+                    "valuation_rate": record.get("valuation_rate", 0),
+                    "spp_batch_no": record.get("spp_batch_no"),
+                    "barcode": record.get("barcode"),
+                    "stock_uom": record.get("stock_uom"),
+                    "has_batch_no": record.get("has_batch_no", 0),
+                    "synced_at": timestamp
+                })
+            else:
+                frappe.get_doc({
+                    "doctype": "Console Stock Cache",
+                    "item_code": record.get("item_code"),
+                    "warehouse": record.get("warehouse"),
+                    "batch_no": record.get("batch_no"),
+                    "item_name": record.get("item_name"),
+                    "item_group": record.get("item_group"),
+                    "actual_qty": record.get("actual_qty", 0),
+                    "reserved_qty": record.get("reserved_qty", 0),
+                    "available_qty": record.get("available_qty", 0),
+                    "projected_qty": record.get("projected_qty", 0),
+                    "valuation_rate": record.get("valuation_rate", 0),
+                    "spp_batch_no": record.get("spp_batch_no"),
+                    "barcode": record.get("barcode"),
+                    "stock_uom": record.get("stock_uom"),
+                    "has_batch_no": record.get("has_batch_no", 0),
+                    "synced_at": timestamp
+                }).insert(ignore_permissions=True, ignore_mandatory=True)
+        except Exception as e:
+            frappe.log_error(f"Failed to apply targeted stock update: {str(e)}", "apply_stock_updates")
+            
+    frappe.db.commit()
 
 @frappe.whitelist()
 def submit_process(payload: dict) -> dict:

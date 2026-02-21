@@ -10,6 +10,7 @@ def initialize_sync_configs():
         {"sync_doctype": "UOM", "sync_priority": 95},
         {"sync_doctype": "Warehouse", "sync_priority": 90},
         {"sync_doctype": "Item", "sync_priority": 85},
+        {"sync_doctype": "Batch", "sync_priority": 82},
         {"sync_doctype": "Quality Parameter", "sync_priority": 80},
         {"sync_doctype": "Quality Inspection Template", "sync_priority": 75},
         {"sync_doctype": "Quality Template Parameter", "sync_priority": 70},
