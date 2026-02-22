@@ -104,14 +104,40 @@ def sync_stock_snapshot(trigger_type="Background"):
     retry_count = 0
     
     try:
-        print("🔄 [SYNC] Step 1: Requesting data from Ops site...")
-        frappe.logger().info("Starting smart stock snapshot sync...")
+        # 1. Fetch data in CHUNKS to avoid Ops site timeouts (Nginx 120s limit)
+        print("🔄 [SYNC] Step 1: Getting relevant warehouses from Ops...")
+        warehouses = call_ops_api("shree_polymer_ops.sync_api.get_relevant_warehouses")
         
-        # 1. Fetch data FIRST - if this fails, we haven't touched the cache yet!
-        snapshot = call_ops_api("shree_polymer_ops.sync_api.get_smart_stock_snapshot")
+        if not warehouses:
+            error_msg = "No relevant warehouses found on ops site."
+            print(f"❌ [SYNC] {error_msg}")
+            return
+
+        all_records = []
+        chunk_size = 1 # Extreme granularity to prevent any 504 timeouts
+        total_chunks = len(warehouses)
         
-        if not snapshot or not snapshot.get("data"):
-            error_msg = "No stock data received from ops site (API returned empty)"
+        print(f"📦 [SYNC] Downloading stock in {total_chunks} chunks (1 warehouse per chunk)...")
+        
+        for idx, warehouse in enumerate(warehouses, 1):
+            print(f"⏳ [SYNC] Fetching chunk {idx}/{total_chunks}: {warehouse}...")
+            
+            # Fetch this warehouse with zero stock items DISABLED for speed
+            snapshot = call_ops_api(
+                "shree_polymer_ops.sync_api.get_smart_stock_snapshot",
+                warehouse_filters=[warehouse],
+                include_zero_stock=False
+            )
+            
+            if snapshot and snapshot.get("data"):
+                count = len(snapshot["data"])
+                print(f"   📥 Received {count} records...")
+                all_records.extend(snapshot["data"])
+            else:
+                pass # Skip logging for empty warehouses to keep console clean
+
+        if not all_records:
+            error_msg = "No stock data received from any warehouse chunks."
             print(f"❌ [SYNC] {error_msg}")
             log_sync(
                 sync_type="Full Snapshot", 
@@ -123,12 +149,10 @@ def sync_stock_snapshot(trigger_type="Background"):
             )
             return
 
-        total_records = len(snapshot["data"])
-        sync_mode = snapshot.get("sync_mode", "unknown")
-        warehouse_count = snapshot.get("warehouse_count", 0)
-        data_size_kb = sys.getsizeof(snapshot["data"]) / 1024
+        total_records = len(all_records)
+        data_size_kb = sys.getsizeof(all_records) / 1024
         
-        print(f"✅ [SYNC] Step 1 Complete: Received {total_records} records ({round(data_size_kb, 2)} KB)")
+        print(f"✅ [SYNC] Step 1 Complete: Received {total_records} total records ({round(data_size_kb, 2)} KB)")
 
         # 2. Start Atomic Transaction with Retry for Deadlocks
         while retry_count < max_retries:
@@ -143,7 +167,7 @@ def sync_stock_snapshot(trigger_type="Background"):
                 inserted_count = 0
                 
                 # Using a faster insert method if possible, otherwise standard insert
-                for idx, record in enumerate(snapshot["data"], 1):
+                for idx, record in enumerate(all_records, 1):
                     doc = frappe.get_doc({
                         "doctype": "Console Stock Cache",
                         "item_code": record.get("item_code"),
