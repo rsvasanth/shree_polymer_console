@@ -1349,8 +1349,9 @@ def seed_legacy_mappings():
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "config.operation", "legacy_field": "operation"},
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "metadata.produced_item", "legacy_field": "item_to_manufacture"}
             ]
-
+        }
     ]
+
 
     for mapping in mappings:
         if frappe.db.exists("Legacy Sync Mapping", mapping["console_process_code"]):
