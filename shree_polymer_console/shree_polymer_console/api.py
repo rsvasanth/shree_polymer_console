@@ -528,13 +528,29 @@ def build_transaction_payload(payload: dict) -> dict:
             action_payload.pop("__submit", None)
             action_payload.pop("docstatus", None)
 
-        # Resolve {{config.field}} placeholders immediately
+        # Resolve placeholders immediately
         action_payload_str = json.dumps(action_payload)
+        
+        # 1. Resolve {{config.field}}
         for key, value in config.items():
-            # Replace placeholder even if value is None/empty (use empty string)
             val_to_use = str(value) if value is not None else ""
             action_payload_str = action_payload_str.replace(f"{{{{config.{key}}}}}", val_to_use)
+            
+        # 2. Resolve {{context.field}} and direct payload fields (job_card_data, etc.)
+        # This ensures workstation/operation from frontend are baked into the sequence
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "metadata"]:
+            obj = payload.get(obj_key, {})
+            if isinstance(obj, dict):
+                for key, value in obj.items():
+                    val_to_use = str(value) if value is not None else ""
+                    action_payload_str = action_payload_str.replace(f"{{{{{obj_key}.{key}}}}}", val_to_use)
         
+        # 3. Resolve direct context fields
+        for key, value in payload.items():
+            if not isinstance(value, (dict, list)):
+                val_to_use = str(value) if value is not None else ""
+                action_payload_str = action_payload_str.replace(f"{{{{{key}}}}}", val_to_use)
+
         sequence.append({
             "step_id": action.action_id,
             "action": action.action_type,
@@ -742,59 +758,73 @@ def apply_stock_updates(impacted_balances: list):
     """
     Instantly updates the Console Stock Cache from a list of balances returned by Ops.
     Called immediately after a transaction succeeds.
+    Uses a simple retry mechanism to handle 'Document modified' errors during parallel sync.
     """
     if not impacted_balances: return
     
     from frappe.utils import now
+    import time
     timestamp = now()
     
     for record in impacted_balances:
-        try:
-            cache_key = {
-                "item_code": record.get("item_code"),
-                "warehouse": record.get("warehouse"),
-                "batch_no": record.get("batch_no")
-            }
-            existing = frappe.db.get_value("Console Stock Cache", cache_key, "name")
-            
-            if existing:
-                frappe.db.set_value("Console Stock Cache", existing, {
-                    "item_name": record.get("item_name"),
-                    "item_group": record.get("item_group"),
-                    "actual_qty": record.get("actual_qty", 0),
-                    "reserved_qty": record.get("reserved_qty", 0),
-                    "available_qty": record.get("available_qty", 0),
-                    "projected_qty": record.get("projected_qty", 0),
-                    "valuation_rate": record.get("valuation_rate", 0),
-                    "spp_batch_no": record.get("spp_batch_no"),
-                    "barcode": record.get("barcode"),
-                    "stock_uom": record.get("stock_uom"),
-                    "has_batch_no": record.get("has_batch_no", 0),
-                    "synced_at": timestamp
-                })
-            else:
-                frappe.get_doc({
-                    "doctype": "Console Stock Cache",
+        retries = 3
+        while retries > 0:
+            try:
+                cache_key = {
                     "item_code": record.get("item_code"),
                     "warehouse": record.get("warehouse"),
-                    "batch_no": record.get("batch_no"),
-                    "item_name": record.get("item_name"),
-                    "item_group": record.get("item_group"),
-                    "actual_qty": record.get("actual_qty", 0),
-                    "reserved_qty": record.get("reserved_qty", 0),
-                    "available_qty": record.get("available_qty", 0),
-                    "projected_qty": record.get("projected_qty", 0),
-                    "valuation_rate": record.get("valuation_rate", 0),
-                    "spp_batch_no": record.get("spp_batch_no"),
-                    "barcode": record.get("barcode"),
-                    "stock_uom": record.get("stock_uom"),
-                    "has_batch_no": record.get("has_batch_no", 0),
-                    "synced_at": timestamp
-                }).insert(ignore_permissions=True, ignore_mandatory=True)
-        except Exception as e:
-            frappe.log_error(f"Failed to apply targeted stock update: {str(e)}", "apply_stock_updates")
-            
-    frappe.db.commit()
+                    "batch_no": record.get("batch_no")
+                }
+                existing = frappe.db.get_value("Console Stock Cache", cache_key, "name")
+                
+                if existing:
+                    frappe.db.set_value("Console Stock Cache", existing, {
+                        "item_name": record.get("item_name"),
+                        "item_group": record.get("item_group"),
+                        "actual_qty": record.get("actual_qty", 0),
+                        "reserved_qty": record.get("reserved_qty", 0),
+                        "available_qty": record.get("available_qty", 0),
+                        "projected_qty": record.get("projected_qty", 0),
+                        "valuation_rate": record.get("valuation_rate", 0),
+                        "spp_batch_no": record.get("spp_batch_no"),
+                        "barcode": record.get("barcode"),
+                        "stock_uom": record.get("stock_uom"),
+                        "has_batch_no": record.get("has_batch_no", 0),
+                        "synced_at": timestamp
+                    })
+                else:
+                    frappe.get_doc({
+                        "doctype": "Console Stock Cache",
+                        "item_code": record.get("item_code"),
+                        "warehouse": record.get("warehouse"),
+                        "batch_no": record.get("batch_no"),
+                        "item_name": record.get("item_name"),
+                        "item_group": record.get("item_group"),
+                        "actual_qty": record.get("actual_qty", 0),
+                        "reserved_qty": record.get("reserved_qty", 0),
+                        "available_qty": record.get("available_qty", 0),
+                        "projected_qty": record.get("projected_qty", 0),
+                        "valuation_rate": record.get("valuation_rate", 0),
+                        "spp_batch_no": record.get("spp_batch_no"),
+                        "barcode": record.get("barcode"),
+                        "stock_uom": record.get("stock_uom"),
+                        "has_batch_no": record.get("has_batch_no", 0),
+                        "synced_at": timestamp
+                    }).insert(ignore_permissions=True, ignore_mandatory=True)
+                
+                frappe.db.commit()
+                break # Success
+                
+            except frappe.exceptions.TimestampMismatchError:
+                retries -= 1
+                if retries == 0:
+                    frappe.log_error("Failed to update stock cache after retries due to conflict", "apply_stock_updates")
+                else:
+                    time.sleep(0.5)
+                    continue
+            except Exception as e:
+                frappe.log_error(f"Failed to apply targeted stock update: {str(e)}", "apply_stock_updates")
+                break
 
 @frappe.whitelist()
 def submit_process(payload: dict) -> dict:
