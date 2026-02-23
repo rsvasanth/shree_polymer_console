@@ -288,12 +288,19 @@ def handle_test_connection(url=None, api_key=None, api_secret=None):
     except Exception as e:
         frappe.throw(f"Connection test failed: {str(e)}")
 
+def _log_progress(msg, status="info", progress=None, total=None):
+	print(msg)
+	if progress is not None and total is not None:
+		frappe.publish_realtime("stock_sync_progress", {"message": msg, "status": status, "progress": progress, "total": total})
+	else:
+		frappe.publish_realtime("stock_sync_progress", {"message": msg, "status": status})
+
 @frappe.whitelist()
 def sync_master_data(is_background=False, force=False):
 	"""Main entry point for pulling master data via HTTP."""
 	settings = frappe.get_single("Console Device Settings")
 	status_label = "Background" if is_background else ("Forced" if force else "Manual")
-	print(f"🔄 Starting {status_label} Master Data Sync (Target: {settings.ops_site_url or 'Not Set'})")
+	_log_progress(f"🔄 Starting {status_label} Master Data Sync (Target: {settings.ops_site_url or 'Not Set'})", "info")
 	
 	if is_background:
 		settings.background_sync_status = f"Syncing... ({now()})"
@@ -306,7 +313,7 @@ def sync_master_data(is_background=False, force=False):
 			settings.background_sync_status = f"Failed: {msg}"
 			settings.save()
 			frappe.db.commit()
-		print(f"❌ Error: {msg}")
+		_log_progress(f"❌ Error: {msg}", "error")
 		return
 
 	# 1. Determine which doctypes to sync and their last sync times
@@ -314,8 +321,9 @@ def sync_master_data(is_background=False, force=False):
 	sync_configs.sort(key=lambda x: x.sync_priority, reverse=True)
 	
 	if not sync_configs:
-		print("ℹ️ No sync configurations are enabled.")
+		_log_progress("ℹ️ No sync configurations are enabled.", "warning")
 		return
+
 
 	sync_map = {d.sync_doctype: str(d.last_synced_on) if d.last_synced_on else None for d in sync_configs}
 	
@@ -351,7 +359,7 @@ def sync_master_data(is_background=False, force=False):
 			"last_sync_time": min_last_sync
 		}
 		
-		print(f"📡 Fetching updates from {settings.ops_site_url} (Since: {min_last_sync or 'Beginning - FULL SYNC'})...")
+		_log_progress(f"📡 [SYNC] Fetching updates from {settings.ops_site_url} (Since: {min_last_sync or 'Beginning - FULL SYNC'})...", "info")
 		response = make_get_request(url, headers=headers, data=payload)
 		data = response
                 
@@ -361,12 +369,12 @@ def sync_master_data(is_background=False, force=False):
 			settings.background_sync_status = f"Failed: {msg}"
 			settings.save()
 			frappe.db.commit()
-		print(f"❌ {msg}")
+		_log_progress(f"❌ [SYNC] {msg}", "error")
 		frappe.log_error(msg[:140], "Master Sync Error")
 		return
 
 	if not data:
-		print("ℹ️ No updates received.")
+		_log_progress("ℹ️ [SYNC] No updates received.", "success")
 		return
 
 	# Frappe API responses are wrapped in a 'message' key
@@ -374,7 +382,7 @@ def sync_master_data(is_background=False, force=False):
 		data = data["message"]
 
 	# 2. Process Data
-	print("\n📦 Processing received data...")
+	_log_progress("📦 [SYNC] Processing received master data...", "info")
 	start_time = time.time()
 	total_items = 0
 	error_msg = None
@@ -422,12 +430,12 @@ def sync_master_data(is_background=False, force=False):
 		
 		settings.save(ignore_permissions=True)
 		frappe.db.commit()
-		print(f"\n✅ Sync Complete. Total items: {total_items}")
+		_log_progress(f"✅ [SYNC] Master Sync Complete. Total items: {total_items}", "success")
 		
 	except Exception as e:
 		frappe.db.rollback()
 		error_msg = f"Sync processing error: {str(e)}"
-		print(f"❌ {error_msg}")
+		_log_progress(f"❌ [SYNC] {error_msg}", "error")
 		if is_background:
 			settings.background_sync_status = f"Failed: {error_msg}"
 			settings.save()

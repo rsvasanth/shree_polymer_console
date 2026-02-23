@@ -84,6 +84,13 @@ def call_ops_api(method, **kwargs):
         raise Exception(f"Error calling ops API: {str(e)}")
 
 
+def _log_progress(msg, status="info", progress=None, total=None):
+    print(msg)
+    if progress is not None and total is not None:
+        frappe.publish_realtime("stock_sync_progress", {"message": msg, "status": status, "progress": progress, "total": total})
+    else:
+        frappe.publish_realtime("stock_sync_progress", {"message": msg, "status": status})
+
 def sync_stock_snapshot(trigger_type="Background"):
     """
     Full snapshot sync job - runs every 30 minutes as safety net.
@@ -105,22 +112,22 @@ def sync_stock_snapshot(trigger_type="Background"):
     
     try:
         # 1. Fetch data in CHUNKS to avoid Ops site timeouts (Nginx 120s limit)
-        print("🔄 [SYNC] Step 1: Getting relevant warehouses from Ops...")
+        _log_progress("🔄 [SYNC] Step 1: Getting relevant warehouses from Ops...", "info")
         warehouses = call_ops_api("shree_polymer_ops.sync_api.get_relevant_warehouses")
         
         if not warehouses:
             error_msg = "No relevant warehouses found on ops site."
-            print(f"❌ [SYNC] {error_msg}")
+            _log_progress(f"❌ [SYNC] {error_msg}", "error")
             return
 
         all_records = []
         chunk_size = 1 # Extreme granularity to prevent any 504 timeouts
         total_chunks = len(warehouses)
         
-        print(f"📦 [SYNC] Downloading stock in {total_chunks} chunks (1 warehouse per chunk)...")
+        _log_progress(f"📦 [SYNC] Downloading stock in {total_chunks} chunks (1 warehouse per chunk)...", "info", 0, total_chunks)
         
         for idx, warehouse in enumerate(warehouses, 1):
-            print(f"⏳ [SYNC] Fetching chunk {idx}/{total_chunks}: {warehouse}...")
+            _log_progress(f"⏳ [SYNC] Fetching chunk {idx}/{total_chunks}: {warehouse}...", "info", idx, total_chunks)
             
             # Fetch this warehouse with zero stock items DISABLED for speed
             snapshot = call_ops_api(
@@ -131,14 +138,14 @@ def sync_stock_snapshot(trigger_type="Background"):
             
             if snapshot and snapshot.get("data"):
                 count = len(snapshot["data"])
-                print(f"   📥 Received {count} records...")
+                _log_progress(f"   📥 Received {count} records...", "success", idx, total_chunks)
                 all_records.extend(snapshot["data"])
             else:
                 pass # Skip logging for empty warehouses to keep console clean
 
         if not all_records:
             error_msg = "No stock data received from any warehouse chunks."
-            print(f"❌ [SYNC] {error_msg}")
+            _log_progress(f"❌ [SYNC] {error_msg}", "error")
             log_sync(
                 sync_type="Full Snapshot", 
                 count=0, 
@@ -160,10 +167,10 @@ def sync_stock_snapshot(trigger_type="Background"):
                 # We use a manual transaction block to ensure atomicity
                 frappe.db.begin()
                 
-                print(f"🗑️  [SYNC] Step 2: Clearing existing cache (Attempt {retry_count + 1})...")
+                _log_progress(f"🗑️  [SYNC] Step 2: Clearing existing cache (Attempt {retry_count + 1})...", "warning")
                 frappe.db.sql("DELETE FROM `tabConsole Stock Cache`")
                 
-                print(f"💾 [SYNC] Step 3: Inserting {total_records} records...")
+                _log_progress(f"💾 [SYNC] Step 3: Inserting {total_records} records...", "info", 0, total_records)
                 inserted_count = 0
                 
                 # Using a faster insert method if possible, otherwise standard insert
@@ -193,11 +200,11 @@ def sync_stock_snapshot(trigger_type="Background"):
                     inserted_count += 1
                     
                     if idx % 1000 == 0:
-                        print(f"⏳ [SYNC] Progress: {idx}/{total_records}...")
+                        _log_progress(f"⏳ [SYNC] Insert Progress: {idx}/{total_records}...", "info", idx, total_records)
 
                 # 4. Final Commit - Only happens if EVERY record was inserted
                 frappe.db.commit()
-                print("🎉 [SYNC] Step 4: Transaction committed successfully!")
+                _log_progress("🎉 [SYNC] Step 4: Transaction committed successfully!", "success", total_records, total_records)
                 break # Success! Exit retry loop
 
             except pymysql.err.OperationalError as e:
@@ -205,7 +212,7 @@ def sync_stock_snapshot(trigger_type="Background"):
                 frappe.db.rollback()
                 if e.args[0] == 1213:
                     retry_count += 1
-                    print(f"⚠️ [SYNC] Deadlock detected. Retrying ({retry_count}/{max_retries})...")
+                    _log_progress(f"⚠️ [SYNC] Deadlock detected. Retrying ({retry_count}/{max_retries})...", "warning")
                     time.sleep(2) # Small backoff
                     if retry_count >= max_retries:
                         raise
@@ -214,6 +221,7 @@ def sync_stock_snapshot(trigger_type="Background"):
             except Exception:
                 frappe.db.rollback()
                 raise
+
 
         # 5. Success Logging
         duration_ms = int((time.time() - start_time) * 1000)
@@ -273,7 +281,7 @@ def sync_stock_deltas(trigger_type="Background"):
         # Fallback to 5 minutes ago if no previous sync
         since = str(last_sync or add_to_date(now(), minutes=-5))
         
-        frappe.logger().info(f"Starting delta sync since {since}...")
+        _log_progress(f"🔍 [SYNC] Starting delta sync since {since}...", "info")
         
         # Get deltas from ops (works for both same-site and cross-site)
         delta = call_ops_api(
@@ -283,10 +291,12 @@ def sync_stock_deltas(trigger_type="Background"):
         
         if not delta.get("has_changes"):
             # Log no-change sync (don't create log entry for efficiency unless error)
-            frappe.logger().debug("Delta sync: No changes")
+            _log_progress("ℹ️ [SYNC] Delta sync: No changes.", "success", 1, 1)
             return
         
         total_records = len(delta.get("changes", []))
+        _log_progress(f"📥 [SYNC] Received {total_records} updated stock records...", "info", 0, total_records)
+        
         sync_mode = delta.get("sync_mode", "delta")
         data_size_kb = sys.getsizeof(delta.get("changes", [])) / 1024
         
@@ -295,7 +305,7 @@ def sync_stock_deltas(trigger_type="Background"):
         update_count = 0
         error_count = 0
         
-        for record in delta["changes"]:
+        for idx, record in enumerate(delta["changes"], 1):
             try:
                 # Build unique key for lookup
                 cache_key = {
@@ -354,6 +364,9 @@ def sync_stock_deltas(trigger_type="Background"):
                     }).insert(ignore_permissions=True, ignore_mandatory=True)
                     inserted_count += 1
             
+                if idx % 100 == 0:
+                    _log_progress(f"⏳ [SYNC] Delta Progress: {idx}/{total_records}...", "info", idx, total_records)
+            
             except Exception as e:
                 error_count += 1
                 frappe.logger().error(f"Error upserting stock record: {str(e)}")
@@ -363,6 +376,8 @@ def sync_stock_deltas(trigger_type="Background"):
         
         # Calculate duration
         duration_ms = int((time.time() - start_time) * 1000)
+        
+        _log_progress(f"🎉 [SYNC] Delta sync completed: {inserted_count + update_count} records updated in {duration_ms}ms", "success", total_records, total_records)
         
         # Log successful sync
         log_sync(
@@ -374,8 +389,7 @@ def sync_stock_deltas(trigger_type="Background"):
             duration_ms=duration_ms,
             details=f"Upserted: {inserted_count + update_count}, Size: {round(data_size_kb, 2)}KB"
         )
-        
-        frappe.logger().info(f"Delta sync completed: {total_records} records updated in {duration_ms}ms")
+
         
     except Exception as e:
         error_msg = str(e)
