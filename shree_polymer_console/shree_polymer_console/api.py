@@ -566,30 +566,39 @@ def build_transaction_payload(payload: dict) -> dict:
         # Resolve placeholders immediately
         action_payload_str = json.dumps(action_payload)
         
+        def _replace_placeholder(s, token, value):
+            """Replace a {{token}} placeholder in a JSON string.
+            For list/dict values, the template wraps them in quotes: "{{token}}".
+            We must replace that entire quoted string with the raw JSON value.
+            For scalars, just do inline string replacement."""
+            if isinstance(value, (dict, list)):
+                # Replace `"{{token}}"` (with surrounding JSON quotes) with raw JSON
+                quoted_token = f'"{{{{{{token}}}}}}"'
+                raw_json = json.dumps(value)
+                if quoted_token in s:
+                    s = s.replace(quoted_token, raw_json)
+            else:
+                str_val = str(value) if value is not None else ""
+                s = s.replace(f"{{{{{token}}}}}", str_val)
+            return s
+
         # 1. Resolve {{config.field}}
         for key, value in config.items():
-            val_to_use = str(value) if value is not None else ""
-            action_payload_str = action_payload_str.replace(f"{{{{config.{key}}}}}", val_to_use)
-            
-        # 2. Resolve {{obj_key.field}} for simple scalar fields only
-        # Skip lists/dicts (e.g. stock_entry_data.items) — those are handled by Ops from context
+            action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
+
+        # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
         for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "metadata"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
-                    if isinstance(value, (dict, list)):
-                        continue
-                    val_to_use = str(value) if value is not None else ""
-                    action_payload_str = action_payload_str.replace(f"{{{{{obj_key}.{key}}}}}", val_to_use)
-        
-        # 3. Resolve direct context fields
+                    action_payload_str = _replace_placeholder(action_payload_str, f"{obj_key}.{key}", value)
+
+        # 3. Resolve direct context scalar fields
         for key, value in payload.items():
             if not isinstance(value, (dict, list)):
-                val_to_use = str(value) if value is not None else ""
-                action_payload_str = action_payload_str.replace(f"{{{{{key}}}}}", val_to_use)
+                action_payload_str = _replace_placeholder(action_payload_str, key, value)
 
-        # Parse and coerce types — placeholder resolution converts everything to str,
-        # but numeric fields must stay as int/float for the Ops TransactionEngine
+        # Parse and coerce types — scalar placeholder resolution turns numbers into strings
         resolved = json.loads(action_payload_str)
         _coerce_types(resolved)
         
