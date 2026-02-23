@@ -451,6 +451,41 @@ def get_final_payload(payload: dict) -> dict:
         return {"status": "Error", "message": str(e)}
 
 
+def _coerce_types(obj):
+    """Recursively convert string values that look like numbers back to int/float.
+    Needed because placeholder resolution via str.replace turns everything into strings."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if isinstance(v, str):
+                try:
+                    obj[k] = int(v)
+                    continue
+                except ValueError:
+                    pass
+                try:
+                    obj[k] = float(v)
+                    continue
+                except ValueError:
+                    pass
+            elif isinstance(v, (dict, list)):
+                _coerce_types(v)
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            if isinstance(v, str):
+                try:
+                    obj[i] = int(v)
+                    continue
+                except ValueError:
+                    pass
+                try:
+                    obj[i] = float(v)
+                    continue
+                except ValueError:
+                    pass
+            elif isinstance(v, (dict, list)):
+                _coerce_types(v)
+
+
 def build_transaction_payload(payload: dict) -> dict:
     """Helper to build the full sequence-based payload from raw context."""
     import json
@@ -551,12 +586,17 @@ def build_transaction_payload(payload: dict) -> dict:
                 val_to_use = str(value) if value is not None else ""
                 action_payload_str = action_payload_str.replace(f"{{{{{key}}}}}", val_to_use)
 
+        # Parse and coerce types — placeholder resolution converts everything to str,
+        # but numeric fields must stay as int/float for the Ops TransactionEngine
+        resolved = json.loads(action_payload_str)
+        _coerce_types(resolved)
+        
         sequence.append({
             "step_id": action.action_id,
             "action": action.action_type,
             "params": {
                 "doctype": action.target_doctype,
-                **json.loads(action_payload_str)
+                **resolved
             }
         })
         
