@@ -56,7 +56,18 @@ def _format_log_display(log_entry):
     return f"{time_str} <span class='indicator-right {color}'>{entry.status}</span>"
 
 @frappe.whitelist()
-def trigger_background_sync(method_path):
+def get_warehouses():
+    """Fetch the list of relevant warehouses from Ops site"""
+    try:
+        from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+        warehouses = call_ops_api("shree_polymer_ops.sync_api.get_relevant_warehouses")
+        return warehouses or []
+    except Exception as e:
+        frappe.log_error(f"Failed to fetch warehouses from Ops: {str(e)}")
+        return []
+
+@frappe.whitelist()
+def trigger_background_sync(method_path, params=None):
     """Enqueues a manual sync job in the background to prevent UI freezing."""
     # Ensure only authorized methods are called
     allowed_methods = [
@@ -68,18 +79,29 @@ def trigger_background_sync(method_path):
     if method_path not in allowed_methods:
         frappe.throw("Unauthorized method.")
         
+    kwargs = {}
+    if params:
+        import json
+        try:
+            kwargs = json.loads(params)
+        except Exception:
+            frappe.throw("Invalid parameters format.")
+
     # Enqueue in the long queue
     job = frappe.enqueue(
         method_path,
         queue="long",
         timeout=1500,
-        trigger_type="Manual (Desk)"
+        trigger_type="Manual (Desk)",
+        **kwargs
     )
     
     # Immediately notify the frontend that we started
+    msg_suffix = f" with {len(kwargs.get('warehouse_filters', []))} filters" if kwargs.get('warehouse_filters') else ""
     frappe.publish_realtime("stock_sync_progress", {
-        "message": f"Background job queued: {method_path.split('.')[-1]}",
-        "status": "info"
+        "message": f"Background job queued: {method_path.split('.')[-1]}{msg_suffix}",
+        "status": "info",
+        "job_id": job.id
     })
     
-    return True
+    return {"status": "success", "job_id": job.id}

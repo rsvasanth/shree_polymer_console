@@ -86,12 +86,22 @@ def call_ops_api(method, **kwargs):
 
 def _log_progress(msg, status="info", progress=None, total=None):
     print(msg)
+    payload = {"message": msg, "status": status}
     if progress is not None and total is not None:
-        frappe.publish_realtime("stock_sync_progress", {"message": msg, "status": status, "progress": progress, "total": total})
-    else:
-        frappe.publish_realtime("stock_sync_progress", {"message": msg, "status": status})
+        payload.update({"progress": progress, "total": total})
+    
+    # Try to pick up current job ID to scope the log for the UI
+    try:
+        from rq import get_current_job
+        job = get_current_job()
+        if job:
+            payload["job_id"] = job.id
+    except Exception:
+        pass
+        
+    frappe.publish_realtime("stock_sync_progress", payload)
 
-def sync_stock_snapshot(trigger_type="Background"):
+def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
     """
     Full snapshot sync job - runs every 30 minutes as safety net.
     Downloads complete stock snapshot and replaces local cache.
@@ -112,8 +122,12 @@ def sync_stock_snapshot(trigger_type="Background"):
     
     try:
         # 1. Fetch data in CHUNKS to avoid Ops site timeouts (Nginx 120s limit)
-        _log_progress("🔄 [SYNC] Step 1: Getting relevant warehouses from Ops...", "info")
-        warehouses = call_ops_api("shree_polymer_ops.sync_api.get_relevant_warehouses")
+        if warehouse_filters:
+            warehouses = warehouse_filters
+            _log_progress(f"🔄 [SYNC] Step 1: Using {len(warehouses)} provided warehouses...", "info")
+        else:
+            _log_progress("🔄 [SYNC] Step 1: Getting relevant warehouses from Ops...", "info")
+            warehouses = call_ops_api("shree_polymer_ops.sync_api.get_relevant_warehouses")
         
         if not warehouses:
             error_msg = "No relevant warehouses found on ops site."
@@ -121,18 +135,23 @@ def sync_stock_snapshot(trigger_type="Background"):
             return
 
         all_records = []
-        chunk_size = 1 # Extreme granularity to prevent any 504 timeouts
-        total_chunks = len(warehouses)
+        chunk_size = 50 # Performance optimization: Fetch 50 warehouses at once
         
-        _log_progress(f"📦 [SYNC] Downloading stock in {total_chunks} chunks (1 warehouse per chunk)...", "info", 0, total_chunks)
+        # Split warehouses into chunks of chunk_size
+        warehouse_chunks = [warehouses[i:i + chunk_size] for i in range(0, len(warehouses), chunk_size)]
+        total_chunks = len(warehouse_chunks)
         
-        for idx, warehouse in enumerate(warehouses, 1):
-            _log_progress(f"⏳ [SYNC] Fetching chunk {idx}/{total_chunks}: {warehouse}...", "info", idx, total_chunks)
+        _log_progress(f"📦 [SYNC] Downloading stock in {total_chunks} bulk chunks...", "info", 0, total_chunks)
+        
+        sync_timestamp = now() # Use locally consistent timestamp for this sync run
+        
+        for idx, chunk in enumerate(warehouse_chunks, 1):
+            _log_progress(f"⏳ [SYNC] Fetching chunk {idx}/{total_chunks} ({len(chunk)} warehouses)...", "info", idx, total_chunks)
             
-            # Fetch this warehouse with zero stock items DISABLED for speed
+            # Fetch these warehouses with zero stock items DISABLED for speed
             snapshot = call_ops_api(
                 "shree_polymer_ops.sync_api.get_smart_stock_snapshot",
-                warehouse_filters=[warehouse],
+                warehouse_filters=chunk,
                 include_zero_stock=False
             )
             
@@ -140,8 +159,6 @@ def sync_stock_snapshot(trigger_type="Background"):
                 count = len(snapshot["data"])
                 _log_progress(f"   📥 Received {count} records...", "success", idx, total_chunks)
                 all_records.extend(snapshot["data"])
-            else:
-                pass # Skip logging for empty warehouses to keep console clean
 
         if not all_records:
             error_msg = "No stock data received from any warehouse chunks."
@@ -159,7 +176,7 @@ def sync_stock_snapshot(trigger_type="Background"):
         total_records = len(all_records)
         data_size_kb = sys.getsizeof(all_records) / 1024
         
-        print(f"✅ [SYNC] Step 1 Complete: Received {total_records} total records ({round(data_size_kb, 2)} KB)")
+        _log_progress(f"✅ [SYNC] Step 1 Complete: Received {total_records} total records ({round(data_size_kb, 2)} KB)", "success")
 
         # 2. Start Atomic Transaction with Retry for Deadlocks
         while retry_count < max_retries:
@@ -168,41 +185,56 @@ def sync_stock_snapshot(trigger_type="Background"):
                 frappe.db.begin()
                 
                 _log_progress(f"🗑️  [SYNC] Step 2: Clearing existing cache (Attempt {retry_count + 1})...", "warning")
-                frappe.db.sql("DELETE FROM `tabConsole Stock Cache`")
+                if warehouse_filters:
+                    # Use a safely escaped list for the IN clause
+                    placeholders = ', '.join(['%s'] * len(warehouse_filters))
+                    frappe.db.sql(f"DELETE FROM `tabConsole Stock Cache` WHERE warehouse IN ({placeholders})", tuple(warehouse_filters))
+                else:
+                    frappe.db.sql("DELETE FROM `tabConsole Stock Cache`")
                 
-                _log_progress(f"💾 [SYNC] Step 3: Inserting {total_records} records...", "info", 0, total_records)
-                inserted_count = 0
+                _log_progress(f"💾 [SYNC] Step 3: Inserting {total_records} records in bulk...", "info")
                 
-                # Using a faster insert method if possible, otherwise standard insert
-                for idx, record in enumerate(all_records, 1):
-                    doc = frappe.get_doc({
-                        "doctype": "Console Stock Cache",
-                        "item_code": record.get("item_code"),
-                        "item_name": record.get("item_name"),
-                        "item_group": record.get("item_group"),
-                        "warehouse": record.get("warehouse"),
-                        "batch_no": record.get("batch_no"),
-                        "actual_qty": record.get("actual_qty", 0),
-                        "reserved_qty": record.get("reserved_qty", 0),
-                        "available_qty": record.get("available_qty", 0),
-                        "projected_qty": record.get("projected_qty", 0),
-                        "valuation_rate": record.get("valuation_rate", 0),
-                        "stock_uom": record.get("stock_uom"),
-                        "has_batch_no": record.get("has_batch_no", 0),
-                        "spp_batch_no": record.get("spp_batch_no"),
-                        "barcode": record.get("barcode"),
-                        "batch_expiry": record.get("batch_expiry"),
-                        "batch_manufacturing_date": record.get("batch_manufacturing_date"),
-                        "synced_at": snapshot["timestamp"]
-                    })
-                    # Low-level insert to bypass standard controller logic for speed
-                    doc.db_insert()
-                    inserted_count += 1
+                # Prepare bulk insert values
+                fields = [
+                    "name", "item_code", "item_name", "item_group", "warehouse", "batch_no",
+                    "actual_qty", "reserved_qty", "available_qty", "projected_qty",
+                    "valuation_rate", "stock_uom", "has_batch_no", "spp_batch_no",
+                    "barcode", "batch_expiry", "batch_manufacturing_date", "synced_at",
+                    "creation", "modified", "owner", "modified_by", "docstatus"
+                ]
+                
+                bulk_values = []
+                current_now = now()
+                for i, record in enumerate(all_records):
+                    # Robust unique name generation
+                    unique_name = frappe.generate_hash(length=16) + str(i)
                     
-                    if idx % 1000 == 0:
-                        _log_progress(f"⏳ [SYNC] Insert Progress: {idx}/{total_records}...", "info", idx, total_records)
-
-                # 4. Final Commit - Only happens if EVERY record was inserted
+                    bulk_values.append([
+                        unique_name,
+                        record.get("item_code"),
+                        record.get("item_name"),
+                        record.get("item_group"),
+                        record.get("warehouse"),
+                        record.get("batch_no"),
+                        record.get("actual_qty", 0),
+                        record.get("reserved_qty", 0),
+                        record.get("available_qty", 0),
+                        record.get("projected_qty", 0),
+                        record.get("valuation_rate", 0),
+                        record.get("stock_uom"),
+                        record.get("has_batch_no", 0),
+                        record.get("spp_batch_no"),
+                        record.get("barcode"),
+                        record.get("batch_expiry"),
+                        record.get("batch_manufacturing_date"),
+                        sync_timestamp,
+                        current_now, current_now, "Administrator", "Administrator", 0
+                    ])
+                
+                # Perform high-speed bulk insert
+                frappe.db.bulk_insert("Console Stock Cache", fields, bulk_values)
+                
+                # 4. Final Commit - Only happens if bulk insert succeeds
                 frappe.db.commit()
                 _log_progress("🎉 [SYNC] Step 4: Transaction committed successfully!", "success", total_records, total_records)
                 break # Success! Exit retry loop

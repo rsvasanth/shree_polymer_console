@@ -32,10 +32,14 @@
         <div class="row" style="margin-top: 20px;">
             <div class="col-sm-12">
                 <h4>Sync Controls</h4>
-                <div class="btn-group" role="group">
-                    <button id="btn-trigger-full" class="btn btn-primary btn-sm">Trigger Full Snapshot</button>
-                    <button id="btn-trigger-delta" class="btn btn-default btn-sm">Trigger Delta Sync</button>
-                    <button id="btn-trigger-master" class="btn btn-default btn-sm">Sync Master Data</button>
+                <div class="sync-controls">
+                    <button id="btn-trigger-full" class="btn btn-primary btn-sm">Full Snapshot Sync</button>
+                    <button id="btn-trigger-selective" class="btn btn-primary-light btn-sm"
+                        style="margin-left: 10px; border: 1px solid #171717;">Selective Sync</button>
+                    <button id="btn-trigger-delta" class="btn btn-default btn-sm" style="margin-left: 10px;">Stock Delta
+                        Sync</button>
+                    <button id="btn-trigger-master" class="btn btn-default btn-sm" style="margin-left: 10px;">Sync
+                        Master Data</button>
                 </div>
             </div>
         </div>
@@ -44,11 +48,13 @@
             <div class="col-sm-12">
                 <h4>Live Console</h4>
                 <div class="progress" style="height: 20px; margin-bottom: 5px;">
-                    <div id="sync-progress-bar" class="progress-bar progress-bar-striped active" role="progressbar" style="width: 0%;">
+                    <div id="sync-progress-bar" class="progress-bar progress-bar-striped active" role="progressbar"
+                        style="width: 0%;">
                         <span id="sync-progress-text">Idle</span>
                     </div>
                 </div>
-                <div id="live-console" style="background-color: #1a1a1a; color: #00ff00; padding: 15px; border-radius: 5px; height: 300px; overflow-y: auto; font-family: monospace; font-size: 12px;">
+                <div id="live-console"
+                    style="background-color: #1a1a1a; color: #00ff00; padding: 15px; border-radius: 5px; height: 300px; overflow-y: auto; font-family: monospace; font-size: 12px;">
                     > System Ready. Waiting for job...<br>
                 </div>
             </div>
@@ -63,8 +69,9 @@
         border: 1px solid #e2e8f0;
         border-radius: 8px;
         margin-bottom: 15px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     }
+
     html[data-theme="dark"] .stock-sync-widget {
         background-color: #1e293b;
         border-color: #334155;

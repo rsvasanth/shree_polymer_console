@@ -1,3 +1,5 @@
+let active_sync_job_id = null;
+
 frappe.pages['stock-sync-operation'].on_page_load = function (wrapper) {
     var page = frappe.ui.make_app_page({
         parent: wrapper,
@@ -17,6 +19,12 @@ frappe.pages['stock-sync-operation'].on_page_load = function (wrapper) {
 
     // Setup Realtime Socket Listener for Live Console
     frappe.realtime.on('stock_sync_progress', function (data) {
+        // JOB SCOPING: If we have an active job started by the user on this page,
+        // ignore logs from other concurrent jobs (like the 30-min auto sync).
+        if (active_sync_job_id && data.job_id && data.job_id !== active_sync_job_id) {
+            return;
+        }
+
         let console_div = $('#live-console');
         let current_html = console_div.html();
 
@@ -35,6 +43,7 @@ frappe.pages['stock-sync-operation'].on_page_load = function (wrapper) {
 
             if (percentage === 100) {
                 $('#sync-progress-bar').removeClass('progress-bar-striped active').addClass('progress-bar-success');
+                active_sync_job_id = null; // Clear lock on completion
                 setTimeout(refresh_stats, 2000); // Refresh stats after completion
             }
         }
@@ -46,6 +55,10 @@ function bind_events(page) {
         trigger_sync("Full Snapshot", "shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_snapshot");
     });
 
+    $('#btn-trigger-selective').on('click', function () {
+        show_selective_sync_dialog();
+    });
+
     $('#btn-trigger-delta').on('click', function () {
         trigger_sync("Delta Sync", "shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_deltas");
     });
@@ -55,8 +68,46 @@ function bind_events(page) {
     });
 }
 
-function trigger_sync(sync_name, method_path) {
-    frappe.confirm(`Are you sure you want to trigger a manual <b>${sync_name}</b> in the background?`, function () {
+function show_selective_sync_dialog() {
+    frappe.call({
+        method: "shree_polymer_console.shree_polymer_console.page.stock_sync_operation.stock_sync_operation.get_warehouses",
+        callback: function (r) {
+            let warehouses = r.message || [];
+            if (!warehouses.length) {
+                frappe.msgprint("No warehouses found to sync.");
+                return;
+            }
+
+            let d = new frappe.ui.Dialog({
+                title: 'Select Warehouses to Sync',
+                fields: [
+                    {
+                        label: 'Warehouses',
+                        fieldname: 'warehouses',
+                        fieldtype: 'MultiSelect',
+                        options: warehouses.map(w => { return { label: w, value: w } }),
+                        reqd: 1,
+                        description: 'Select one or more warehouses to sync entire batch stock.'
+                    }
+                ],
+                primary_action_label: 'Sync Selected',
+                primary_action(values) {
+                    let selected = values.warehouses.split(',').map(v => v.trim()).filter(v => v);
+                    d.hide();
+                    trigger_sync("Selective Sync", "shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_snapshot", {
+                        warehouse_filters: selected
+                    });
+                }
+            });
+            d.show();
+        }
+    });
+}
+
+function trigger_sync(sync_name, method_path, params = null) {
+    let confirm_msg = params ? `Are you sure you want to trigger a manual <b>${sync_name}</b> for ${params.warehouse_filters.length} warehouses?` : `Are you sure you want to trigger a manual <b>${sync_name}</b> in the background?`;
+
+    frappe.confirm(confirm_msg, function () {
 
         // Reset UI
         $('#live-console').html(`> Initiating manual ${sync_name}...<br>`);
@@ -65,10 +116,14 @@ function trigger_sync(sync_name, method_path) {
 
         frappe.call({
             method: "shree_polymer_console.shree_polymer_console.page.stock_sync_operation.stock_sync_operation.trigger_background_sync",
-            args: { method_path: method_path },
+            args: {
+                method_path: method_path,
+                params: params ? JSON.stringify(params) : null
+            },
             callback: function (r) {
-                if (r.message) {
-                    frappe.show_alert({ message: `${sync_name} queued in background. Watch the live console.`, indicator: 'green' });
+                if (r.message && r.message.status === 'success') {
+                    active_sync_job_id = r.message.job_id;
+                    frappe.show_alert({ message: `${sync_name} queued in background (Job: ${active_sync_job_id.substring(0, 8)}).`, indicator: 'green' });
                 }
             }
         });

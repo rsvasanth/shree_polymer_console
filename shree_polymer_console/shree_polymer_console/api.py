@@ -1340,16 +1340,16 @@ def seed_legacy_mappings():
                 {"console_field": "config.operation", "legacy_field": "operation"},
                 {"console_field": "metadata.produced_item", "legacy_field": "item_to_manufacture"},
                 {"console_field": "metadata.item_group", "legacy_field": "inward_material_type"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.items.item_code", "legacy_field": "item_code"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.items.qty", "legacy_field": "qty"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.items.batch_no", "legacy_field": "batch_no"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.items.spp_batch_number", "legacy_field": "spp_batch_no"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.items.mix_barcode", "legacy_field": "scan_barcode"},
+                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.consumption_items.item_code", "legacy_field": "item_code"},
+                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.consumption_items.qty", "legacy_field": "qty"},
+                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.consumption_items.batch_no", "legacy_field": "batch_no"},
+                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.consumption_items.spp_batch_number", "legacy_field": "spp_batch_no"},
+                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.consumption_items.mix_barcode", "legacy_field": "scan_barcode"},
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "reference_id", "legacy_field": "dc_no"},
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "config.operation", "legacy_field": "operation"},
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "metadata.produced_item", "legacy_field": "item_to_manufacture"}
             ]
-        }
+
     ]
 
     for mapping in mappings:

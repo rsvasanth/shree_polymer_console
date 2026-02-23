@@ -34,31 +34,11 @@ def seed_legacy_mappings():
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": None, "legacy_field": "qty_uom", "default_value": "Kg"},
                 
                 # Grouping values (required by legacy DCR grouping logic in child rows)
+                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "reference_id", "legacy_field": "dc_no"},
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "config.operation", "legacy_field": "operation"},
                 {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "metadata.produced_item", "legacy_field": "item_to_manufacture"}
             ]
-        },
-        {
-            "console_process_code": "COMPOUND_INSPECTION",
-            "legacy_doctype": "Delivery Challan Receipt",
-            "is_active": 1,
-            "field_mappings": [
-                {"console_field": "reference_id", "legacy_field": "reference_id"},
-                {"console_field": "reference_id", "legacy_field": "dc_no"},
-                {"console_field": "inspection_date", "legacy_field": "dc_receipt_date"},
-                {"console_field": "operation", "legacy_field": "operation"},
-                {"console_field": "produced_item", "legacy_field": "item_to_manufacture"},
-                {"console_field": "item_group", "legacy_field": "inward_material_type"},
-                
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "items.item_code", "legacy_field": "item_code"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "items.qty", "legacy_field": "qty"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "items.batch_no", "legacy_field": "batch_no"},
-                
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "reference_id", "legacy_field": "dc_no"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "operation", "legacy_field": "operation"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "produced_item", "legacy_field": "item_to_manufacture"}
-            ]
-        }
+
     ]
 
     for mapping in mappings:
