@@ -571,12 +571,14 @@ def build_transaction_payload(payload: dict) -> dict:
             val_to_use = str(value) if value is not None else ""
             action_payload_str = action_payload_str.replace(f"{{{{config.{key}}}}}", val_to_use)
             
-        # 2. Resolve {{context.field}} and direct payload fields (job_card_data, etc.)
-        # This ensures workstation/operation from frontend are baked into the sequence
+        # 2. Resolve {{obj_key.field}} for simple scalar fields only
+        # Skip lists/dicts (e.g. stock_entry_data.items) — those are handled by Ops from context
         for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "metadata"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
+                    if isinstance(value, (dict, list)):
+                        continue
                     val_to_use = str(value) if value is not None else ""
                     action_payload_str = action_payload_str.replace(f"{{{{{obj_key}.{key}}}}}", val_to_use)
         
