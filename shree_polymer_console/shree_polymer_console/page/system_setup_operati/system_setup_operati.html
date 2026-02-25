@@ -1,0 +1,29 @@
+<div class="row layout-main-section" style="padding: 30px;">
+    <div class="col-sm-12">
+        <div class="row">
+            <div class="col-sm-12 text-center" style="margin-bottom: 30px;">
+                <h3 class="text-primary"><i class="fa fa-server"></i> System Setup Deployment</h3>
+                <p class="text-muted">Runs master seeder to reset Process Templates &amp; Sync Mappings from code.</p>
+                <div class="alert alert-warning" style="display: inline-block; text-align: left; margin-top: 10px;">
+                    <i class="fa fa-shield"></i> <b>System Manager Only:</b> This will execute all
+                    <code>seed_*.py</code> scripts and overwrite manual changes to templates.
+                </div>
+            </div>
+        </div>
+        <div class="row text-center">
+            <button id="btn-deploy-configs" class="btn btn-primary btn-lg"
+                style="padding: 15px 40px; font-size: 16px; text-transform: uppercase; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                <i class="fa fa-play-circle" style="margin-right: 8px;"></i> Run Master Seeders
+            </button>
+        </div>
+        <div class="row" style="margin-top: 40px; max-width: 800px; margin-left: auto; margin-right: auto;">
+            <div class="col-sm-12">
+                <h4>Execution Log</h4>
+                <div id="setup-output"
+                    style="background-color: #1a1a1a; color: #00ff00; padding: 15px; border-radius: 8px; height: 300px; overflow-y: auto; font-family: monospace; font-size: 13px; line-height: 1.5;">
+                    &gt; System ready. Click the button above to start deployment.<br>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
