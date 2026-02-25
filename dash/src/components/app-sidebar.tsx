@@ -9,6 +9,7 @@ import {
   Package,
   TrendingUp,
   BarChart3,
+  FlaskConical,
 } from "lucide-react"
 
 import { NavMain } from "@/components/nav-main"
@@ -47,6 +48,11 @@ const data = {
           title: "Mixing Process",
           url: "/mixing",
         },
+        {
+          title: "Compound Inspection",
+          url: "/compound",
+          icon: FlaskConical,
+        },
       ],
     },
     {
@@ -80,6 +86,8 @@ export function AppSidebar({ onNavigate, ...props }: AppSidebarProps) {
   const handleItemClick = (url: string) => {
     if (url === '/mixing') {
       onNavigate?.('process', 'MIXING_PROCESS')
+    } else if (url === '/compound') {
+      onNavigate?.('process', 'COMPOUND_INSPECTION')
     } else if (url === '/') {
       onNavigate?.('dashboard')
     } else if (url === '/settings') {
