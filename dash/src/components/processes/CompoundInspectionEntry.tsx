@@ -1,150 +1,98 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Separator } from '@/components/ui/separator'
 import {
-    User, Calendar, Package, Weight, Hash, CheckCircle2,
-    AlertCircle, AlertTriangle, FlaskConical, ShieldCheck, Loader2
+    Dialog, DialogContent, DialogHeader, DialogTitle,
+    DialogDescription, DialogFooter,
+} from '@/components/ui/dialog'
+import {
+    Calendar, User, FlaskConical, Weight, CheckCircle2,
+    AlertCircle, Search, Package, Database, Clock, AlertTriangle,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 
-// ─── Types ───────────────────────────────────────────────────────────────────
+// ─── Types ────────────────────────────────────────────────────────────────────
 
-interface QCParameter {
+interface QCReading {
     specification: string
+    observed: string
     min_value: number
     max_value: number
-    idx: number
+    unit: string
+    legacy_key: string   // e.g. 'hardness_observed'
+    oor_key: string      // e.g. 'no_enough_hardness'
 }
 
 interface CompoundInfo {
-    scan_compound: string
+    item_code: string
     compound_ref: string
-    item_name: string
     batch_no: string
     qty: number
     stock_id: string
     dc_receipt_id: string
     warehouse: string
-    item_aging: number
+    qc_template: string
     min_hardness: number; max_hardness: number
     sg_min: number; sg_max: number
     ts2_min: number; ts2_max: number
     tc_90_min: number; tc_90_max: number
-    qc_template: string
-    parameters: QCParameter[]
+    parameters: Array<{ specification: string; min_value: number; max_value: number; unit: string }>
 }
 
-interface ObservedValues {
-    hardness_observed: string
-    sg_observed: string
-    ts2_observed: string
-    tc_90_observed: string
+// ─── QC Out-of-range helper ───────────────────────────────────────────────────
+
+function isOOR(observed: string, min: number, max: number): boolean {
+    const v = parseFloat(observed)
+    if (isNaN(v) || observed === '') return false
+    return v < min || v > max
 }
 
-interface QAOverrideValues {
-    q_hardness_observed: string
-    q_sg_observed: string
-    q_ts2_observed: string
-    q_tc_90_observed: string
-}
-
-interface OutOfRangeFlags {
-    no_enough_hardness: boolean
-    no_enough_sg: boolean
-    no_enough_ts2: boolean
-    no_enough_tc90: boolean
-}
-
-type SubmissionStepStatus = 'pending' | 'running' | 'success' | 'failed' | 'skipped'
-
-interface TargetStep {
-    target: 'Legacy' | 'Ops'
-    log_name: string
-    url: string
-    method: string
-    req_params: any
-    status: SubmissionStepStatus
-    message?: string
-}
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function isInRange(value: string, min: number, max: number): boolean {
-    const v = parseFloat(value)
-    if (isNaN(v)) return false
-    return v >= min && v <= max
-}
-
-function computeOutOfRange(observed: ObservedValues, info: CompoundInfo): OutOfRangeFlags {
-    return {
-        no_enough_hardness: !isInRange(observed.hardness_observed, info.min_hardness, info.max_hardness),
-        no_enough_sg: !isInRange(observed.sg_observed, info.sg_min, info.sg_max),
-        no_enough_ts2: !isInRange(observed.ts2_observed, info.ts2_min, info.ts2_max),
-        no_enough_tc90: !isInRange(observed.tc_90_observed, info.tc_90_min, info.tc_90_max),
-    }
-}
-
-function computeStatus(flags: OutOfRangeFlags): 'Accepted' | 'Rejected' {
-    return (flags.no_enough_hardness || flags.no_enough_sg || flags.no_enough_ts2 || flags.no_enough_tc90)
-        ? 'Rejected'
-        : 'Accepted'
-}
-
-// ─── Main Component ───────────────────────────────────────────────────────────
+// ─── Component ────────────────────────────────────────────────────────────────
 
 export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
 
-    // ── Form State ──
-    const [postingDate, setPostingDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'))
-    const [operatorScan, setOperatorScan] = useState<string>('')
-    const [operatorId, setOperatorId] = useState<string>('')
-    const [operatorName, setOperatorName] = useState<string>('')
-    const [barcode, setBarcode] = useState<string>('')
+    const postingDate = format(new Date(), 'yyyy-MM-dd')
+
+    // ── Form state ────────────────────────────────────────────────────────────
+    const [operatorId, setOperatorId] = useState('')
+    const [operatorName, setOperatorName] = useState('')
+
+    const [barcodeInput, setBarcodeInput] = useState('')
     const [compoundInfo, setCompoundInfo] = useState<CompoundInfo | null>(null)
-    const [sampleWeight, setSampleWeight] = useState<string>('')
-    const [cavityNo, setCavityNo] = useState<string>('')
-    const [observed, setObserved] = useState<ObservedValues>({
-        hardness_observed: '', sg_observed: '', ts2_observed: '', tc_90_observed: ''
-    })
-    const [outOfRange, setOutOfRange] = useState<OutOfRangeFlags>({
-        no_enough_hardness: false, no_enough_sg: false, no_enough_ts2: false, no_enough_tc90: false
-    })
-    const [inspectionStatus, setInspectionStatus] = useState<'Accepted' | 'Rejected' | null>(null)
 
-    // Maturation approver (only if no_enough_aging)
-    const [noEnoughAging, setNoEnoughAging] = useState<boolean>(false)
-    const [approverScan, setApproverScan] = useState<string>('')
-    const [approverId, setApproverId] = useState<string>('')
-    const [approverName, setApproverName] = useState<string>('')
+    const [sampleWeight, setSampleWeight] = useState('')
+    const [cavityNo, setCavityNo] = useState('')
 
-    // Quality approver (only if any reading out-of-range)
-    const [qaApproverScan, setQaApproverScan] = useState<string>('')
-    const [qaApproverId, setQaApproverId] = useState<string>('')
-    const [qaApproverName, setQaApproverName] = useState<string>('')
-    const [qaOverride, setQaOverride] = useState<QAOverrideValues>({
-        q_hardness_observed: '', q_sg_observed: '', q_ts2_observed: '', q_tc_90_observed: ''
-    })
+    const [noEnoughAging, setNoEnoughAging] = useState(false)
+    const [agingChecked, setAgingChecked] = useState(false)
 
-    // UI State
-    const [error, setError] = useState<string>('')
-    const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
-    const [targetSteps, setTargetSteps] = useState<TargetStep[]>([])
-    const [isComplete, setIsComplete] = useState<boolean>(false)
+    const [approverId, setApproverId] = useState('')
+    const [approverName, setApproverName] = useState('')
+
+    // QC readings — built dynamically from compoundInfo.parameters
+    const [readings, setReadings] = useState<QCReading[]>([])
+
+    const [qualityApproverId, setQualityApproverId] = useState('')
+    const [qualityApproverName, setQualityApproverName] = useState('')
+
+    // UI state
+    const [error, setError] = useState('')
+    const [isSubmitting, setIsSubmitting] = useState(false)
+    const [showResultModal, setShowResultModal] = useState(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
 
-    const barcodeInputRef = useRef<HTMLInputElement>(null)
-
-    // ── API Calls ──
+    // ── API hooks (same pattern as MixingProcessEntry) ────────────────────────
     const { call: validateOperator } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.validate_operator_role'
     )
-    const { call: validateBarcode } = useFrappePostCall(
+    const { call: validateCompoundBarcode } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.validate_compound_barcode'
     )
     const { call: checkAging } = useFrappePostCall(
@@ -157,612 +105,697 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         'shree_polymer_console.shree_polymer_console.api.execute_submission_step'
     )
 
-    // ── Handlers ──
+    // ── Derived values ────────────────────────────────────────────────────────
+    const transferQty = compoundInfo
+        ? Math.max(0, compoundInfo.qty - (parseFloat(sampleWeight) || 0))
+        : 0
 
-    const handleOperatorScan = useCallback(async (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key !== 'Enter') return
-        const scan = operatorScan.trim()
-        if (!scan) return
+    const anyOOR = readings.some(r => isOOR(r.observed, r.min_value, r.max_value))
+    const needsQualityApprover = anyOOR
+
+    const status: 'Accepted' | 'Rejected' | '' = readings.length > 0 && readings.every(r => r.observed !== '')
+        ? (anyOOR && !qualityApproverName ? '' : anyOOR ? 'Rejected' : 'Accepted')
+        : ''
+
+    // ── Event handlers ────────────────────────────────────────────────────────
+
+    const handleOperatorScan = async () => {
+        if (!operatorId.trim()) return
         setError('')
         try {
-            const res: any = await validateOperator({ employee_scan: scan, process_code: processCode })
-            if (res?.message?.status === 'Success' || res?.message?.operator_id) {
-                setOperatorId(res.message.operator_id || scan)
-                setOperatorName(res.message.operator_name || '')
+            const res = await validateOperator({ employee_id: operatorId, required_role: 'Lab Assistant' })
+            const result = res?.message || res
+            if (result?.status === 'Success') {
+                setOperatorName(result.employee_name || operatorId)
             } else {
-                setError(res?.message?.message || 'Employee validation failed')
-                setOperatorId(''); setOperatorName('')
+                setOperatorName('')
+                setError(result?.message || 'Operator not authorized')
             }
-        } catch {
-            setError('Failed to validate employee')
-        }
-    }, [operatorScan, validateOperator, processCode])
+        } catch (e: any) { setError(e.message || String(e)) }
+    }
 
-    const handleBarcodeScan = useCallback(async (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key !== 'Enter') return
-        const scan = barcode.trim()
-        if (!scan) return
+    const handleBarcodeScan = async () => {
+        if (!barcodeInput.trim()) return
         setError('')
-        setCompoundInfo(null)
-        setSampleWeight('')
-        setCavityNo('')
-        setObserved({ hardness_observed: '', sg_observed: '', ts2_observed: '', tc_90_observed: '' })
-        setOutOfRange({ no_enough_hardness: false, no_enough_sg: false, no_enough_ts2: false, no_enough_tc90: false })
-        setInspectionStatus(null)
-
         try {
-            const res: any = await validateBarcode({ barcode: scan })
-            const data = res?.message
-            if (data?.status === 'Success' && data?.compound) {
-                const ci: CompoundInfo = data.compound
-                setCompoundInfo(ci)
-
-                // Check aging
-                try {
-                    const agingRes: any = await checkAging({
-                        barcode: scan,
-                        stock_id: ci.stock_id,
-                        dc_receipt_id: ci.dc_receipt_id,
-                        compound_ref: ci.compound_ref
-                    })
-                    const agingStatus = agingRes?.message?.status
-                    setNoEnoughAging(agingStatus === 'Insufficient')
-                } catch {
-                    setNoEnoughAging(false)
+            const res = await validateCompoundBarcode({ barcode: barcodeInput })
+            const result = res?.message || res
+            if (result?.status === 'Success') {
+                setCompoundInfo(result)
+                // Build QC readings array from parameters
+                const spec_map: Record<string, { legacy_key: string; oor_key: string }> = {
+                    'hardness': { legacy_key: 'hardness_observed', oor_key: 'no_enough_hardness' },
+                    'specific gravity': { legacy_key: 'sg_observed', oor_key: 'no_enough_sg' },
+                    'ts2': { legacy_key: 'ts2_observed', oor_key: 'no_enough_ts2' },
+                    'tc 90': { legacy_key: 'tc_90_observed', oor_key: 'no_enough_tc90' },
                 }
+                const builtReadings: QCReading[] = (result.parameters || []).map((p: any) => {
+                    const key = (p.specification || '').toLowerCase().trim()
+                    const mapped = spec_map[key] || { legacy_key: key + '_observed', oor_key: 'oor_' + key }
+                    return {
+                        specification: p.specification,
+                        observed: '',
+                        min_value: p.min_value ?? 0,
+                        max_value: p.max_value ?? 0,
+                        unit: p.unit || '',
+                        legacy_key: mapped.legacy_key,
+                        oor_key: mapped.oor_key,
+                    }
+                })
+                setReadings(builtReadings)
+                setBarcodeInput('')
+                // Immediately check aging
+                handleCheckAging(result.compound_ref || result.item_code)
             } else {
-                setError(data?.message || `No compound found for barcode ${scan}`)
+                setError(result?.message || 'Invalid compound barcode')
             }
-        } catch {
-            setError('Failed to validate compound barcode')
-        }
-    }, [barcode, validateBarcode, checkAging])
+        } catch (e: any) { setError(e.message || String(e)) }
+    }
 
-    const handleApproverScan = useCallback(async (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key !== 'Enter') return
-        const scan = approverScan.trim()
-        if (!scan) return
+    const handleCheckAging = async (compoundRef: string) => {
+        try {
+            const res = await checkAging({ compound_ref: compoundRef })
+            const result = res?.message || res
+            setNoEnoughAging(result?.no_enough_aging === 1 || result?.no_enough_aging === true)
+            setAgingChecked(true)
+        } catch { setAgingChecked(true) }
+    }
+
+    const handleApproverScan = async () => {
+        if (!approverId.trim()) return
         setError('')
         try {
-            const res: any = await validateOperator({ employee_scan: scan, process_code: processCode })
-            if (res?.message?.operator_id) {
-                setApproverId(res.message.operator_id)
-                setApproverName(res.message.operator_name || '')
-            } else {
-                setError(res?.message?.message || 'Approver validation failed')
-            }
-        } catch { setError('Failed to validate approver') }
-    }, [approverScan, validateOperator, processCode])
+            const res = await validateOperator({ employee_id: approverId, required_role: 'Lab Assistant' })
+            const result = res?.message || res
+            if (result?.status === 'Success') setApproverName(result.employee_name || approverId)
+            else { setApproverName(''); setError(result?.message || 'Approver not authorized') }
+        } catch (e: any) { setError(e.message || String(e)) }
+    }
 
-    const handleQaApproverScan = useCallback(async (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key !== 'Enter') return
-        const scan = qaApproverScan.trim()
-        if (!scan) return
+    const handleQualityApproverScan = async () => {
+        if (!qualityApproverId.trim()) return
         setError('')
         try {
-            const res: any = await validateOperator({ employee_scan: scan, process_code: processCode })
-            if (res?.message?.operator_id) {
-                setQaApproverId(res.message.operator_id)
-                setQaApproverName(res.message.operator_name || '')
-            } else {
-                setError(res?.message?.message || 'QA Approver validation failed')
-            }
-        } catch { setError('Failed to validate QA approver') }
-    }, [qaApproverScan, validateOperator, processCode])
-
-    // Recompute flags + status whenever observed values change
-    const handleObservedChange = useCallback((field: keyof ObservedValues, value: string) => {
-        const newObs = { ...observed, [field]: value }
-        setObserved(newObs)
-        if (compoundInfo && allReadingsEntered(newObs)) {
-            const flags = computeOutOfRange(newObs, compoundInfo)
-            setOutOfRange(flags)
-            setInspectionStatus(computeStatus(flags))
-        }
-    }, [observed, compoundInfo])
-
-    // ── Validation ──
-
-    const allReadingsEntered = (obs: ObservedValues = observed) => {
-        return obs.hardness_observed !== '' && obs.sg_observed !== '' &&
-            obs.ts2_observed !== '' && obs.tc_90_observed !== ''
+            const res = await validateOperator({ employee_id: qualityApproverId, required_role: 'Quality Inspector' })
+            const result = res?.message || res
+            if (result?.status === 'Success') setQualityApproverName(result.employee_name || qualityApproverId)
+            else { setQualityApproverName(''); setError(result?.message || 'Quality approver not authorized') }
+        } catch (e: any) { setError(e.message || String(e)) }
     }
 
-    const anyOutOfRange = outOfRange.no_enough_hardness || outOfRange.no_enough_sg ||
-        outOfRange.no_enough_ts2 || outOfRange.no_enough_tc90
-
-    const allQaReadingsEntered = () => {
-        if (!anyOutOfRange) return true
-        return qaApproverId !== '' &&
-            qaOverride.q_hardness_observed !== '' && qaOverride.q_sg_observed !== '' &&
-            qaOverride.q_ts2_observed !== '' && qaOverride.q_tc_90_observed !== ''
+    const updateReading = (idx: number, value: string) => {
+        setReadings(prev => prev.map((r, i) => i === idx ? { ...r, observed: value } : r))
     }
 
-    const canSubmit = () => {
-        if (!operatorId || !compoundInfo) return false
-        if (!sampleWeight || parseFloat(sampleWeight) <= 0 || parseFloat(sampleWeight) > 100) return false
-        if (!cavityNo || parseInt(cavityNo) <= 0) return false
-        if (noEnoughAging && !approverId) return false
-        if (!allReadingsEntered()) return false
-        if (!allQaReadingsEntered()) return false
-        return true
-    }
+    // ── Payload builder ───────────────────────────────────────────────────────
 
-    // ── Generate Payload ──
-
-    const generatePayload = (): Record<string, any> => {
-        if (!compoundInfo) return {}
-
-        const sampleWt = parseFloat(sampleWeight) || 0
-        const transferQty = Math.max(0, compoundInfo.qty - sampleWt)
-
-        // Build parameter_readings for QI Readings child table on Ops
-        const parameterReadings = [
-            { specification: 'Hardness', reading_1: observed.hardness_observed, min_value: compoundInfo.min_hardness, max_value: compoundInfo.max_hardness, status: outOfRange.no_enough_hardness ? 'Rejected' : 'Accepted' },
-            { specification: 'SG', reading_1: observed.sg_observed, min_value: compoundInfo.sg_min, max_value: compoundInfo.sg_max, status: outOfRange.no_enough_sg ? 'Rejected' : 'Accepted' },
-            { specification: 'TS2', reading_1: observed.ts2_observed, min_value: compoundInfo.ts2_min, max_value: compoundInfo.ts2_max, status: outOfRange.no_enough_ts2 ? 'Rejected' : 'Accepted' },
-            { specification: 'TC 90', reading_1: observed.tc_90_observed, min_value: compoundInfo.tc_90_min, max_value: compoundInfo.tc_90_max, status: outOfRange.no_enough_tc90 ? 'Rejected' : 'Accepted' },
-        ]
+    const buildPayload = () => {
+        if (!compoundInfo || !operatorName) return null
+        const referenceId = Date.now().toString()
+        const readingsMap: Record<string, any> = {}
+        readings.forEach(r => {
+            readingsMap[r.legacy_key] = parseFloat(r.observed) || 0
+            readingsMap[r.oor_key] = isOOR(r.observed, r.min_value, r.max_value) ? 1 : 0
+        })
 
         return {
-            process_code: processCode,
-            // Core fields
-            operator_id: operatorId,
-            operator_name: operatorName,
-            posting_date: postingDate,
-            // Compound info
-            scan_compound: compoundInfo.scan_compound,
-            compound_ref: compoundInfo.compound_ref,
-            item_name: compoundInfo.item_name,
-            batch_no: compoundInfo.batch_no,
-            qty: compoundInfo.qty,
-            stock_id: compoundInfo.stock_id,
-            dc_receipt_id: compoundInfo.dc_receipt_id,
-            sample_weight: sampleWt,
-            transfer_qty: transferQty,
-            cavity_no: parseInt(cavityNo),
-            // QI template
-            qc_template: compoundInfo.qc_template,
-            // QC Ranges (for legacy mapping)
-            min_hardness: compoundInfo.min_hardness, max_hardness: compoundInfo.max_hardness,
-            sg_min: compoundInfo.sg_min, sg_max: compoundInfo.sg_max,
-            ts2_min: compoundInfo.ts2_min, ts2_max: compoundInfo.ts2_max,
-            tc_90_min: compoundInfo.tc_90_min, tc_90_max: compoundInfo.tc_90_max,
-            // Inspector readings
-            hardness_observed: parseFloat(observed.hardness_observed),
-            sg_observed: parseFloat(observed.sg_observed),
-            ts2_observed: parseFloat(observed.ts2_observed),
-            tc_90_observed: parseFloat(observed.tc_90_observed),
-            // Out-of-range flags (for legacy)
-            no_enough_hardness: outOfRange.no_enough_hardness ? 1 : 0,
-            no_enough_sg: outOfRange.no_enough_sg ? 1 : 0,
-            no_enough_ts2: outOfRange.no_enough_ts2 ? 1 : 0,
-            no_enough_tc90: outOfRange.no_enough_tc90 ? 1 : 0,
-            // Computed status
-            status: inspectionStatus || 'Rejected',
-            // Maturation approver
-            no_enough_aging: noEnoughAging ? 1 : 0,
-            approver_id: approverId,
-            approver_name: approverName,
-            // Quality approver overrides
-            quality_approver_id: qaApproverId,
-            quality_approver_name: qaApproverName,
-            q_hardness_observed: parseFloat(qaOverride.q_hardness_observed) || 0,
-            q_sg_observed: parseFloat(qaOverride.q_sg_observed) || 0,
-            q_ts2_observed: parseFloat(qaOverride.q_ts2_observed) || 0,
-            q_tc_90_observed: parseFloat(qaOverride.q_tc_90_observed) || 0,
-            // QI ref written back after submission
-            qc_inspection_ref: '',
-            // Ops payload helpers
-            parameter_readings: parameterReadings,
+            reference_id: referenceId,
+            metadata: {
+                process_type: 'COMPOUND_INSPECTION',
+                process_code: processCode,
+                entry_role: 'Lab Assistant',
+            },
+            config: {
+                source_warehouse: compoundInfo.warehouse,
+                operation: 'Compound Testing',
+            },
+            // Legacy Compound Inspection fields
+            compound_inspection_data: {
+                posting_date: postingDate,
+                scan_compound: compoundInfo.stock_id || barcodeInput,
+                item_code: compoundInfo.item_code,
+                compound_ref: compoundInfo.compound_ref,
+                batch_no: compoundInfo.batch_no,
+                dc_receipt_id: compoundInfo.dc_receipt_id,
+                sample_weight: parseFloat(sampleWeight) || 0,
+                cavity_no: parseInt(cavityNo) || 0,
+                batch_qty: compoundInfo.qty,
+                transfer_qty: transferQty,
+                qc_template: compoundInfo.qc_template,
+                operator_id: operatorId,
+                operator_name: operatorName,
+                no_enough_aging: noEnoughAging ? 1 : 0,
+                approver_id: noEnoughAging ? approverId : '',
+                approver_name: noEnoughAging ? approverName : '',
+                quality_approver_id: needsQualityApprover ? qualityApproverId : '',
+                quality_approver_name: needsQualityApprover ? qualityApproverName : '',
+                status,
+                ...readingsMap,
+            },
+            // Ops side actions
+            quality_inspection_data: {
+                item_code: compoundInfo.item_code,
+                batch_no: compoundInfo.batch_no,
+                status,
+                readings: readings.map(r => ({
+                    specification: r.specification,
+                    observed: parseFloat(r.observed) || 0,
+                    min: r.min_value,
+                    max: r.max_value,
+                    status: isOOR(r.observed, r.min_value, r.max_value) ? 'Rejected' : 'Accepted',
+                })),
+            },
+            stock_entry_data: status === 'Accepted' ? {
+                posting_date: postingDate,
+                purpose: 'Material Transfer',
+                items: [{
+                    item_code: compoundInfo.item_code,
+                    qty: transferQty,
+                    batch_no: compoundInfo.batch_no,
+                    s_warehouse: compoundInfo.warehouse,
+                    t_warehouse: 'U3-Store - SPP INDIA',
+                }],
+            } : null,
         }
     }
 
-    // ── Live Feedback Submission ──
+    // ── Submit (same concurrent Promise.all pattern as MixingProcessEntry) ────
 
-    const handleSubmit = useCallback(async () => {
-        if (!canSubmit()) return
+    const handleSubmit = async () => {
         setError('')
+        // Validate required fields
+        if (!operatorName) return setError('Please scan a valid operator ID first')
+        if (!compoundInfo) return setError('Please scan a compound barcode first')
+        if (!sampleWeight || parseFloat(sampleWeight) <= 0 || parseFloat(sampleWeight) > 100)
+            return setError('Sample weight must be between 1 and 100 grams')
+        if (!cavityNo || parseInt(cavityNo) <= 0) return setError('Cavity No. must be a positive number')
+        if (noEnoughAging && !approverName) return setError('Maturation approver scan required (aging insufficient)')
+        if (readings.some(r => r.observed === '')) return setError('All QC readings must be entered')
+        if (needsQualityApprover && !qualityApproverName) return setError('Quality approver scan required (readings out of range)')
+
+        const payload = buildPayload()
+        if (!payload) return setError('Failed to build payload — please check all fields')
+
         setIsSubmitting(true)
-        setTargetSteps([])
-
         try {
-            const payload = generatePayload()
-            const initRes: any = await initializeSubmission({ payload })
-            const msg = initRes?.message
-            if (msg?.status !== 'Success') {
-                setError(msg?.message || 'Failed to initialize submission')
-                setIsSubmitting(false)
-                return
-            }
+            // 1. Initialize — creates Pending logs
+            const initRes = await initializeSubmission({ payload })
+            const initResult = initRes?.message || initRes
+            if (initResult?.status !== 'Success')
+                throw new Error(initResult?.message || 'Failed to initialize submission')
 
-            const steps: TargetStep[] = (msg.target_logs || []).map((tl: any) => ({
-                target: tl.target,
-                log_name: tl.log_name,
-                url: tl.url,
-                method: tl.method,
-                req_params: tl.req_params,
-                status: 'pending' as SubmissionStepStatus
-            }))
-            setTargetSteps([...steps])
+            const { target_logs, reference_id } = initResult
 
-            // Execute each step in sequence
-            let allSuccess = true
-            for (let i = 0; i < steps.length; i++) {
-                const step = steps[i]
-                steps[i] = { ...step, status: 'running' }
-                setTargetSteps([...steps])
+            // Show modal immediately with Pending state
+            setSubmissionResult({
+                status: 'Processing',
+                reference_id,
+                results: target_logs.map((tl: any) => ({ target: tl.target, status: 'Pending' })),
+            })
+            setShowResultModal(true)
 
-                try {
-                    const stepRes: any = await executeSubmissionStep({
-                        log_name: step.log_name,
-                        target_info: { target: step.target, url: step.url, method: step.method, req_params: step.req_params }
-                    })
-                    const stepMsg = stepRes?.message
-                    const status = (stepMsg?.status || 'failed').toLowerCase() as SubmissionStepStatus
-                    steps[i] = { ...steps[i], status: status === 'success' ? 'success' : 'failed', message: stepMsg?.message }
-                    setTargetSteps([...steps])
-                    if (status !== 'success') allSuccess = false
-                } catch (e: any) {
-                    steps[i] = { ...steps[i], status: 'failed', message: String(e) }
-                    setTargetSteps([...steps])
-                    allSuccess = false
-                }
-            }
+            // 2. Execute each target concurrently — update UI as each completes
+            const allResults = await Promise.all(
+                target_logs.map(async (logInfo: any) => {
+                    setSubmissionResult((prev: any) => ({
+                        ...prev,
+                        results: prev.results.map((r: any) =>
+                            r.target === logInfo.target ? { ...r, status: 'Processing' } : r
+                        ),
+                    }))
+                    try {
+                        const stepRes = await executeSubmissionStep({ log_name: logInfo.log_name, target_info: logInfo })
+                        const stepResult = stepRes?.message || stepRes
+                        const outcome = { target: logInfo.target, status: stepResult.status, result: stepResult.result }
+                        setSubmissionResult((prev: any) => ({
+                            ...prev,
+                            results: prev.results.map((r: any) =>
+                                r.target === logInfo.target ? { ...r, status: outcome.status } : r
+                            ),
+                        }))
+                        return outcome
+                    } catch (stepErr: any) {
+                        const outcome = { target: logInfo.target, status: 'Failed', result: { message: stepErr.message } }
+                        setSubmissionResult((prev: any) => ({
+                            ...prev,
+                            results: prev.results.map((r: any) =>
+                                r.target === logInfo.target ? { ...r, status: 'Failed' } : r
+                            ),
+                        }))
+                        return outcome
+                    }
+                })
+            )
 
-            setIsComplete(true)
-            setSubmissionResult({ success: allSuccess, steps })
+            // 3. Finalize overall status
+            const finalStatus = allResults.every(r => r.status === 'Success') ? 'Success'
+                : allResults.some(r => r.status === 'Success') ? 'Partial Success' : 'Failed'
+            setSubmissionResult((prev: any) => ({ ...prev, status: finalStatus, results: allResults }))
         } catch (e: any) {
-            setError(String(e))
+            setError(e.message || String(e))
+            setShowResultModal(false)
         } finally {
             setIsSubmitting(false)
         }
-    }, [canSubmit, generatePayload, initializeSubmission, executeSubmissionStep])
+    }
 
-    const handleReset = useCallback(() => {
-        setOperatorScan(''); setOperatorId(''); setOperatorName('')
-        setBarcode(''); setCompoundInfo(null)
+    // ── Reset ─────────────────────────────────────────────────────────────────
+
+    const handleReset = () => {
+        setOperatorId(''); setOperatorName('')
+        setBarcodeInput(''); setCompoundInfo(null)
         setSampleWeight(''); setCavityNo('')
-        setObserved({ hardness_observed: '', sg_observed: '', ts2_observed: '', tc_90_observed: '' })
-        setOutOfRange({ no_enough_hardness: false, no_enough_sg: false, no_enough_ts2: false, no_enough_tc90: false })
-        setInspectionStatus(null)
-        setNoEnoughAging(false); setApproverScan(''); setApproverId(''); setApproverName('')
-        setQaApproverScan(''); setQaApproverId(''); setQaApproverName('')
-        setQaOverride({ q_hardness_observed: '', q_sg_observed: '', q_ts2_observed: '', q_tc_90_observed: '' })
-        setError(''); setIsSubmitting(false); setTargetSteps([]); setIsComplete(false); setSubmissionResult(null)
-        setPostingDate(format(new Date(), 'yyyy-MM-dd'))
-    }, [])
+        setNoEnoughAging(false); setAgingChecked(false)
+        setApproverId(''); setApproverName('')
+        setReadings([])
+        setQualityApproverId(''); setQualityApproverName('')
+        setError('')
+        setIsSubmitting(false); setShowResultModal(false); setSubmissionResult(null)
+    }
 
     // ─── Render ────────────────────────────────────────────────────────────────
 
-    if (isComplete && submissionResult) {
-        return <SuccessView result={submissionResult} onReset={handleReset} compoundInfo={compoundInfo} inspectionStatus={inspectionStatus} />
-    }
-
     return (
-        <div className="flex flex-col gap-4 p-4 max-w-2xl mx-auto">
+        <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
 
-            {/* ── Header ── */}
-            <Card>
-                <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                        <FlaskConical className="w-5 h-5 text-blue-600" />
-                        Compound Inspection
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex items-center gap-3">
-                        <Calendar className="w-4 h-4 text-muted-foreground" />
-                        <Label htmlFor="posting_date" className="w-32 shrink-0">Posting Date</Label>
-                        <Input
-                            id="posting_date"
-                            type="date"
-                            value={postingDate}
-                            onChange={e => setPostingDate(e.target.value)}
-                            className="max-w-[180px]"
-                        />
-                    </div>
-                </CardContent>
-            </Card>
-
-            {/* ── Step 1: Employee ID ── */}
-            <Card>
-                <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center gap-2 text-base">
-                        <User className="w-4 h-4" />
-                        Scan Employee ID
-                        {operatorId && <Badge variant="outline" className="ml-auto text-green-700 border-green-300 bg-green-50">✓ {operatorName}</Badge>}
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <Input
-                        id="operator_scan"
-                        placeholder="Scan or enter Employee ID..."
-                        value={operatorScan}
-                        onChange={e => setOperatorScan(e.target.value)}
-                        onKeyDown={handleOperatorScan}
-                        disabled={!!operatorId}
-                    />
-                    {operatorId && (
-                        <button onClick={() => { setOperatorScan(''); setOperatorId(''); setOperatorName('') }}
-                            className="text-xs text-muted-foreground underline mt-1">Change operator</button>
-                    )}
-                </CardContent>
-            </Card>
-
-            {/* ── Step 2: Compound Barcode ── */}
-            {operatorId && (
-                <Card>
-                    <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center gap-2 text-base">
-                            <Package className="w-4 h-4" />
-                            Scan Compound Barcode
-                            {compoundInfo && <Badge variant="outline" className="ml-auto text-green-700 border-green-300 bg-green-50">✓ {compoundInfo.compound_ref}</Badge>}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="flex flex-col gap-3">
-                        <Input
-                            ref={barcodeInputRef}
-                            id="compound_barcode"
-                            placeholder="Scan compound barcode..."
-                            value={barcode}
-                            onChange={e => setBarcode(e.target.value)}
-                            onKeyDown={handleBarcodeScan}
-                            disabled={!!compoundInfo}
-                        />
-                        {compoundInfo && (
-                            <div className="rounded-lg border bg-muted/40 p-3 text-sm space-y-1">
-                                <div className="font-medium">{compoundInfo.item_name}</div>
-                                <div className="text-muted-foreground">Batch: {compoundInfo.batch_no} · Qty: {compoundInfo.qty} kg · Warehouse: {compoundInfo.warehouse}</div>
-                                <div className="text-muted-foreground">QC Template: {compoundInfo.qc_template || '—'}</div>
-                                <button onClick={() => { setBarcode(''); setCompoundInfo(null); setSampleWeight(''); setCavityNo('') }}
-                                    className="text-xs text-muted-foreground underline mt-1">Change compound</button>
+            {/* ── Submission Result Modal (same design as MixingProcessEntry) ── */}
+            <Dialog open={showResultModal} onOpenChange={(open) => { if (!open) { setShowResultModal(false); onComplete?.(submissionResult) } }}>
+                <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+                    <DialogHeader>
+                        <div className="flex items-center gap-3 mb-2">
+                            <div className={`h-10 w-10 rounded-full flex items-center justify-center ${submissionResult?.status === 'Failed' ? 'bg-orange-500/10' : 'bg-green-500/10'}`}>
+                                {submissionResult?.status === 'Failed'
+                                    ? <AlertCircle className="h-6 w-6 text-orange-600" />
+                                    : <CheckCircle2 className="h-6 w-6 text-green-600" />}
                             </div>
-                        )}
-                    </CardContent>
-                </Card>
-            )}
-
-            {/* ── Maturation Approver (if no_enough_aging) ── */}
-            {compoundInfo && noEnoughAging && (
-                <Card className="border-orange-300 bg-orange-50">
-                    <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center gap-2 text-base text-orange-800">
-                            <AlertTriangle className="w-4 h-4" />
-                            Maturation Approver Required
-                            {approverId && <Badge className="ml-auto bg-orange-100 text-orange-800 border-orange-300">✓ {approverName}</Badge>}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-sm text-orange-700 mb-2">This compound has insufficient aging. Scan a Compound Maturation Approver to proceed.</p>
-                        <Input
-                            id="approver_scan"
-                            placeholder="Scan Approver ID..."
-                            value={approverScan}
-                            onChange={e => setApproverScan(e.target.value)}
-                            onKeyDown={handleApproverScan}
-                            disabled={!!approverId}
-                        />
-                    </CardContent>
-                </Card>
-            )}
-
-            {/* ── Step 3a: Sample Weight + Cavity No ── */}
-            {compoundInfo && (!noEnoughAging || approverId) && (
-                <Card>
-                    <CardHeader className="pb-3">
-                        <CardTitle className="text-base">Sample & Cavity Details</CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid grid-cols-2 gap-4">
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="sample_weight" className="flex items-center gap-1">
-                                <Weight className="w-3.5 h-3.5" /> Sample Weight (gms)
-                            </Label>
-                            <Input
-                                id="sample_weight"
-                                type="number"
-                                placeholder="Max 100g"
-                                value={sampleWeight}
-                                onChange={e => setSampleWeight(e.target.value)}
-                                min={0.1} max={100} step={0.01}
-                            />
-                            {sampleWeight && parseFloat(sampleWeight) > 100 && (
-                                <p className="text-xs text-red-600">Max 100g allowed</p>
-                            )}
-                            {sampleWeight && compoundInfo && (
-                                <p className="text-xs text-muted-foreground">
-                                    Transfer qty: {Math.max(0, compoundInfo.qty - parseFloat(sampleWeight)).toFixed(3)} kg
-                                </p>
-                            )}
-                        </div>
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="cavity_no" className="flex items-center gap-1">
-                                <Hash className="w-3.5 h-3.5" /> Cavity No.
-                            </Label>
-                            <Input
-                                id="cavity_no"
-                                type="number"
-                                placeholder="Enter cavity number"
-                                value={cavityNo}
-                                onChange={e => setCavityNo(e.target.value)}
-                                min={1} step={1}
-                            />
-                        </div>
-                    </CardContent>
-                </Card>
-            )}
-
-            {/* ── Step 4: QC Readings ── */}
-            {compoundInfo && sampleWeight && cavityNo && (!noEnoughAging || approverId) && (
-                <Card>
-                    <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center gap-2 text-base">
-                            Inspector Readings
-                            {inspectionStatus && (
-                                <Badge className={`ml-auto ${inspectionStatus === 'Accepted' ? 'bg-green-100 text-green-800 border-green-300' : 'bg-red-100 text-red-800 border-red-300'}`}>
-                                    {inspectionStatus === 'Accepted' ? <CheckCircle2 className="w-3 h-3 mr-1 inline" /> : <AlertCircle className="w-3 h-3 mr-1 inline" />}
-                                    {inspectionStatus}
-                                </Badge>
-                            )}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid grid-cols-2 gap-4">
-                        {[
-                            { key: 'hardness_observed' as const, label: 'Hardness', min: compoundInfo.min_hardness, max: compoundInfo.max_hardness, flag: outOfRange.no_enough_hardness },
-                            { key: 'sg_observed' as const, label: 'SG', min: compoundInfo.sg_min, max: compoundInfo.sg_max, flag: outOfRange.no_enough_sg },
-                            { key: 'ts2_observed' as const, label: 'TS2', min: compoundInfo.ts2_min, max: compoundInfo.ts2_max, flag: outOfRange.no_enough_ts2 },
-                            { key: 'tc_90_observed' as const, label: 'TC 90', min: compoundInfo.tc_90_min, max: compoundInfo.tc_90_max, flag: outOfRange.no_enough_tc90 },
-                        ].map(({ key, label, min, max, flag }) => (
-                            <div key={key} className="flex flex-col gap-1">
-                                <Label htmlFor={key} className={`flex items-center justify-between text-sm ${flag && observed[key] ? 'text-red-600' : ''}`}>
-                                    {label}
-                                    <span className="text-xs text-muted-foreground font-normal">({min} – {max})</span>
-                                </Label>
-                                <Input
-                                    id={key}
-                                    type="number"
-                                    placeholder={`${min} – ${max}`}
-                                    value={observed[key]}
-                                    onChange={e => handleObservedChange(key, e.target.value)}
-                                    className={flag && observed[key] ? 'border-red-400 focus:ring-red-400' : ''}
-                                    step={0.01}
-                                />
-                                {observed[key] && (
-                                    <span className={`text-xs ${flag ? 'text-red-600' : 'text-green-600'}`}>
-                                        {flag ? '✗ Out of range' : '✓ In range'}
-                                    </span>
-                                )}
+                            <div>
+                                <DialogTitle className="text-xl font-bold">
+                                    {submissionResult?.status === 'Success' ? 'Inspection Recorded' :
+                                        submissionResult?.status === 'Processing' ? 'Synchronizing Systems...' :
+                                            submissionResult?.status === 'Partial Success' ? 'Partial Sync Success' : 'Submission Failed'}
+                                </DialogTitle>
+                                <DialogDescription>
+                                    Reference ID: <span className="font-mono font-bold text-primary">{submissionResult?.reference_id}</span>
+                                </DialogDescription>
                             </div>
-                        ))}
-                    </CardContent>
-                </Card>
-            )}
+                        </div>
+                    </DialogHeader>
 
-            {/* ── Quality Approver (if any reading out-of-range) ── */}
-            {anyOutOfRange && allReadingsEntered() && (
-                <Card className="border-red-300 bg-red-50">
-                    <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center gap-2 text-base text-red-800">
-                            <ShieldCheck className="w-4 h-4" />
-                            Quality Approver Required
-                            {qaApproverId && <Badge className="ml-auto bg-red-100 text-red-800 border-red-300">✓ {qaApproverName}</Badge>}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="flex flex-col gap-3">
-                        <p className="text-sm text-red-700">One or more readings are out of range. Scan a Quality Approver to override.</p>
-                        <Input
-                            id="qa_approver_scan"
-                            placeholder="Scan Quality Approver ID..."
-                            value={qaApproverScan}
-                            onChange={e => setQaApproverScan(e.target.value)}
-                            onKeyDown={handleQaApproverScan}
-                            disabled={!!qaApproverId}
-                        />
-                        {qaApproverId && (
-                            <div className="grid grid-cols-2 gap-4">
-                                {[
-                                    { key: 'q_hardness_observed' as const, label: 'Hardness (QA)', min: compoundInfo!.min_hardness, max: compoundInfo!.max_hardness },
-                                    { key: 'q_sg_observed' as const, label: 'SG (QA)', min: compoundInfo!.sg_min, max: compoundInfo!.sg_max },
-                                    { key: 'q_ts2_observed' as const, label: 'TS2 (QA)', min: compoundInfo!.ts2_min, max: compoundInfo!.ts2_max },
-                                    { key: 'q_tc_90_observed' as const, label: 'TC 90 (QA)', min: compoundInfo!.tc_90_min, max: compoundInfo!.tc_90_max },
-                                ].map(({ key, label, min, max }) => (
-                                    <div key={key} className="flex flex-col gap-1">
-                                        <Label htmlFor={key} className="text-sm">{label} <span className="text-xs text-muted-foreground">({min}–{max})</span></Label>
-                                        <Input id={key} type="number" placeholder={`${min} – ${max}`} value={qaOverride[key]}
-                                            onChange={e => setQaOverride(q => ({ ...q, [key]: e.target.value }))} step={0.01} />
+                    <div className="space-y-6 py-4">
+                        {/* Summary grid */}
+                        <div className="grid grid-cols-3 gap-4">
+                            <div className="p-4 rounded-xl bg-muted/30 border">
+                                <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Item</Label>
+                                <div className="font-black text-sm truncate">{compoundInfo?.item_code}</div>
+                                <div className="text-[10px] text-muted-foreground mt-1">{compoundInfo?.batch_no}</div>
+                            </div>
+                            <div className="p-4 rounded-xl bg-muted/30 border">
+                                <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Sample Wt.</Label>
+                                <div className="text-2xl font-black">{sampleWeight}<span className="text-sm font-bold text-muted-foreground ml-1">g</span></div>
+                            </div>
+                            <div className="p-4 rounded-xl bg-muted/30 border">
+                                <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Result</Label>
+                                <Badge className={`text-sm font-black ${status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}`}>{status || '–'}</Badge>
+                                {status === 'Accepted' && <div className="text-[10px] text-muted-foreground mt-1">→ U3-Store</div>}
+                            </div>
+                        </div>
+
+                        {/* Per-target sync status */}
+                        <div className="space-y-2">
+                            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-2">
+                                <Search className="h-3 w-3" /> Sync Status by Target System
+                            </Label>
+                            {(submissionResult?.results || []).map((res: any, idx: number) => (
+                                <div key={idx} className={`flex items-center justify-between p-3 rounded-xl border-2 ${res.status === 'Success' ? 'bg-green-50 border-green-200' : res.status === 'Pending' ? 'bg-blue-50 border-blue-200' : res.status === 'Processing' ? 'bg-orange-50 border-orange-200' : 'bg-red-50 border-red-200'}`}>
+                                    <div className="flex items-center gap-3">
+                                        <div className={`h-8 w-8 rounded-full flex items-center justify-center ${res.status === 'Success' ? 'bg-green-500/20' : res.status === 'Processing' ? 'bg-orange-500/20' : 'bg-red-500/20'}`}>
+                                            {res.target === 'Legacy' ? <Database className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} /> : <Package className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} />}
+                                        </div>
+                                        <div>
+                                            <div className="text-xs font-black uppercase tracking-tight">{res.target} System</div>
+                                            <div className="text-[10px] text-muted-foreground">{res.status === 'Processing' ? 'Syncing now...' : res.status === 'Pending' ? 'In queue' : res.status}</div>
+                                        </div>
                                     </div>
-                                ))}
-                            </div>
-                        )}
-                    </CardContent>
-                </Card>
+                                    <Badge className={`font-bold ${res.status === 'Success' ? 'bg-green-600' : res.status === 'Processing' ? 'bg-orange-600 animate-pulse' : res.status === 'Pending' ? 'bg-blue-600' : 'bg-red-600'}`}>{res.status}</Badge>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    <DialogFooter>
+                        <Button className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8"
+                            onClick={() => { setShowResultModal(false); onComplete?.(submissionResult) }}>
+                            Confirm &amp; Continue
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* ── Submitting overlay ── */}
+            {isSubmitting && (
+                <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">
+                    <div className="flex flex-col items-center gap-6 p-8 rounded-2xl bg-card border shadow-2xl">
+                        <div className="relative">
+                            <div className="h-16 w-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
+                            <FlaskConical className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-6 w-6 text-primary animate-pulse" />
+                        </div>
+                        <div className="text-center space-y-2">
+                            <h3 className="text-lg font-bold tracking-tight">Recording Inspection</h3>
+                            <p className="text-sm text-muted-foreground max-w-[200px]">Syncing with Legacy and Ops ERP...</p>
+                        </div>
+                    </div>
+                </div>
             )}
 
-            {/* ── Error ── */}
+            {/* ── Industrial Header — identical style to MixingProcessEntry ── */}
+            <header className="p-4 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-3">
+                {/* Row 1: Title, Date */}
+                <div className="grid grid-cols-12 gap-4 items-end">
+                    <div className="col-span-8 space-y-1">
+                        <div className="flex items-center gap-2">
+                            <FlaskConical className="h-5 w-5 text-white" />
+                            <span className="text-lg font-black uppercase tracking-tighter text-white">Compound Inspection</span>
+                        </div>
+                        <div className="text-xs text-white/60 font-medium uppercase tracking-widest">
+                            QC Entry — Lab Testing Station
+                        </div>
+                    </div>
+                    <div className="col-span-4 space-y-1.5 flex flex-col items-end">
+                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
+                            <Calendar className="h-3 w-3" /> Posting Date
+                        </Label>
+                        <Badge className="h-9 px-4 text-sm font-black bg-white text-primary shadow-xl border-0 rounded-lg">
+                            {postingDate}
+                        </Badge>
+                    </div>
+                </div>
+
+                <Separator className="bg-white/20" />
+
+                {/* Row 2: Operator scan */}
+                <div className="grid grid-cols-12 gap-4 items-end">
+                    <div className="col-span-5 space-y-1.5">
+                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
+                            <User className="h-3 w-3" /> Operator
+                        </Label>
+                        <div className="flex gap-2">
+                            <Input
+                                id="operator-input"
+                                placeholder="Scan Employee ID..."
+                                value={operatorId}
+                                onChange={e => setOperatorId(e.target.value)}
+                                onKeyDown={e => e.key === 'Enter' && handleOperatorScan()}
+                                disabled={!!operatorName}
+                                className="h-10 font-bold bg-white border-2 border-primary/40 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none"
+                            />
+                            <Button onClick={handleOperatorScan} disabled={!!operatorName}
+                                className="h-10 px-4 bg-white/20 hover:bg-white/30 text-white border-0 rounded-lg">
+                                {operatorName ? <CheckCircle2 className="h-5 w-5" /> : <Search className="h-5 w-5" />}
+                            </Button>
+                        </div>
+                    </div>
+                    <div className="col-span-3 flex items-end pb-0.5">
+                        {operatorName && (
+                            <Badge className="h-9 px-3 text-sm font-bold bg-green-500 text-white border-0">
+                                ✓ {operatorName}
+                            </Badge>
+                        )}
+                    </div>
+
+                    {/* Compound barcode */}
+                    <div className="col-span-4 space-y-1.5">
+                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
+                            <FlaskConical className="h-3 w-3" /> Compound Barcode
+                        </Label>
+                        <div className="flex gap-2">
+                            <Input
+                                id="barcode-input"
+                                placeholder="Scan barcode..."
+                                value={barcodeInput}
+                                onChange={e => setBarcodeInput(e.target.value)}
+                                onKeyDown={e => e.key === 'Enter' && handleBarcodeScan()}
+                                disabled={!!compoundInfo || !operatorName}
+                                className="h-10 font-bold bg-white border-2 border-primary/40 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none"
+                            />
+                            <Button onClick={handleBarcodeScan} disabled={!!compoundInfo || !operatorName}
+                                className="h-10 px-4 bg-white/20 hover:bg-white/30 text-white border-0 rounded-lg">
+                                {compoundInfo ? <CheckCircle2 className="h-5 w-5" /> : <Search className="h-5 w-5" />}
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            {/* ── Error banner ── */}
             {error && (
-                <Alert variant="destructive">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription dangerouslySetInnerHTML={{ __html: error }} />
+                <Alert className="py-3 px-4 bg-red-50 border-l-4 border-red-600 shadow-xl font-bold animate-in">
+                    <AlertCircle className="h-5 w-5 text-red-600" />
+                    <AlertDescription className="text-sm text-red-900 ml-2">{error}</AlertDescription>
                 </Alert>
             )}
 
-            {/* ── Submission Progress ── */}
-            {isSubmitting && targetSteps.length > 0 && (
-                <Card>
-                    <CardHeader className="pb-3"><CardTitle className="text-base">Submission in Progress</CardTitle></CardHeader>
-                    <CardContent className="space-y-2">
-                        {targetSteps.map((step, i) => (
-                            <div key={i} className="flex items-center gap-3 text-sm p-2 rounded-lg border">
-                                {step.status === 'running' && <Loader2 className="w-4 h-4 animate-spin text-blue-600" />}
-                                {step.status === 'success' && <CheckCircle2 className="w-4 h-4 text-green-600" />}
-                                {step.status === 'failed' && <AlertCircle className="w-4 h-4 text-red-600" />}
-                                {step.status === 'pending' && <div className="w-4 h-4 rounded-full border-2 border-gray-300" />}
-                                <span className="font-medium">{step.target}</span>
-                                <span className="text-muted-foreground text-xs ml-auto">{step.status}</span>
-                            </div>
-                        ))}
-                    </CardContent>
-                </Card>
-            )}
-
-            {/* ── Footer Actions ── */}
-            <Card>
-                <CardFooter className="flex gap-3 pt-4">
-                    <Button variant="outline" onClick={handleReset} className="w-1/3">Reset</Button>
-                    <Button
-                        onClick={handleSubmit}
-                        disabled={!canSubmit() || isSubmitting}
-                        className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
-                    >
-                        {isSubmitting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Submitting...</> : 'Submit Inspection'}
-                    </Button>
-                </CardFooter>
-            </Card>
-        </div>
-    )
-}
-
-// ─── Success View ─────────────────────────────────────────────────────────────
-
-function SuccessView({ result, onReset, compoundInfo, inspectionStatus }: {
-    result: any, onReset: () => void
-    compoundInfo: CompoundInfo | null, inspectionStatus: 'Accepted' | 'Rejected' | null
-}) {
-    const accepted = inspectionStatus === 'Accepted'
-    return (
-        <div className="flex flex-col gap-4 p-4 max-w-2xl mx-auto">
-            <Card className={accepted ? 'border-green-300 bg-green-50' : 'border-orange-300 bg-orange-50'}>
-                <CardHeader>
-                    <CardTitle className={`flex items-center gap-2 ${accepted ? 'text-green-800' : 'text-orange-800'}`}>
-                        {accepted ? <CheckCircle2 className="w-6 h-6" /> : <AlertTriangle className="w-6 h-6" />}
-                        Inspection {inspectionStatus}
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                    {compoundInfo && (
-                        <>
-                            <p><span className="font-medium">Compound:</span> {compoundInfo.compound_ref} — {compoundInfo.item_name}</p>
-                            <p><span className="font-medium">Batch:</span> {compoundInfo.batch_no}</p>
-                        </>
-                    )}
-                    {accepted ? (
-                        <p className="text-green-700 font-medium">✓ Batch transferred to U3-Store</p>
-                    ) : (
-                        <p className="text-orange-700 font-medium">⚠ Batch remains in Compound Testing warehouse</p>
-                    )}
-                </CardContent>
-                <CardFooter>
-                    <div className="w-full space-y-1">
-                        {result.steps?.map((s: any, i: number) => (
-                            <div key={i} className={`flex items-center gap-2 text-xs p-1.5 rounded ${s.status === 'success' ? 'text-green-700' : 'text-red-700'}`}>
-                                {s.status === 'success' ? <CheckCircle2 className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />}
-                                {s.target}: {s.status}
-                            </div>
-                        ))}
-                        <Button onClick={onReset} className="w-full mt-3">New Inspection</Button>
+            {/* ── Body ── */}
+            {!compoundInfo ? (
+                <Card className="flex-1 border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60">
+                    <div className="h-max p-4 rounded-full bg-muted mb-4">
+                        <FlaskConical className="h-12 w-12 text-muted-foreground" />
                     </div>
-                </CardFooter>
-            </Card>
+                    <h3 className="text-xl font-semibold mb-2">Ready for Compound Inspection</h3>
+                    <p className="max-w-[300px] text-sm text-muted-foreground">
+                        Scan your Employee ID then scan the compound barcode to begin QC entry.
+                    </p>
+                </Card>
+            ) : (
+                <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0 overflow-y-auto">
+
+                    {/* ── Left column ── */}
+                    <div className="lg:col-span-7 space-y-4">
+
+                        {/* Compound details */}
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                                    <FlaskConical className="h-4 w-4 text-primary" />
+                                    Compound Details
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="grid grid-cols-2 gap-4 text-sm">
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Item Code</Label><div className="font-black mt-0.5">{compoundInfo.item_code}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Batch No.</Label><div className="font-mono font-bold mt-0.5">{compoundInfo.batch_no}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Batch Qty</Label><div className="font-black mt-0.5">{compoundInfo.qty} Kg</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Warehouse</Label><div className="font-medium text-xs mt-0.5 truncate">{compoundInfo.warehouse}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">DC Receipt</Label><div className="font-mono text-xs mt-0.5">{compoundInfo.dc_receipt_id || '—'}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">QC Template</Label><div className="font-mono text-xs mt-0.5">{compoundInfo.qc_template || '—'}</div></div>
+                                </div>
+
+                                {/* Aging alert */}
+                                {agingChecked && noEnoughAging && (
+                                    <Alert className="mt-4 bg-orange-50 border-l-4 border-orange-500">
+                                        <AlertTriangle className="h-4 w-4 text-orange-600" />
+                                        <AlertDescription className="text-orange-900 text-xs font-bold ml-2">
+                                            Aging insufficient — Maturation Approver required
+                                        </AlertDescription>
+                                    </Alert>
+                                )}
+                            </CardContent>
+                        </Card>
+
+                        {/* Sample Weight + Cavity + Transfer Qty */}
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                                    <Weight className="h-4 w-4 text-primary" />
+                                    Sample &amp; Cavity
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="grid grid-cols-3 gap-4">
+                                    <div className="space-y-1.5">
+                                        <Label className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
+                                            Sample Weight (g) <span className="text-red-500">*</span>
+                                        </Label>
+                                        <Input
+                                            id="sample-weight-input"
+                                            type="number" min="0" max="100" step="0.1"
+                                            placeholder="0.0"
+                                            value={sampleWeight}
+                                            onChange={e => setSampleWeight(e.target.value)}
+                                            className="h-10 font-bold"
+                                        />
+                                        {parseFloat(sampleWeight) > 100 && (
+                                            <p className="text-xs text-red-500 font-semibold">Max 100g allowed</p>
+                                        )}
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">
+                                            Cavity No. <span className="text-red-500">*</span>
+                                        </Label>
+                                        <Input
+                                            id="cavity-no-input"
+                                            type="number" min="1" step="1"
+                                            placeholder="1"
+                                            value={cavityNo}
+                                            onChange={e => setCavityNo(e.target.value)}
+                                            className="h-10 font-bold"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Transfer Qty</Label>
+                                        <div className="h-10 flex items-center px-3 bg-muted/50 rounded-md border">
+                                            <span className="font-black text-primary">{transferQty.toFixed(3)}</span>
+                                            <span className="text-xs text-muted-foreground ml-1">Kg</span>
+                                        </div>
+                                        <p className="text-[10px] text-muted-foreground">Batch − Sample</p>
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        {/* Maturation Approver (conditional) */}
+                        {agingChecked && noEnoughAging && (
+                            <Card className="border-orange-200 bg-orange-50/30">
+                                <CardHeader className="pb-3">
+                                    <CardTitle className="text-sm font-black uppercase tracking-widest text-orange-700 flex items-center gap-2">
+                                        <AlertTriangle className="h-4 w-4" />
+                                        Maturation Approver
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="flex gap-2">
+                                        <Input
+                                            id="approver-input"
+                                            placeholder="Scan Approver Employee ID..."
+                                            value={approverId}
+                                            onChange={e => setApproverId(e.target.value)}
+                                            onKeyDown={e => e.key === 'Enter' && handleApproverScan()}
+                                            disabled={!!approverName}
+                                            className="h-10 font-bold"
+                                        />
+                                        <Button onClick={handleApproverScan} disabled={!!approverName}
+                                            variant="outline" className="h-10 px-4">
+                                            {approverName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
+                                        </Button>
+                                    </div>
+                                    {approverName && (
+                                        <Badge className="mt-2 bg-green-600 text-white font-bold">✓ {approverName}</Badge>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )}
+                    </div>
+
+                    {/* ── Right column: QC Readings + Actions ── */}
+                    <div className="lg:col-span-5 space-y-4">
+
+                        {/* QC Readings */}
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <div className="flex items-center justify-between">
+                                    <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                                        <Clock className="h-4 w-4 text-primary" />
+                                        QC Readings
+                                    </CardTitle>
+                                    {status && (
+                                        <Badge className={`font-black text-sm px-3 ${status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}`}>
+                                            {status}
+                                        </Badge>
+                                    )}
+                                </div>
+                            </CardHeader>
+                            <CardContent className="space-y-3">
+                                {readings.length === 0 && (
+                                    <p className="text-sm text-muted-foreground text-center py-4">No QC parameters configured for this compound.</p>
+                                )}
+                                {readings.map((r, idx) => {
+                                    const oor = isOOR(r.observed, r.min_value, r.max_value)
+                                    return (
+                                        <div key={idx} className={`p-3 rounded-lg border ${oor ? 'border-red-300 bg-red-50/30' : r.observed ? 'border-green-300 bg-green-50/30' : 'border-border bg-muted/10'}`}>
+                                            <div className="flex items-center justify-between mb-2">
+                                                <Label className="text-xs font-black uppercase tracking-tight">{r.specification}</Label>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-[10px] text-muted-foreground font-mono">
+                                                        [{r.min_value}–{r.max_value}{r.unit ? ' ' + r.unit : ''}]
+                                                    </span>
+                                                    {r.observed && (
+                                                        oor
+                                                            ? <Badge className="bg-red-600 text-white text-[9px] px-1.5 py-0">OUT</Badge>
+                                                            : <Badge className="bg-green-600 text-white text-[9px] px-1.5 py-0">OK</Badge>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <Input
+                                                id={`qc-reading-${idx}`}
+                                                type="number" step="0.01"
+                                                placeholder="Enter observed value..."
+                                                value={r.observed}
+                                                onChange={e => updateReading(idx, e.target.value)}
+                                                className={`h-9 font-bold ${oor ? 'border-red-400 focus-visible:ring-red-400' : ''}`}
+                                            />
+                                        </div>
+                                    )
+                                })}
+                            </CardContent>
+                        </Card>
+
+                        {/* Quality Approver (conditional — only if any reading OOR) */}
+                        {needsQualityApprover && (
+                            <Card className="border-red-200 bg-red-50/20">
+                                <CardHeader className="pb-3">
+                                    <CardTitle className="text-sm font-black uppercase tracking-widest text-red-700 flex items-center gap-2">
+                                        <AlertCircle className="h-4 w-4" />
+                                        Quality Approver Required
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <p className="text-xs text-red-700 font-semibold mb-3">
+                                        One or more readings are out of spec. A Quality Inspector must approve.
+                                    </p>
+                                    <div className="flex gap-2">
+                                        <Input
+                                            id="quality-approver-input"
+                                            placeholder="Scan Quality Inspector ID..."
+                                            value={qualityApproverId}
+                                            onChange={e => setQualityApproverId(e.target.value)}
+                                            onKeyDown={e => e.key === 'Enter' && handleQualityApproverScan()}
+                                            disabled={!!qualityApproverName}
+                                            className="h-10 font-bold"
+                                        />
+                                        <Button onClick={handleQualityApproverScan} disabled={!!qualityApproverName}
+                                            variant="outline" className="h-10 px-4">
+                                            {qualityApproverName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
+                                        </Button>
+                                    </div>
+                                    {qualityApproverName && (
+                                        <Badge className="mt-2 bg-green-600 text-white font-bold">✓ {qualityApproverName}</Badge>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )}
+
+                        {/* Action Buttons */}
+                        <div className="flex flex-col gap-2">
+                            <Button
+                                id="submit-button"
+                                onClick={handleSubmit}
+                                disabled={isSubmitting || !compoundInfo || !operatorName}
+                                className="w-full h-12 text-base font-black uppercase tracking-wide bg-primary hover:bg-primary/90"
+                            >
+                                {isSubmitting ? 'Submitting...' : 'Submit Inspection'}
+                            </Button>
+                            <Button
+                                id="reset-button"
+                                onClick={handleReset}
+                                variant="outline"
+                                disabled={isSubmitting}
+                                className="w-full h-10 font-bold uppercase tracking-wide text-muted-foreground"
+                            >
+                                Reset Form
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }
