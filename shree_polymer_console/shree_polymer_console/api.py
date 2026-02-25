@@ -16,12 +16,13 @@ def get_active_processes() -> dict:
         templates = frappe.get_all(
             "Console Process Template",
             filters={"is_active": 1},
-            fields=["process_code", "template_name", "icon", "component_name", "category"],
-            order_by="category asc, template_name asc"
+            fields=["process_code", "template_name", "icon", "component_name"],
+            order_by="template_name asc"
         )
         groups: dict = {}
         for t in templates:
-            cat = (t.get("category") or "Production").strip()
+            # All processes go under "Production" — category field doesn't exist yet
+            cat = "Production"
             groups.setdefault(cat, []).append({
                 "process_code":   t.process_code,
                 "template_name":  t.template_name,

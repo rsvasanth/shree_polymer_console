@@ -11,8 +11,8 @@ import {
   FlaskConical,
   Layers,
   Loader2,
-  LucideIcon,
 } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 
 import { NavMain } from "@/components/nav-main"
 import { NavUser } from "@/components/nav-user"
