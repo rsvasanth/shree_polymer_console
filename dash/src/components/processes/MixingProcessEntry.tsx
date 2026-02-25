@@ -432,7 +432,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     {
                         item_code: producedItem,
                         qty: parseFloat(producedQty),
-                        t_warehouse: workstation === 'Mixing Station' ? 'U3-Store - SPP INDIA' : 'U3-Store - SPP INDIA', // Fallback for now
+                        t_warehouse: 'Compound Inspection - SPP INDIA', // Revised process: compound lands here first; inspection pass → U3-Store
                         is_finished_item: 1,
                         // Inherit custom fields from primary item if applicable
                         spp_batch_number: primaryItem ? primaryItem.spp_batch_no : undefined,

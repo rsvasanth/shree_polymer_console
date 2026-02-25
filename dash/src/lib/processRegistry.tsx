@@ -6,6 +6,7 @@
 import type { ComponentType } from 'react';
 import { MixingProcessEntry } from '@/components/processes/MixingProcessEntry';
 import { CompoundInspectionEntry } from '@/components/processes/CompoundInspectionEntry';
+import { CompoundDeviationEntry } from '@/components/processes/CompoundDeviationEntry';
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -33,6 +34,7 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     // Specialized process components
     'MixingProcessEntry': MixingProcessEntry,
     'CompoundInspectionEntry': CompoundInspectionEntry,
+    'CompoundDeviationEntry': CompoundDeviationEntry,
 };
 
 /**
