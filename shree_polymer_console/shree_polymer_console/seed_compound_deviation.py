@@ -3,18 +3,12 @@ Seed Script — COMPOUND_DEVIATION Process Template
 
 Creates / updates the Console Process Template for Compound Deviation Entry.
 
-Three deviation modes:
-  1. BYPASS   — Item used for production before inspection.
-               Moves item from Compound Testing wh → U3-Store.
-               Logs an Exception Report. No QI required.
-
-  2. OVERRIDE — Quality Inspection failed but batch being pushed through.
-               Reason + Approver captured.
-               Moves item from Compound Testing wh → U3-Store.
-
-  3. SCRAP    — Batch rejected and scrapped.
-               Closure reason captured.
-               Moves item from Compound Testing wh → Scrap warehouse.
+Flow:
+  1. Operator (R&D / Lab) scans ID
+  2. Scans Compound Barcode (from Compound Inspection WH)
+  3. Enters reason
+  4. Quality Manager scans ID
+  5. Action: Accept (to U3-Store) or Reject (to Scrap WH)
 
 Sync Strategy: Both (Parallel) → Legacy Bridge + Ops GTE
 
@@ -50,8 +44,8 @@ def seed_compound_deviation_template():
 
     doc.template_name   = "Compound Deviation"
     doc.description     = (
-        "Deviation / exception handling for compound batches. "
-        "Handles three modes: Bypass (pre-use), Override (failed QI), Scrap."
+        "Deviation entry for compound batches. "
+        "Captures reason and Quality Manager approval to Accept or Reject."
     )
     doc.component_name  = "CompoundDeviationEntry"
     doc.is_active       = 1
@@ -78,36 +72,29 @@ def seed_compound_deviation_template():
             "output_mapping": "item_code,compound_ref,batch_no,qty,stock_id,dc_receipt_id,warehouse",
             "validations": f"warehouse == '{COMPOUND_TESTING_WH}'",
         },
-        # 3. Deviation Mode
+        # 3. Reason
         {
             "idx": 3,
-            "label": "Select Deviation Mode",
-            "method": "",
-            "output_mapping": "deviation_mode",
-            "validations": "deviation_mode IN ['BYPASS', 'OVERRIDE', 'SCRAP']",
-        },
-        # 4. Reason
-        {
-            "idx": 4,
             "label": "Enter Reason",
             "method": "",
             "output_mapping": "deviation_reason",
             "validations": "deviation_reason != ''",
         },
-        # 5. Approver (required for OVERRIDE and BYPASS, optional for SCRAP)
+        # 4. Approver
         {
-            "idx": 5,
+            "idx": 4,
             "label": "Scan Approver",
             "method": "validate_operator_role",
             "output_mapping": "approver_id,approver_name",
-            "validations": "CONDITION:deviation_mode IN ['BYPASS', 'OVERRIDE']",
+            "validations": "designation IN ['Quality Inspector', 'Quality Manager']",
         },
-        # 6. Submit
+        # 5. Submit (Accept or Reject)
         {
-            "idx": 6,
+            "idx": 5,
             "label": "Submit Deviation",
             "method": "",
-            "output_mapping": "",
+            "output_mapping": "status",
+            "validations": "status IN ['Accepted', 'Rejected']",
         },
     ]
 
@@ -119,13 +106,13 @@ def seed_compound_deviation_template():
     # ── Actions ────────────────────────────────────────────────────────────────
     doc.set("actions", [])
 
-    # Action 1 — Material Transfer to U3-Store (BYPASS or OVERRIDE only)
+    # Action 1 — Material Transfer to U3-Store (If Accepted)
     transfer_to_u3 = doc.append("actions", {})
     transfer_to_u3.idx           = 1
     transfer_to_u3.action_id     = "transfer_to_u3_store"
     transfer_to_u3.action_type   = "create_doc"
     transfer_to_u3.target_doctype = "Stock Entry"
-    transfer_to_u3.condition     = "deviation_mode in ('BYPASS', 'OVERRIDE')"
+    transfer_to_u3.condition     = "status == 'Accepted'"
     transfer_to_u3.payload_template = frappe.as_json({
         "doctype": "Stock Entry",
         "stock_entry_type": "Material Transfer",
@@ -133,6 +120,8 @@ def seed_compound_deviation_template():
         "posting_date": "{{posting_date}}",
         "from_warehouse": COMPOUND_TESTING_WH,
         "to_warehouse": U3_STORE_WH,
+        "inspection_required": 0,
+        "from_bom": 0,
         "__submit": True,
         "__set_missing_values": True,
         "items": [
@@ -146,13 +135,13 @@ def seed_compound_deviation_template():
         ],
     })
 
-    # Action 2 — Material Transfer to Scrap warehouse (SCRAP only)
+    # Action 2 — Material Transfer to Scrap warehouse (If Rejected)
     transfer_to_scrap = doc.append("actions", {})
     transfer_to_scrap.idx            = 2
     transfer_to_scrap.action_id      = "transfer_to_scrap"
     transfer_to_scrap.action_type    = "create_doc"
     transfer_to_scrap.target_doctype = "Stock Entry"
-    transfer_to_scrap.condition      = "deviation_mode == 'SCRAP'"
+    transfer_to_scrap.condition      = "status == 'Rejected'"
     transfer_to_scrap.payload_template = frappe.as_json({
         "doctype": "Stock Entry",
         "stock_entry_type": "Material Transfer",
@@ -160,6 +149,8 @@ def seed_compound_deviation_template():
         "posting_date": "{{posting_date}}",
         "from_warehouse": COMPOUND_TESTING_WH,
         "to_warehouse": SCRAP_WH,
+        "inspection_required": 0,
+        "from_bom": 0,
         "__submit": True,
         "__set_missing_values": True,
         "items": [
@@ -171,27 +162,6 @@ def seed_compound_deviation_template():
                 "t_warehouse": SCRAP_WH,
             }
         ],
-    })
-
-    # Action 3 — Log Exception Report (BYPASS only — used before inspection)
-    exception_log = doc.append("actions", {})
-    exception_log.idx            = 3
-    exception_log.action_id      = "log_exception_report"
-    exception_log.action_type    = "create_doc"
-    exception_log.target_doctype = "Console Exception Log"
-    exception_log.condition      = "deviation_mode == 'BYPASS'"
-    exception_log.payload_template = frappe.as_json({
-        "doctype": "Console Exception Log",
-        "process_code": "COMPOUND_DEVIATION",
-        "reference_id": "{{reference_id}}",
-        "item_code": "{{compound_ref}}",
-        "batch_no": "{{batch_no}}",
-        "deviation_mode": "BYPASS",
-        "reason": "{{deviation_reason}}",
-        "operator_id": "{{operator_id}}",
-        "approver_id": "{{approver_id}}",
-        "posting_date": "{{posting_date}}",
-        "status": "Open",   # Remains Open until inspection entry is closed
     })
 
     doc.save(ignore_permissions=True)
@@ -221,7 +191,6 @@ def seed_compound_deviation_legacy_mapping():
         {"console_field": "qty",               "legacy_field": "qty"},
         {"console_field": "stock_id",          "legacy_field": "stock_id"},
         {"console_field": "dc_receipt_id",     "legacy_field": "dc_receipt_id"},
-        {"console_field": "deviation_mode",    "legacy_field": "deviation_mode"},
         {"console_field": "deviation_reason",  "legacy_field": "deviation_reason"},
         {"console_field": "approver_id",       "legacy_field": "approver_id"},
         {"console_field": "approver_name",     "legacy_field": "approver_name"},

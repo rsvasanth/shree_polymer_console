@@ -14,14 +14,12 @@ import {
 } from '@/components/ui/dialog'
 import {
     Calendar, User, FlaskConical, CheckCircle2,
-    AlertCircle, Search, Package, Database, AlertTriangle, Trash2, ArrowRight,
+    AlertCircle, Search, Package, Database, AlertTriangle, ArrowRight, XCircle
 } from 'lucide-react'
 import { format } from 'date-fns'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-
-type DeviationMode = 'BYPASS' | 'OVERRIDE' | 'SCRAP' | null
 
 interface CompoundInfo {
     item_code: string
@@ -33,45 +31,7 @@ interface CompoundInfo {
     warehouse: string
 }
 
-// ─── Mode config ──────────────────────────────────────────────────────────────
-
-const MODES: Array<{
-    id: DeviationMode
-    label: string
-    description: string
-    icon: React.ReactNode
-    color: string
-    requires_approver: boolean
-    destination: string
-}> = [
-        {
-            id: 'BYPASS',
-            label: 'Bypass',
-            description: 'Item used for production BEFORE inspection. Logs an exception report.',
-            icon: <ArrowRight className="h-5 w-5" />,
-            color: 'border-orange-400 bg-orange-50',
-            requires_approver: true,
-            destination: 'U3-Store',
-        },
-        {
-            id: 'OVERRIDE',
-            label: 'Override',
-            description: 'Quality Inspection failed — batch approved for use with reason.',
-            icon: <AlertTriangle className="h-5 w-5" />,
-            color: 'border-yellow-400 bg-yellow-50',
-            requires_approver: true,
-            destination: 'U3-Store',
-        },
-        {
-            id: 'SCRAP',
-            label: 'Scrap',
-            description: 'Batch rejected and scrapped. Transferred to Scrap warehouse.',
-            icon: <Trash2 className="h-5 w-5" />,
-            color: 'border-red-400 bg-red-50',
-            requires_approver: false,
-            destination: 'Scrap',
-        },
-    ]
+type DeviationStatus = 'Accepted' | 'Rejected'
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -86,7 +46,6 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     const [barcodeInput, setBarcodeInput] = useState('')
     const [compoundInfo, setCompoundInfo] = useState<CompoundInfo | null>(null)
 
-    const [deviationMode, setDeviationMode] = useState<DeviationMode>(null)
     const [reason, setReason] = useState('')
 
     const [approverId, setApproverId] = useState('')
@@ -96,6 +55,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [showResultModal, setShowResultModal] = useState(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
+    const [submittedStatus, setSubmittedStatus] = useState<DeviationStatus | null>(null)
 
     // ── API hooks ─────────────────────────────────────────────────────────────
     const { call: validateOperator } = useFrappePostCall(
@@ -111,16 +71,13 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
         'shree_polymer_console.shree_polymer_console.api.execute_submission_step'
     )
 
-    // ── Derived ───────────────────────────────────────────────────────────────
-    const selectedModeConfig = MODES.find(m => m.id === deviationMode)
-    const requiresApprover = selectedModeConfig?.requires_approver ?? false
-
     // ── Handlers ──────────────────────────────────────────────────────────────
 
     const handleOperatorScan = async () => {
         if (!operatorId.trim()) return
         setError('')
         try {
+            // R&D Assistant or Lab Assistant
             const res = await validateOperator({ employee_id: operatorId, required_role: 'Lab Assistant' })
             const result = res?.message || res
             if (result?.status === 'Success') setOperatorName(result.employee_name || operatorId)
@@ -147,15 +104,16 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
         if (!approverId.trim()) return
         setError('')
         try {
+            // Quality Manager / Quality Inspector
             const res = await validateOperator({ employee_id: approverId, required_role: 'Quality Inspector' })
             const result = res?.message || res
             if (result?.status === 'Success') setApproverName(result.employee_name || approverId)
-            else { setApproverName(''); setError(result?.message || 'Approver not authorized') }
+            else { setApproverName(''); setError(result?.message || 'Quality Manager not authorized') }
         } catch (e: any) { setError(e.message || String(e)) }
     }
 
-    const buildPayload = () => {
-        if (!compoundInfo || !operatorName || !deviationMode || !reason) return null
+    const buildPayload = (status: DeviationStatus) => {
+        if (!compoundInfo || !operatorName || !reason || !approverName) return null
         const referenceId = Date.now().toString()
         return {
             reference_id: referenceId,
@@ -179,28 +137,27 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 dc_receipt_id: compoundInfo.dc_receipt_id,
                 operator_id: operatorId,
                 operator_name: operatorName,
-                deviation_mode: deviationMode,
                 deviation_reason: reason,
-                approver_id: requiresApprover ? approverId : '',
-                approver_name: requiresApprover ? approverName : '',
-                status: deviationMode === 'SCRAP' ? 'Scrapped' : 'Approved',
-                destination_warehouse: deviationMode === 'SCRAP' ? 'Scrap - SPP INDIA' : 'U3-Store - SPP INDIA',
+                approver_id: approverId,
+                approver_name: approverName,
+                status: status,
+                destination_warehouse: status === 'Accepted' ? 'U3-Store - SPP INDIA' : 'Scrap - SPP INDIA',
             },
         }
     }
 
-    const handleSubmit = async () => {
+    const handleSubmit = async (status: DeviationStatus) => {
         setError('')
         if (!operatorName) return setError('Scan a valid operator ID first')
         if (!compoundInfo) return setError('Scan a compound barcode first')
-        if (!deviationMode) return setError('Select a deviation mode')
         if (!reason.trim()) return setError('Enter a reason for the deviation')
-        if (requiresApprover && !approverName) return setError('Approver scan required for this deviation mode')
+        if (!approverName) return setError('Quality Manager scan required to Accept/Reject')
 
-        const payload = buildPayload()
+        const payload = buildPayload(status)
         if (!payload) return setError('Failed to build payload')
 
         setIsSubmitting(true)
+        setSubmittedStatus(status)
         try {
             const initRes = await initializeSubmission({ payload })
             const initResult = initRes?.message || initRes
@@ -254,6 +211,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
         } catch (e: any) {
             setError(e.message || String(e))
             setShowResultModal(false)
+            setSubmittedStatus(null)
         } finally {
             setIsSubmitting(false)
         }
@@ -262,10 +220,11 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     const handleReset = () => {
         setOperatorId(''); setOperatorName('')
         setBarcodeInput(''); setCompoundInfo(null)
-        setDeviationMode(null); setReason('')
+        setReason('')
         setApproverId(''); setApproverName('')
         setError(''); setIsSubmitting(false)
         setShowResultModal(false); setSubmissionResult(null)
+        setSubmittedStatus(null)
     }
 
     // ─── Render ───────────────────────────────────────────────────────────────
@@ -285,7 +244,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                             </div>
                             <div>
                                 <DialogTitle className="text-xl font-bold">
-                                    {submissionResult?.status === 'Success' ? 'Deviation Recorded' :
+                                    {submissionResult?.status === 'Success' ? `Deviation ${submittedStatus}` :
                                         submissionResult?.status === 'Processing' ? 'Synchronizing Systems...' :
                                             submissionResult?.status === 'Partial Success' ? 'Partial Sync Success' : 'Submission Failed'}
                                 </DialogTitle>
@@ -296,19 +255,18 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
                     <div className="space-y-6 py-4">
                         {/* Summary */}
-                        <div className="grid grid-cols-3 gap-4">
+                        <div className="grid grid-cols-2 gap-4">
                             <div className="p-4 rounded-xl bg-muted/30 border">
                                 <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Item</Label>
                                 <div className="font-black text-sm truncate">{compoundInfo?.item_code}</div>
                                 <div className="text-[10px] text-muted-foreground mt-1">{compoundInfo?.batch_no}</div>
                             </div>
                             <div className="p-4 rounded-xl bg-muted/30 border">
-                                <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Mode</Label>
-                                <Badge className={`mt-1 font-black ${deviationMode === 'SCRAP' ? 'bg-red-600' : deviationMode === 'OVERRIDE' ? 'bg-yellow-600' : 'bg-orange-600'}`}>{deviationMode}</Badge>
-                            </div>
-                            <div className="p-4 rounded-xl bg-muted/30 border">
-                                <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Destination</Label>
-                                <div className="font-black text-sm">{selectedModeConfig?.destination}</div>
+                                <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Evaluation</Label>
+                                <div className="font-black mt-1 flex items-center gap-2">
+                                    <Badge className={`${submittedStatus === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}`}>{submittedStatus}</Badge>
+                                    <span className="text-xs text-muted-foreground">→ {submittedStatus === 'Accepted' ? 'U3-Store' : 'Scrap'}</span>
+                                </div>
                             </div>
                         </div>
 
@@ -368,7 +326,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                             <span className="text-lg font-black uppercase tracking-tighter text-white">Compound Deviation</span>
                         </div>
                         <div className="text-xs text-white/60 font-medium uppercase tracking-widest">
-                            Bypass / Override / Scrap Entry
+                            Reason Entry &amp; Quality Manager Verification
                         </div>
                     </div>
                     <div className="col-span-4 flex flex-col items-end space-y-1.5">
@@ -456,9 +414,8 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             ) : (
                 <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0 overflow-y-auto">
 
-                    {/* ── Left: Compound info + Mode selector ── */}
-                    <div className="lg:col-span-6 space-y-4">
-
+                    {/* ── Left col: Compound info + Reason ── */}
+                    <div className="lg:col-span-7 space-y-4">
                         {/* Compound Details */}
                         <Card>
                             <CardHeader className="pb-3">
@@ -467,150 +424,106 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                 </CardTitle>
                             </CardHeader>
                             <CardContent>
-                                <div className="grid grid-cols-2 gap-4 text-sm">
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Item Code</Label><div className="font-black mt-0.5">{compoundInfo.item_code}</div></div>
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Batch No.</Label><div className="font-mono font-bold mt-0.5">{compoundInfo.batch_no}</div></div>
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Qty</Label><div className="font-black mt-0.5">{compoundInfo.qty} Kg</div></div>
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Warehouse</Label><div className="font-medium text-xs mt-0.5 truncate">{compoundInfo.warehouse}</div></div>
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">DC Receipt</Label><div className="font-mono text-xs mt-0.5">{compoundInfo.dc_receipt_id || '—'}</div></div>
+                                <div className="grid grid-cols-2 lg:grid-cols-3 gap-6 text-sm">
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Item Code</Label><div className="font-black mt-0.5 text-base">{compoundInfo.item_code}</div></div>
+                                    <div className="lg:col-span-2"><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Batch No.</Label><div className="font-mono font-bold mt-0.5 text-base tracking-tight">{compoundInfo.batch_no}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Qty</Label><div className="font-black mt-0.5 bg-muted/50 p-2 rounded-lg text-center">{compoundInfo.qty} Kg</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Warehouse</Label><div className="font-medium text-xs mt-0.5 truncate bg-muted/50 p-2 rounded-lg">{compoundInfo.warehouse}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">DC Receipt</Label><div className="font-mono text-xs mt-0.5 bg-muted/50 p-2 rounded-lg truncate">{compoundInfo.dc_receipt_id || '—'}</div></div>
                                 </div>
                             </CardContent>
                         </Card>
 
-                        {/* Deviation Mode selector */}
-                        <Card>
-                            <CardHeader className="pb-3">
-                                <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
-                                    <AlertTriangle className="h-4 w-4 text-primary" /> Deviation Mode <span className="text-red-500">*</span>
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-2">
-                                {MODES.map(mode => (
-                                    <button
-                                        key={mode.id}
-                                        id={`mode-${mode.id}`}
-                                        type="button"
-                                        onClick={() => { setDeviationMode(mode.id); setApproverId(''); setApproverName('') }}
-                                        className={`w-full text-left p-4 rounded-lg border-2 transition-all ${deviationMode === mode.id
-                                            ? mode.color + ' ring-2 ring-offset-1 ring-primary'
-                                            : 'border-border hover:border-primary/40 bg-card'}`}
-                                    >
-                                        <div className="flex items-center gap-3">
-                                            <div className={`flex-shrink-0 ${deviationMode === mode.id ? 'text-primary' : 'text-muted-foreground'}`}>
-                                                {mode.icon}
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <div className="font-black text-sm flex items-center gap-2">
-                                                    {mode.label}
-                                                    <Badge variant="outline" className="text-[9px] font-bold">→ {mode.destination}</Badge>
-                                                </div>
-                                                <div className="text-xs text-muted-foreground mt-0.5 leading-tight">{mode.description}</div>
-                                            </div>
-                                            {deviationMode === mode.id && <CheckCircle2 className="h-5 w-5 text-primary flex-shrink-0" />}
-                                        </div>
-                                    </button>
-                                ))}
-                            </CardContent>
-                        </Card>
-                    </div>
-
-                    {/* ── Right: Reason + Approver + Submit ── */}
-                    <div className="lg:col-span-6 space-y-4">
-
                         {/* Reason */}
-                        <Card>
+                        <Card className="flex-1">
                             <CardHeader className="pb-3">
                                 <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
-                                    <AlertCircle className="h-4 w-4 text-primary" /> Reason <span className="text-red-500">*</span>
+                                    <AlertCircle className="h-4 w-4 text-primary" /> Reason for Deviation <span className="text-red-500">*</span>
                                 </CardTitle>
                             </CardHeader>
                             <CardContent>
                                 <Textarea
                                     id="reason-input"
-                                    placeholder="Enter detailed reason for this deviation..."
+                                    placeholder="Enter detailed reason for this deviation before Quality Manager approval..."
                                     value={reason}
                                     onChange={e => setReason(e.target.value)}
-                                    rows={4}
-                                    className="font-medium resize-none"
+                                    rows={5}
+                                    className="font-medium resize-none border-2 focus-visible:ring-primary text-base"
                                 />
-                                <p className="text-[10px] text-muted-foreground mt-1.5">
+                                <p className="text-[10px] text-muted-foreground mt-1.5 flex justify-end">
                                     {reason.length}/500 characters
                                 </p>
                             </CardContent>
                         </Card>
+                    </div>
 
-                        {/* Approver (BYPASS or OVERRIDE only) */}
-                        {requiresApprover && (
-                            <Card className="border-orange-200 bg-orange-50/20">
-                                <CardHeader className="pb-3">
-                                    <CardTitle className="text-sm font-black uppercase tracking-widest text-orange-700 flex items-center gap-2">
-                                        <User className="h-4 w-4" />
-                                        {deviationMode === 'BYPASS' ? 'Management Approver' : 'Quality Inspector Approval'}
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <p className="text-xs text-orange-700 font-semibold mb-3">
-                                        {deviationMode === 'BYPASS'
-                                            ? 'A management approver must authorise bypassing inspection.'
-                                            : 'A Quality Inspector must sign off on this override.'}
-                                    </p>
+                    {/* ── Right col: Quality Manager Verification + Actions ── */}
+                    <div className="lg:col-span-5 space-y-4">
+                        <Card className="border-primary/20 bg-primary/5 h-full flex flex-col">
+                            <CardHeader className="pb-3 bg-white/50 border-b">
+                                <CardTitle className="text-sm font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                                    <User className="h-4 w-4" />
+                                    Quality Manager Verification
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="pt-4 flex-1 flex flex-col">
+                                <p className="text-sm text-foreground/80 font-medium mb-4">
+                                    A Quality Manager must review the reason and either accept or reject this deviation.
+                                </p>
+
+                                <div className="space-y-2 mb-6">
+                                    <Label className="text-xs uppercase tracking-widest font-bold">Scan Quality Manager ID <span className="text-red-500">*</span></Label>
                                     <div className="flex gap-2">
                                         <Input
                                             id="approver-input"
-                                            placeholder="Scan Approver Employee ID..."
+                                            placeholder="Scan QM ID..."
                                             value={approverId}
                                             onChange={e => setApproverId(e.target.value)}
                                             onKeyDown={e => e.key === 'Enter' && handleApproverScan()}
                                             disabled={!!approverName}
-                                            className="h-10 font-bold"
+                                            className="h-12 font-bold text-lg border-2 bg-white"
                                         />
                                         <Button onClick={handleApproverScan} disabled={!!approverName}
-                                            variant="outline" className="h-10 px-4">
-                                            {approverName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
+                                            variant="outline" className="h-12 w-12 shrink-0 p-0 border-2 bg-white">
+                                            {approverName ? <CheckCircle2 className="h-6 w-6 text-green-600" /> : <Search className="h-5 w-5" />}
                                         </Button>
                                     </div>
                                     {approverName && (
-                                        <Badge className="mt-2 bg-green-600 text-white font-bold">✓ {approverName}</Badge>
+                                        <Badge className="mt-1 bg-green-600 text-white font-bold text-sm py-1 px-3">✓ {approverName}</Badge>
                                     )}
-                                </CardContent>
-                            </Card>
-                        )}
-
-                        {/* Destination preview */}
-                        {deviationMode && (
-                            <div className={`p-4 rounded-lg border-2 ${deviationMode === 'SCRAP' ? 'border-red-300 bg-red-50/30' : 'border-green-300 bg-green-50/30'}`}>
-                                <Label className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Material Movement Preview</Label>
-                                <div className="mt-2 flex items-center gap-2 text-sm font-bold">
-                                    <span className="text-muted-foreground">Compound Inspection WH</span>
-                                    <ArrowRight className="h-4 w-4 text-primary" />
-                                    <span className={deviationMode === 'SCRAP' ? 'text-red-700' : 'text-green-700'}>
-                                        {deviationMode === 'SCRAP' ? 'Scrap - SPP INDIA' : 'U3-Store - SPP INDIA'}
-                                    </span>
                                 </div>
-                                <div className="text-xs text-muted-foreground mt-1">{compoundInfo.qty} Kg of {compoundInfo.item_code}</div>
-                            </div>
-                        )}
 
-                        {/* Action buttons */}
-                        <div className="flex flex-col gap-2">
-                            <Button
-                                id="submit-button"
-                                onClick={handleSubmit}
-                                disabled={isSubmitting || !compoundInfo || !operatorName}
-                                className="w-full h-12 text-base font-black uppercase tracking-wide bg-primary hover:bg-primary/90"
-                            >
-                                {isSubmitting ? 'Processing...' : 'Submit Deviation'}
-                            </Button>
-                            <Button
-                                id="reset-button"
-                                onClick={handleReset}
-                                variant="outline"
-                                disabled={isSubmitting}
-                                className="w-full h-10 font-bold uppercase tracking-wide text-muted-foreground"
-                            >
-                                Reset Form
-                            </Button>
-                        </div>
+                                <div className="mt-auto space-y-3">
+                                    <Button
+                                        onClick={() => handleSubmit('Accepted')}
+                                        disabled={isSubmitting || !compoundInfo || !operatorName || !approverName || !reason}
+                                        className="w-full h-14 text-sm font-black uppercase tracking-widest bg-green-600 hover:bg-green-700 text-white shadow-xl flex gap-2"
+                                    >
+                                        <CheckCircle2 className="h-5 w-5" />
+                                        Accept & Move to U3-Store
+                                    </Button>
+                                    <Button
+                                        onClick={() => handleSubmit('Rejected')}
+                                        disabled={isSubmitting || !compoundInfo || !operatorName || !approverName || !reason}
+                                        className="w-full h-14 text-sm font-black uppercase tracking-widest bg-red-600 hover:bg-red-700 text-white shadow-xl flex gap-2"
+                                    >
+                                        <XCircle className="h-5 w-5" />
+                                        Reject & Move to Scrap
+                                    </Button>
+
+                                    <div className="pt-4 mt-4 border-t border-border/50">
+                                        <Button
+                                            onClick={handleReset}
+                                            variant="ghost"
+                                            disabled={isSubmitting}
+                                            className="w-full h-10 font-bold uppercase tracking-wide text-muted-foreground hover:bg-muted"
+                                        >
+                                            Reset Entire Form
+                                        </Button>
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
                     </div>
                 </div>
             )}
