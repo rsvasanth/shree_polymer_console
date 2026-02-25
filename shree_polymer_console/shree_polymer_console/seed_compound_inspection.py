@@ -16,7 +16,7 @@ Run: import the function and call seed_compound_inspection_template()
 import frappe
 from frappe import _
 
-COMPOUND_TESTING_WH = "Compound Testing - SPP INDIA"
+COMPOUND_INSPECTION_WH = "Compound Inspection - SPP INDIA"
 U3_STORE_WH = "U3-Store - SPP INDIA"
 
 
@@ -69,7 +69,7 @@ def seed_compound_inspection_template():
             "label": "Scan Compound Barcode",
             "method": "validate_compound_barcode",
             "output_mapping": "item_code,compound_ref,batch_no,qty,stock_id,dc_receipt_id,warehouse,parameters,qc_template",
-            "validations": f"warehouse == '{COMPOUND_TESTING_WH}'",
+            "validations": f"warehouse == '{COMPOUND_INSPECTION_WH}'",
             "is_primary_input": 1,
         },
         # 3a. Sample Weight
@@ -173,7 +173,7 @@ def seed_compound_inspection_template():
         "stock_entry_type": "Material Transfer",
         "company": "{{config.company}}",
         "posting_date": "{{posting_date}}",
-        "from_warehouse": COMPOUND_TESTING_WH,
+        "from_warehouse": COMPOUND_INSPECTION_WH,
         "to_warehouse": U3_STORE_WH,
         "__submit": True,
         "__set_missing_values": True,
@@ -182,7 +182,7 @@ def seed_compound_inspection_template():
                 "item_code": "{{compound_ref}}",
                 "qty": "{{transfer_qty}}",   # = batch_qty - sample_weight (computed frontend)
                 "batch_no": "{{batch_no}}",
-                "s_warehouse": COMPOUND_TESTING_WH,
+                "s_warehouse": COMPOUND_INSPECTION_WH,
                 "t_warehouse": U3_STORE_WH,
             }
         ],

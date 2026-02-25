@@ -485,9 +485,17 @@ def get_final_payload(payload: dict) -> dict:
 
 def _coerce_types(obj):
     """Recursively convert string values that look like numbers back to int/float.
-    Needed because placeholder resolution via str.replace turns everything into strings."""
+    Needed because placeholder resolution via str.replace turns everything into strings.
+    
+    Skips batch-related fields to preserve batch numbers (e.g., "12345" should not become 12345)."""
+    # Fields that should NOT be coerced - batch numbers must stay as strings
+    BATCH_FIELDS = {'batch_no', 'spp_batch_number', 'mix_barcode', 'barcode'}
+    
     if isinstance(obj, dict):
         for k, v in obj.items():
+            # Skip batch-related fields
+            if k in BATCH_FIELDS:
+                continue
             if isinstance(v, str):
                 try:
                     obj[k] = int(v)
@@ -1196,15 +1204,15 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         # Also check if there's a local record to prevent duplicate scans
         # (lightweight check — the ERP-side validation is the authoritative one)
         
-        # 2. Look up compound stock — MUST be in "Compound Testing" warehouse specifically (G1 fix)
+        # 2. Look up compound stock — MUST be in "Compound Inspection" warehouse specifically (G1 fix)
         #    The warehouse filter is critical: a batch that has already been transferred
-        #    out of Compound Testing must NOT be selectable for re-inspection.
-        COMPOUND_TESTING_WH = "Compound Testing - SPP INDIA"
+        #    out of Compound Inspection must NOT be selectable for re-inspection.
+        COMPOUND_INSPECTION_WH = "Compound Inspection - SPP INDIA"
         stock_details = frappe.db.get_all(
             "Console Stock Cache",
             filters={
                 "barcode": barcode,
-                "warehouse": COMPOUND_TESTING_WH
+                "warehouse": COMPOUND_INSPECTION_WH
             },
             fields=["item_code", "item_name", "item_group", "batch_no", 
                      "actual_qty", "available_qty", "warehouse", "spp_batch_no"],
@@ -1214,7 +1222,7 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         if not stock_details:
             return {
                 "status": "Failed",
-                "message": f"No Compound stock found for barcode <b>{barcode}</b> in the <b>Compound Testing</b> warehouse. "
+                "message": f"No Compound stock found for barcode <b>{barcode}</b> in the <b>Compound Inspection</b> warehouse. "
                            f"The batch may have already been transferred or does not exist."
             }
         
