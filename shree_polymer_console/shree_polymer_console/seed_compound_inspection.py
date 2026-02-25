@@ -49,94 +49,84 @@ def seed_compound_inspection_template():
         # 1. Employee ID
         {
             "idx": 1,
-            "step_label": "Scan Employee ID",
-            "api_method": "validate_employee",
-            "output_keys": "operator_id,operator_name",
-            "validation_rule": "designation IN ['R&D Assistant', 'Lab Assistant']",
-            "is_required": 1,
+            "label": "Scan Employee ID",
+            "method": "validate_operator_role",
+            "output_mapping": "operator_id,operator_name",
+            "validations": "designation IN ['R&D Assistant', 'Lab Assistant']",
+            "is_primary_input": 1,
         },
         # 2. Posting Date
         {
             "idx": 2,
-            "step_label": "Posting Date",
-            "api_method": "get_current_date",
-            "output_keys": "posting_date",
-            "validation_rule": "posting_date <= today AND posting_date >= today-1",
-            "is_required": 1,
+            "label": "Posting Date",
+            "method": "",
+            "output_mapping": "posting_date",
+            "validations": "posting_date <= today AND posting_date >= today-1",
         },
         # 3. Compound Barcode
         {
             "idx": 3,
-            "step_label": "Scan Compound Barcode",
-            "api_method": "validate_compound_barcode",
-            "output_keys": "item_code,compound_ref,batch_no,qty,stock_id,dc_receipt_id,warehouse,parameters,qc_template",
-            "validation_rule": f"warehouse == '{COMPOUND_TESTING_WH}'",
-            "is_required": 1,
+            "label": "Scan Compound Barcode",
+            "method": "validate_compound_barcode",
+            "output_mapping": "item_code,compound_ref,batch_no,qty,stock_id,dc_receipt_id,warehouse,parameters,qc_template",
+            "validations": f"warehouse == '{COMPOUND_TESTING_WH}'",
+            "is_primary_input": 1,
         },
         # 3a. Sample Weight
         {
             "idx": 4,
-            "step_label": "Sample Weight (gms)",
-            "api_method": "",
-            "output_keys": "sample_weight",
-            "validation_rule": "sample_weight > 0 AND sample_weight <= 100",
-            "is_required": 1,
+            "label": "Sample Weight (gms)",
+            "method": "",
+            "output_mapping": "sample_weight",
+            "validations": "sample_weight > 0 AND sample_weight <= 100",
         },
         # 4. Cavity Number
         {
             "idx": 5,
-            "step_label": "Cavity No.",
-            "api_method": "",
-            "output_keys": "cavity_no",
-            "validation_rule": "cavity_no > 0",
-            "is_required": 1,
+            "label": "Cavity No.",
+            "method": "",
+            "output_mapping": "cavity_no",
+            "validations": "cavity_no > 0",
         },
-        # 5. Compound Aging check (hybrid)
+        # 5. Compound Aging check
         {
             "idx": 6,
-            "step_label": "Aging Check",
-            "api_method": "check_compound_aging",
-            "output_keys": "no_enough_aging",
-            "validation_rule": "",
-            "is_required": 1,
+            "label": "Aging Check",
+            "method": "check_compound_aging",
+            "output_mapping": "no_enough_aging",
         },
         # 6. Maturation Approver (conditional)
         {
             "idx": 7,
-            "step_label": "Scan Maturation Approver",
-            "api_method": "validate_employee",
-            "output_keys": "approver_id,approver_name",
-            "validation_rule": "no_enough_aging == 0",
-            "condition": "no_enough_aging == 1",
-            "is_required": 0,
+            "label": "Scan Maturation Approver",
+            "method": "validate_operator_role",
+            "output_mapping": "approver_id,approver_name",
+            "validations": "CONDITION:no_enough_aging == 1",
         },
-        # 7. Observed QC Values (dynamic per template)
+        # 7. Observed QC Values
         {
             "idx": 8,
-            "step_label": "Enter Observed QC Values",
-            "api_method": "",
-            "output_keys": "hardness_observed,sg_observed,ts2_observed,tc_90_observed,no_enough_hardness,no_enough_sg,no_enough_ts2,no_enough_tc90,parameter_readings,status",
-            "validation_rule": "all_readings_entered",
-            "is_required": 1,
+            "label": "Enter Observed QC Values",
+            "method": "",
+            "output_mapping": "hardness_obs,sg_obs,ts2_obs,tc90_obs,oor_hardness,oor_sg,oor_ts2,oor_tc90,param_readings,status",
         },
-        # 8. Quality Approver (conditional — only if any reading out-of-range)
+        # 8. Quality Approver (conditional)
         {
             "idx": 9,
-            "step_label": "Scan Quality Approver",
-            "api_method": "validate_employee",
-            "output_keys": "quality_approver_id,quality_approver_name,q_hardness_observed,q_sg_observed,q_ts2_observed,q_tc_90_observed",
-            "condition": "no_enough_hardness OR no_enough_sg OR no_enough_ts2 OR no_enough_tc90",
-            "is_required": 0,
+            "label": "Scan Quality Approver",
+            "method": "validate_operator_role",
+            "output_mapping": "quality_approver_id,quality_approver_name,q_hardness_observed,q_sg_observed,q_ts2_observed,q_tc_90_observed",
+            "validations": "CONDITION:no_enough_hardness OR no_enough_sg OR no_enough_ts2 OR no_enough_tc90",
         },
-        # 9. Submit (no API — triggers payload execution)
+        # 9. Submit
         {
             "idx": 10,
-            "step_label": "Submit",
-            "api_method": "",
-            "output_keys": "",
-            "is_required": 1,
+            "label": "Submit",
+            "method": "",
+            "output_mapping": "",
         },
     ]
+
 
     for step in steps:
         row = doc.append("steps", {})

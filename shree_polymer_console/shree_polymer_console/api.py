@@ -6,6 +6,37 @@ from frappe import _
 from frappe.utils import flt, cint, now
 
 
+@frappe.whitelist(allow_guest=False)
+def get_active_processes() -> dict:
+    """
+    Returns all active Console Process Templates grouped by category for the dynamic sidebar.
+    Falls back to 'Production' if category is blank.
+    """
+    try:
+        templates = frappe.get_all(
+            "Console Process Template",
+            filters={"is_active": 1},
+            fields=["process_code", "template_name", "icon", "component_name", "category"],
+            order_by="category asc, template_name asc"
+        )
+        groups: dict = {}
+        for t in templates:
+            cat = (t.get("category") or "Production").strip()
+            groups.setdefault(cat, []).append({
+                "process_code":   t.process_code,
+                "template_name":  t.template_name,
+                "icon":           t.icon or "",
+                "component_name": t.component_name or "",
+            })
+        return {
+            "status": "Success",
+            "groups": [{"title": k, "items": v} for k, v in groups.items()]
+        }
+    except Exception as e:
+        frappe.log_error(title="get_active_processes error", message=str(e))
+        return {"status": "Failed", "message": str(e), "groups": []}
+
+
 @frappe.whitelist()
 def get_bom_for_produced_item(item_code: str) -> dict:
     """
