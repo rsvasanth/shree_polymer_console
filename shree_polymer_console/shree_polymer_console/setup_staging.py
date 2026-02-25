@@ -26,6 +26,15 @@ def setup_staging_env():
 	from shree_polymer_console.shree_polymer_console.api import seed_legacy_mappings
 	seed_legacy_mappings()
 
+	# Step 1d: Seed Compound Inspection Template + Legacy Mapping
+	print("\n📋 Step 1d: Seeding Compound Inspection process template and legacy mapping...")
+	from shree_polymer_console.shree_polymer_console.seed_compound_inspection import (
+		seed_compound_inspection_template,
+		seed_compound_inspection_legacy_mapping
+	)
+	seed_compound_inspection_template()
+	seed_compound_inspection_legacy_mapping()
+
 	# Step 2: Verify Console Device Settings has Ops URL
 	print("\n🔗 Step 2: Checking Ops site connection...")
 	settings = frappe.get_single("Console Device Settings")

@@ -1164,12 +1164,15 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         # Also check if there's a local record to prevent duplicate scans
         # (lightweight check — the ERP-side validation is the authoritative one)
         
-        # 2. Look up Stock Entry Detail with this barcode
+        # 2. Look up compound stock — MUST be in "Compound Testing" warehouse specifically (G1 fix)
+        #    The warehouse filter is critical: a batch that has already been transferred
+        #    out of Compound Testing must NOT be selectable for re-inspection.
+        COMPOUND_TESTING_WH = "Compound Testing - SPP INDIA"
         stock_details = frappe.db.get_all(
             "Console Stock Cache",
             filters={
                 "barcode": barcode,
-                "item_group": "Compound"
+                "warehouse": COMPOUND_TESTING_WH
             },
             fields=["item_code", "item_name", "item_group", "batch_no", 
                      "actual_qty", "available_qty", "warehouse", "spp_batch_no"],
@@ -1177,7 +1180,11 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         )
         
         if not stock_details:
-            return {"status": "Failed", "message": f"No Compound stock found for barcode <b>{barcode}</b>"}
+            return {
+                "status": "Failed",
+                "message": f"No Compound stock found for barcode <b>{barcode}</b> in the <b>Compound Testing</b> warehouse. "
+                           f"The batch may have already been transferred or does not exist."
+            }
         
         compound = stock_details[0]
         compound_ref = compound.item_code  # e.g., C_6122
