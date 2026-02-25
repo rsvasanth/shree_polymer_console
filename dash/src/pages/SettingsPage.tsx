@@ -34,6 +34,7 @@ export default function SettingsPage() {
     const [isRegistering, setIsRegistering] = useState(false)
     const [isSyncingMaster, setIsSyncingMaster] = useState(false)
     const [isSyncingStock, setIsSyncingStock] = useState(false)
+    const [isDeploying, setIsDeploying] = useState(false)
     const [settings, setSettings] = useState<any>(null)
     const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
 
@@ -56,6 +57,7 @@ export default function SettingsPage() {
     const { call: registerWithOps } = useFrappePostCall('shree_polymer_console.shree_polymer_console.sync_handler.register_with_ops')
     const { call: syncMaster } = useFrappePostCall('shree_polymer_console.shree_polymer_console.sync_handler.sync_master_data')
     const { call: syncStock } = useFrappePostCall('shree_polymer_console.shree_polymer_console.stock_sync.trigger_full_sync')
+    const { call: reinitializeConfigs } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.reinitialize_system_configs')
 
     // Initialize/Sync local state with hook data
     useEffect(() => {
@@ -175,6 +177,25 @@ export default function SettingsPage() {
             setStatusMessage({ type: 'error', text: error.message || 'Stock sync failed.' })
         } finally {
             setIsSyncingStock(false)
+        }
+    }
+
+    const handleDeployConfigs = async () => {
+        setIsDeploying(true)
+        setStatusMessage(null)
+        try {
+            const res: any = await reinitializeConfigs({})
+            const result = res?.message || res;
+            if (result?.status === 'Success') {
+                setStatusMessage({ type: 'success', text: result.message })
+            } else {
+                throw new Error(result?.message || 'Deployment failed.')
+            }
+        } catch (error: any) {
+            console.error('Config deploy error:', error)
+            setStatusMessage({ type: 'error', text: error.message || 'Config deploy failed.' })
+        } finally {
+            setIsDeploying(false)
         }
     }
 
@@ -378,6 +399,28 @@ export default function SettingsPage() {
                                                             <div className="text-[9px] text-muted-foreground leading-none mt-1">Balances, Warehouses</div>
                                                         </div>
                                                     </Button>
+                                                </div>
+
+                                                {/* Master Configuration Deployment */}
+                                                <div className="pt-4 border-t space-y-4">
+                                                    <div className="flex items-center justify-between p-3 rounded-md bg-orange-50/50 border border-orange-200">
+                                                        <div className="space-y-0.5 max-w-[200px]">
+                                                            <Label className="text-xs font-bold uppercase tracking-wide text-orange-800 flex items-center gap-1.5">
+                                                                <Server className="h-3.5 w-3.5" /> Deploy Setup
+                                                            </Label>
+                                                            <p className="text-[9px] text-orange-700 leading-tight">
+                                                                Runs master seeder to reset Process Templates &amp; Sync Mappings from code. System Manager only.
+                                                            </p>
+                                                        </div>
+                                                        <Button
+                                                            variant="outline" size="sm" type="button"
+                                                            onClick={handleDeployConfigs} disabled={isDeploying}
+                                                            className="h-9 gap-2 px-3 border-orange-300 text-orange-800 hover:bg-orange-100"
+                                                        >
+                                                            {isDeploying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PlayCircle className="h-3.5 w-3.5" />}
+                                                            <span className="text-[10px] font-bold uppercase">Run Seeders</span>
+                                                        </Button>
+                                                    </div>
                                                 </div>
 
                                                 <div className="pt-4 border-t space-y-4">
