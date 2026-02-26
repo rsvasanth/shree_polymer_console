@@ -11,7 +11,10 @@
     "copy-html-entry": "cp ../shree_polymer_console/public/dash/index.html ../shree_polymer_console/www/dash.html",
     "test": "vitest run --config vitest.config.ts",
     "test:watch": "vitest --config vitest.config.ts",
-    "test:ui": "vitest --ui --config vitest.config.ts"
+    "test:ui": "vitest --ui --config vitest.config.ts",
+    "cypress": "cypress open",
+    "cypress:run": "cypress run",
+    "cypress:run:headless": "cypress run --headless"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.11",
@@ -53,6 +56,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
     "@vitest/ui": "^4.0.18",
+    "cypress": "^15.11.0",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
