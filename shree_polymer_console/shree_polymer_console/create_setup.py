@@ -36,7 +36,7 @@ def create_page():
 def run_console_seeder():
     """Seed Console Process Templates."""
     try:
-        from shree_polymer_console.console_template_seeder import run as seed_run
+        from shree_polymer_console.shree_polymer_console.console_template_seeder import run as seed_run
         seed_run()
         return {"status": "Success", "message": "Console templates seeded"}
     except Exception as e:
@@ -64,7 +64,7 @@ def reinitialize_system_configs():
     try:
         # Seed Console Templates
         try:
-            from shree_polymer_console.console_template_seeder import run as seed_run
+            from shree_polymer_console.shree_polymer_console.console_template_seeder import run as seed_run
             seed_run()
             console_msg = "Console templates seeded"
         except Exception as e:

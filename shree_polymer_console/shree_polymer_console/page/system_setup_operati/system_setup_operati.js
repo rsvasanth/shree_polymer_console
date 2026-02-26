@@ -18,7 +18,7 @@ frappe.pages['system-setup-operati'].on_page_load = function (wrapper) {
                     $('#btn-deploy-configs').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Deploying...');
 
                     frappe.call({
-                        method: "shree_polymer_console.shree_polymer_console.api.reinitialize_system_configs",
+                        method: "shree_polymer_console.shree_polymer_console.create_setup.reinitialize_system_configs",
                         callback: function (res) {
                             let result = res.message || res;
                             if (result && result.status === 'Success') {
