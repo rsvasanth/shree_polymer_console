@@ -89,6 +89,7 @@ after_migrate = [
     "shree_polymer_console.shree_polymer_console.seed_sync_configs.initialize_sync_configs",
     "shree_polymer_console.shree_polymer_console.create_exception_log.create_exception_log_doctype",
     "shree_polymer_console.shree_polymer_console.console_template_seeder.run",
+    "shree_polymer_console.shree_polymer_console.console_mapping_seeder.run",
 ]
 
 # Uninstallation

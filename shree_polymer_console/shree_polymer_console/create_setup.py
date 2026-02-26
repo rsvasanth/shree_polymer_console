@@ -46,15 +46,13 @@ def run_console_seeder():
 
 @frappe.whitelist()
 def run_legacy_seeder():
-    """Seed Legacy Bridge Mappings (if legacy site)."""
+    """Seed Legacy Sync Mappings on the Console site."""
     try:
-        from shree_polymer_legacy_bridge.legacy_bridge_seeder import run as legacy_run
-        legacy_run()
-        return {"status": "Success", "message": "Legacy mappings seeded"}
-    except ImportError:
-        return {"status": "Skipped", "message": "Legacy bridge app not installed"}
+        from shree_polymer_console.shree_polymer_console.console_mapping_seeder import run as mapping_run
+        mapping_run()
+        return {"status": "Success", "message": "Legacy sync mappings seeded"}
     except Exception as e:
-        frappe.log_error(f"Legacy seeder failed: {str(e)}", "System Setup Error")
+        frappe.log_error(f"Mapping seeder failed: {str(e)}", "System Setup Error")
         return {"status": "Failed", "message": str(e)}
 
 
@@ -70,15 +68,13 @@ def reinitialize_system_configs():
         except Exception as e:
             console_msg = f"Console: {str(e)}"
         
-        # Seed Legacy Mappings (will be skipped if not installed)
+        # Seed Legacy Sync Mappings (on Console site)
         try:
-            from shree_polymer_legacy_bridge.legacy_bridge_seeder import run as legacy_run
-            legacy_run()
-            legacy_msg = "Legacy mappings seeded"
-        except ImportError:
-            legacy_msg = "Legacy bridge not installed (skipped)"
+            from shree_polymer_console.shree_polymer_console.console_mapping_seeder import run as mapping_run
+            mapping_run()
+            legacy_msg = "Legacy sync mappings seeded"
         except Exception as e:
-            legacy_msg = f"Legacy: {str(e)}"
+            legacy_msg = f"Mappings: {str(e)}"
         
         return {
             "status": "Success", 

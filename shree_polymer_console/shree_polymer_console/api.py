@@ -1456,52 +1456,5 @@ def get_test_payload():
         as_dict=True
     )
     return log
-@frappe.whitelist()
-def seed_legacy_mappings():
-    """
-    Seed Legacy Sync Mapping records on the Console site.
-    """
-    mappings = [
-        {
-            "console_process_code": "MIXING_PROCESS",
-            "legacy_doctype": "Delivery Challan Receipt",
-            "is_active": 1,
-            "field_mappings": [
-                {"console_field": "reference_id", "legacy_field": "reference_id"},
-                {"console_field": "reference_id", "legacy_field": "dc_no"},
-                {"console_field": "stock_entry_data.posting_date", "legacy_field": "dc_receipt_date"},
-                {"console_field": "config.operation", "legacy_field": "operation"},
-                {"console_field": "metadata.produced_item", "legacy_field": "item_to_manufacture"},
-                {"console_field": "metadata.item_group", "legacy_field": "inward_material_type"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.consumption_items.item_code", "legacy_field": "item_code"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.consumption_items.qty", "legacy_field": "qty"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.consumption_items.batch_no", "legacy_field": "batch_no"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.consumption_items.spp_batch_number", "legacy_field": "spp_batch_no"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "stock_entry_data.consumption_items.mix_barcode", "legacy_field": "scan_barcode"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "reference_id", "legacy_field": "dc_no"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "config.operation", "legacy_field": "operation"},
-                {"is_child_table": 1, "child_table_fieldname": "dc_items", "console_field": "metadata.produced_item", "legacy_field": "item_to_manufacture"}
-            ]
-        }
-    ]
 
-
-    for mapping in mappings:
-        if frappe.db.exists("Legacy Sync Mapping", mapping["console_process_code"]):
-            doc = frappe.get_doc("Legacy Sync Mapping", mapping["console_process_code"])
-        else:
-            doc = frappe.new_doc("Legacy Sync Mapping")
-            doc.console_process_code = mapping["console_process_code"]
-        
-        doc.legacy_doctype = mapping["legacy_doctype"]
-        doc.is_active = mapping["is_active"]
-        doc.set("field_mappings", [])
-        for row in mapping["field_mappings"]:
-            doc.append("field_mappings", row)
-        
-        doc.flags.ignore_links = True
-        doc.save(ignore_permissions=True)
-    
-    frappe.db.commit()
-    return {"status": "Success", "message": "Legacy mappings seeded"}
 
