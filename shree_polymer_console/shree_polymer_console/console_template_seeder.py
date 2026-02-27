@@ -43,7 +43,7 @@ def seed_mixing_process():
         template = frappe.get_doc("Console Process Template", "MIXING_PROCESS")
         template.set("actions", [])
     
-    # Actions sequence
+    # Actions sequence — order matters: depends_on chain is WO → fetch JC → update JC → SE
     actions = [
         {
             "action_id": "create_work_order",
@@ -53,14 +53,17 @@ def seed_mixing_process():
             "payload_template": json.dumps({
                 "doctype": "Work Order",
                 "company": "Shree Polymer Products",
-                "naming_series": "WO-MIX-.YYYY.-.#####",
                 "naming_series": "WO-MIX-.YYYY.-",
-                "item": "{{produced_item}}",
-                "qty": "{{production_qty}}",
-                "bom_no": "{{bom_no}}",
-                "source_warehouse": "{{source_warehouse}}",
-                "wip_warehouse": "{{wip_warehouse}}",
-                "fg_warehouse": "{{target_warehouse}}",
+                # These paths match generatePayload() → work_order_data keys
+                "item": "{{work_order_data.item_to_manufacture}}",
+                "qty": "{{work_order_data.qty_to_manufacture}}",
+                "bom_no": "{{work_order_data.bom_no}}",
+                "planned_start_date": "{{work_order_data.planned_start_date}}",
+                "referenceid": "{{work_order_data.referenceid}}",
+                # Warehouses from template config
+                "source_warehouse": "{{config.source_warehouse}}",
+                "wip_warehouse": "{{config.wip_warehouse}}",
+                "fg_warehouse": "{{config.target_warehouse}}",
                 "use_multi_level_bom": 1,
                 "__submit": True
             })
@@ -71,7 +74,27 @@ def seed_mixing_process():
             "target_doctype": "Job Card",
             "depends_on": "create_work_order",
             "payload_template": json.dumps({
-                "filters": json.dumps({"work_order": "{{work_order.name}}"})
+                # Filters as a real dict — resolved at runtime by Ops engine
+                "filters": {"work_order": "{{create_work_order.name}}"}
+            })
+        },
+        {
+            "action_id": "update_job_card",
+            "action_type": "update_doc",
+            "target_doctype": "Job Card",
+            "depends_on": "fetch_job_card",
+            "payload_template": json.dumps({
+                # name from previous fetch_job_card step result
+                "name": "{{fetch_job_card.name}}",
+                "values": {
+                    "employee": "{{job_card_data.employee_code}}",
+                    "completed_qty": "{{job_card_data.completed_qty}}",
+                    "actual_start_date": "{{job_card_data.start_time}}",
+                    "actual_end_date": "{{job_card_data.end_time}}",
+                    "workstation": "{{job_card_data.workstation}}"
+                },
+                "__run_methods": ["validate"],
+                "__submit": True
             })
         },
         {
@@ -84,20 +107,14 @@ def seed_mixing_process():
                 "company": "Shree Polymer Products",
                 "stock_entry_type": "Manufacture",
                 "naming_series": "STE-MIX-.YYYY.-.#####",
-                "work_order": "{{work_order.name}}",
-                "from_warehouse": "{{source_warehouse}}",
-                "to_warehouse": "{{target_warehouse}}",
+                # Work Order from step result
+                "work_order": "{{create_work_order.name}}",
+                "posting_date": "{{stock_entry_data.posting_date}}",
+                "posting_time": "{{stock_entry_data.posting_time}}",
+                # Items array from frontend payload (consumption + FG item with mix_barcode)
+                "items": "{{stock_entry_data.items}}",
+                "__set_missing_values": True,
                 "__submit": True
-            })
-        },
-        {
-            "action_id": "update_job_card",
-            "action_type": "update_doc",
-            "target_doctype": "Job Card",
-            "depends_on": "fetch_job_card",
-            "payload_template": json.dumps({
-                "filters": json.dumps({"work_order": "{{work_order.name}}"}),
-                "fields": json.dumps(["status"])
             })
         }
     ]
