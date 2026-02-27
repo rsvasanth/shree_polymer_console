@@ -792,13 +792,32 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
         legacy_headers, legacy_auth_method = build_legacy_bridge_headers()
 
         url = f"{target_info['url']}/api/method/{target_info['method']}"
-        headers = legacy_headers if target_info['target'] == "Legacy" else ops_headers
-        req_params = target_info['req_params']
+        is_legacy = target_info['target'] == "Legacy"
+        headers = legacy_headers if is_legacy else ops_headers
+        req_params = target_info.get('req_params') or {}
 
+        # RETRY FLOW FIX: req_params may be empty when retrying from the log UI.
+        # Rebuild it from the stored log request_payload.
+        if not req_params.get('payload'):
+            stored_payload = json.loads(log.request_payload) if log.request_payload else {}
+            if is_legacy:
+                # Legacy expects: {payload: "...", process_type: "...", reference_id: "..."}
+                req_params = {
+                    "payload": json.dumps(stored_payload, default=str),
+                    "process_type": log.process_type or "",
+                    "reference_id": log.reference_id or ""
+                }
+            else:
+                # Ops expects: {payload: "...json string..."}
+                req_params = {"payload": json.dumps(stored_payload, default=str)}
+
+        # Use form-encoded data (not JSON body) — Frappe @whitelist reads from frappe.form_dict reliably.
+        # Strip Content-Type from headers so requests can set the correct multipart/form-data boundary.
+        send_headers = {k: v for k, v in headers.items() if k.lower() != 'content-type'}
         response = requests.post(
             url,
-            headers=headers,
-            json=req_params,
+            headers=send_headers,
+            data=req_params,
             timeout=120
         )
         
