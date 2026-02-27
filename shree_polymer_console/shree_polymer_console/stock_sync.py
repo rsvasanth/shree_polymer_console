@@ -224,7 +224,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                         record.get("stock_uom"),
                         record.get("has_batch_no", 0),
                         record.get("spp_batch_no"),
-                        record.get("barcode"),
+                        record.get("barcode") or record.get("batch_no"),
                         record.get("batch_expiry"),
                         record.get("batch_manufacturing_date"),
                         sync_timestamp,

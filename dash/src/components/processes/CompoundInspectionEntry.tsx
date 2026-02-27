@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
+import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -58,6 +59,7 @@ function isOOR(observed: string, min: number, max: number): boolean {
 
 export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
 
+    const { template, isLoading, getStepValidations } = useProcessTemplate(processCode)
     const postingDate = format(new Date(), 'yyyy-MM-dd')
 
     // ── Form state ────────────────────────────────────────────────────────────
@@ -123,13 +125,14 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         if (!operatorId.trim()) return
         setError('')
         try {
-            const res = await validateOperator({ employee_id: operatorId, required_role: 'Lab Assistant' })
+            const requiredRole = getStepValidations('Scan Employee ID')?.required_role || 'Mixing Operator'
+            const res = await validateOperator({ employee_id: operatorId, required_role: requiredRole })
             const result = res?.message || res
             if (result?.status === 'Success') {
                 setOperatorName(result.employee_name || operatorId)
             } else {
                 setOperatorName('')
-                setError(result?.message || 'Operator not authorized')
+                setError(result?.message || `Operator ${operatorId} not authorized (Role '${requiredRole}' required)`)
             }
         } catch (e: any) { setError(e.message || String(e)) }
     }
@@ -371,6 +374,26 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         setQualityApproverId(''); setQualityApproverName('')
         setError('')
         setIsSubmitting(false); setShowResultModal(false); setSubmissionResult(null)
+    }
+
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center h-full">
+                <p className="text-muted-foreground animate-pulse">Loading process template...</p>
+            </div>
+        )
+    }
+
+    if (!template) {
+        return (
+            <div className="p-6 text-center">
+                <Alert className="mb-4 bg-red-50 border-red-600 font-bold">
+                    <AlertCircle className="h-5 w-5 text-red-600" />
+                    <AlertDescription>Failed to load process template for {processCode}</AlertDescription>
+                </Alert>
+                <Button onClick={onCancel} variant="outline">Back to Dashboard</Button>
+            </div>
+        )
     }
 
     // ─── Render ────────────────────────────────────────────────────────────────

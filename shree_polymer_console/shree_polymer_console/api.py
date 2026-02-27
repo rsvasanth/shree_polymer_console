@@ -448,11 +448,13 @@ def validate_operator_role(employee_id: str, required_role: str) -> dict:
         user_roles = frappe.db.get_value("Console User", user_id, "roles") or ""
         roles_list = [r.strip() for r in user_roles.split(",") if r.strip()]
         
-        if required_role not in roles_list:
+        # Support multiple roles (comma separated)
+        required_roles_list = [r.strip() for r in required_role.split(",") if r.strip()]
+        if not any(r in roles_list for r in required_roles_list):
             emp_name = frappe.db.get_value("Console Employee", employee_id, "employee_name")
             return {
                 "status": "Failed", 
-                "message": f"Employee {emp_name} does not have the '{required_role}' role (Found: {user_roles or 'None'})"
+                "message": f"Employee {emp_name} does not have the required role(s) '{required_role}' (Found: {user_roles or 'None'})"
             }
             
         emp_name = frappe.db.get_value("Console Employee", employee_id, "employee_name")
@@ -1195,16 +1197,15 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
             return {"status": "Failed", "message": "Barcode is required"}
         
         # 1. Check if already inspected (in Console Transaction Log)
+        # Using frappe.db.get_value with a simple filter since request_payload is a text blob
         existing = frappe.db.get_value(
             "Console Transaction Log",
             {
                 "process_type": "COMPOUND_INSPECTION",
                 "status": ["in", ["Success", "Pending"]],
-            },
-            "name",
-            filters_json=json.dumps({
                 "request_payload": ["like", f'%"{barcode}"%']
-            })
+            },
+            "name"
         )
         # Also check if there's a local record to prevent duplicate scans
         # (lightweight check — the ERP-side validation is the authoritative one)
