@@ -1112,24 +1112,45 @@ def retry_transaction(log_name: str):
     if auth_method == "none":
         frappe.throw("No authentication available for target system.")
 
-    # 2. Prepare Payload
+    # 2. Prepare Payload — format depends on target system
+    # For Ops: process_transaction expects {"payload": "...json string..."}
+    # For Legacy: sync_process_transaction expects {"payload": "...", "process_type": "...", "reference_id": "..."}
     try:
-        if isinstance(log.request_payload, str) and log.request_payload.startswith("{"):
-            req_params = json.loads(log.request_payload)
+        is_ops = log.target_system != "Legacy" and log.site_url != settings.legacy_bridge_url
+        raw = log.request_payload or "{}"
+        if isinstance(raw, str) and raw.startswith("{"):
+            stored = json.loads(raw)
         else:
-            req_params = {"payload": log.request_payload}
-    except:
-        req_params = {"payload": log.request_payload}
+            stored = {}
+
+        if is_ops:
+            # Ops expects payload to be a JSON string inside the form field
+            req_params = {"payload": json.dumps(stored, default=str)}
+        else:
+            # Legacy already stores the correctly-shaped dict (with payload/process_type/reference_id)
+            if "payload" in stored:
+                req_params = {k: (json.dumps(v, default=str) if isinstance(v, (dict, list)) else v)
+                              for k, v in stored.items()}
+            else:
+                req_params = {
+                    "payload": json.dumps(stored, default=str),
+                    "process_type": log.process_type or "",
+                    "reference_id": log.reference_id or ""
+                }
+    except Exception as parse_err:
+        frappe.log_error(f"retry_transaction payload parse error: {parse_err}", "retry_transaction")
+        req_params = {"payload": log.request_payload or "{}"}
 
     # 3. Execute Request
     method = log.remote_method or ("shree_polymer_legacy_bridge.sync_api.sync_process_transaction" if log.target_system == "Legacy" else "shree_polymer_ops.api.process_transaction")
     url = f"{log.site_url}/api/method/{method}"
 
     try:
+        send_headers = {k: v for k, v in headers.items() if k.lower() != 'content-type'}
         response = requests.post(
             url,
-            headers=headers,
-            json=req_params,
+            headers=send_headers,
+            data=req_params,
             timeout=120
         )
         
