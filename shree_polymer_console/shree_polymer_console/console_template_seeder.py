@@ -52,10 +52,10 @@ def seed_mixing_process():
             "depends_on": None,
             "payload_template": json.dumps({
                 "doctype": "Work Order",
-                "company": "Shree Polymer Products",
+                "company": "{{config.company}}",
                 "naming_series": "WO-MIX-.YYYY.-",
                 # These paths match generatePayload() → work_order_data keys
-                "item": "{{work_order_data.item_to_manufacture}}",
+                "production_item": "{{work_order_data.item_to_manufacture}}",
                 "qty": "{{work_order_data.qty_to_manufacture}}",
                 "bom_no": "{{work_order_data.bom_no}}",
                 "planned_start_date": "{{work_order_data.planned_start_date}}",
@@ -64,7 +64,8 @@ def seed_mixing_process():
                 "source_warehouse": "{{config.source_warehouse}}",
                 "wip_warehouse": "{{config.wip_warehouse}}",
                 "fg_warehouse": "{{config.target_warehouse}}",
-                "use_multi_level_bom": 1,
+                "use_multi_level_bom": 0,
+                "__run_methods": ["set_work_order_operations"],
                 "__submit": True
             })
         },
@@ -87,11 +88,19 @@ def seed_mixing_process():
                 # name from previous fetch_job_card step result
                 "name": "{{fetch_job_card.name}}",
                 "values": {
-                    "employee": "{{job_card_data.employee_code}}",
-                    "completed_qty": "{{job_card_data.completed_qty}}",
-                    "actual_start_date": "{{job_card_data.start_time}}",
-                    "actual_end_date": "{{job_card_data.end_time}}",
-                    "workstation": "{{job_card_data.workstation}}"
+                    "time_logs": [
+                        {
+                            "employee": "{{job_card_data.employee_code}}",
+                            "completed_qty": "{{job_card_data.completed_qty}}",
+                            "from_time": "{{job_card_data.start_time}}",
+                            "to_time": "{{job_card_data.end_time}}"
+                        }
+                    ],
+                    "employee": [
+                        {
+                            "employee": "{{job_card_data.employee_code}}"
+                        }
+                    ]
                 },
                 "__run_methods": ["validate"],
                 "__submit": True
@@ -104,11 +113,13 @@ def seed_mixing_process():
             "depends_on": "update_job_card",
             "payload_template": json.dumps({
                 "doctype": "Stock Entry",
-                "company": "Shree Polymer Products",
+                "company": "{{config.company}}",
                 "stock_entry_type": "Manufacture",
+                "purpose": "Manufacture",
                 "naming_series": "STE-MIX-.YYYY.-.#####",
                 # Work Order from step result
                 "work_order": "{{create_work_order.name}}",
+                "fg_completed_qty": "{{stock_entry_data.fg_qty}}",
                 "posting_date": "{{stock_entry_data.posting_date}}",
                 "posting_time": "{{stock_entry_data.posting_time}}",
                 # Items array from frontend payload (consumption + FG item with mix_barcode)
