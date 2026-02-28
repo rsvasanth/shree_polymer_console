@@ -1098,7 +1098,7 @@ def retry_transaction(log_name: str):
     """
     import requests
     import json
-    from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user
+    from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user, build_legacy_bridge_headers
 
     log = frappe.get_doc("Console Transaction Log", log_name)
     settings = frappe.get_single("Console Device Settings")
