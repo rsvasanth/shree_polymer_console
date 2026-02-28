@@ -855,7 +855,8 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
         
         # APPLY TARGETED STOCK UPDATES
         if status == "Success" and captured_msg.get("impacted_balances"):
-            apply_stock_updates(captured_msg.get("impacted_balances"))
+            from shree_polymer_console.shree_polymer_console.stock_sync import update_cache_from_balances
+            update_cache_from_balances(captured_msg.get("impacted_balances"), trigger_type="Real-time", bundles=captured_msg.get("impacted_bundles"))
 
         return {"status": status, "result": res, "log_name": log_name}
 

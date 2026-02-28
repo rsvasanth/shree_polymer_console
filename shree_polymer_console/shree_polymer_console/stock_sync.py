@@ -215,7 +215,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                         record.get("item_name"),
                         record.get("item_group"),
                         record.get("warehouse"),
-                        record.get("batch_no"),
+                        record.get("batch_no") or "",
                         record.get("actual_qty", 0),
                         record.get("reserved_qty", 0),
                         record.get("available_qty", 0),
@@ -264,9 +264,9 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
             timestamp=snapshot["timestamp"],
             trigger_type=trigger_type,
             duration_ms=duration_ms,
-            details=f"Atomic Sync: {inserted_count} records, Size: {round(data_size_kb, 2)}KB"
+            details=f"Atomic Sync: {total_records} records, Size: {round(data_size_kb, 2)}KB"
         )
-        print(f"📈 [SYNC] Final Stats: {inserted_count} records in {duration_ms}ms")
+        print(f"📈 [SYNC] Final Stats: {total_records} records in {duration_ms}ms")
         
     except Exception as e:
         error_msg = str(e)
@@ -343,7 +343,7 @@ def sync_stock_deltas(trigger_type="Background"):
                 cache_key = {
                     "item_code": record["item_code"],
                     "warehouse": record["warehouse"],
-                    "batch_no": record.get("batch_no")
+                    "batch_no": record.get("batch_no") or ""
                 }
                 
                 # Check if exists
@@ -555,7 +555,7 @@ def update_cache_from_balances(balances: list, trigger_type="Background", bundle
             cache_key = {
                 "item_code": record["item_code"],
                 "warehouse": record["warehouse"],
-                "batch_no": record.get("batch_no")
+                "batch_no": record.get("batch_no") or ""
             }
             
             existing = frappe.db.get_value("Console Stock Cache", cache_key, "name")
