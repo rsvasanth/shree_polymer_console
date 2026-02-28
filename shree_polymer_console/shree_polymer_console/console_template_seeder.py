@@ -35,7 +35,7 @@ def seed_mixing_process():
             "description": "Create compound via mixing raw materials",
             "category": "Production",
             "source_warehouse": "U3-Store - SPP INDIA",
-            "target_warehouse": "Compound Inspection - SPP",  # Direct to inspection!
+            "target_warehouse": "Compound Inspection - SPP INDIA",  # Direct to inspection!
             "wip_warehouse": "U3-WIP - SPP INDIA",
             "sync_strategy": "Legacy Bridge Only"
         })
