@@ -569,7 +569,7 @@ def update_cache_from_balances(balances: list, trigger_type="Background", bundle
                 "valuation_rate": record.get("valuation_rate", 0),
                 "stock_uom": record.get("stock_uom"),
                 "has_batch_no": record.get("has_batch_no", 0),
-                "barcode": record.get("barcode") or record.get("batch_no"),
+                "barcode": record.get("barcode"),
                 "spp_batch_no": record.get("spp_batch_no"),
                 "synced_at": sync_time
             }
