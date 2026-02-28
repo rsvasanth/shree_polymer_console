@@ -1104,6 +1104,14 @@ def retry_transaction(log_name: str):
     log = frappe.get_doc("Console Transaction Log", log_name)
     settings = frappe.get_single("Console Device Settings")
 
+    # --- SECURITY CHECK ---
+    # Only allow System Managers or the original submitter to execute retries
+    current_user = frappe.session.user
+    is_system_manager = "System Manager" in frappe.get_roles(current_user)
+    
+    if current_user != log.submitted_by and not is_system_manager:
+        frappe.throw("You do not have permission to retry this transaction. Only the original submitter or a System Manager can retry it.", frappe.PermissionError)
+
     # 1. Determine Auth & Headers
     if log.target_system == "Legacy" or log.site_url == settings.legacy_bridge_url:
         headers, auth_method = build_legacy_bridge_headers()
