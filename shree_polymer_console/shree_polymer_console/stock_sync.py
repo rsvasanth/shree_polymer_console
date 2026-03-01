@@ -135,6 +135,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
             return
 
         all_records = []
+        max_latest_event_id = 0
         chunk_size = 50 # Performance optimization: Fetch 50 warehouses at once
         
         # Split warehouses into chunks of chunk_size
@@ -159,6 +160,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                 count = len(snapshot["data"])
                 _log_progress(f"   📥 Received {count} records...", "success", idx, total_chunks)
                 all_records.extend(snapshot["data"])
+                max_latest_event_id = max(max_latest_event_id, snapshot.get("latest_event_id", 0))
 
         if not all_records:
             error_msg = "No stock data received from any warehouse chunks."
@@ -235,6 +237,8 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                 frappe.db.bulk_insert("Console Stock Cache", fields, bulk_values)
                 
                 # 4. Final Commit - Only happens if bulk insert succeeds
+                if max_latest_event_id > 0:
+                    frappe.db.set_single_value("Console Sync Configuration", "last_synced_event_id", max_latest_event_id)
                 frappe.db.commit()
                 _log_progress("🎉 [SYNC] Step 4: Transaction committed successfully!", "success", total_records, total_records)
                 break # Success! Exit retry loop
@@ -289,7 +293,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
 def sync_stock_deltas(trigger_type="Background"):
     """
     Delta sync job - runs every 30 seconds.
-    Fetches only changed stock records and updates local cache.
+    Fetches only changed stock records and updates local cache via Event Queue.
     """
     import time
     import sys
@@ -302,130 +306,99 @@ def sync_stock_deltas(trigger_type="Background"):
     start_time = time.time()
     
     try:
-        # Get last successful sync time
-        last_sync = frappe.db.get_value(
-            "Console Sync Log",
-            {"status": "Success", "sync_type": "Stock Deltas"},
-            "sync_time",
-            order_by="sync_time desc"
-        )
+        # Get last synced event id
+        last_event_id = frappe.db.get_single_value("Console Sync Configuration", "last_synced_event_id") or 0
         
-        # Fallback to 5 minutes ago if no previous sync
-        since = str(last_sync or add_to_date(now(), minutes=-5))
+        _log_progress(f"🔍 [SYNC] Starting event sync after ID {last_event_id}...", "info")
         
-        _log_progress(f"🔍 [SYNC] Starting delta sync since {since}...", "info")
-        
-        # Get deltas from ops (works for both same-site and cross-site)
-        delta = call_ops_api(
+        # Get deltas from ops
+        events = call_ops_api(
             "shree_polymer_ops.sync_api.get_stock_deltas",
-            since_timestamp=since
+            last_event_id=last_event_id
         )
         
-        if not delta.get("has_changes"):
-            # Log no-change sync (don't create log entry for efficiency unless error)
-            _log_progress("ℹ️ [SYNC] Delta sync: No changes.", "success", 1, 1)
+        if not events:
+            _log_progress("ℹ️ [SYNC] Event sync: No new events.", "success", 1, 1)
             return
+            
+        total_records = len(events)
+        _log_progress(f"📥 [SYNC] Received {total_records} stock events...", "info", 0, total_records)
         
-        total_records = len(delta.get("changes", []))
-        _log_progress(f"📥 [SYNC] Received {total_records} updated stock records...", "info", 0, total_records)
+        data_size_kb = sys.getsizeof(events) / 1024
         
-        sync_mode = delta.get("sync_mode", "delta")
-        data_size_kb = sys.getsizeof(delta.get("changes", [])) / 1024
-        
-        # UPSERT changed records
         inserted_count = 0
         update_count = 0
         error_count = 0
         
-        for idx, record in enumerate(delta["changes"], 1):
+        from frappe.utils import now
+        
+        for idx, event in enumerate(events, 1):
             try:
-                # Build unique key for lookup
-                cache_key = {
-                    "item_code": record["item_code"],
-                    "warehouse": record["warehouse"],
-                    "batch_no": record.get("batch_no") or ""
-                }
+                # The Console Stock Cache has autoname format: {item_code}-{warehouse}-{batch_no}
+                # Construct deterministic PK
+                batch_suffix = event.get("batch_no") or ""
+                cache_name = f"{event['item_code']}-{event['warehouse']}-{batch_suffix}"
                 
-                # Check if exists
-                existing = frappe.db.get_value("Console Stock Cache", cache_key, "name")
-                if record.get("batch_no") == "26A03X03":
-                    print(f"DEBUG: Found 26A03X03 in delta. Existing: {existing}, Qty: {record.get('available_qty')}")
-                
-                if existing:
-                    # Update existing record
+                if frappe.db.exists("Console Stock Cache", cache_name):
                     frappe.db.set_value(
                         "Console Stock Cache",
-                        existing,
+                        cache_name,
                         {
-                            "item_name": record.get("item_name"),
-                            "item_group": record.get("item_group"),
-                            "actual_qty": record.get("actual_qty", 0),
-                            "reserved_qty": record.get("reserved_qty", 0),
-                            "available_qty": record.get("available_qty", 0),
-                            "projected_qty": record.get("projected_qty", 0),
-                            "valuation_rate": record.get("valuation_rate", 0),
-                            "spp_batch_no": record.get("spp_batch_no"),
-                            "barcode": record.get("barcode"),
-                            "batch_expiry": record.get("batch_expiry"),
-                            "batch_manufacturing_date": record.get("batch_manufacturing_date"),
-                            "synced_at": delta["timestamp"]
+                            "available_qty": event.get("available_qty", 0),
+                            "spp_batch_no": event.get("spp_batch_no"),
+                            "barcode": event.get("barcode"),
+                            "synced_at": now()
                         }
                     )
                     update_count += 1
                 else:
-                    # Insert new record
+                    item_name = frappe.db.get_value("Console Item", event["item_code"], "item_name") or event["item_code"]
                     frappe.get_doc({
                         "doctype": "Console Stock Cache",
-                        "item_code": record.get("item_code"),
-                        "item_name": record.get("item_name"),
-                        "item_group": record.get("item_group"),
-                        "warehouse": record.get("warehouse"),
-                        "batch_no": record.get("batch_no"),
-                        "actual_qty": record.get("actual_qty", 0),
-                        "reserved_qty": record.get("reserved_qty", 0),
-                        "available_qty": record.get("available_qty", 0),
-                        "projected_qty": record.get("projected_qty", 0),
-                        "valuation_rate": record.get("valuation_rate", 0),
-                        "stock_uom": record.get("stock_uom"),
-                        "has_batch_no": record.get("has_batch_no", 0),
-                        "spp_batch_no": record.get("spp_batch_no"),
-                        "barcode": record.get("barcode"),
-                        "batch_expiry": record.get("batch_expiry"),
-                        "batch_manufacturing_date": record.get("batch_manufacturing_date"),
-                        "synced_at": delta["timestamp"]
+                        "name": cache_name,
+                        "item_code": event.get("item_code"),
+                        "item_name": item_name,
+                        "warehouse": event.get("warehouse"),
+                        "batch_no": batch_suffix,
+                        "available_qty": event.get("available_qty", 0),
+                        "actual_qty": event.get("available_qty", 0),
+                        "spp_batch_no": event.get("spp_batch_no"),
+                        "barcode": event.get("barcode"),
+                        "synced_at": now()
                     }).insert(ignore_permissions=True, ignore_mandatory=True)
                     inserted_count += 1
             
                 if idx % 100 == 0:
-                    _log_progress(f"⏳ [SYNC] Delta Progress: {idx}/{total_records}...", "info", idx, total_records)
+                    _log_progress(f"⏳ [SYNC] Event Progress: {idx}/{total_records}...", "info", idx, total_records)
             
             except Exception as e:
                 error_count += 1
                 frappe.logger().error(f"Error upserting stock record: {str(e)}")
                 continue
         
+        max_event_id = max(e.get("event_id", 0) for e in events)
+        if max_event_id > last_event_id:
+            frappe.db.set_single_value("Console Sync Configuration", "last_synced_event_id", max_event_id)
+
         frappe.db.commit()
         
-        # Calculate duration
         duration_ms = int((time.time() - start_time) * 1000)
+        _log_progress(f"🎉 [SYNC] Event sync completed: {inserted_count + update_count} records applied in {duration_ms}ms", "success", total_records, total_records)
         
-        _log_progress(f"🎉 [SYNC] Delta sync completed: {inserted_count + update_count} records updated in {duration_ms}ms", "success", total_records, total_records)
-        
-        # Log successful sync
         log_sync(
             sync_type="Delta",
             count=total_records,
             status="Success",
-            timestamp=delta["timestamp"],
+            timestamp=now(),
             trigger_type=trigger_type,
             duration_ms=duration_ms,
-            details=f"Upserted: {inserted_count + update_count}, Size: {round(data_size_kb, 2)}KB"
+            details=f"Upserted: {inserted_count + update_count}, Max Event ID: {max_event_id}"
         )
 
-        
     except Exception as e:
         error_msg = str(e)
         duration_ms = int((time.time() - start_time) * 1000)
+        from frappe.utils import now
         frappe.logger().error(f"Delta sync failed: {error_msg}")
         log_sync(
             sync_type="Delta", 
@@ -436,9 +409,9 @@ def sync_stock_deltas(trigger_type="Background"):
             error_msg=error_msg,
             duration_ms=duration_ms
         )
-        # Don't log error to Error Log for connectivity issues (too noisy)
         if "Connection" not in error_msg and "timeout" not in error_msg.lower():
-            frappe.log_error("Delta sync failed", error_msg)
+            frappe.log_error("Event sync failed", error_msg)
+
 
 
 def log_sync(
