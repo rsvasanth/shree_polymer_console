@@ -147,12 +147,14 @@ def seed_compound_inspection():
             "template_name": "Compound Inspection",
             "description": "Quality inspection for compound batches",
             "category": "Quality",
-            "source_warehouse": "Compound Inspection - SPP",
+            "source_warehouse": "Compound Inspection - SPP INDIA",
             "target_warehouse": "U3-Store - SPP INDIA",
             "sync_strategy": "Both (Parallel)"
         })
     else:
         template = frappe.get_doc("Console Process Template", "COMPOUND_INSPECTION")
+        template.source_warehouse = "Compound Inspection - SPP INDIA"
+        template.target_warehouse = "U3-Store - SPP INDIA"
         template.set("actions", [])
     
     # Actions: QC always, Transfer only if Accepted
@@ -184,7 +186,7 @@ def seed_compound_inspection():
                 "to_warehouse": "{{to_warehouse}}",
                 "items": [{
                     "item_code": "{{compound_ref}}",
-                    "qty": "{{sample_weight}}",
+                    "qty": "{{compound_inspection_data.transfer_qty}}",
                     "from_warehouse": "{{from_warehouse}}",
                     "to_warehouse": "{{to_warehouse}}"
                 }]

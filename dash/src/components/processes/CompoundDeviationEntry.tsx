@@ -141,7 +141,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 approver_id: approverId,
                 approver_name: approverName,
                 status: status,
-                destination_warehouse: status === 'Accepted' ? 'U3-Store - SPP INDIA' : 'Scrap - SPP INDIA',
+                destination_warehouse: status === 'Accepted' ? 'U3-Store - SPP INDIA' : 'U3-Scrap - SPP INDIA',
             },
         }
     }
