@@ -125,14 +125,13 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         if (!operatorId.trim()) return
         setError('')
         try {
-            const requiredRole = getStepValidations('Scan Employee ID')?.required_role || 'Mixing Operator'
-            const res = await validateOperator({ employee_id: operatorId, required_role: requiredRole })
+            const res = await validateOperator({ employee_id: operatorId, required_role: 'Quality Inspector' })
             const result = res?.message || res
             if (result?.status === 'Success') {
                 setOperatorName(result.employee_name || operatorId)
             } else {
                 setOperatorName('')
-                setError(result?.message || `Operator ${operatorId} not authorized (Role '${requiredRole}' required)`)
+                setError(result?.message || `Quality Inspector ${operatorId} not authorized`)
             }
         } catch (e: any) { setError(e.message || String(e)) }
     }
@@ -143,8 +142,9 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         try {
             const res = await validateCompoundBarcode({ barcode: barcodeInput })
             const result = res?.message || res
-            if (result?.status === 'Success') {
-                setCompoundInfo(result)
+            if (result?.status === 'Success' && result.compound) {
+                const compound = result.compound
+                setCompoundInfo(compound)
                 // Build QC readings array from parameters
                 const spec_map: Record<string, { legacy_key: string; oor_key: string }> = {
                     'hardness': { legacy_key: 'hardness_observed', oor_key: 'no_enough_hardness' },
@@ -152,7 +152,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                     'ts2': { legacy_key: 'ts2_observed', oor_key: 'no_enough_ts2' },
                     'tc 90': { legacy_key: 'tc_90_observed', oor_key: 'no_enough_tc90' },
                 }
-                const builtReadings: QCReading[] = (result.parameters || []).map((p: any) => {
+                const builtReadings: QCReading[] = (compound.parameters || []).map((p: any) => {
                     const key = (p.specification || '').toLowerCase().trim()
                     const mapped = spec_map[key] || { legacy_key: key + '_observed', oor_key: 'oor_' + key }
                     return {
@@ -168,7 +168,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 setReadings(builtReadings)
                 setBarcodeInput('')
                 // Immediately check aging
-                handleCheckAging(result.compound_ref || result.item_code)
+                handleCheckAging(compound.compound_ref || compound.item_code)
             } else {
                 setError(result?.message || 'Invalid compound barcode')
             }
@@ -235,7 +235,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             // Legacy Compound Inspection fields
             compound_inspection_data: {
                 posting_date: postingDate,
-                scan_compound: compoundInfo.stock_id || barcodeInput,
+                scan_compound: barcodeInput,
+                stock_id: compoundInfo.stock_id,
                 item_code: compoundInfo.item_code,
                 compound_ref: compoundInfo.compound_ref,
                 batch_no: compoundInfo.batch_no,
@@ -250,8 +251,10 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 no_enough_aging: noEnoughAging ? 1 : 0,
                 approver_id: noEnoughAging ? approverId : '',
                 approver_name: noEnoughAging ? approverName : '',
+                scan_approver: noEnoughAging ? approverId : '',
                 quality_approver_id: needsQualityApprover ? qualityApproverId : '',
                 quality_approver_name: needsQualityApprover ? qualityApproverName : '',
+                scan_quality_approver: needsQualityApprover ? qualityApproverId : '',
                 status,
                 ...readingsMap,
             },
@@ -287,7 +290,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     const handleSubmit = async () => {
         setError('')
         // Validate required fields
-        if (!operatorName) return setError('Please scan a valid operator ID first')
+        if (!operatorName) return setError('Please scan a valid Quality Inspector ID first')
         if (!compoundInfo) return setError('Please scan a compound barcode first')
         if (!sampleWeight || parseFloat(sampleWeight) <= 0 || parseFloat(sampleWeight) > 100)
             return setError('Sample weight must be between 1 and 100 grams')
@@ -519,12 +522,12 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 <div className="grid grid-cols-12 gap-4 items-end">
                     <div className="col-span-5 space-y-1.5">
                         <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
-                            <User className="h-3 w-3" /> Operator
+                            <User className="h-3 w-3" /> Quality Inspector
                         </Label>
                         <div className="flex gap-2">
                             <Input
                                 id="operator-input"
-                                placeholder="Scan Employee ID..."
+                                placeholder="Scan Quality Inspector ID..."
                                 value={operatorId}
                                 onChange={e => setOperatorId(e.target.value)}
                                 onKeyDown={e => e.key === 'Enter' && handleOperatorScan()}

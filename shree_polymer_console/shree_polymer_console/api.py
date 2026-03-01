@@ -634,7 +634,7 @@ def build_transaction_payload(payload: dict) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "metadata"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "metadata", "compound_inspection_data", "quality_inspection_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -1284,15 +1284,10 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         compound = stock_details[0]
         compound_ref = compound.item_code  # e.g., C_6122
         
-        # 3. Find the draft Stock Entry for this compound barcode
-        # Look for a Manufacture SE with this barcode in its items, docstatus=0
-        se_details = _find_draft_stock_entry(barcode, compound_ref)
-        
-        if not se_details:
-            return {
-                "status": "Failed", 
-                "message": f"No draft Stock Entry found for compound <b>{barcode}</b>. It may have already been submitted."
-            }
+        # 3. Find the draft Stock Entry for this compound barcode (OPTIONAL)
+        # In the modern workflow, the Batch Labelling from Mixing is sufficient.
+        # We try to find the SE to get the original qty and DCR link, but don't fail if missing.
+        se_details = _find_draft_stock_entry(barcode, compound_ref) or {}
         
         # 4. Find the DCR reference
         dc_receipt_id = se_details.get("dc_receipt_id")
@@ -1506,5 +1501,53 @@ def get_test_payload():
         as_dict=True
     )
     return log
+
+
+@frappe.whitelist()
+def save_mixing_label(label_data: str) -> dict:
+    """
+    Persist label data for re-printing and cross-process reference.
+    Called by the Mixing Process UI after successful submission.
+    """
+    import json
+    try:
+        data = json.loads(label_data)
+        
+        # Check if already exists to avoid duplicates
+        existing = frappe.db.exists("Console Mixing Label", {
+            "reference_id": data.get("reference_id"),
+            "batch_no": data.get("batch_no")
+        })
+        
+        if existing:
+            return {"status": "Success", "name": existing, "message": "Label already exists"}
+            
+        doc = frappe.get_doc({
+            "doctype": "Console Mixing Label",
+            "reference_id": data.get("reference_id"),
+            "batch_no": data.get("batch_no"),
+            "item_code": data.get("item_code"),
+            "item_name": data.get("item_name"),
+            "qty": data.get("qty"),
+            "uom": data.get("uom", "Kg"),
+            "warehouse": data.get("warehouse"),
+            "expiry_date": data.get("expiry_date"),
+            "operator": data.get("operator"),
+            "mix_formula": data.get("mix_formula"),
+            "mix_center": data.get("mix_center"),
+            "printed_at": frappe.utils.now()
+        })
+        doc.insert(ignore_permissions=True)
+        frappe.db.commit()
+        
+        return {
+            "status": "Success",
+            "name": doc.name,
+            "message": "Mixing label persisted successfully"
+        }
+        
+    except Exception as e:
+        frappe.log_error(title="save_mixing_label", message=frappe.get_traceback())
+        return {"status": "Failed", "message": str(e)}
 
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { BOMPanel } from '@/components/shared/BOMPanel'
-import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, AlertTriangle, Search, Circle, Database } from 'lucide-react'
+import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, AlertTriangle, Search, Circle, Database, Printer } from 'lucide-react'
 import { format } from 'date-fns'
 import {
     Dialog,
@@ -119,6 +119,11 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     // Get final payload for preview
     const { call: fetchFinalPayload } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.get_final_payload'
+    )
+
+    // Save mixing label
+    const { call: saveMixingLabel } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.save_mixing_label'
     )
 
     // Handle operator scan
@@ -445,6 +450,53 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         }
     }
 
+    const labelRef = useRef<HTMLDivElement>(null)
+
+    const handlePrint = async () => {
+        if (!submissionResult || submissionResult.status === 'Failed') return
+
+        const labelData = {
+            reference_id: submissionResult.reference_id,
+            batch_no: primaryItem?.barcode || currentReferenceID || Date.now().toString(),
+            item_code: producedItem,
+            item_name: bomInfo?.bom.item_name,
+            qty: parseFloat(producedQty),
+            uom: bomInfo?.bom.uom || 'Kg',
+            warehouse: 'Compound Inspection - SPP INDIA',
+            expiry_date: endDate, // Fallback if no specific expiry
+            operator: operator,
+            mix_formula: bomInfo?.bom.name,
+            mix_center: workstation,
+        }
+
+        try {
+            // 1. Save to backend reference
+            await saveMixingLabel({ label_data: JSON.stringify(labelData) })
+
+            // 2. Trigger Print
+            const printContent = labelRef.current
+            const windowUrl = ''
+            const windowName = 'Print'
+            const printWindow = window.open(windowUrl, windowName, 'left=0,top=0,width=800,height=900,toolbar=0,scrollbars=0,status=0')
+
+            if (printWindow && printContent) {
+                printWindow.document.write('<html><head><title>Print Label</title>')
+                printWindow.document.write('<style>@page { size: auto; margin: 0; } body { font-family: sans-serif; }</style>')
+                printWindow.document.write('</head><body>')
+                printWindow.document.write(printContent.innerHTML)
+                printWindow.document.write('</body></html>')
+                printWindow.document.close()
+                printWindow.focus()
+                setTimeout(() => {
+                    printWindow.print()
+                    printWindow.close()
+                }, 250)
+            }
+        } catch (err) {
+            console.error('Failed to save or print label:', err)
+        }
+    }
+
     // Handle final submission with Live Feedback
     const handleSubmit = async () => {
         const payload = generatePayload()
@@ -737,6 +789,16 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     </div>
 
                     <DialogFooter className="sm:justify-start gap-3">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="font-bold uppercase tracking-wide px-6 flex items-center gap-2"
+                            onClick={handlePrint}
+                            disabled={submissionResult?.status === 'Processing' || submissionResult?.status === 'Failed'}
+                        >
+                            <Printer className="h-4 w-4" />
+                            Print Label
+                        </Button>
                         <Button
                             type="button"
                             className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8"
@@ -1124,7 +1186,84 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     <BOMPanel bomInfo={bomInfo} scannedItems={scannedItems} />
                 </div>
             </div>
+            {/* Hidden Printing Container */}
+            <div style={{ display: 'none' }}>
+                <div ref={labelRef}>
+                    <PrintableLabel
+                        data={{
+                            batch_no: primaryItem?.barcode || currentReferenceID || Date.now().toString(),
+                            item_code: producedItem,
+                            item_name: bomInfo?.bom.item_name || '',
+                            qty: parseFloat(producedQty),
+                            uom: bomInfo?.bom.uom || 'Kg',
+                            mix_formula: bomInfo?.bom.name || '',
+                            mix_center: workstation,
+                            expiry_date: endDate
+                        }}
+                    />
+                </div>
+            </div>
         </div >
     )
 }
 
+
+interface PrintableLabelProps {
+    data: {
+        batch_no: string
+        item_code: string
+        item_name: string
+        qty: number
+        uom: string
+        mix_formula: string
+        mix_center: string
+        expiry_date?: string
+    }
+}
+
+const PrintableLabel = ({ data }: PrintableLabelProps) => {
+    return (
+        <div className="w-[4in] h-[3in] bg-white text-black p-4 border flex flex-col justify-between">
+            <div className="border-b pb-1 flex justify-between items-center text-xs font-bold">
+                <span>COMPOUND AGGREGATION</span>
+                <span>{format(new Date(), 'dd-MM-yyyy & HH:mm:ss')}</span>
+            </div>
+
+            <div className="flex flex-col items-center py-2">
+                <div className="text-3xl font-bold tracking-widest font-mono mb-1">{data.batch_no}</div>
+                <div className="h-10 w-full border-2 border-black flex items-center justify-center text-black text-[10px] uppercase font-bold">
+                    * {data.batch_no} *
+                </div>
+            </div>
+
+            <div className="space-y-1 text-sm">
+                <div className="flex">
+                    <span className="w-28 font-bold">Mix Formula</span>
+                    <span>: {data.item_code}</span>
+                </div>
+                <div className="flex">
+                    <span className="w-28 font-bold">Mix Center</span>
+                    <span className="truncate">: {data.mix_center}</span>
+                </div>
+                <div className="flex text-lg">
+                    <span className="w-28 font-bold">Cum WT</span>
+                    <span className="font-black">: {data.qty.toFixed(3)} {data.uom}</span>
+                </div>
+                <div className="flex">
+                    <span className="w-28 font-bold">Batch No</span>
+                    <span className="font-mono font-bold">: {data.batch_no}</span>
+                </div>
+                {data.expiry_date && (
+                    <div className="flex">
+                        <span className="w-28 font-bold">Expiry Date</span>
+                        <span>: {format(new Date(data.expiry_date), 'dd-MM-yy')}</span>
+                    </div>
+                )}
+            </div>
+
+            <div className="border-t pt-1 text-center font-bold text-xs uppercase tracking-widest">
+                SHREE POLYMER PRODUCTS
+            </div>
+        </div>
+    )
+}
