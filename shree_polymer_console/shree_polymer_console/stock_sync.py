@@ -238,7 +238,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                 
                 # 4. Final Commit - Only happens if bulk insert succeeds
                 if max_latest_event_id > 0:
-                    frappe.db.set_single_value("Console Sync Configuration", "last_synced_event_id", max_latest_event_id)
+                    frappe.db.set_single_value("Console Device Settings", "last_synced_event_id", max_latest_event_id)
                 frappe.db.commit()
                 _log_progress("🎉 [SYNC] Step 4: Transaction committed successfully!", "success", total_records, total_records)
                 break # Success! Exit retry loop
@@ -307,7 +307,7 @@ def sync_stock_deltas(trigger_type="Background"):
     
     try:
         # Get last synced event id
-        last_event_id = frappe.db.get_single_value("Console Sync Configuration", "last_synced_event_id") or 0
+        last_event_id = frappe.db.get_single_value("Console Device Settings", "last_synced_event_id") or 0
         
         _log_progress(f"🔍 [SYNC] Starting event sync after ID {last_event_id}...", "info")
         
@@ -378,7 +378,7 @@ def sync_stock_deltas(trigger_type="Background"):
         
         max_event_id = max(e.get("event_id", 0) for e in events)
         if max_event_id > last_event_id:
-            frappe.db.set_single_value("Console Sync Configuration", "last_synced_event_id", max_event_id)
+            frappe.db.set_single_value("Console Device Settings", "last_synced_event_id", max_event_id)
 
         frappe.db.commit()
         

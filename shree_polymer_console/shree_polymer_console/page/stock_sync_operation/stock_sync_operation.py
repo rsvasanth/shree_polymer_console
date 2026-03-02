@@ -48,7 +48,7 @@ def get_dashboard_stats():
     )
     
     # Cursor position from Console Sync Configuration
-    last_event_id = frappe.db.get_single_value("Console Sync Configuration", "last_synced_event_id") or 0
+    last_event_id = frappe.db.get_single_value("Console Device Settings", "last_synced_event_id") or 0
 
     # Pending events in queue (events on Ops after our cursor)
     pending_events = None
@@ -98,7 +98,7 @@ def get_warehouses():
 def reset_event_cursor():
     """Reset the last_synced_event_id to 0, forcing next delta sync to re-pull all events."""
     frappe.only_for("System Manager")
-    frappe.db.set_single_value("Console Sync Configuration", "last_synced_event_id", 0)
+    frappe.db.set_single_value("Console Device Settings", "last_synced_event_id", 0)
     frappe.db.commit()
     return {"status": "success", "message": "Event cursor reset to 0. Next delta sync will re-pull all events."}
 
