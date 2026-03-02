@@ -1,28 +1,51 @@
 <div class="row layout-main-section">
     <div class="col-sm-12">
+        <!-- Row 1: Core Stats -->
         <div class="row">
-            <div class="col-sm-6 col-md-3">
+            <div class="col-sm-6 col-md-2">
                 <div class="dashboard-widget stock-sync-widget text-center">
-                    <h5 class="text-muted">Total Cache Records</h5>
+                    <h5 class="text-muted">Cache Records</h5>
                     <h3 id="stat-total-records">--</h3>
                 </div>
             </div>
-            <div class="col-sm-6 col-md-3">
-                <div class="dashboard-widget stock-sync-widget text-center">
-                    <h5 class="text-muted">Last Full Sync</h5>
-                    <h5 id="stat-last-full">--</h5>
-                </div>
-            </div>
-            <div class="col-sm-6 col-md-3">
-                <div class="dashboard-widget stock-sync-widget text-center">
-                    <h5 class="text-muted">Last Delta Sync</h5>
-                    <h5 id="stat-last-delta">--</h5>
-                </div>
-            </div>
-            <div class="col-sm-6 col-md-3">
+            <div class="col-sm-6 col-md-2">
                 <div class="dashboard-widget stock-sync-widget text-center">
                     <h5 class="text-muted">Ops Connection</h5>
                     <h4 id="stat-connection-status">--</h4>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-2">
+                <div class="dashboard-widget stock-sync-widget text-center">
+                    <h5 class="text-muted">Event Cursor</h5>
+                    <h4 id="stat-event-cursor" class="text-primary">--</h4>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-2">
+                <div class="dashboard-widget stock-sync-widget text-center">
+                    <h5 class="text-muted">Pending Events</h5>
+                    <h4 id="stat-pending-events">--</h4>
+                </div>
+            </div>
+        </div>
+
+        <!-- Row 2: Sync Times -->
+        <div class="row">
+            <div class="col-sm-12 col-md-4">
+                <div class="dashboard-widget stock-sync-widget">
+                    <h5 class="text-muted">Last Full Sync</h5>
+                    <h6 id="stat-last-full">--</h6>
+                </div>
+            </div>
+            <div class="col-sm-12 col-md-4">
+                <div class="dashboard-widget stock-sync-widget">
+                    <h5 class="text-muted">Last Delta Sync</h5>
+                    <h6 id="stat-last-delta">--</h6>
+                </div>
+            </div>
+            <div class="col-sm-12 col-md-4">
+                <div class="dashboard-widget stock-sync-widget">
+                    <h5 class="text-muted">Last Proactive Sync</h5>
+                    <h6 id="stat-last-proactive">--</h6>
                 </div>
             </div>
         </div>
@@ -40,6 +63,9 @@
                         Sync</button>
                     <button id="btn-trigger-master" class="btn btn-default btn-sm" style="margin-left: 10px;">Sync
                         Master Data</button>
+                    <button id="btn-reset-cursor" class="btn btn-danger btn-sm" style="margin-left: 20px;"
+                        title="Reset event cursor to 0. Next delta sync will re-pull all events.">⚠ Reset Event Cursor</button>
+                    <button id="btn-refresh-stats" class="btn btn-default btn-sm" style="margin-left: 10px;">↻ Refresh Stats</button>
                 </div>
             </div>
         </div>

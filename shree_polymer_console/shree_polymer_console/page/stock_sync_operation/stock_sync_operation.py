@@ -20,40 +20,68 @@ def get_dashboard_stats():
     """Fetch metrics for the top dashboard"""
     total_records = frappe.db.count("Console Stock Cache")
     
-    # Get last full sync status
+    # Get last full sync status (Console Sync Log)
     full_sync = frappe.db.get_list(
-        "Stock Sync Log",
-        filters={"sync_type": "Full Snapshot"},
-        fields=["sync_timestamp", "status"],
+        "Console Sync Log",
+        filters={"sync_type": "Full Stock Sync"},
+        fields=["sync_time", "status", "items_synced", "duration"],
         order_by="creation DESC",
         limit_page_length=1
     )
     
     # Get last delta sync status
     delta_sync = frappe.db.get_list(
-        "Stock Sync Log",
-        filters={"sync_type": "Delta Updates"},
-        fields=["sync_timestamp", "status"],
+        "Console Sync Log",
+        filters={"sync_type": "Stock Deltas"},
+        fields=["sync_time", "status", "items_synced", "duration"],
         order_by="creation DESC",
         limit_page_length=1
     )
     
+    # Get last proactive sync
+    proactive_sync = frappe.db.get_list(
+        "Console Sync Log",
+        filters={"sync_type": "Proactive Sync"},
+        fields=["sync_time", "status", "items_synced"],
+        order_by="creation DESC",
+        limit_page_length=1
+    )
+    
+    # Cursor position from Console Sync Configuration
+    last_event_id = frappe.db.get_single_value("Console Sync Configuration", "last_synced_event_id") or 0
+
+    # Pending events in queue (events on Ops after our cursor)
+    pending_events = None
+    try:
+        from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+        events = call_ops_api(
+            "shree_polymer_ops.sync_api.get_stock_deltas",
+            last_event_id=last_event_id
+        )
+        pending_events = len(events) if events else 0
+    except Exception:
+        pending_events = None
+
     settings = frappe.get_single("Console Device Settings")
     
     return {
         "total_records": f"{total_records:,}",
         "last_full": _format_log_display(full_sync),
         "last_delta": _format_log_display(delta_sync),
-        "ops_connection": settings.connection_status or "Unknown"
+        "last_proactive": _format_log_display(proactive_sync),
+        "ops_connection": settings.connection_status or "Unknown",
+        "last_event_id": last_event_id,
+        "pending_events": pending_events if pending_events is not None else "—",
     }
 
 def _format_log_display(log_entry):
     if not log_entry:
         return "<span class='text-muted'>Never</span>"
     entry = log_entry[0]
-    time_str = format_datetime(entry.sync_timestamp, "medium")
+    time_str = format_datetime(entry.sync_time, "medium")
     color = "success" if entry.status == "Success" else ("warning" if entry.status == "Warning" else "danger")
-    return f"{time_str} <span class='indicator-right {color}'>{entry.status}</span>"
+    items = entry.get("items_synced") or 0
+    return f"{time_str} &nbsp;<span class='indicator-right {color}'>{entry.status}</span>&nbsp;<span class='text-muted'>({items:,} records)</span>"
 
 @frappe.whitelist()
 def get_warehouses():
@@ -65,6 +93,14 @@ def get_warehouses():
     except Exception as e:
         frappe.log_error(f"Failed to fetch warehouses from Ops: {str(e)}")
         return []
+
+@frappe.whitelist()
+def reset_event_cursor():
+    """Reset the last_synced_event_id to 0, forcing next delta sync to re-pull all events."""
+    frappe.only_for("System Manager")
+    frappe.db.set_single_value("Console Sync Configuration", "last_synced_event_id", 0)
+    frappe.db.commit()
+    return {"status": "success", "message": "Event cursor reset to 0. Next delta sync will re-pull all events."}
 
 @frappe.whitelist()
 def trigger_background_sync(method_path, params=None):

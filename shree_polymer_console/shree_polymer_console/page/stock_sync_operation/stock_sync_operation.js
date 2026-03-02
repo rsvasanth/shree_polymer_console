@@ -66,6 +66,28 @@ function bind_events(page) {
     $('#btn-trigger-master').on('click', function () {
         trigger_sync("Master Data", "shree_polymer_console.shree_polymer_console.sync_handler.sync_master_data");
     });
+
+    $('#btn-refresh-stats').on('click', function () {
+        $('#live-console').html('> Refreshing stats...<br>');
+        refresh_stats();
+    });
+
+    $('#btn-reset-cursor').on('click', function () {
+        frappe.confirm(
+            'This will reset the event cursor to <b>0</b>. The next Delta Sync will re-pull all events from the beginning.<br><br>Only use this if the delta sync is stuck or producing incorrect results.',
+            function () {
+                frappe.call({
+                    method: "shree_polymer_console.shree_polymer_console.page.stock_sync_operation.stock_sync_operation.reset_event_cursor",
+                    callback: function (r) {
+                        if (r.message && r.message.status === 'success') {
+                            frappe.show_alert({ message: r.message.message, indicator: 'orange' });
+                            setTimeout(refresh_stats, 500);
+                        }
+                    }
+                });
+            }
+        );
+    });
 }
 
 function show_selective_sync_dialog() {
@@ -139,6 +161,13 @@ function refresh_stats() {
                 $('#stat-total-records').text(stats.total_records || 0);
                 $('#stat-last-full').html(stats.last_full || "<span class='text-muted'>Never</span>");
                 $('#stat-last-delta').html(stats.last_delta || "<span class='text-muted'>Never</span>");
+                $('#stat-last-proactive').html(stats.last_proactive || "<span class='text-muted'>Never</span>");
+                $('#stat-event-cursor').text(stats.last_event_id !== undefined ? `#${stats.last_event_id}` : '—');
+
+                // Color pending events: green=0, yellow=low, red=high
+                let pending = stats.pending_events;
+                let pending_color = pending === 0 ? 'text-success' : (pending > 500 ? 'text-danger' : 'text-warning');
+                $('#stat-pending-events').html(`<span class='${pending_color}'>${pending}</span>`);
 
                 let conn_color = stats.ops_connection === 'Online' ? 'text-success' : 'text-danger';
                 $('#stat-connection-status').html(`<span class='${conn_color}'>${stats.ops_connection || 'Unknown'}</span>`);
