@@ -265,7 +265,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
             sync_type="Full Snapshot",
             count=total_records,
             status="Success",
-            timestamp=snapshot["timestamp"],
+            timestamp=sync_timestamp,
             trigger_type=trigger_type,
             duration_ms=duration_ms,
             details=f"Atomic Sync: {total_records} records, Size: {round(data_size_kb, 2)}KB"
