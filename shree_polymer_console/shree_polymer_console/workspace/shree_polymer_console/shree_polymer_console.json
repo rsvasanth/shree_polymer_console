@@ -1,6 +1,6 @@
 {
     "charts": [],
-    "content": "[{\"id\":\"h_op\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Console Operations</b></span>\",\"col\":12}},{\"id\":\"c_masters\",\"type\":\"card\",\"data\":{\"card_name\":\"Master Data\",\"col\":4}},{\"id\":\"c_process\",\"type\":\"card\",\"data\":{\"card_name\":\"Process Management\",\"col\":4}},{\"id\":\"c_config\",\"type\":\"card\",\"data\":{\"card_name\":\"Configuration\",\"col\":4}}]",
+    "content": "[{\"id\": \"h_op\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Console Operations</b></span>\", \"col\": 12}}, {\"id\": \"c_master_data\", \"type\": \"card\", \"data\": {\"card_name\": \"Master Data\", \"col\": 4}}, {\"id\": \"c_process_management\", \"type\": \"card\", \"data\": {\"card_name\": \"Process Management\", \"col\": 4}}, {\"id\": \"c_sync_&_logs\", \"type\": \"card\", \"data\": {\"card_name\": \"Sync & Logs\", \"col\": 4}}, {\"id\": \"c_configuration\", \"type\": \"card\", \"data\": {\"card_name\": \"Configuration\", \"col\": 4}}, {\"id\": \"c_pages\", \"type\": \"card\", \"data\": {\"card_name\": \"Pages\", \"col\": 4}}]",
     "doctype": "Workspace",
     "icon": "terminal",
     "indicator_color": "green",
@@ -17,8 +17,14 @@
             "type": "Link"
         },
         {
-            "label": "Console BOM",
-            "link_to": "Console BOM",
+            "label": "Console Bom",
+            "link_to": "Console Bom",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Bom Item",
+            "link_to": "Console Bom Item",
             "link_type": "DocType",
             "type": "Link"
         },
@@ -29,8 +35,20 @@
             "type": "Link"
         },
         {
+            "label": "Console Warehouse Mapping",
+            "link_to": "Console Warehouse Mapping",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
             "label": "Console Workstation",
             "link_to": "Console Workstation",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Workstation Mapping",
+            "link_to": "Console Workstation Mapping",
             "link_type": "DocType",
             "type": "Link"
         },
@@ -47,8 +65,8 @@
             "type": "Link"
         },
         {
-            "label": "Console UOM",
-            "link_to": "Console UOM",
+            "label": "Console Uom",
+            "link_to": "Console Uom",
             "link_type": "DocType",
             "type": "Link"
         },
@@ -65,6 +83,36 @@
             "type": "Link"
         },
         {
+            "label": "Console User Token",
+            "link_to": "Console User Token",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Default Value",
+            "link_to": "Console Default Value",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Quality Inspection Template",
+            "link_to": "Console Quality Inspection Template",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Quality Parameter",
+            "link_to": "Console Quality Parameter",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Quality Inspection Template Parameter",
+            "link_to": "Console Quality Inspection Template Parameter",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
             "label": "Process Management",
             "type": "Card Break"
         },
@@ -75,8 +123,84 @@
             "type": "Link"
         },
         {
+            "label": "Console Process Step",
+            "link_to": "Console Process Step",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
             "label": "Console Process Instance",
             "link_to": "Console Process Instance",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Payload Action",
+            "link_to": "Console Payload Action",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Mixing Label",
+            "link_to": "Console Mixing Label",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Serial And Batch Bundle",
+            "link_to": "Console Serial And Batch Bundle",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Serial And Batch Entry",
+            "link_to": "Console Serial And Batch Entry",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Sync & Logs",
+            "type": "Card Break"
+        },
+        {
+            "label": "Console Sync Configuration",
+            "link_to": "Console Sync Configuration",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Sync Log",
+            "link_to": "Console Sync Log",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Transaction Log",
+            "link_to": "Console Transaction Log",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Stock Cache",
+            "link_to": "Console Stock Cache",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Stock Sync Log",
+            "link_to": "Stock Sync Log",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Legacy Sync Mapping",
+            "link_to": "Legacy Sync Mapping",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Legacy Sync Mapping Field",
+            "link_to": "Legacy Sync Mapping Field",
             "link_type": "DocType",
             "type": "Link"
         },
@@ -94,6 +218,34 @@
             "label": "Console Device Settings",
             "link_to": "Console Device Settings",
             "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Stock Settings",
+            "link_to": "Console Stock Settings",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Console Instance Data",
+            "link_to": "Console Instance Data",
+            "link_type": "DocType",
+            "type": "Link"
+        },
+        {
+            "label": "Pages",
+            "type": "Card Break"
+        },
+        {
+            "label": "Stock Sync Operation",
+            "link_to": "Stock Sync Operation",
+            "link_type": "Page",
+            "type": "Link"
+        },
+        {
+            "label": "System Setup Operati",
+            "link_to": "System Setup Operati",
+            "link_type": "Page",
             "type": "Link"
         }
     ],
