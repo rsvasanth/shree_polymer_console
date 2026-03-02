@@ -125,13 +125,13 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         if (!operatorId.trim()) return
         setError('')
         try {
-            const res = await validateOperator({ employee_id: operatorId, required_role: 'Quality Inspector' })
+            const res = await validateOperator({ employee_id: operatorId, required_role: 'Compound Inspector' })
             const result = res?.message || res
             if (result?.status === 'Success') {
                 setOperatorName(result.employee_name || operatorId)
             } else {
                 setOperatorName('')
-                setError(result?.message || `Quality Inspector ${operatorId} not authorized`)
+                setError(result?.message || `Compound Inspector ${operatorId} not authorized`)
             }
         } catch (e: any) { setError(e.message || String(e)) }
     }
@@ -290,7 +290,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     const handleSubmit = async () => {
         setError('')
         // Validate required fields
-        if (!operatorName) return setError('Please scan a valid Quality Inspector ID first')
+        if (!operatorName) return setError('Please scan a valid Compound Inspector ID first')
         if (!compoundInfo) return setError('Please scan a compound barcode first')
         if (!sampleWeight || parseFloat(sampleWeight) <= 0 || parseFloat(sampleWeight) > 100)
             return setError('Sample weight must be between 1 and 100 grams')
@@ -522,12 +522,12 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 <div className="grid grid-cols-12 gap-4 items-end">
                     <div className="col-span-5 space-y-1.5">
                         <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
-                            <User className="h-3 w-3" /> Quality Inspector
+                            <User className="h-3 w-3" /> Compound Inspector
                         </Label>
                         <div className="flex gap-2">
                             <Input
                                 id="operator-input"
-                                placeholder="Scan Quality Inspector ID..."
+                                placeholder="Scan Compound Inspector ID..."
                                 value={operatorId}
                                 onChange={e => setOperatorId(e.target.value)}
                                 onKeyDown={e => e.key === 'Enter' && handleOperatorScan()}
