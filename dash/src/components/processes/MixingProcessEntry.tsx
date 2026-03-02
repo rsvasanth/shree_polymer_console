@@ -72,6 +72,13 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     const [submissionResult, setSubmissionResult] = useState<any>(null)
     const [currentReferenceID, setCurrentReferenceID] = useState<string>('')
 
+    // Derive primaryItem at component scope so it's accessible in JSX render (e.g. PrintableLabel).
+    // Same logic as buildPayload — check for a marked primary step, fallback to Master Batch Mixing.
+    const primaryStep = template?.steps?.find((s: any) => s.is_primary_input)
+    const primaryItem = (primaryStep || operation === 'Master Batch Mixing')
+        ? (scannedItems[0] ?? null)
+        : null
+
     // Fetch available items for selection
     const allowedItemGroups = getStepValidations('Produced Item')?.item_groups || ['Master Batch', 'Compound']
     const { data: availableItems } = useFrappeGetCall<any[]>(
