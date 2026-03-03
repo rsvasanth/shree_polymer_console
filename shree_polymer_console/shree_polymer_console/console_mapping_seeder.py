@@ -22,9 +22,10 @@ def run():
 
     seed_mixing_process_mapping()
     seed_compound_inspection_mapping()
+    seed_ops_action_templates()
 
     frappe.db.commit()
-    print("✅ Legacy Sync Mappings seeded!")
+    print("✅ Legacy Sync Mappings and Ops Action Templates seeded!")
 
 
 def _upsert_mapping(process_code, legacy_doctype, field_mappings, is_active=1):
@@ -128,3 +129,62 @@ def seed_compound_inspection_mapping():
 
 # NOTE: COMPOUND_DEVIATION has sync_strategy = "Ops Only" — no legacy mapping needed.
 # If a mapping is ever needed in the future, add seed_compound_deviation_mapping() here.
+
+
+def seed_ops_action_templates():
+    """Seed/update the Console Payload Action templates for COMPOUND_INSPECTION.
+
+    Fixes:
+    - create_quality_inspection: adds actual QC readings, dynamic status, batch_no
+    - transfer_to_store: uses transfer_qty (full batch minus sample) not sample_weight,
+      and correctly uses s_warehouse/t_warehouse on item rows.
+    """
+    import json
+
+    templates = [
+        {
+            "action_id": "create_quality_inspection",
+            "payload_template": json.dumps({
+                "doctype": "Quality Inspection",
+                "inspection_type": "In Process",
+                "item_code": "{{compound_ref}}",
+                "batch_no": "{{batch_no}}",
+                "sample_size": "{{sample_weight}}",
+                "status": "{{status}}",
+                "readings": "{{quality_inspection_data.readings}}"
+            })
+        },
+        {
+            "action_id": "transfer_to_store",
+            "payload_template": json.dumps({
+                "doctype": "Stock Entry",
+                "company": "Shree Polymer Products",
+                "stock_entry_type": "Material Transfer",
+                "from_warehouse": "{{from_warehouse}}",
+                "to_warehouse": "{{to_warehouse}}",
+                "items": [{
+                    "item_code": "{{compound_ref}}",
+                    "batch_no": "{{batch_no}}",
+                    "qty": "{{transfer_qty}}",
+                    "s_warehouse": "{{from_warehouse}}",
+                    "t_warehouse": "{{to_warehouse}}"
+                }]
+            })
+        }
+    ]
+
+    for tpl in templates:
+        rows = frappe.db.get_all(
+            "Console Payload Action",
+            filters={"parent": "COMPOUND_INSPECTION", "action_id": tpl["action_id"]},
+            pluck="name"
+        )
+        if rows:
+            frappe.db.set_value(
+                "Console Payload Action", rows[0],
+                "payload_template", tpl["payload_template"],
+                update_modified=False
+            )
+            print(f"  ✅ Updated action template: {tpl['action_id']}")
+        else:
+            print(f"  ⚠️  Action template not found, skipping: {tpl['action_id']}")
