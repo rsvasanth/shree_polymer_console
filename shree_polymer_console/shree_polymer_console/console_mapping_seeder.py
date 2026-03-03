@@ -104,23 +104,30 @@ def seed_compound_inspection_mapping():
 
     field_mappings = [
         # --- Header fields ---
-        {"console_field": "context.scan_compound", "legacy_field": "scan_compound"},
-        {"console_field": "context.scan_employee", "legacy_field": "scan_employee"},
-        {"console_field": "context.compound_ref", "legacy_field": "compound_ref"},
-        {"console_field": "context.posting_date", "legacy_field": "posting_date"},
-        {"console_field": "context.sample_weight", "legacy_field": "qty"},
-        {"console_field": "context.cavity_no", "legacy_field": "cavity_no"},
-        {"console_field": "context.from_warehouse", "legacy_field": "source_warehouse"},
+        {"console_field": "compound_inspection_data.scan_compound", "legacy_field": "scan_compound"},
+        {"console_field": "compound_inspection_data.operator_id", "legacy_field": "operator_id"},
+        {"console_field": "compound_inspection_data.compound_ref", "legacy_field": "compound_ref"},
+        {"console_field": "compound_inspection_data.posting_date", "legacy_field": "posting_date"},
+        {"console_field": "compound_inspection_data.sample_weight", "legacy_field": "qty"},
+        {"console_field": "compound_inspection_data.cavity_no", "legacy_field": "cavity_no"},
+        {"console_field": "compound_inspection_data.source_warehouse", "legacy_field": "source_warehouse"},
 
-        # --- QC Readings ---
-        {"console_field": "context.parameters[0].observed", "legacy_field": "hardness_observed"},
-        {"console_field": "context.parameters[1].observed", "legacy_field": "sg_observed"},
-        {"console_field": "context.parameters[2].observed", "legacy_field": "ts2_observed"},
-        {"console_field": "context.parameters[3].observed", "legacy_field": "tc_90_observed"},
+        # --- QC Readings (from readingsMap inside compound_inspection_data) ---
+        {"console_field": "compound_inspection_data.hardness_observed", "legacy_field": "hardness_observed"},
+        {"console_field": "compound_inspection_data.no_enough_hardness", "legacy_field": "no_enough_hardness"},
+        
+        {"console_field": "compound_inspection_data.sg_observed", "legacy_field": "sg_observed"},
+        {"console_field": "compound_inspection_data.no_enough_sg", "legacy_field": "no_enough_sg"},
+        
+        {"console_field": "compound_inspection_data.ts2_observed", "legacy_field": "ts2_observed"},
+        {"console_field": "compound_inspection_data.no_enough_ts2", "legacy_field": "no_enough_ts2"},
+        
+        {"console_field": "compound_inspection_data.tc_90_observed", "legacy_field": "tc_90_observed"},
+        {"console_field": "compound_inspection_data.no_enough_tc90", "legacy_field": "no_enough_tc90"},
 
-        # --- Quality Approver ---
-        {"console_field": "context.status", "legacy_field": "quality_approver_readings"},
-        {"console_field": "context.quality_approver", "legacy_field": "scan_quality_approver"},
+        # --- Quality Approver / Status ---
+        {"console_field": "compound_inspection_data.status", "legacy_field": "quality_approver_readings"},
+        {"console_field": "compound_inspection_data.quality_approver_id", "legacy_field": "scan_quality_approver"},
     ]
 
     _upsert_mapping("COMPOUND_INSPECTION", "Compound Inspection", field_mappings)
