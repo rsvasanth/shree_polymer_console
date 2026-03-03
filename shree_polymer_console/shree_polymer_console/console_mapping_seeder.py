@@ -150,6 +150,7 @@ def seed_ops_action_templates():
                 "item_code": "{{compound_ref}}",
                 "batch_no": "{{batch_no}}",
                 "sample_size": "{{sample_weight}}",
+                "inspected_by": "{{inspected_by}}",
                 "status": "{{status}}",
                 "readings": "{{quality_inspection_data.readings}}"
             })

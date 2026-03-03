@@ -65,6 +65,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     // ── Form state ────────────────────────────────────────────────────────────
     const [operatorId, setOperatorId] = useState('')
     const [operatorName, setOperatorName] = useState('')
+    const [operatorUser, setOperatorUser] = useState('')   // ERP user email for run_as
 
     const [barcodeInput, setBarcodeInput] = useState('')
     const [compoundInfo, setCompoundInfo] = useState<CompoundInfo | null>(null)
@@ -129,8 +130,10 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             const result = res?.message || res
             if (result?.status === 'Success') {
                 setOperatorName(result.employee_name || operatorId)
+                setOperatorUser(result.user_id || '')   // store ERP user for run_as
             } else {
                 setOperatorName('')
+                setOperatorUser('')
                 setError(result?.message || `Compound Inspector ${operatorId} not authorized`)
             }
         } catch (e: any) { setError(e.message || String(e)) }
@@ -241,6 +244,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             from_warehouse: compoundInfo.warehouse,
             to_warehouse: 'U3-Store - SPP INDIA',
             status,
+            run_as: operatorUser,                      // ERP user — TransactionEngine run_as
+            inspected_by: operatorUser,                // QI inspected_by field
             // ── Legacy / Bridge fields ──
             compound_inspection_data: {
                 posting_date: postingDate,

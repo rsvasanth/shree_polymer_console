@@ -460,7 +460,8 @@ def validate_operator_role(employee_id: str, required_role: str) -> dict:
         emp_name = frappe.db.get_value("Console Employee", employee_id, "employee_name")
         return {
             "status": "Success",
-            "employee_name": emp_name
+            "employee_name": emp_name,
+            "user_id": user_id,  # ERP User email — used as run_as in Ops payload
         }
     except Exception as e:
         return {"status": "Failed", "message": str(e)}
