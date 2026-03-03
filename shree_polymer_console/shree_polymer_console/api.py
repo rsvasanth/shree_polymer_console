@@ -1283,32 +1283,36 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         
         compound = stock_details[0]
         compound_ref = compound.item_code  # e.g., C_6122
-        
-        # 3. Find the draft Stock Entry for this compound barcode (OPTIONAL)
-        # In the modern workflow, the Batch Labelling from Mixing is sufficient.
-        # We try to find the SE to get the original qty and DCR link, but don't fail if missing.
-        se_details = _find_draft_stock_entry(barcode, compound_ref) or {}
-        
-        # 4. Find the DCR reference
-        dc_receipt_id = se_details.get("dc_receipt_id")
-        
-        # 5. Load QC template parameters from local shadow doctypes
+
+        # 3. Resolve the NATIVE ERPNext batch name from the Ops site.
+        # The Manufacture SE is already submitted — ERPNext auto-generated the native
+        # batch (e.g. C_60103/26/03/02/001) from the mix_barcode (e.g. C_26C02X001).
+        # We MUST send the native batch_no to Ops Quality Inspection, not the SPP barcode.
+        from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+        batch_info = call_ops_api(
+            "shree_polymer_ops.sync_api.get_batch_for_barcode",
+            barcode=barcode,
+            item_code=compound_ref
+        ) or {}
+        native_batch_no = batch_info.get("native_batch_no") or compound.batch_no or compound.spp_batch_no or barcode
+
+        # 4. QC template parameters
         qc_params = _get_qc_parameters(compound_ref)
-        
-        # 6. Get item_aging locally
+
+        # 5. Item aging
         item_aging = frappe.db.get_value("Console Item", compound_ref, "item_aging") or 0
-        
-        # 7. Build response
+
+        # 6. Build response
         return {
             "status": "Success",
             "compound": {
                 "scan_compound": barcode,
                 "compound_ref": compound_ref,
                 "item_name": compound.item_name,
-                "batch_no": compound.batch_no or compound.spp_batch_no or barcode,
-                "qty": float(se_details.get("qty", compound.actual_qty or 0)),
-                "stock_id": se_details.get("stock_entry"),
-                "dc_receipt_id": dc_receipt_id or "",
+                "spp_batch_no": barcode,                         # SPP scan barcode
+                "batch_no": native_batch_no,                    # Native ERPNext batch (for QI / SE)
+                "qty": float(batch_info.get("qty") or compound.actual_qty or 0),
+                "dc_receipt_id": "",
                 "warehouse": compound.warehouse,
                 "item_aging": float(item_aging),
                 # Legacy QC ranges (backward compat for current frontend)
