@@ -49,6 +49,13 @@ def _upsert_mapping(process_code, legacy_doctype, field_mappings, is_active=1):
 def seed_mixing_process_mapping():
     """MIXING_PROCESS → Delivery Challan Receipt"""
 
+    # Translate config.operation → legacy inward_material_type option
+    import json
+    inward_material_map = json.dumps({
+        "Master Batch Mixing": "Master Batch",
+        "Final Batch Mixing":  "Compound",
+    })
+
     field_mappings = [
         # --- Header fields ---
         {"console_field": "reference_id", "legacy_field": "reference_id"},
@@ -56,7 +63,9 @@ def seed_mixing_process_mapping():
         {"console_field": "stock_entry_data.posting_date", "legacy_field": "dc_receipt_date"},
         {"console_field": "config.operation", "legacy_field": "operation"},
         {"console_field": "metadata.produced_item", "legacy_field": "item_to_manufacture"},
-        {"console_field": "metadata.item_group", "legacy_field": "inward_material_type"},
+        # Derive inward_material_type from operation (Master Batch Mixing → Master Batch, Final Batch Mixing → Compound)
+        {"console_field": "config.operation", "legacy_field": "inward_material_type",
+         "value_map": inward_material_map, "default_value": "Compound"},
 
         # --- Child table: dc_items ---
         {"is_child_table": 1, "child_table_fieldname": "dc_items",
