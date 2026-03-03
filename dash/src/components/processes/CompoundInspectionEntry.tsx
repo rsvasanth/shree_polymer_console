@@ -232,10 +232,19 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 source_warehouse: compoundInfo.warehouse,
                 operation: 'Compound Testing',
             },
-            // Legacy Compound Inspection fields
+            // ── Flat context keys for Ops TransactionEngine {{placeholder}} resolution ──
+            compound_ref: compoundInfo.compound_ref,
+            item_code: compoundInfo.item_code,
+            batch_no: compoundInfo.batch_no,
+            sample_weight: parseFloat(sampleWeight) || 0,
+            transfer_qty: transferQty,
+            from_warehouse: compoundInfo.warehouse,
+            to_warehouse: 'U3-Store - SPP INDIA',
+            status,
+            // ── Legacy / Bridge fields ──
             compound_inspection_data: {
                 posting_date: postingDate,
-                scan_compound: barcodeInput,
+                scan_compound: compoundInfo.batch_no || compoundInfo.compound_ref,
                 stock_id: compoundInfo.stock_id,
                 item_code: compoundInfo.item_code,
                 compound_ref: compoundInfo.compound_ref,
@@ -255,6 +264,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 quality_approver_id: needsQualityApprover ? qualityApproverId : '',
                 quality_approver_name: needsQualityApprover ? qualityApproverName : '',
                 scan_quality_approver: needsQualityApprover ? qualityApproverId : '',
+                source_warehouse: compoundInfo.warehouse,
                 status,
                 ...readingsMap,
             },
