@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useFrappePostCall } from 'frappe-react-sdk'
+import { useFrappePostCall, useFrappeAuth } from 'frappe-react-sdk'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -61,11 +61,11 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
     const { template, isLoading, getStepValidations } = useProcessTemplate(processCode)
     const postingDate = format(new Date(), 'yyyy-MM-dd')
+    const { currentUser } = useFrappeAuth()
 
     // ── Form state ────────────────────────────────────────────────────────────
     const [operatorId, setOperatorId] = useState('')
     const [operatorName, setOperatorName] = useState('')
-    const [operatorUser, setOperatorUser] = useState('')   // ERP user email for run_as
 
     const [barcodeInput, setBarcodeInput] = useState('')
     const [compoundInfo, setCompoundInfo] = useState<CompoundInfo | null>(null)
@@ -126,15 +126,13 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         if (!operatorId.trim()) return
         setError('')
         try {
-            const res = await validateOperator({ employee_id: operatorId, required_role: 'Compound Inspector' })
+            const res = await validateOperator({ employee_id: operatorId, required_role: 'Mixing Operator' })
             const result = res?.message || res
             if (result?.status === 'Success') {
                 setOperatorName(result.employee_name || operatorId)
-                setOperatorUser(result.user_id || '')   // store ERP user for run_as
             } else {
                 setOperatorName('')
-                setOperatorUser('')
-                setError(result?.message || `Compound Inspector ${operatorId} not authorized`)
+                setError(result?.message || `Mixing Operator ${operatorId} not authorized`)
             }
         } catch (e: any) { setError(e.message || String(e)) }
     }
@@ -244,8 +242,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             from_warehouse: compoundInfo.warehouse,
             to_warehouse: 'U3-Store - SPP INDIA',
             status,
-            run_as: operatorUser,                      // ERP user — TransactionEngine run_as
-            inspected_by: operatorUser,                // QI inspected_by field
+            run_as: currentUser as string,                      // ERP user — TransactionEngine run_as
+            inspected_by: currentUser as string,                // QI inspected_by field
             // ── Legacy / Bridge fields ──
             compound_inspection_data: {
                 posting_date: postingDate,
@@ -306,7 +304,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     const handleSubmit = async () => {
         setError('')
         // Validate required fields
-        if (!operatorName) return setError('Please scan a valid Compound Inspector ID first')
+        if (!operatorName) return setError('Please scan a valid Mixing Operator ID first')
         if (!compoundInfo) return setError('Please scan a compound barcode first')
         if (!sampleWeight || parseFloat(sampleWeight) <= 0 || parseFloat(sampleWeight) > 100)
             return setError('Sample weight must be between 1 and 100 grams')
