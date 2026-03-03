@@ -268,16 +268,17 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 status,
                 ...readingsMap,
             },
-            // Ops side actions
+            // ── Ops Quality Inspection record ──
             quality_inspection_data: {
                 item_code: compoundInfo.item_code,
                 batch_no: compoundInfo.batch_no,
                 status,
                 readings: readings.map(r => ({
                     specification: r.specification,
-                    observed: parseFloat(r.observed) || 0,
-                    min: r.min_value,
-                    max: r.max_value,
+                    reading_1: String(parseFloat(r.observed) || 0), // ERPNext field
+                    min_value: r.min_value,
+                    max_value: r.max_value,
+                    numeric: 1,
                     status: isOOR(r.observed, r.min_value, r.max_value) ? 'Rejected' : 'Accepted',
                 })),
             },
