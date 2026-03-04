@@ -208,8 +208,9 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                 bulk_values = []
                 current_now = now()
                 for i, record in enumerate(all_records):
-                    # Robust unique name generation
-                    unique_name = frappe.generate_hash(length=16) + str(i)
+                    # Deterministic unique name generation matching autoname format
+                    batch_no = record.get("batch_no") or ""
+                    unique_name = f"{record.get('item_code')}-{record.get('warehouse')}-{batch_no}"
                     
                     bulk_values.append([
                         unique_name,
