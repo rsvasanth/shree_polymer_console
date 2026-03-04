@@ -136,7 +136,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
 
         all_records = []
         max_latest_event_id = 0
-        chunk_size = 50 # Performance optimization: Fetch 50 warehouses at once
+        chunk_size = 20 # Performance optimization: Fetch 20 warehouses at once to avoid timeouts
         
         # Split warehouses into chunks of chunk_size
         warehouse_chunks = [warehouses[i:i + chunk_size] for i in range(0, len(warehouses), chunk_size)]
