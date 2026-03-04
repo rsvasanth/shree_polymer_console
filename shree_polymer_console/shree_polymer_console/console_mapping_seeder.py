@@ -150,19 +150,6 @@ def seed_ops_action_templates():
 
     templates = [
         {
-            "action_id": "create_quality_inspection",
-            "payload_template": json.dumps({
-                "doctype": "Quality Inspection",
-                "inspection_type": "In Process",
-                "item_code": "{{compound_ref}}",
-                "batch_no": "{{batch_no}}",
-                "sample_size": "{{sample_weight}}",
-                "inspected_by": "{{inspected_by}}",
-                "status": "{{status}}",
-                "readings": "{{quality_inspection_data.readings}}"
-            })
-        },
-        {
             "action_id": "transfer_to_store",
             "payload_template": json.dumps({
                 "doctype": "Stock Entry",
@@ -177,6 +164,19 @@ def seed_ops_action_templates():
                     "s_warehouse": "{{from_warehouse}}",
                     "t_warehouse": "{{to_warehouse}}"
                 }]
+            })
+        },
+        {
+            "action_id": "create_quality_inspection",
+            "payload_template": json.dumps({
+                "doctype": "Quality Inspection",
+                "inspection_type": "In Process",
+                "item_code": "{{compound_ref}}",
+                "batch_no": "{{batch_no}}",
+                "sample_size": "{{sample_weight}}",
+                "inspected_by": "{{inspected_by}}",
+                "status": "{{status}}",
+                "readings": "{{quality_inspection_data.readings}}"
             })
         }
     ]

@@ -157,26 +157,17 @@ def seed_compound_inspection():
         template.target_warehouse = "U3-Store - SPP INDIA"
         template.set("actions", [])
     
-    # Actions: QC always, Transfer only if Accepted
+    # Actions:
+    # Step 1: transfer_to_store — SE first (only if Accepted, no dependency)
+    # Step 2: create_quality_inspection — always runs, _create_doc enrichment
+    #          automatically picks up SE reference from step_results if SE was created.
+    # This avoids a separate 3rd update step for reference_type/reference_name.
     actions = [
-        {
-            "action_id": "create_quality_inspection",
-            "action_type": "create_doc",
-            "target_doctype": "Quality Inspection",
-            "depends_on": None,
-            "payload_template": json.dumps({
-                "doctype": "Quality Inspection",
-                "inspection_type": "In Process",
-                "item_code": "{{compound_ref}}",
-                "sample_size": "{{sample_weight}}",
-                "accepted": 1
-            })
-        },
         {
             "action_id": "transfer_to_store",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
-            "depends_on": "create_quality_inspection",
+            "depends_on": None,
             "condition": "status == 'Accepted'",
             "payload_template": json.dumps({
                 "doctype": "Stock Entry",
@@ -186,10 +177,27 @@ def seed_compound_inspection():
                 "to_warehouse": "{{to_warehouse}}",
                 "items": [{
                     "item_code": "{{compound_ref}}",
-                    "qty": "{{compound_inspection_data.transfer_qty}}",
-                    "from_warehouse": "{{from_warehouse}}",
-                    "to_warehouse": "{{to_warehouse}}"
+                    "batch_no": "{{batch_no}}",
+                    "qty": "{{transfer_qty}}",
+                    "s_warehouse": "{{from_warehouse}}",
+                    "t_warehouse": "{{to_warehouse}}"
                 }]
+            })
+        },
+        {
+            "action_id": "create_quality_inspection",
+            "action_type": "create_doc",
+            "target_doctype": "Quality Inspection",
+            "depends_on": None,
+            "payload_template": json.dumps({
+                "doctype": "Quality Inspection",
+                "inspection_type": "In Process",
+                "item_code": "{{compound_ref}}",
+                "batch_no": "{{batch_no}}",
+                "sample_size": "{{sample_weight}}",
+                "inspected_by": "{{inspected_by}}",
+                "status": "{{status}}",
+                "readings": "{{quality_inspection_data.readings}}"
             })
         }
     ]
