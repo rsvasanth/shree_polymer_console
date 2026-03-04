@@ -157,8 +157,9 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
 
         # ── STAGE 2: Chunked Download ─────────────────────────────────────────
         all_records = []
+        failed_chunk_warehouses = []  # warehouses whose data fetch failed — their cache is preserved
         max_latest_event_id = 0
-        chunk_size = 20
+        chunk_size = 10  # Reduced from 20→10 to prevent Ops site 502 timeouts on cloud
         warehouse_chunks = [warehouses[i:i + chunk_size] for i in range(0, len(warehouses), chunk_size)]
         total_chunks = len(warehouse_chunks)
         chunk_stats = []  # [{chunk_idx, warehouses, records_received, duration_ms, error}]
@@ -194,6 +195,8 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                 chunk_stats.append({"idx": idx, "warehouses": len(chunk), "records": 0, "duration_ms": chunk_ms, "error": str(chunk_err)})
                 _stage(f"CHUNK_{idx}_ERR", f"   ❌ Chunk {idx} FAILED in {chunk_ms}ms: {str(chunk_err)[:120]}", "error", idx, total_chunks)
                 frappe.logger().error(f"[STOCK_SYNC][CHUNK_{idx}] Error fetching chunk {chunk}: {chunk_err}")
+                # Track failed warehouses — their existing cache will be PRESERVED, not wiped
+                failed_chunk_warehouses.extend(chunk)
 
         if not all_records:
             error_msg = f"No stock data received from any of {total_chunks} warehouse chunks. Check Ops API logs."
@@ -228,11 +231,31 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                 frappe.db.begin()
 
                 _stage(f"DELETE_ATTEMPT_{retry_count+1}", f"🗑️  Step 3: Clearing cache (Attempt {retry_count + 1})...", "warning")
-                if warehouse_filters:
+
+                # KEY FIX: Only delete warehouses we successfully fetched.
+                # If chunks failed, their warehouse cache is preserved (not wiped) to prevent data loss.
+                # This turns a "full replacement" into a "selective replacement" when chunks fail.
+                if failed_chunk_warehouses:
+                    # Partial sync: delete only the warehouses where we received fresh data
+                    successful_warehouses = list({r.get("warehouse") for r in all_records if r.get("warehouse")})
+                    if successful_warehouses:
+                        placeholders = ', '.join(['%s'] * len(successful_warehouses))
+                        frappe.db.sql(
+                            f"DELETE FROM `tabConsole Stock Cache` WHERE warehouse IN ({placeholders})",
+                            tuple(successful_warehouses)
+                        )
+                        _stage("PARTIAL_DELETE",
+                               f"   ⚠️ PARTIAL SYNC: Cleared {len(successful_warehouses)} successful warehouses only. "
+                               f"{len(failed_chunk_warehouses)} failed warehouses PRESERVED in cache: {failed_chunk_warehouses[:5]}",
+                               "warning")
+                    else:
+                        _stage("DELETE_SKIP", "   ⚠️ No warehouses to clear — nothing to insert either.", "warning")
+                elif warehouse_filters:
                     placeholders = ', '.join(['%s'] * len(warehouse_filters))
                     frappe.db.sql(f"DELETE FROM `tabConsole Stock Cache` WHERE warehouse IN ({placeholders})", tuple(warehouse_filters))
                 else:
                     frappe.db.sql("DELETE FROM `tabConsole Stock Cache`")
+
                 delete_ms = round((time.time() - t_txn) * 1000)
                 _stage("DELETE_DONE", f"   🗑️  Cache cleared in {delete_ms}ms.", "info")
 
