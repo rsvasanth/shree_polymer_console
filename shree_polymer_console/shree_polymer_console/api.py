@@ -649,7 +649,40 @@ def build_transaction_payload(payload: dict) -> dict:
         # Parse and coerce types — scalar placeholder resolution turns numbers into strings
         resolved = json.loads(action_payload_str)
         _coerce_types(resolved)
-        
+
+        # POST-RESOLUTION PASS: catch any remaining unresolved {{obj.key}} tokens
+        # This handles cases where the string-based replacer missed array values
+        # (e.g. "readings": "{{quality_inspection_data.readings}}" stays as a string
+        # if the JSON contains a dot-path token that wasn't expanded).
+        def _resolve_remaining(d, ctx):
+            """Recursively replace any remaining {{token}} string values from ctx."""
+            import re
+            for k, v in list(d.items()):
+                if isinstance(v, str) and "{{" in v:
+                    # Extract token from {{token}}
+                    m = re.match(r"^\s*\{\{(.+?)\}\}\s*$", v)
+                    if m:
+                        token = m.group(1).strip()
+                        # Support dot-path: "quality_inspection_data.readings"
+                        parts = token.split(".", 1)
+                        if len(parts) == 2:
+                            obj = ctx.get(parts[0])
+                            if isinstance(obj, dict):
+                                val = obj.get(parts[1])
+                                if val is not None:
+                                    d[k] = val
+                        elif token in ctx and not isinstance(ctx[token], (dict, list)):
+                            d[k] = str(ctx[token])
+                elif isinstance(v, dict):
+                    _resolve_remaining(v, ctx)
+                elif isinstance(v, list):
+                    for item in v:
+                        if isinstance(item, dict):
+                            _resolve_remaining(item, ctx)
+
+        _resolve_remaining(resolved, payload)
+
+
         sequence.append({
             "step_id": action.action_id,
             "action": action.action_type,
