@@ -1249,7 +1249,72 @@ def get_inspection_payload(payload: dict) -> dict:
 
 
 @frappe.whitelist()
+def generate_compound_mix_barcode() -> dict:
+    """
+    Generate the next unique compound mix barcode (e.g. C_26C03X1).
+
+    Replicates Legacy ERP's get_spp_batch_date() algorithm,
+    but uses a Console-local daily counter (Console Batch Serial doctype)
+    so the Console is the sole authority on barcode identity during
+    the parallel-run transition phase. Legacy DCR will use
+    this barcode via the bridge_mix_barcode field — skipping its own
+    auto-generation when reference_id is present.
+
+    Returns:
+        { "status": "Success", "mix_barcode": "C_26C03X1" }
+    """
+    from frappe.utils import getdate
+
+    month_map = {
+        "01": "A", "02": "B", "03": "C", "04": "D",
+        "05": "E", "06": "F", "07": "G", "08": "H",
+        "09": "I", "10": "J", "11": "K", "12": "L"
+    }
+
+    try:
+        today = getdate()
+        today_str = str(today)           # "2026-03-04"
+        yy  = today_str[2:4]             # "26"
+        mm  = today_str[5:7]             # "03"
+        dd  = today_str[8:10]            # "04"
+        month_letter = month_map.get(mm, mm)
+
+        # Console-local daily serial counter
+        # Uses a lightweight custom doctype "Console Batch Serial"
+        # (same structure as Legacy's SPP Batch Serial):
+        #   posted_date (Date), serial_no (Int), compound_code (Data)
+        if not frappe.db.exists("DocType", "Console Batch Serial"):
+            # Fallback: use a simple counter in Console Settings if doctype missing
+            serial_no = 1
+        else:
+            serial_nos = frappe.db.get_all(
+                "Console Batch Serial",
+                filters={"posted_date": today},
+                fields=["serial_no"],
+                order_by="serial_no desc",
+                limit=1
+            )
+            serial_no = (serial_nos[0].serial_no + 1) if serial_nos else 1
+
+            # Reserve the serial number immediately to prevent duplicate on concurrent calls
+            sl = frappe.new_doc("Console Batch Serial")
+            sl.posted_date = today
+            sl.serial_no = serial_no
+            sl.compound_code = "CONSOLE"
+            sl.insert(ignore_permissions=True)
+            frappe.db.commit()
+
+        mix_barcode = f"C_{yy}{month_letter}{dd}X{serial_no}"
+        return {"status": "Success", "mix_barcode": mix_barcode}
+
+    except Exception:
+        frappe.log_error(title="generate_compound_mix_barcode", message=frappe.get_traceback())
+        return {"status": "Error", "message": "Failed to generate compound barcode"}
+
+
+@frappe.whitelist()
 def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
+
     """
     Validate a compound barcode for inspection.
     

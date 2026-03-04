@@ -64,6 +64,9 @@ def seed_mixing_process_mapping():
         {"console_field": "stock_entry_data.posting_date", "legacy_field": "dc_receipt_date"},
         {"console_field": "config.operation", "legacy_field": "operation"},
         {"console_field": "metadata.produced_item", "legacy_field": "item_to_manufacture"},
+        # Send Console-generated compound barcode to bridge_mix_barcode —
+        # Legacy DCR will use this instead of auto-generating when reference_id is set.
+        {"console_field": "mix_barcode", "legacy_field": "bridge_mix_barcode"},
         # Derive inward_material_type from operation (Master Batch Mixing → Master Batch, Final Batch Mixing → Compound)
         {"console_field": "config.operation", "legacy_field": "inward_material_type",
          "value_map": inward_material_map, "default_value": "Compound"},

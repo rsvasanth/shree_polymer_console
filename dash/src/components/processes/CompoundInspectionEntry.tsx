@@ -247,7 +247,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             // ── Legacy / Bridge fields ──
             compound_inspection_data: {
                 posting_date: postingDate,
-                scan_compound: compoundInfo.batch_no || compoundInfo.compound_ref,
+                scan_compound: compoundInfo.scan_compound || compoundInfo.spp_batch_no,
                 stock_id: compoundInfo.stock_id,
                 item_code: compoundInfo.item_code,
                 compound_ref: compoundInfo.compound_ref,

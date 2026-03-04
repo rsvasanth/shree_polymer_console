@@ -71,6 +71,9 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
     const [currentReferenceID, setCurrentReferenceID] = useState<string>('')
+    // Console-generated compound mix barcode (e.g. C_26C03X1)
+    // Generated just before submission and sent to both Ops and Legacy
+    const [mixBarcode, setMixBarcode] = useState<string>('')
 
     // Derive primaryItem at component scope so it's accessible in JSX render (e.g. PrintableLabel).
     // Same logic as buildPayload — check for a marked primary step, fallback to Master Batch Mixing.
@@ -121,6 +124,11 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     )
     const { call: executeSubmissionStep } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.execute_submission_step'
+    )
+
+    // Generate compound mix barcode (Console-owned, same algorithm as Legacy get_spp_batch_date)
+    const { call: generateCompoundMixBarcode } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.generate_compound_mix_barcode'
     )
 
     // Get final payload for preview
@@ -355,10 +363,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         setShowSuccessModal(false)
         setSubmissionResult(null)
         setCurrentReferenceID('')
+        setMixBarcode('')
     }
 
-    const generatePayload = () => {
+    const generatePayload = (overrideMixBarcode?: string) => {
         if (!bomInfo || !operator || !producedItem || !producedQty) return null
+        const activeMixBarcode = overrideMixBarcode ?? mixBarcode
 
         // Use persisted ID if available, otherwise generate (though it should be set by now)
         const referenceID = currentReferenceID || Date.now().toString()
@@ -444,16 +454,18 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     {
                         item_code: producedItem,
                         qty: parseFloat(producedQty),
-                        t_warehouse: 'Compound Inspection - SPP INDIA', // Revised process: compound lands here first; inspection pass → U3-Store
+                        t_warehouse: 'Compound Inspection - SPP INDIA',
                         is_finished_item: 1,
-                        // Inherit custom fields from primary item if applicable
-                        spp_batch_number: primaryItem ? primaryItem.spp_batch_no : undefined,
-                        mix_barcode: primaryItem ? primaryItem.barcode : undefined,
-                        barcode_attach: primaryItem ? primaryItem.barcode : undefined,
-                        barcode_text: primaryItem ? primaryItem.barcode : undefined,
+                        // Console-generated compound barcode — same barcode sent to Legacy via bridge_mix_barcode
+                        spp_batch_number: activeMixBarcode || (primaryItem ? primaryItem.spp_batch_no : undefined),
+                        mix_barcode: activeMixBarcode || (primaryItem ? primaryItem.barcode : undefined),
+                        barcode_attach: activeMixBarcode || (primaryItem ? primaryItem.barcode : undefined),
+                        barcode_text: activeMixBarcode || (primaryItem ? primaryItem.barcode : undefined),
                     }
                 ]
-            }
+            },
+            // Top-level mix_barcode so Legacy Bridge mapping picks it up for bridge_mix_barcode field
+            mix_barcode: activeMixBarcode,
         }
     }
 
@@ -506,17 +518,32 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 
     // Handle final submission with Live Feedback
     const handleSubmit = async () => {
-        const payload = generatePayload()
-        if (!payload) {
-            setError('Please complete all required fields')
-            return
-        }
-
         setIsSubmitting(true)
         setError('')
 
+
         try {
+            // 0. Generate the compound mix barcode before building payload
+            // This barcode is the Console-owned equivalent of Legacy's get_spp_batch_date().
+            // It will be embedded in the payload as mix_barcode (Ops) and bridge_mix_barcode (Legacy DCR).
+            let generatedBarcode = mixBarcode
+            if (!generatedBarcode) {
+                const barcodeResult = await generateCompoundMixBarcode({})
+                const barcodeData = barcodeResult?.message || barcodeResult
+                if (barcodeData?.status === 'Success' && barcodeData.mix_barcode) {
+                    generatedBarcode = barcodeData.mix_barcode
+                    setMixBarcode(generatedBarcode)
+                } else {
+                    throw new Error(barcodeData?.message || 'Failed to generate compound mix barcode')
+                }
+            }
+
             // 1. Initialize Submission (Creates 'Pending' logs)
+            // IMPORTANT: pass generatedBarcode directly to avoid React state async delay
+            const payload = generatePayload(generatedBarcode)
+            if (!payload) {
+                throw new Error('Failed to build payload — please ensure all fields are filled')
+            }
             const initApiResult = await initializeSubmission({ payload })
             const initResult = initApiResult?.message || initApiResult
 
