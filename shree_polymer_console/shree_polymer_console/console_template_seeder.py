@@ -171,7 +171,7 @@ def seed_compound_inspection():
             "condition": "status == 'Accepted'",
             "payload_template": json.dumps({
                 "doctype": "Stock Entry",
-                "company": "Shree Polymer Products",
+                "company": "{{config.company}}",
                 "stock_entry_type": "Material Transfer",
                 "from_warehouse": "{{from_warehouse}}",
                 "to_warehouse": "{{to_warehouse}}",
@@ -237,7 +237,7 @@ def seed_compound_deviation():
             "condition": "status == 'Accepted'",
             "payload_template": json.dumps({
                 "doctype": "Stock Entry",
-                "company": "Shree Polymer Products",
+                "company": "{{config.company}}",
                 "stock_entry_type": "Material Transfer",
                 "from_warehouse": "{{source_warehouse}}",
                 "to_warehouse": "U3-Store - SPP INDIA",
@@ -257,7 +257,7 @@ def seed_compound_deviation():
             "condition": "status == 'Rejected'",
             "payload_template": json.dumps({
                 "doctype": "Stock Entry",
-                "company": "Shree Polymer Products",
+                "company": "{{config.company}}",
                 "stock_entry_type": "Material Transfer",
                 "from_warehouse": "{{source_warehouse}}",
                 "to_warehouse": "U3-Scrap - SPP INDIA",
