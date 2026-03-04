@@ -238,7 +238,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 
         // 1. Check for duplicate scan in the current session
         const isDuplicate = scannedItems.some(item =>
-            item.barcode === barcode || item.batch_no === barcode
+            item.mix_barcode === barcode || item.batch_no === barcode
         )
         if (isDuplicate) {
             setError(`Barcode ${barcode} has already been scanned in this session.`)
@@ -404,7 +404,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             config: {
                 source_warehouse: scannedItems[0]?.warehouse || "",
                 operation: operation,
-                scan_barcode: primaryItem?.barcode || referenceID,
+                scan_barcode: primaryItem?.mix_barcode || referenceID,
             },
             work_order_data: {
                 item_to_manufacture: producedItem,
@@ -435,18 +435,18 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     qty: item.qty,
                     batch_no: item.batch_no,              // Native batch tracking for Legacy
                     spp_batch_number: item.spp_batch_no, // Custom batch tracking
-                    mix_barcode: item.barcode,           // Custom barcode tracking
+                    mix_barcode: item.mix_barcode || item.barcode, // Use new mix_barcode field, fallback to old barcode
                     s_warehouse: item.warehouse,
                     is_finished_item: 0
                 })),
                 items: [
-                    // Consumption Items (Raw Materials) - Using custom fields only, no native batch_no
+                    // Consumption Items (Raw Materials)
                     ...scannedItems.map(item => ({
                         item_code: item.item_code,
                         qty: item.qty,
                         batch_no: item.batch_no,              // Native batch tracking for Legacy
                         spp_batch_number: item.spp_batch_no, // Custom batch tracking
-                        mix_barcode: item.barcode,           // Custom barcode tracking
+                        mix_barcode: item.mix_barcode,
                         s_warehouse: item.warehouse,
                         is_finished_item: 0
                     })),
@@ -458,9 +458,9 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         is_finished_item: 1,
                         // Console-generated compound barcode — same barcode sent to Legacy via bridge_mix_barcode
                         spp_batch_number: activeMixBarcode || (primaryItem ? primaryItem.spp_batch_no : undefined),
-                        mix_barcode: activeMixBarcode || (primaryItem ? primaryItem.barcode : undefined),
-                        barcode_attach: activeMixBarcode || (primaryItem ? primaryItem.barcode : undefined),
-                        barcode_text: activeMixBarcode || (primaryItem ? primaryItem.barcode : undefined),
+                        mix_barcode: activeMixBarcode || (primaryItem ? primaryItem.mix_barcode : undefined),
+                        barcode_attach: activeMixBarcode || (primaryItem ? primaryItem.mix_barcode : undefined),
+                        barcode_text: activeMixBarcode,
                     }
                 ]
             },
@@ -476,7 +476,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 
         const labelData = {
             reference_id: submissionResult.reference_id,
-            batch_no: primaryItem?.barcode || currentReferenceID || Date.now().toString(),
+            batch_no: primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
             item_code: producedItem,
             item_name: bomInfo?.bom.item_name,
             qty: parseFloat(producedQty),
@@ -1084,7 +1084,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                                             <div className="font-mono text-base font-bold text-slate-800">{item.batch_no}</div>
                                                         </td>
                                                         <td className="p-4">
-                                                            <div className="text-xs text-slate-600 italic font-medium">{item.barcode}</div>
+                                                            <div className="text-xs text-slate-600 italic font-medium">{item.mix_barcode}</div>
                                                         </td>
                                                         <td className="p-4 text-right">
                                                             <div className="flex flex-col items-end gap-1">
@@ -1225,7 +1225,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 <div ref={labelRef}>
                     <PrintableLabel
                         data={{
-                            batch_no: primaryItem?.barcode || currentReferenceID || Date.now().toString(),
+                            batch_no: primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
                             item_code: producedItem,
                             item_name: bomInfo?.bom.item_name || '',
                             qty: parseFloat(producedQty),

@@ -201,7 +201,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                     "name", "item_code", "item_name", "item_group", "warehouse", "batch_no",
                     "actual_qty", "reserved_qty", "available_qty", "projected_qty",
                     "valuation_rate", "stock_uom", "has_batch_no", "spp_batch_no",
-                    "barcode", "batch_expiry", "batch_manufacturing_date", "synced_at",
+                    "mix_barcode", "batch_expiry", "batch_manufacturing_date", "synced_at",
                     "creation", "modified", "owner", "modified_by", "docstatus"
                 ]
                 
@@ -227,7 +227,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                         record.get("stock_uom"),
                         record.get("has_batch_no", 0),
                         record.get("spp_batch_no"),
-                        record.get("barcode") or record.get("batch_no"),
+                        record.get("mix_barcode") or record.get("barcode") or record.get("batch_no"),
                         record.get("batch_expiry"),
                         record.get("batch_manufacturing_date"),
                         sync_timestamp,
@@ -347,7 +347,7 @@ def sync_stock_deltas(trigger_type="Background"):
                         {
                             "available_qty": event.get("available_qty", 0),
                             "spp_batch_no": event.get("spp_batch_no"),
-                            "barcode": event.get("barcode") or event.get("mix_barcode") or event.get("batch_no"),
+                            "mix_barcode": event.get("mix_barcode") or event.get("barcode") or event.get("batch_no"),
                             "synced_at": now()
                         }
                     )
@@ -364,7 +364,7 @@ def sync_stock_deltas(trigger_type="Background"):
                         "available_qty": event.get("available_qty", 0),
                         "actual_qty": event.get("available_qty", 0),
                         "spp_batch_no": event.get("spp_batch_no"),
-                        "barcode": event.get("barcode") or event.get("mix_barcode") or batch_suffix,
+                        "mix_barcode": event.get("mix_barcode") or event.get("barcode") or batch_suffix,
                         "synced_at": now()
                     }).insert(ignore_permissions=True, ignore_mandatory=True)
                     inserted_count += 1
@@ -543,7 +543,7 @@ def update_cache_from_balances(balances: list, trigger_type="Background", bundle
                 "valuation_rate": record.get("valuation_rate", 0),
                 "stock_uom": record.get("stock_uom"),
                 "has_batch_no": record.get("has_batch_no", 0),
-                "barcode": record.get("barcode"),
+                "mix_barcode": record.get("mix_barcode") or record.get("barcode"),
                 "spp_batch_no": record.get("spp_batch_no"),
                 "synced_at": sync_time
             }

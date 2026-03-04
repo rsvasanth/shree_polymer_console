@@ -17,7 +17,7 @@
         "warehouse",
         "batch_no",
         "spp_batch_no",
-        "barcode",
+        "mix_barcode",
         "stock_section",
         "actual_qty",
         "reserved_qty",
@@ -92,9 +92,9 @@
             "label": "SPP Batch No"
         },
         {
-            "fieldname": "barcode",
+            "fieldname": "mix_barcode",
             "fieldtype": "Data",
-            "label": "Barcode"
+            "label": "Mix Barcode"
         },
         {
             "fieldname": "stock_section",
