@@ -175,6 +175,7 @@ def seed_compound_inspection():
                 "stock_entry_type": "Material Transfer",
                 "from_warehouse": "{{from_warehouse}}",
                 "to_warehouse": "{{to_warehouse}}",
+                "__submit": True,
                 "items": [{
                     "item_code": "{{compound_ref}}",
                     "batch_no": "{{batch_no}}",
@@ -197,6 +198,7 @@ def seed_compound_inspection():
                 "sample_size": "{{sample_weight}}",
                 "inspected_by": "{{inspected_by}}",
                 "status": "{{status}}",
+                "__submit": True,
                 "readings": "{{quality_inspection_data.readings}}"
             })
         }

@@ -599,18 +599,6 @@ def build_transaction_payload(payload: dict) -> dict:
         # Parse payload template
         action_payload = json.loads(action.payload_template) if action.payload_template else {}
         
-        # COMPOUND RULE: Only for COMPOUND_INSPECTION process - Stock Entry stays as Draft
-        # until QC passes. For MIXING_PROCESS, we submit because compound goes directly
-        # to Compound Inspection warehouse for QC.
-        process_code = metadata.get("process_code") or metadata.get("process_name")
-        if (is_compound and 
-            action.target_doctype == "Stock Entry" and 
-            action.action_type == "create_doc" and
-            process_code == "COMPOUND_INSPECTION"):
-            # Only keep as Draft for QC inspection process
-            action_payload.pop("__submit", None)
-            action_payload.pop("docstatus", None)
-
         # Resolve placeholders immediately
         action_payload_str = json.dumps(action_payload)
         
