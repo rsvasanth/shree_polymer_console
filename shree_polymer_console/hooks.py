@@ -167,10 +167,6 @@ scheduler_events = {
         # Delta stock sync every 60 seconds
         "* * * * *": [
             "shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_deltas"
-        ],
-        # Full snapshot sync once a day at midnight (safety net)
-        "0 0 * * *": [
-            "shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_snapshot"
         ]
     }
 }
