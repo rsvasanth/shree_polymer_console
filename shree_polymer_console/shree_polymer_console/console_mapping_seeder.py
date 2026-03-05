@@ -156,7 +156,7 @@ def seed_ops_action_templates():
             "action_id": "transfer_to_store",
             "payload_template": json.dumps({
                 "doctype": "Stock Entry",
-                "company": "Shree Polymer Products",
+                "company": "{{config.company}}",
                 "stock_entry_type": "Material Transfer",
                 "from_warehouse": "{{from_warehouse}}",
                 "to_warehouse": "{{to_warehouse}}",
