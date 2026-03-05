@@ -373,9 +373,25 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                 _stage("INSERT_DONE", f"   ✅ Bulk insert done in {insert_ms}ms.", "success")
 
                 # Commit and finalize
-                if max_latest_event_id > 0:
+                # ⚠️  CURSOR POISONING GUARD:
+                # Only advance the delta-sync cursor when ALL chunks succeeded.
+                # If any warehouse chunk failed, the global max_latest_event_id from Ops
+                # includes events for those failed warehouses. Advancing the cursor here
+                # would cause the delta sync to permanently skip those events
+                # (WHERE name > max_latest_event_id skips them forever).
+                # By not advancing the cursor, the next delta sync will re-play events
+                # from the last known-good position, picking up the failed warehouses' events.
+                if max_latest_event_id > 0 and not failed_chunk_warehouses:
                     frappe.db.set_single_value("Console Device Settings", "last_synced_event_id", max_latest_event_id)
+                    _stage("CURSOR_ADVANCED",
+                           f"🔖 Delta cursor advanced to event ID {max_latest_event_id} (all chunks OK).", "success")
+                elif failed_chunk_warehouses:
+                    old_cursor = frappe.db.get_single_value("Console Device Settings", "last_synced_event_id") or 0
+                    _stage("CURSOR_HELD",
+                           f"🔒 Delta cursor HELD at {old_cursor} (not advanced) — "
+                           f"{len(failed_chunk_warehouses)} failed warehouses must be re-played by next delta sync.", "warning")
                 frappe.db.commit()
+
 
                 post_count = frappe.db.count("Console Stock Cache")
                 txn_ms = round((time.time() - t_txn) * 1000)
