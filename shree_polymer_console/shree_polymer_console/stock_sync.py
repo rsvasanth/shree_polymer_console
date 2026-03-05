@@ -490,13 +490,27 @@ def sync_stock_deltas(trigger_type="Background"):
         
         data_size_kb = sys.getsizeof(events) / 1024
         
+        # Deduplicate events based on the primary key cache_name.
+        # Because events are ordered by ID ascending, keeping the last seen
+        # event for any given item/warehouse/batch combination guarantees
+        # we only process the absolute most recent state and prevents 
+        # duplicate uncommitted inserts within the same transaction.
+        unique_events = {}
+        for event in events:
+            batch_suffix = event.get("batch_no") or ""
+            cache_name = f"{event['item_code']}-{event['warehouse']}-{batch_suffix}"
+            unique_events[cache_name] = event
+            
+        dedup_events = list(unique_events.values())
+        _log_progress(f"📥 [SYNC] Compressed {total_records} raw events into {len(dedup_events)} unique state updates.", "info")
+        
         inserted_count = 0
         update_count = 0
         error_count = 0
         
         from frappe.utils import now
         
-        for idx, event in enumerate(events, 1):
+        for idx, event in enumerate(dedup_events, 1):
             try:
                 # The Console Stock Cache has autoname format: {item_code}-{warehouse}-{batch_no}
                 # Construct deterministic PK
@@ -533,7 +547,7 @@ def sync_stock_deltas(trigger_type="Background"):
                     inserted_count += 1
             
                 if idx % 100 == 0:
-                    _log_progress(f"⏳ [SYNC] Event Progress: {idx}/{total_records}...", "info", idx, total_records)
+                    _log_progress(f"⏳ [SYNC] Event Progress: {idx}/{len(dedup_events)}...", "info", idx, len(dedup_events))
             
             except Exception as e:
                 error_count += 1
