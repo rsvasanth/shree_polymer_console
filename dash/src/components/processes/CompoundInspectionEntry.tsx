@@ -29,6 +29,8 @@ interface QCReading {
     unit: string
     legacy_key: string   // e.g. 'hardness_observed'
     oor_key: string      // e.g. 'no_enough_hardness'
+    min_key: string      // e.g. 'min_hardness'
+    max_key: string      // e.g. 'max_hardness'
 }
 
 interface CompoundInfo {
@@ -147,15 +149,15 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 const compound = result.compound
                 setCompoundInfo(compound)
                 // Build QC readings array from parameters
-                const spec_map: Record<string, { legacy_key: string; oor_key: string }> = {
-                    'hardness': { legacy_key: 'hardness_observed', oor_key: 'no_enough_hardness' },
-                    'specific gravity': { legacy_key: 'sg_observed', oor_key: 'no_enough_sg' },
-                    'ts2': { legacy_key: 'ts2_observed', oor_key: 'no_enough_ts2' },
-                    'tc 90': { legacy_key: 'tc_90_observed', oor_key: 'no_enough_tc90' },
+                const spec_map: Record<string, { legacy_key: string; oor_key: string; min_key: string; max_key: string }> = {
+                    'hardness': { legacy_key: 'hardness_observed', oor_key: 'no_enough_hardness', min_key: 'min_hardness', max_key: 'max_hardness' },
+                    'specific gravity': { legacy_key: 'sg_observed', oor_key: 'no_enough_sg', min_key: 'sg_min', max_key: 'sg_max' },
+                    'ts2': { legacy_key: 'ts2_observed', oor_key: 'no_enough_ts2', min_key: 'ts2_min', max_key: 'ts2_max' },
+                    'tc 90': { legacy_key: 'tc_90_observed', oor_key: 'no_enough_tc90', min_key: 'tc_90_min', max_key: 'tc_90_max' },
                 }
                 const builtReadings: QCReading[] = (compound.parameters || []).map((p: any) => {
                     const key = (p.specification || '').toLowerCase().trim()
-                    const mapped = spec_map[key] || { legacy_key: key + '_observed', oor_key: 'oor_' + key }
+                    const mapped = spec_map[key] || { legacy_key: key + '_observed', oor_key: 'oor_' + key, min_key: 'min_' + key, max_key: 'max_' + key }
                     return {
                         specification: p.specification,
                         observed: '',
@@ -164,6 +166,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         unit: p.unit || '',
                         legacy_key: mapped.legacy_key,
                         oor_key: mapped.oor_key,
+                        min_key: mapped.min_key,
+                        max_key: mapped.max_key,
                     }
                 })
                 setReadings(builtReadings)
@@ -220,6 +224,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         readings.forEach(r => {
             readingsMap[r.legacy_key] = parseFloat(r.observed) || 0
             readingsMap[r.oor_key] = isOOR(r.observed, r.min_value, r.max_value) ? 1 : 0
+            readingsMap[r.min_key] = r.min_value   // e.g. min_hardness, sg_min ...
+            readingsMap[r.max_key] = r.max_value   // e.g. max_hardness, sg_max ...
         })
 
         return {
