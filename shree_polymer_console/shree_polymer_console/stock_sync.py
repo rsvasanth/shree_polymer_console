@@ -224,7 +224,24 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
         pre_count = frappe.db.count("Console Stock Cache")
         _stage("PRE_COUNT", f"📊 Pre-sync cache count: {pre_count} records", "info")
 
-        # ── STAGE 4: Atomic Transaction ───────────────────────────────────────
+        # ── SAFETY GUARD: Abort if the new snapshot looks anomalously small ────
+        # A 504/timeout can cause a chunk to silently return 0 records (no exception raised).
+        # If the total fetched is < 70% of the existing cache AND no chunks explicitly failed,
+        # we abort rather than overwrite a healthy cache with a partial one.
+        if pre_count > 50 and not failed_chunk_warehouses:
+            coverage_ratio = total_records / pre_count
+            if coverage_ratio < 0.70:
+                abort_msg = (
+                    f"⛔ SAFETY ABORT: Fetched only {total_records} records but cache has {pre_count} "
+                    f"({round(coverage_ratio * 100, 1)}% coverage). Possible silent 504 timeout. "
+                    f"Existing cache PRESERVED. Re-run manually when Ops site is stable."
+                )
+                _stage("SAFETY_ABORT", abort_msg, "error")
+                frappe.logger().warning(f"[STOCK_SYNC][SAFETY_ABORT] {abort_msg}")
+                log_sync(sync_type="Full Snapshot", count=0, status="Failed", timestamp=now(),
+                         error_msg=abort_msg, duration_ms=int((time.time() - start_time) * 1000))
+                return
+
         while retry_count < max_retries:
             try:
                 t_txn = time.time()
