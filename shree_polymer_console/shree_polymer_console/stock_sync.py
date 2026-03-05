@@ -198,6 +198,47 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                 # Track failed warehouses — their existing cache will be PRESERVED, not wiped
                 failed_chunk_warehouses.extend(chunk)
 
+        # ── RETRY PASS: Re-fetch failed chunks with smaller sub-chunk size ────
+        # Guarantees failed warehouse data is eventually refreshed in the same run.
+        # Smaller chunks (3 vs 10) = lighter requests = less likely to hit nginx 120s limit.
+        if failed_chunk_warehouses:
+            _stage("RETRY_START",
+                   f"🔁 Retrying {len(failed_chunk_warehouses)} failed warehouses in sub-chunks of 3...", "warning")
+            retry_chunk_size = 3
+            still_failed = []
+            retry_chunks = [failed_chunk_warehouses[i:i + retry_chunk_size]
+                            for i in range(0, len(failed_chunk_warehouses), retry_chunk_size)]
+
+            for r_idx, retry_chunk in enumerate(retry_chunks, 1):
+                retry_t0 = time.time()
+                try:
+                    snapshot = call_ops_api(
+                        "shree_polymer_ops.sync_api.get_smart_stock_snapshot",
+                        warehouse_filters=retry_chunk,
+                        include_zero_stock=False
+                    )
+                    retry_ms = round((time.time() - retry_t0) * 1000)
+                    if snapshot and snapshot.get("data"):
+                        count = len(snapshot["data"])
+                        all_records.extend(snapshot["data"])
+                        max_latest_event_id = max(max_latest_event_id, snapshot.get("latest_event_id", 0))
+                        _stage(f"RETRY_{r_idx}_OK",
+                               f"   ✅ Retry {r_idx}/{len(retry_chunks)}: {count} records in {retry_ms}ms — {retry_chunk}", "success")
+                    else:
+                        _stage(f"RETRY_{r_idx}_EMPTY",
+                               f"   ⚠️ Retry {r_idx}/{len(retry_chunks)}: 0 records in {retry_ms}ms — {retry_chunk}", "warning")
+                        still_failed.extend(retry_chunk)
+                except Exception as retry_err:
+                    retry_ms = round((time.time() - retry_t0) * 1000)
+                    _stage(f"RETRY_{r_idx}_ERR",
+                           f"   ❌ Retry {r_idx}/{len(retry_chunks)} FAILED in {retry_ms}ms: {str(retry_err)[:100]} — {retry_chunk}", "error")
+                    still_failed.extend(retry_chunk)
+
+            # Update failed list — only warehouses that still failed after retry stay preserved
+            failed_chunk_warehouses = still_failed
+            _stage("RETRY_DONE",
+                   f"🔁 Retry complete. Still-failed warehouses (cache PRESERVED): {still_failed or 'None'}", "info")
+
         if not all_records:
             error_msg = f"No stock data received from any of {total_chunks} warehouse chunks. Check Ops API logs."
             _stage("DOWNLOAD_FAIL", f"❌ {error_msg}", "error")
