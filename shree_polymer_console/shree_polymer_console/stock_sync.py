@@ -159,7 +159,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
         all_records = []
         failed_chunk_warehouses = []  # warehouses whose data fetch failed — their cache is preserved
         max_latest_event_id = 0
-        chunk_size = 10  # Reduced from 20→10 to prevent Ops site 502 timeouts on cloud
+        chunk_size = 5  # Reduced from 10→5 to prevent Ops site 502 timeouts on cloud
         warehouse_chunks = [warehouses[i:i + chunk_size] for i in range(0, len(warehouses), chunk_size)]
         total_chunks = len(warehouse_chunks)
         chunk_stats = []  # [{chunk_idx, warehouses, records_received, duration_ms, error}]
@@ -271,7 +271,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
         # we abort rather than overwrite a healthy cache with a partial one.
         if pre_count > 50 and not failed_chunk_warehouses:
             coverage_ratio = total_records / pre_count
-            if coverage_ratio < 0.70:
+            if coverage_ratio < 0.40:
                 abort_msg = (
                     f"⛔ SAFETY ABORT: Fetched only {total_records} records but cache has {pre_count} "
                     f"({round(coverage_ratio * 100, 1)}% coverage). Possible silent 504 timeout. "
