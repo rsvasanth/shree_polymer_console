@@ -195,12 +195,12 @@ def validate_rm_barcode(
                 item_group,
                 spp_batch_no,
                 batch_no,
-                barcode,
+                mix_barcode,
                 warehouse,
                 available_qty,
                 stock_uom
             FROM `tabConsole Stock Cache`
-            WHERE barcode = %(barcode)s 
+            WHERE mix_barcode = %(barcode)s 
                OR spp_batch_no = %(barcode)s 
                OR batch_no = %(barcode)s
             ORDER BY synced_at DESC, creation DESC
