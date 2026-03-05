@@ -927,7 +927,7 @@ def apply_stock_updates(impacted_balances: list):
                         "projected_qty": record.get("projected_qty", 0),
                         "valuation_rate": record.get("valuation_rate", 0),
                         "spp_batch_no": record.get("spp_batch_no"),
-                        "barcode": record.get("barcode"),
+                        "mix_barcode": record.get("mix_barcode") or record.get("barcode"),
                         "stock_uom": record.get("stock_uom"),
                         "has_batch_no": record.get("has_batch_no", 0),
                         "synced_at": timestamp
@@ -946,7 +946,7 @@ def apply_stock_updates(impacted_balances: list):
                         "projected_qty": record.get("projected_qty", 0),
                         "valuation_rate": record.get("valuation_rate", 0),
                         "spp_batch_no": record.get("spp_batch_no"),
-                        "barcode": record.get("barcode"),
+                        "mix_barcode": record.get("mix_barcode") or record.get("barcode"),
                         "stock_uom": record.get("stock_uom"),
                         "has_batch_no": record.get("has_batch_no", 0),
                         "synced_at": timestamp
@@ -1353,11 +1353,11 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         stock_details = frappe.db.get_all(
             "Console Stock Cache",
             filters={
-                "barcode": barcode,
+                "mix_barcode": barcode,
                 "warehouse": COMPOUND_INSPECTION_WH
             },
             fields=["item_code", "item_name", "item_group", "batch_no", 
-                     "actual_qty", "available_qty", "warehouse", "spp_batch_no"],
+                     "actual_qty", "available_qty", "warehouse", "spp_batch_no", "mix_barcode"],
             limit=1
         )
         
