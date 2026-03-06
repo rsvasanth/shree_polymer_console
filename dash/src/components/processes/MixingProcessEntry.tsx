@@ -528,13 +528,24 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             // It will be embedded in the payload as mix_barcode (Ops) and bridge_mix_barcode (Legacy DCR).
             let generatedBarcode = mixBarcode
             if (!generatedBarcode) {
-                const barcodeResult = await generateCompoundMixBarcode({})
-                const barcodeData = barcodeResult?.message || barcodeResult
-                if (barcodeData?.status === 'Success' && barcodeData.mix_barcode) {
-                    generatedBarcode = barcodeData.mix_barcode
+                // Determine item group to skip generation for Master Batches
+                const itemsList = Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message
+                const selectedItemData = Array.isArray(itemsList) ? itemsList.find((i: any) => i.name === producedItem) : null
+                const itemGroup = selectedItemData?.item_group || ''
+
+                if (itemGroup === "Master Batch" && scannedItems.length > 0) {
+                    const primary = scannedItems[0]
+                    generatedBarcode = primary.mix_barcode || primary.barcode || primary.spp_batch_no || ""
                     setMixBarcode(generatedBarcode)
                 } else {
-                    throw new Error(barcodeData?.message || 'Failed to generate compound mix barcode')
+                    const barcodeResult = await generateCompoundMixBarcode({})
+                    const barcodeData = barcodeResult?.message || barcodeResult
+                    if (barcodeData?.status === 'Success' && barcodeData.mix_barcode) {
+                        generatedBarcode = barcodeData.mix_barcode
+                        setMixBarcode(generatedBarcode)
+                    } else {
+                        throw new Error(barcodeData?.message || 'Failed to generate compound mix barcode')
+                    }
                 }
             }
 
