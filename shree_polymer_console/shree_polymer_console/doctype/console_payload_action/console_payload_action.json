@@ -10,6 +10,7 @@
         "action_type",
         "target_doctype",
         "payload_template",
+        "condition",
         "depends_on",
         "error_handling"
     ],
@@ -38,6 +39,11 @@
             "fieldname": "payload_template",
             "fieldtype": "Code",
             "label": "Payload Template (JSON)"
+        },
+        {
+            "fieldname": "condition",
+            "fieldtype": "Data",
+            "label": "Condition (Python Object Eval)"
         },
         {
             "fieldname": "depends_on",
