@@ -178,7 +178,6 @@ def seed_compound_inspection():
                 "__submit": True,
                 "items": [{
                     "item_code": "{{compound_ref}}",
-                    "batch_no": "{{batch_no}}",
                     "qty": "{{transfer_qty}}",
                     "s_warehouse": "{{from_warehouse}}",
                     "t_warehouse": "{{to_warehouse}}"
