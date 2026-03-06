@@ -863,16 +863,20 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
             res = response.json()
             status = (res.get("message", {}).get("status") or "Success").title()
 
-        # Update Log
+        # Update Log atomically to avoid TimestampMismatchError
         captured_msg = res.get("message", {})
-        log.status = status
-        log.response_payload = json.dumps(res, default=str)
-        log.remote_log_name = captured_msg.get("log_name")
-        log.remote_reference_doctype = captured_msg.get("reference_doctype")
-        log.remote_reference_name = captured_msg.get("reference_name")
-        log.detailed_error = err or captured_msg.get("sync_error")
-        log.error_message = (log.detailed_error[:140] if log.detailed_error else None) if status == "Failed" else None
-        log.save(ignore_permissions=True)
+        detailed_err_val = err or captured_msg.get("sync_error")
+        error_msg_val = (detailed_err_val[:140] if detailed_err_val else None) if status == "Failed" else None
+        
+        frappe.db.set_value("Console Transaction Log", log_name, {
+            "status": status,
+            "response_payload": json.dumps(res, default=str),
+            "remote_log_name": captured_msg.get("log_name"),
+            "remote_reference_doctype": captured_msg.get("reference_doctype"),
+            "remote_reference_name": captured_msg.get("reference_name"),
+            "detailed_error": detailed_err_val,
+            "error_message": error_msg_val
+        })
         frappe.db.commit()
         
         # APPLY TARGETED STOCK UPDATES
