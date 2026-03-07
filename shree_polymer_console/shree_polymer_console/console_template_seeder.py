@@ -220,7 +220,7 @@ def seed_compound_deviation():
             "template_name": "Compound Deviation",
             "description": "Handle rejected compound batches - transfer to scrap or accept",
             "category": "Quality",
-            "sync_strategy": "Ops Only"  # New process - stays in ERP
+            "sync_strategy": "New ERP Only"  # New process - stays in ERP
         })
     else:
         template = frappe.get_doc("Console Process Template", "COMPOUND_DEVIATION")
