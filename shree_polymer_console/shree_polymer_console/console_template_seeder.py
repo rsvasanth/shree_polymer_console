@@ -37,10 +37,12 @@ def seed_mixing_process():
             "source_warehouse": "U3-Store - SPP INDIA",
             "target_warehouse": "Compound Inspection - SPP INDIA",  # Direct to inspection!
             "wip_warehouse": "U3-WIP - SPP INDIA",
+            "component_name": "MixingProcessEntry",
             "sync_strategy": "Legacy Bridge Only"
         })
     else:
         template = frappe.get_doc("Console Process Template", "MIXING_PROCESS")
+        template.component_name = "MixingProcessEntry"
         template.set("actions", [])
     
     # Actions sequence — order matters: depends_on chain is WO → fetch JC → update JC → SE
@@ -149,12 +151,14 @@ def seed_compound_inspection():
             "category": "Quality",
             "source_warehouse": "Compound Inspection - SPP INDIA",
             "target_warehouse": "U3-Store - SPP INDIA",
+            "component_name": "CompoundInspectionEntry",
             "sync_strategy": "Both (Parallel)"
         })
     else:
         template = frappe.get_doc("Console Process Template", "COMPOUND_INSPECTION")
         template.source_warehouse = "Compound Inspection - SPP INDIA"
         template.target_warehouse = "U3-Store - SPP INDIA"
+        template.component_name = "CompoundInspectionEntry"
         template.set("actions", [])
     
     # Actions:
@@ -220,10 +224,12 @@ def seed_compound_deviation():
             "template_name": "Compound Deviation",
             "description": "Handle rejected compound batches - transfer to scrap or accept",
             "category": "Quality",
+            "component_name": "CompoundDeviationEntry",
             "sync_strategy": "New ERP Only"  # New process - stays in ERP
         })
     else:
         template = frappe.get_doc("Console Process Template", "COMPOUND_DEVIATION")
+        template.component_name = "CompoundDeviationEntry"
         template.set("actions", [])
     
     # Actions: Transfer to U3 if Accepted, Transfer to Scrap if Rejected
