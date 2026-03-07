@@ -1,293 +1,200 @@
 """
 Console Process Template Seeder
-
-Creates all process templates and their actions:
-- MIXING_PROCESS
-- COMPOUND_INSPECTION  
-- COMPOUND_DEVIATION
-
-Run: bench --site [site] execute console_template_seeder
+Seeds the exact development template data for Mixing, Inspection, and Deviation.
 """
 
 import frappe
 import json
 
-
 def run():
-    print("🔧 Setting up Console Process Templates...")
+    print("🔧 Setting up Console Process Templates (with Dev Data Sync)...")
     
-    seed_mixing_process()
-    seed_compound_inspection()
-    seed_compound_deviation()
-    
+    templates_data = {
+      "MIXING_PROCESS": {
+        "process_code": "MIXING_PROCESS",
+        "template_name": "Mixing Process",
+        "description": "Create compound via mixing raw materials",
+        "icon": "factory",
+        "is_active": 1,
+        "source_warehouse": "U3-Store - SPP INDIA",
+        "target_warehouse": "U3-Store - SPP INDIA",
+        "wip_warehouse": "U3-WIP - SPP INDIA",
+        "operation": "Final Batch Mixing",
+        "workstation": "Two Roll Mixing Mill",
+        "company": "SPP",
+        "naming_series_prefix": "MFG-WO-",
+        "component_name": "MixingProcessEntry",
+        "entry_role": "Mixing Operator",
+        "output_doctypes": "Work Order, Job Card, Stock Entry",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+            "action_id": "create_work_order",
+            "action_type": "create_doc",
+            "target_doctype": "Work Order",
+            "payload_template": "{\"doctype\": \"Work Order\", \"company\": \"{{config.company}}\", \"naming_series\": \"WO-MIX-.YYYY.-\", \"production_item\": \"{{work_order_data.item_to_manufacture}}\", \"qty\": \"{{work_order_data.qty_to_manufacture}}\", \"bom_no\": \"{{work_order_data.bom_no}}\", \"planned_start_date\": \"{{work_order_data.planned_start_date}}\", \"referenceid\": \"{{work_order_data.referenceid}}\", \"source_warehouse\": \"{{config.source_warehouse}}\", \"wip_warehouse\": \"{{config.wip_warehouse}}\", \"fg_warehouse\": \"{{config.target_warehouse}}\", \"use_multi_level_bom\": 0, \"__run_methods\": [\"set_work_order_operations\"], \"__submit\": true}",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "fetch_job_card",
+            "action_type": "get_doc",
+            "target_doctype": "Job Card",
+            "payload_template": "{\"filters\": {\"work_order\": \"{{create_work_order.name}}\"}}",
+            "depends_on": "create_work_order",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "update_job_card",
+            "action_type": "update_doc",
+            "target_doctype": "Job Card",
+            "payload_template": "{\"name\": \"{{fetch_job_card.name}}\", \"values\": {\"time_logs\": [{\"employee\": \"{{job_card_data.employee_code}}\", \"completed_qty\": \"{{job_card_data.completed_qty}}\", \"from_time\": \"{{job_card_data.start_time}}\", \"to_time\": \"{{job_card_data.end_time}}\"}], \"employee\": [{\"employee\": \"{{job_card_data.employee_code}}\"}]}, \"__run_methods\": [\"validate\"], \"__submit\": true}",
+            "depends_on": "fetch_job_card",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "create_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "payload_template": "{\"doctype\": \"Stock Entry\", \"company\": \"{{config.company}}\", \"stock_entry_type\": \"Manufacture\", \"purpose\": \"Manufacture\", \"naming_series\": \"STE-MIX-.YYYY.-.#####\", \"work_order\": \"{{create_work_order.name}}\", \"fg_completed_qty\": \"{{stock_entry_data.fg_qty}}\", \"posting_date\": \"{{stock_entry_data.posting_date}}\", \"posting_time\": \"{{stock_entry_data.posting_time}}\", \"items\": \"{{stock_entry_data.items}}\", \"__set_missing_values\": true, \"__submit\": true}",
+            "depends_on": "update_job_card",
+            "error_handling": "Halt"
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Date", "method": "get_current_date", "validations": "{\"can_be_past\": true, \"max_days_past\": 1, \"editable\": true}", "output_mapping": "posting_date, start_date", "settings": "{\"default\": \"today\", \"required\": true}"},
+          {"idx": 2, "label": "Time", "method": "get_current_time", "validations": "{\"cannot_be_future\": true, \"editable\": true}", "output_mapping": "posting_time, start_time", "settings": "{\"default\": \"now\", \"required\": true}"},
+          {"idx": 3, "label": "Operator", "method": "validate_operator_role", "validations": "{\"required_role\": \"Mixing Operator\", \"check_active\": true}", "output_mapping": "employee_code", "settings": "{\"input_type\": \"scan_or_enter\", \"field_type\": \"employee_id\"}"},
+          {"idx": 4, "label": "Produced Item", "method": "get_available_items", "validations": "{\"item_groups\": [\"Master Batch\", \"Compound\"], \"only_active\": true}", "output_mapping": "produced_item", "settings": "{\"input_type\": \"select\", \"required\": true}"},
+          {"idx": 5, "label": "BOM Lookup", "method": "get_bom_for_produced_item", "validations": "{\"require_active_bom\": true}", "output_mapping": "bom", "settings": "{\"auto_trigger\": true, \"depends_on\": \"produced_item\"}"},
+          {"idx": 6, "label": "Consumption Items Display", "output_mapping": "[bom_items]", "reference_data": "{\"source\": \"Consumption Stock Table\", \"fields\": [\"Batch No\", \"Mix Barcode\", \"Stock Qty\"], \"warehouse\": \"Source Warehouse\"}", "settings": "{\"display_only\": true, \"show_table\": true}"},
+          {"idx": 7, "label": "Scan Consumption Mix Barcode", "method": "validate_rm_barcode", "validations": "{\"check_availability\": true, \"match_bom_requirements\": true, \"warehouse\": \"Consumption Stock Table\"}", "output_mapping": "consumption_items[item_code, batch_no, mixbarcode, qty]", "settings": "{\"input_type\": \"scan_or_enter_barcode\", \"repeat\": true, \"validation_endpoint\": \"validate_rm_barcode\"}"},
+          {"idx": 8, "label": "Produced Qty", "output_mapping": "produced_qty", "settings": "{\"input_type\": \"number\", \"unit\": \"Weight\", \"required\": true}"},
+          {"idx": 9, "label": "Mixing Complete", "output_mapping": "-", "settings": "{\"trigger_button\": true, \"action\": \"proceed_to_end_time\"}"},
+          {"idx": 10, "label": "End Date", "method": "get_current_date", "validations": "{\"can_be_past\": true, \"max_days_past\": 1, \"editable\": true}", "output_mapping": "stop_date", "settings": "{\"default\": \"today\", \"auto_capture\": true}"},
+          {"idx": 11, "label": "End Time", "method": "get_current_time", "validations": "{\"cannot_be_future\": true, \"editable\": true}", "output_mapping": "stop_time", "settings": "{\"default\": \"now\", \"auto_capture\": true}"},
+          {"idx": 12, "label": "Duration Calculation", "output_mapping": "duration", "reference_data": "stop_date/time - start_date/time", "settings": "{\"auto_calculate\": true, \"display_only\": true}"},
+          {"idx": 13, "label": "Workstation", "output_mapping": "Workstation (Operations)", "settings": "{\"config_key\": \"default_mixing_workstation\", \"default\": \"Mixing Station\"}"},
+          {"idx": 14, "label": "Operation", "output_mapping": "Operation (Operations)", "reference_data": "from BOM", "settings": "{\"auto_populate\": true, \"from_bom\": true}"}
+        ]
+      },
+      "COMPOUND_INSPECTION": {
+        "process_code": "COMPOUND_INSPECTION",
+        "template_name": "Compound Inspection",
+        "description": "Quality inspection for compound batches",
+        "icon": "clipboard-check",
+        "is_active": 1,
+        "source_warehouse": "Compound Inspection - SPP INDIA",
+        "target_warehouse": "U3-Store - SPP INDIA",
+        "company": "SPP",
+        "component_name": "CompoundInspectionEntry",
+        "output_doctypes": "Stock Entry, Quality Inspection",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+            "action_id": "transfer_to_store",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "payload_template": "{\"doctype\": \"Stock Entry\", \"company\": \"{{config.company}}\", \"stock_entry_type\": \"Material Transfer\", \"from_warehouse\": \"{{from_warehouse}}\", \"to_warehouse\": \"{{to_warehouse}}\", \"__submit\": true, \"items\": [{\"item_code\": \"{{compound_ref}}\", \"qty\": \"{{transfer_qty}}\", \"s_warehouse\": \"{{from_warehouse}}\", \"t_warehouse\": \"{{to_warehouse}}\"}]}",
+            "condition": "status == 'Accepted'",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "create_quality_inspection",
+            "action_type": "create_doc",
+            "target_doctype": "Quality Inspection",
+            "payload_template": "{\"doctype\": \"Quality Inspection\", \"inspection_type\": \"In Process\", \"item_code\": \"{{compound_ref}}\", \"batch_no\": \"{{batch_no}}\", \"sample_size\": \"{{sample_weight}}\", \"inspected_by\": \"{{inspected_by}}\", \"status\": \"{{status}}\", \"__submit\": true, \"readings\": \"{{quality_inspection_data.readings}}\"}",
+            "error_handling": "Halt"
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "designation IN ['R&D Assistant', 'Lab Assistant']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Posting Date", "validations": "posting_date <= today AND posting_date >= today-1", "output_mapping": "posting_date"},
+          {"idx": 3, "label": "Scan Compound Barcode", "method": "validate_compound_barcode", "validations": "warehouse == 'Compound Inspection - SPP INDIA'", "is_primary_input": 1, "output_mapping": "item_code,compound_ref,batch_no,qty,stock_id,dc_receipt_id,warehouse,parameters,qc_template"},
+          {"idx": 4, "label": "Sample Weight (gms)", "validations": "sample_weight > 0 AND sample_weight <= 100", "output_mapping": "sample_weight"},
+          {"idx": 5, "label": "Cavity No.", "validations": "cavity_no > 0", "output_mapping": "cavity_no"},
+          {"idx": 6, "label": "Aging Check", "method": "check_compound_aging", "output_mapping": "no_enough_aging"},
+          {"idx": 7, "label": "Scan Maturation Approver", "method": "validate_operator_role", "validations": "CONDITION:no_enough_aging == 1", "output_mapping": "approver_id,approver_name"},
+          {"idx": 8, "label": "Enter Observed QC Values", "output_mapping": "hardness_obs,sg_obs,ts2_obs,tc90_obs,oor_hardness,oor_sg,oor_ts2,oor_tc90,param_readings,status"},
+          {"idx": 9, "label": "Scan Quality Approver", "method": "validate_operator_role", "validations": "CONDITION:no_enough_hardness OR no_enough_sg OR no_enough_ts2 OR no_enough_tc90", "output_mapping": "quality_approver_id,quality_approver_name,q_hardness_observed,q_sg_observed,q_ts2_observed,q_tc_90_observed"},
+          {"idx": 10, "label": "Submit", "output_mapping": ""}
+        ]
+      },
+      "COMPOUND_DEVIATION": {
+        "process_code": "COMPOUND_DEVIATION",
+        "template_name": "Compound Deviation",
+        "description": "Handle rejected compound batches - transfer to scrap or accept",
+        "is_active": 1,
+        "company": "SPP",
+        "component_name": "CompoundDeviationEntry",
+        "sync_strategy": "New ERP Only",
+        "actions": [
+          {
+            "action_id": "transfer_to_u3",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "payload_template": "{\"doctype\": \"Stock Entry\", \"company\": \"{{config.company}}\", \"stock_entry_type\": \"Material Transfer\", \"from_warehouse\": \"{{source_warehouse}}\", \"to_warehouse\": \"U3-Store - SPP INDIA\", \"items\": [{\"item_code\": \"{{compound_ref}}\", \"qty\": \"{{qty}}\", \"from_warehouse\": \"{{source_warehouse}}\", \"to_warehouse\": \"U3-Store - SPP INDIA\"}]}",
+            "condition": "status == 'Accepted'",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "transfer_to_scrap",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "payload_template": "{\"doctype\": \"Stock Entry\", \"company\": \"{{config.company}}\", \"stock_entry_type\": \"Material Transfer\", \"from_warehouse\": \"{{source_warehouse}}\", \"to_warehouse\": \"U3-Scrap - SPP INDIA\", \"items\": [{\"item_code\": \"{{compound_ref}}\", \"qty\": \"{{qty}}\", \"from_warehouse\": \"{{source_warehouse}}\", \"to_warehouse\": \"U3-Scrap - SPP INDIA\"}]}",
+            "condition": "status == 'Rejected'",
+            "error_handling": "Halt"
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "designation IN ['R&D Assistant', 'Lab Assistant', 'Quality Inspector']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Scan Compound Barcode", "method": "validate_compound_barcode", "validations": "warehouse == 'Compound Inspection - SPP INDIA'", "output_mapping": "item_code,compound_ref,batch_no,qty,stock_id,dc_receipt_id,warehouse"},
+          {"idx": 3, "label": "Enter Reason", "validations": "deviation_reason != ''", "output_mapping": "deviation_reason"},
+          {"idx": 4, "label": "Scan Approver", "method": "validate_operator_role", "validations": "designation IN ['Quality Inspector', 'Quality Manager']", "output_mapping": "approver_id,approver_name"},
+          {"idx": 5, "label": "Submit Deviation", "validations": "status IN ['Accepted', 'Rejected']", "output_mapping": "status"}
+        ]
+      }
+    }
+
+    for code, data in templates_data.items():
+        upsert_template(code, data)
+
+    # Seed Sync Configurations
     try:
         from shree_polymer_console.shree_polymer_console.config_seeder import run as config_run
         config_run()
     except Exception as e:
         print(f"  ⚠️  Failed to seed sync configs: {str(e)}")
-    
+
     frappe.db.commit()
     print("✅ Console templates setup complete!")
 
-
-def seed_mixing_process():
-    """Seed MIXING_PROCESS template - creates compound via mixing."""
+def upsert_template(code, data):
+    """Create or update a Console Process Template with full data."""
+    actions = data.pop("actions", [])
+    steps = data.pop("steps", [])
     
-    if not frappe.db.exists("Console Process Template", "MIXING_PROCESS"):
-        template = frappe.get_doc({
-            "doctype": "Console Process Template",
-            "process_code": "MIXING_PROCESS",
-            "template_name": "Mixing Process",
-            "description": "Create compound via mixing raw materials",
-            "category": "Production",
-            "source_warehouse": "U3-Store - SPP INDIA",
-            "target_warehouse": "Compound Inspection - SPP INDIA",  # Direct to inspection!
-            "wip_warehouse": "U3-WIP - SPP INDIA",
-            "component_name": "MixingProcessEntry",
-            "sync_strategy": "Legacy Bridge Only"
-        })
+    if frappe.db.exists("Console Process Template", code):
+        doc = frappe.get_doc("Console Process Template", code)
+        doc.update(data)
+        print(f"  ~ Updating {code}...")
     else:
-        template = frappe.get_doc("Console Process Template", "MIXING_PROCESS")
-        template.component_name = "MixingProcessEntry"
-        template.set("actions", [])
+        doc = frappe.new_doc("Console Process Template")
+        doc.name = code
+        doc.update(data)
+        print(f"  + Creating {code}...")
     
-    # Actions sequence — order matters: depends_on chain is WO → fetch JC → update JC → SE
-    actions = [
-        {
-            "action_id": "create_work_order",
-            "action_type": "create_doc",
-            "target_doctype": "Work Order",
-            "depends_on": None,
-            "payload_template": json.dumps({
-                "doctype": "Work Order",
-                "company": "{{config.company}}",
-                "naming_series": "WO-MIX-.YYYY.-",
-                # These paths match generatePayload() → work_order_data keys
-                "production_item": "{{work_order_data.item_to_manufacture}}",
-                "qty": "{{work_order_data.qty_to_manufacture}}",
-                "bom_no": "{{work_order_data.bom_no}}",
-                "planned_start_date": "{{work_order_data.planned_start_date}}",
-                "referenceid": "{{work_order_data.referenceid}}",
-                # Warehouses from template config
-                "source_warehouse": "{{config.source_warehouse}}",
-                "wip_warehouse": "{{config.wip_warehouse}}",
-                "fg_warehouse": "{{config.target_warehouse}}",
-                "use_multi_level_bom": 0,
-                "__run_methods": ["set_work_order_operations"],
-                "__submit": True
-            })
-        },
-        {
-            "action_id": "fetch_job_card",
-            "action_type": "get_doc",
-            "target_doctype": "Job Card",
-            "depends_on": "create_work_order",
-            "payload_template": json.dumps({
-                # Filters as a real dict — resolved at runtime by Ops engine
-                "filters": {"work_order": "{{create_work_order.name}}"}
-            })
-        },
-        {
-            "action_id": "update_job_card",
-            "action_type": "update_doc",
-            "target_doctype": "Job Card",
-            "depends_on": "fetch_job_card",
-            "payload_template": json.dumps({
-                # name from previous fetch_job_card step result
-                "name": "{{fetch_job_card.name}}",
-                "values": {
-                    "time_logs": [
-                        {
-                            "employee": "{{job_card_data.employee_code}}",
-                            "completed_qty": "{{job_card_data.completed_qty}}",
-                            "from_time": "{{job_card_data.start_time}}",
-                            "to_time": "{{job_card_data.end_time}}"
-                        }
-                    ],
-                    "employee": [
-                        {
-                            "employee": "{{job_card_data.employee_code}}"
-                        }
-                    ]
-                },
-                "__run_methods": ["validate"],
-                "__submit": True
-            })
-        },
-        {
-            "action_id": "create_stock_entry",
-            "action_type": "create_doc",
-            "target_doctype": "Stock Entry",
-            "depends_on": "update_job_card",
-            "payload_template": json.dumps({
-                "doctype": "Stock Entry",
-                "company": "{{config.company}}",
-                "stock_entry_type": "Manufacture",
-                "purpose": "Manufacture",
-                "naming_series": "STE-MIX-.YYYY.-.#####",
-                # Work Order from step result
-                "work_order": "{{create_work_order.name}}",
-                "fg_completed_qty": "{{stock_entry_data.fg_qty}}",
-                "posting_date": "{{stock_entry_data.posting_date}}",
-                "posting_time": "{{stock_entry_data.posting_time}}",
-                # Items array from frontend payload (consumption + FG item with mix_barcode)
-                "items": "{{stock_entry_data.items}}",
-                "__set_missing_values": True,
-                "__submit": True
-            })
-        }
-    ]
+    # Update Actions
+    doc.set("actions", [])
+    for action in actions:
+        doc.append("actions", action)
     
-    for a in actions:
-        template.append("actions", a)
+    # Update Steps
+    doc.set("steps", [])
+    for step in steps:
+        doc.append("steps", step)
     
-    template.save(ignore_permissions=True)
-    print("  ✅ MIXING_PROCESS seeded")
-
-
-def seed_compound_inspection():
-    """Seed COMPOUND_INSPECTION template - QC for compounds."""
-    
-    if not frappe.db.exists("Console Process Template", "COMPOUND_INSPECTION"):
-        template = frappe.get_doc({
-            "doctype": "Console Process Template",
-            "process_code": "COMPOUND_INSPECTION",
-            "template_name": "Compound Inspection",
-            "description": "Quality inspection for compound batches",
-            "category": "Quality",
-            "source_warehouse": "Compound Inspection - SPP INDIA",
-            "target_warehouse": "U3-Store - SPP INDIA",
-            "component_name": "CompoundInspectionEntry",
-            "sync_strategy": "Both (Parallel)"
-        })
-    else:
-        template = frappe.get_doc("Console Process Template", "COMPOUND_INSPECTION")
-        template.source_warehouse = "Compound Inspection - SPP INDIA"
-        template.target_warehouse = "U3-Store - SPP INDIA"
-        template.component_name = "CompoundInspectionEntry"
-        template.set("actions", [])
-    
-    # Actions:
-    # Step 1: transfer_to_store — SE first (only if Accepted, no dependency)
-    # Step 2: create_quality_inspection — always runs, _create_doc enrichment
-    #          automatically picks up SE reference from step_results if SE was created.
-    # This avoids a separate 3rd update step for reference_type/reference_name.
-    actions = [
-        {
-            "action_id": "transfer_to_store",
-            "action_type": "create_doc",
-            "target_doctype": "Stock Entry",
-            "depends_on": None,
-            "condition": "status == 'Accepted'",
-            "payload_template": json.dumps({
-                "doctype": "Stock Entry",
-                "company": "{{config.company}}",
-                "stock_entry_type": "Material Transfer",
-                "from_warehouse": "{{from_warehouse}}",
-                "to_warehouse": "{{to_warehouse}}",
-                "__submit": True,
-                "items": [{
-                    "item_code": "{{compound_ref}}",
-                    "qty": "{{transfer_qty}}",
-                    "s_warehouse": "{{from_warehouse}}",
-                    "t_warehouse": "{{to_warehouse}}"
-                }]
-            })
-        },
-        {
-            "action_id": "create_quality_inspection",
-            "action_type": "create_doc",
-            "target_doctype": "Quality Inspection",
-            "depends_on": None,
-            "payload_template": json.dumps({
-                "doctype": "Quality Inspection",
-                "inspection_type": "In Process",
-                "item_code": "{{compound_ref}}",
-                "batch_no": "{{batch_no}}",
-                "sample_size": "{{sample_weight}}",
-                "inspected_by": "{{inspected_by}}",
-                "status": "{{status}}",
-                "__submit": True,
-                "readings": "{{quality_inspection_data.readings}}"
-            })
-        }
-    ]
-    
-    for a in actions:
-        template.append("actions", a)
-    
-    template.save(ignore_permissions=True)
-    print("  ✅ COMPOUND_INSPECTION seeded")
-
-
-def seed_compound_deviation():
-    """Seed COMPOUND_DEVIATION template - handle rejected compounds."""
-    
-    if not frappe.db.exists("Console Process Template", "COMPOUND_DEVIATION"):
-        template = frappe.get_doc({
-            "doctype": "Console Process Template",
-            "process_code": "COMPOUND_DEVIATION",
-            "template_name": "Compound Deviation",
-            "description": "Handle rejected compound batches - transfer to scrap or accept",
-            "category": "Quality",
-            "component_name": "CompoundDeviationEntry",
-            "sync_strategy": "New ERP Only"  # New process - stays in ERP
-        })
-    else:
-        template = frappe.get_doc("Console Process Template", "COMPOUND_DEVIATION")
-        template.component_name = "CompoundDeviationEntry"
-        template.set("actions", [])
-    
-    # Actions: Transfer to U3 if Accepted, Transfer to Scrap if Rejected
-    actions = [
-        {
-            "action_id": "transfer_to_u3",
-            "action_type": "create_doc",
-            "target_doctype": "Stock Entry",
-            "depends_on": None,
-            "condition": "status == 'Accepted'",
-            "payload_template": json.dumps({
-                "doctype": "Stock Entry",
-                "company": "{{config.company}}",
-                "stock_entry_type": "Material Transfer",
-                "from_warehouse": "{{source_warehouse}}",
-                "to_warehouse": "U3-Store - SPP INDIA",
-                "items": [{
-                    "item_code": "{{compound_ref}}",
-                    "qty": "{{qty}}",
-                    "from_warehouse": "{{source_warehouse}}",
-                    "to_warehouse": "U3-Store - SPP INDIA"
-                }]
-            })
-        },
-        {
-            "action_id": "transfer_to_scrap",
-            "action_type": "create_doc",
-            "target_doctype": "Stock Entry",
-            "depends_on": None,
-            "condition": "status == 'Rejected'",
-            "payload_template": json.dumps({
-                "doctype": "Stock Entry",
-                "company": "{{config.company}}",
-                "stock_entry_type": "Material Transfer",
-                "from_warehouse": "{{source_warehouse}}",
-                "to_warehouse": "U3-Scrap - SPP INDIA",
-                "items": [{
-                    "item_code": "{{compound_ref}}",
-                    "qty": "{{qty}}",
-                    "from_warehouse": "{{source_warehouse}}",
-                    "to_warehouse": "U3-Scrap - SPP INDIA"
-                }]
-            })
-        }
-    ]
-    
-    for a in actions:
-        template.append("actions", a)
-    
-    template.save(ignore_permissions=True)
-    print("  ✅ COMPOUND_DEVIATION seeded")
-
+    doc.save(ignore_permissions=True)
+    frappe.db.commit()
 
 if __name__ == "__main__":
     run()
