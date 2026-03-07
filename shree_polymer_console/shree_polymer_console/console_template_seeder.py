@@ -20,6 +20,12 @@ def run():
     seed_compound_inspection()
     seed_compound_deviation()
     
+    try:
+        from shree_polymer_console.shree_polymer_console.config_seeder import run as config_run
+        config_run()
+    except Exception as e:
+        print(f"  ⚠️  Failed to seed sync configs: {str(e)}")
+    
     frappe.db.commit()
     print("✅ Console templates setup complete!")
 
