@@ -1808,8 +1808,12 @@ def save_mixing_label(label_data: str) -> dict:
         frappe.log_error(title="save_mixing_label", message=frappe.get_traceback())
         return {"status": "Failed", "message": str(e)}
 
+# ═══════════════════════════════════════════════════════════════
+# SHEETING APIs
+# ═══════════════════════════════════════════════════════════════
 
 @frappe.whitelist()
+<<<<<<< HEAD
 def save_compound_inspection_label(label_data: str) -> dict:
     """
     Persist compound inspection results for history and re-printing.
@@ -1868,3 +1872,172 @@ def get_compound_inspection_history(limit: int = 20) -> list:
     )
 
 
+=======
+def validate_sheeting_barcode(barcode: str) -> dict:
+    """
+    Validate a compound barcode for Sheeting process.
+
+    Checks:
+    1. Barcode exists
+    2. Batch exists in U3 Store warehouse
+    3. Prevent duplicate processing using Console Transaction Log
+    4. Resolve native ERPNext batch number
+
+    Returns batch info for frontend.
+    """
+
+    try:
+
+        if not barcode:
+            return {"status": "Failed", "message": "Barcode is required"}
+
+        # 1️⃣ Prevent duplicate Sheeting processing
+        existing = frappe.db.get_value(
+            "Console Transaction Log",
+            {
+                "process_type": "SHEETING_PROCESS",
+                "status": ["in", ["Success", "Pending"]],
+                "request_payload": ["like", f'%"{barcode}"%']
+            },
+            "name"
+        )
+
+        if existing:
+            return {
+                "status": "Failed",
+                "message": f"Batch <b>{barcode}</b> already processed for Sheeting."
+            }
+
+        # 2️⃣ Check stock in U3 Store
+        SOURCE_WH = "U3-Store - SPP INDIA"
+
+        stock_details = frappe.db.get_all(
+            "Console Stock Cache",
+            filters={
+                "barcode": barcode,
+                "warehouse": SOURCE_WH
+            },
+            fields=[
+                "item_code",
+                "item_name",
+                "batch_no",
+                "actual_qty",
+                "warehouse",
+                "spp_batch_no",
+                "barcode"
+            ],
+            limit=1
+        )
+
+        if not stock_details:
+            return {
+                "status": "Failed",
+                "message": f"No stock found for barcode <b>{barcode}</b> in <b>U3 Store</b>."
+            }
+
+        batch = stock_details[0]
+        item_code = batch.item_code
+
+        # 3️⃣ Resolve native ERP batch
+        from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+
+        batch_info = call_ops_api(
+            "shree_polymer_ops.sync_api.get_batch_for_barcode",
+            barcode=barcode,
+            item_code=item_code
+        ) or {}
+
+        native_batch_no = (
+            batch_info.get("native_batch_no")
+            or batch.batch_no
+            or batch.spp_batch_no
+            or barcode
+        )
+
+        # 4️⃣ Build response
+        return {
+            "status": "Success",
+            "compound": {
+                "scan_barcode": barcode,
+                "item_code": item_code,
+                "item_name": batch.item_name,
+                "batch_no": native_batch_no,
+                "spp_batch_no": barcode,
+                "qty": float(batch_info.get("qty") or batch.actual_qty or 0),
+                "warehouse": batch.warehouse
+            }
+        }
+
+    except Exception as e:
+        frappe.log_error(title="validate_sheeting_barcode", message=frappe.get_traceback())
+        return {"status": "Failed", "message": f"Error validating barcode: {str(e)}"}
+
+@frappe.whitelist()
+def validate_sheeting_clip(clip_barcode: str, item_code: str):
+
+    if not clip_barcode:
+        return {"status": "Failed", "message": "Clip barcode required"}
+
+    # 1️⃣ Find Sheeting Clip by barcode text
+    clip = frappe.db.get_value(
+        "Sheeting Clip",
+        {"barcode_text": clip_barcode},
+        ["name"],
+        as_dict=True
+    )
+
+    if not clip:
+        return {
+            "status": "Failed",
+            "message": f"Clip barcode <b>{clip_barcode}</b> not found"
+        }
+
+    # 2️⃣ Validate mapping to compound
+    mapping = frappe.db.get_value(
+        "Item Clip Mapping",
+        {
+            "sheeting_clip": clip.name,
+            "compound": item_code,
+            "is_retired": 0
+        },
+        ["name"],
+        as_dict=True
+    )
+
+    if not mapping:
+        return {
+            "status": "Failed",
+            "message": f"Clip not released for compound <b>{item_code}</b>"
+        }
+
+    return {
+        "status": "Success",
+        "clip_code": clip_barcode,
+        "clip_name": clip.name
+    }
+
+
+@frappe.whitelist()
+def create_sheeting_transfer(data):
+
+    data = frappe.parse_json(data)
+
+    se = frappe.new_doc("Stock Entry")
+    se.stock_entry_type = "Material Transfer"
+
+    se.append("items",{
+        "item_code": data["item_code"],
+        "s_warehouse": "U3 Store - SPP INDIA",
+        "t_warehouse": "Sheeting Warehouse - SPP INDIA",
+        "qty": data["transfer_qty"],
+        "batch_no": data["batch_no"]
+    })
+
+    se.insert()
+    se.submit()
+
+    return {
+        "status":"Success",
+        "stock_entry": se.name
+    }
+>>>>>>> cf461ce (Sheeting process implementation: sheeting qty validation,submission integration)

@@ -72,6 +72,8 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     const [barcodeInput, setBarcodeInput] = useState('')
     const [compoundInfo, setCompoundInfo] = useState<CompoundInfo | null>(null)
 
+    
+
     const [sampleWeight, setSampleWeight] = useState('')
     const [cavityNo, setCavityNo] = useState('')
 
@@ -86,6 +88,11 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
     const [qualityApproverId, setQualityApproverId] = useState('')
     const [qualityApproverName, setQualityApproverName] = useState('')
+
+    //sheeting
+    const [sheetingQty, setSheetingQty] = useState("")
+    const [clipInput, setClipInput] = useState("")
+    const [clips, setClips] = useState<string[]>([])
 
     // UI state
     const [error, setError] = useState('')
@@ -108,6 +115,12 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     )
     const { call: executeSubmissionStep } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.execute_submission_step'
+    )
+    const { call: validateSheetingBarcode } = useFrappePostCall(
+    "shree_polymer_console.shree_polymer_console.api.validate_sheeting_barcode"
+    )
+    const { call: validateSheetingClip } = useFrappePostCall(
+    "shree_polymer_console.shree_polymer_console.api.validate_sheeting_clip"
     )
 
     // ── Derived values ────────────────────────────────────────────────────────
@@ -140,46 +153,95 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     }
 
     const handleBarcodeScan = async () => {
+
         if (!barcodeInput.trim()) return
-        setError('')
+
+        setError("")
+
         try {
-            const res = await validateCompoundBarcode({ barcode: barcodeInput })
+
+            const res = await validateSheetingBarcode({
+                barcode: barcodeInput
+            })
+
             const result = res?.message || res
-            if (result?.status === 'Success' && result.compound) {
+
+            if (result?.status === "Success" && result.compound) {
+
                 const compound = result.compound
+
                 setCompoundInfo(compound)
-                // Build QC readings array from parameters
-                const spec_map: Record<string, { legacy_key: string; oor_key: string; min_key: string; max_key: string }> = {
-                    'hardness': { legacy_key: 'hardness_observed', oor_key: 'no_enough_hardness', min_key: 'min_hardness', max_key: 'max_hardness' },
-                    'specific gravity': { legacy_key: 'sg_observed', oor_key: 'no_enough_sg', min_key: 'sg_min', max_key: 'sg_max' },
-                    'ts2': { legacy_key: 'ts2_observed', oor_key: 'no_enough_ts2', min_key: 'ts2_min', max_key: 'ts2_max' },
-                    'tc 90': { legacy_key: 'tc_90_observed', oor_key: 'no_enough_tc90', min_key: 'tc_90_min', max_key: 'tc_90_max' },
-                }
-                const builtReadings: QCReading[] = (compound.parameters || []).map((p: any) => {
-                    const key = (p.specification || '').toLowerCase().trim()
-                    const mapped = spec_map[key] || { legacy_key: key + '_observed', oor_key: 'oor_' + key, min_key: 'min_' + key, max_key: 'max_' + key }
-                    return {
-                        specification: p.specification,
-                        observed: '',
-                        min_value: p.min_value ?? 0,
-                        max_value: p.max_value ?? 0,
-                        unit: p.unit || '',
-                        legacy_key: mapped.legacy_key,
-                        oor_key: mapped.oor_key,
-                        min_key: mapped.min_key,
-                        max_key: mapped.max_key,
-                    }
-                })
-                setReadings(builtReadings)
-                setBarcodeInput('')
-                // Immediately check aging
-                handleCheckAging(compound.compound_ref || compound.item_code)
+
+                setBarcodeInput("")
+
             } else {
-                setError(result?.message || 'Invalid compound barcode')
+
+                setError(result?.message || "Invalid barcode")
+
             }
-        } catch (e: any) { setError(e.message || String(e)) }
+
+        } catch (e: any) {
+
+            setError(e.message || String(e))
+
+        }
+
     }
 
+    const validateSheetingQty = () => {
+
+        if (!compoundInfo) return true
+
+        const batchQty = compoundInfo.qty
+        const enteredQty = parseFloat(sheetingQty)
+
+        if (enteredQty > batchQty) {
+            setError(`Sheeting quantity cannot exceed batch quantity (${batchQty} Kg)`)
+            return false
+        }
+
+        setError('')
+        return true
+    }
+
+    const handleClipScan = async () => {
+
+        if (!clipInput.trim()) return
+
+        if (!compoundInfo) {
+            setError("Please scan compound barcode first")
+            return
+        }
+
+        try {
+
+            const res = await validateSheetingClip({
+                clip_barcode: clipInput,
+                item_code: compoundInfo.item_code
+            })
+
+            const result = res?.message || res
+
+            if (result?.status === "Success") {
+
+                // prevent duplicate clip
+                if (clips.includes(clipInput)) {
+                    setError("Clip already scanned")
+                    return
+                }
+
+                setClips(prev => [...prev, clipInput])
+                setClipInput('')
+                setError('')
+
+            } else {
+                setError(result?.message || "Invalid clip")
+            }
+
+        } catch (e:any) {
+            setError(e.message || String(e))
+        }
+    }
     const handleCheckAging = async (compoundRef: string) => {
         try {
             const res = await checkAging({ compound_ref: compoundRef })
@@ -215,93 +277,56 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
         setReadings(prev => prev.map((r, i) => i === idx ? { ...r, observed: value } : r))
     }
 
-    // ── Payload builder ───────────────────────────────────────────────────────
-
     const buildPayload = () => {
+
         if (!compoundInfo || !operatorName) return null
+
         const referenceId = Date.now().toString()
-        const readingsMap: Record<string, any> = {}
-        readings.forEach(r => {
-            readingsMap[r.legacy_key] = parseFloat(r.observed) || 0
-            readingsMap[r.oor_key] = isOOR(r.observed, r.min_value, r.max_value) ? 1 : 0
-            readingsMap[r.min_key] = r.min_value   // e.g. min_hardness, sg_min ...
-            readingsMap[r.max_key] = r.max_value   // e.g. max_hardness, sg_max ...
-        })
 
         return {
             reference_id: referenceId,
+
             metadata: {
-                process_type: 'COMPOUND_INSPECTION',
-                process_code: processCode,
-                entry_role: 'Lab Assistant',
+            process_type: "SHEETING_PROCESS",
+            process_code: processCode,
+            entry_role: "Mixing Operator"
             },
+
             config: {
-                source_warehouse: compoundInfo.warehouse,
-                operation: 'Compound Testing',
+            source_warehouse: compoundInfo.warehouse,
+            operation: "Sheeting Process"
             },
-            // ── Flat context keys for Ops TransactionEngine {{placeholder}} resolution ──
-            compound_ref: compoundInfo.compound_ref,
+
+            // ── Context keys for TransactionEngine ──
             item_code: compoundInfo.item_code,
             batch_no: compoundInfo.batch_no,
-            sample_weight: parseFloat(sampleWeight) || 0,
-            transfer_qty: transferQty,
+            transfer_qty: parseFloat(sheetingQty),
+            sheeting_clips: clips,
+
             from_warehouse: compoundInfo.warehouse,
-            to_warehouse: 'U3-Store - SPP INDIA',
-            status,
-            run_as: currentUser as string,                      // ERP user — TransactionEngine run_as
-            inspected_by: currentUser as string,                // QI inspected_by field
-            // ── Legacy / Bridge fields ──
-            compound_inspection_data: {
-                posting_date: postingDate,
-                scan_compound: compoundInfo.scan_compound || compoundInfo.spp_batch_no,
-                stock_id: compoundInfo.stock_id,
+            to_warehouse: "Sheeting Warehouse - SPP INDIA",
+
+            operator_id: operatorId,
+            operator_name: operatorName,
+
+            run_as: currentUser as string,
+
+            // ── Stock Entry creation ──
+            stock_entry_data: {
+            posting_date: postingDate,
+            purpose: "Material Transfer",
+
+            items: [
+                {
                 item_code: compoundInfo.item_code,
-                compound_ref: compoundInfo.compound_ref,
+                qty: parseFloat(sheetingQty),
                 batch_no: compoundInfo.batch_no,
-                dc_receipt_id: compoundInfo.dc_receipt_id,
-                sample_weight: parseFloat(sampleWeight) || 0,
-                cavity_no: parseInt(cavityNo) || 0,
-                batch_qty: compoundInfo.qty,
-                transfer_qty: transferQty,
-                qc_template: compoundInfo.qc_template,
-                operator_id: operatorId,
-                operator_name: operatorName,
-                no_enough_aging: noEnoughAging ? 1 : 0,
-                approver_id: noEnoughAging ? approverId : '',
-                approver_name: noEnoughAging ? approverName : '',
-                scan_approver: noEnoughAging ? approverId : '',
-                quality_approver_id: needsQualityApprover ? qualityApproverId : '',
-                quality_approver_name: needsQualityApprover ? qualityApproverName : '',
-                scan_quality_approver: needsQualityApprover ? qualityApproverId : '',
-                source_warehouse: compoundInfo.warehouse,
-                status,
-                ...readingsMap,
-            },
-            // ── Ops Quality Inspection record ──
-            quality_inspection_data: {
-                item_code: compoundInfo.item_code,
-                batch_no: compoundInfo.batch_no,
-                status,
-                readings: readings.map(r => ({
-                    specification: r.specification,
-                    reading_1: String(parseFloat(r.observed) || 0), // ERPNext field
-                    min_value: r.min_value,
-                    max_value: r.max_value,
-                    numeric: 1,
-                    status: isOOR(r.observed, r.min_value, r.max_value) ? 'Rejected' : 'Accepted',
-                })),
-            },
-            stock_entry_data: status === 'Accepted' ? {
-                posting_date: postingDate,
-                purpose: 'Material Transfer',
-                items: [{
-                    item_code: compoundInfo.item_code,
-                    qty: transferQty,
-                    batch_no: compoundInfo.batch_no,
-                    s_warehouse: compoundInfo.warehouse,
-                    t_warehouse: 'U3-Store - SPP INDIA',
-                }],
-            } : null,
+                s_warehouse: compoundInfo.warehouse,
+                t_warehouse: "Sheeting Warehouse - SPP INDIA"
+                //sheeting_clips: clips,
+                }
+            ]
+            }
         }
     }
 
@@ -312,13 +337,17 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
         // Validate required fields
         if (!operatorName) return setError('Please scan a valid Mixing Operator ID first')
         if (!compoundInfo) return setError('Please scan a compound barcode first')
-        if (!sampleWeight || parseFloat(sampleWeight) <= 0 || parseFloat(sampleWeight) > 100)
-            return setError('Sample weight must be between 1 and 100 grams')
-        if (!cavityNo || parseInt(cavityNo) <= 0) return setError('Cavity No. must be a positive number')
-        if (noEnoughAging && !approverName) return setError('Maturation approver scan required (aging insufficient)')
-        if (readings.some(r => r.observed === '')) return setError('All QC readings must be entered')
-        if (needsQualityApprover && !qualityApproverName) return setError('Quality approver scan required (readings out of range)')
+        if (!operatorName)
+    return setError('Please scan a valid Operator ID first')
 
+        if (!compoundInfo)
+            return setError('Please scan a compound barcode first')
+
+        if (!sheetingQty || parseFloat(sheetingQty) <= 0)
+            return setError('Please enter a valid Sheeting Quantity')
+
+        if (parseFloat(sheetingQty) > compoundInfo.qty)
+            return setError(`Sheeting quantity cannot exceed batch quantity (${compoundInfo.qty} Kg)`)
         const payload = buildPayload()
         if (!payload) return setError('Failed to build payload — please check all fields')
 
@@ -388,15 +417,19 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     // ── Reset ─────────────────────────────────────────────────────────────────
 
     const handleReset = () => {
-        setOperatorId(''); setOperatorName('')
-        setBarcodeInput(''); setCompoundInfo(null)
-        setSampleWeight(''); setCavityNo('')
-        setNoEnoughAging(false); setAgingChecked(false)
-        setApproverId(''); setApproverName('')
-        setReadings([])
-        setQualityApproverId(''); setQualityApproverName('')
+
+        setOperatorId('')
+        setOperatorName('')
+
+        setBarcodeInput('')
+        setCompoundInfo(null)
+
+        setSheetingQty('')
+
         setError('')
-        setIsSubmitting(false); setShowResultModal(false); setSubmissionResult(null)
+        setIsSubmitting(false)
+        setShowResultModal(false)
+        setSubmissionResult(null)
     }
 
     if (isLoading) {
@@ -598,8 +631,30 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
                         <Input
                             placeholder="Scan clip barcode..."
-                            className="h-10 font-bold bg-white border-2 border-primary/40 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none"
+                            value={clipInput}
+                            onChange={(e) => setClipInput(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleClipScan()}
+                            disabled={!sheetingQty}
+                            className="h-10 font-bold"
                         />
+                        {clips.length > 0 && (
+                            <div className="flex flex-wrap gap-2 mt-2">
+
+                            {clips.map((clip, index) => (
+                            <Badge key={index} className="bg-green-600 text-white">
+                            {clip}
+                            </Badge>
+                            ))}
+
+                            </div>
+                        )}
+                        <div className="mt-3 space-y-1">
+                            {clips.map((clip, index) => (
+                                <div key={index} className="text-sm font-mono bg-muted px-2 py-1 rounded">
+                                {clip}
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 </div>
             </header>
@@ -674,103 +729,59 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                             </Label>
 
                             <Input
-                                id="sheeting-qty-input"
                                 type="number"
-                                min="0"
-                                step="0.1"
                                 placeholder="Enter sheeting quantity"
-                                className="h-10 font-bold"
+                                value={sheetingQty}
+                                onChange={(e) => setSheetingQty(e.target.value)}
+
+                                onWheel={(e) => (e.target as HTMLInputElement).blur()}
+
+                                onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+
+                                    const enteredQty = parseFloat(sheetingQty)
+
+                                    if (!compoundInfo) return
+
+                                    if (enteredQty > compoundInfo.qty) {
+                                        setError(`Sheeting quantity cannot exceed batch quantity (${compoundInfo.qty} Kg)`)
+                                        return
+                                    }
+
+                                    if (enteredQty <= 0) {
+                                        setError("Sheeting quantity must be greater than 0")
+                                        return
+                                    }
+
+                                    setError('')
+                                    }
+                                }}
+
+                                className="h-10 font-bold no-spinner"
                             />
+                            {error && (
+                                <p className="text-red-500 text-xs mt-1">{error}</p>
+                            )}
                         </div>
+                        <Button
+                                onClick={handleSubmit}
+                                className="w-full h-11 font-bold bg-primary text-white mt-4"
+                            >
+                                SAVE & SUBMIT
+                        </Button>
+                        
                     </CardContent>
                 </Card>
 
-                        {/* Maturation Approver (conditional) */}
-                        {agingChecked && noEnoughAging && (
-                            <Card className="border-orange-200 bg-orange-50/30">
-                                <CardHeader className="pb-3">
-                                    <CardTitle className="text-sm font-black uppercase tracking-widest text-orange-700 flex items-center gap-2">
-                                        <AlertTriangle className="h-4 w-4" />
-                                        Maturation Approver
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <div className="flex gap-2">
-                                        <Input
-                                            id="approver-input"
-                                            placeholder="Scan Approver Employee ID..."
-                                            value={approverId}
-                                            onChange={e => setApproverId(e.target.value)}
-                                            onKeyDown={e => e.key === 'Enter' && handleApproverScan()}
-                                            disabled={!!approverName}
-                                            className="h-10 font-bold"
-                                        />
-                                        <Button onClick={handleApproverScan} disabled={!!approverName}
-                                            variant="outline" className="h-10 px-4">
-                                            {approverName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
-                                        </Button>
-                                    </div>
-                                    {approverName && (
-                                        <Badge className="mt-2 bg-green-600 text-white font-bold">✓ {approverName}</Badge>
-                                    )}
-                                </CardContent>
-                            </Card>
-                        )}
+                        
+                        
                     </div>
 
-                    {/* ── Right column: QC Readings + Actions ── */}
+                    {/* ── Right column: QC Readings + Actions */}
                     <div className="lg:col-span-5 space-y-4">
 
-                        {/* QC Readings */}
-                        <Card>
-                            <CardHeader className="pb-3">
-                                <div className="flex items-center justify-between">
-                                    <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
-                                        <Clock className="h-4 w-4 text-primary" />
-                                        QC Readings
-                                    </CardTitle>
-                                    {status && (
-                                        <Badge className={`font-black text-sm px-3 ${status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}`}>
-                                            {status}
-                                        </Badge>
-                                    )}
-                                </div>
-                            </CardHeader>
-                            <CardContent className="space-y-3">
-                                {readings.length === 0 && (
-                                    <p className="text-sm text-muted-foreground text-center py-4">No QC parameters configured for this compound.</p>
-                                )}
-                                {readings.map((r, idx) => {
-                                    const oor = isOOR(r.observed, r.min_value, r.max_value)
-                                    return (
-                                        <div key={idx} className={`p-3 rounded-lg border ${oor ? 'border-red-300 bg-red-50/30' : r.observed ? 'border-green-300 bg-green-50/30' : 'border-border bg-muted/10'}`}>
-                                            <div className="flex items-center justify-between mb-2">
-                                                <Label className="text-xs font-black uppercase tracking-tight">{r.specification}</Label>
-                                                <div className="flex items-center gap-2">
-                                                    <span className="text-[10px] text-muted-foreground font-mono">
-                                                        [{r.min_value}–{r.max_value}{r.unit ? ' ' + r.unit : ''}]
-                                                    </span>
-                                                    {r.observed && (
-                                                        oor
-                                                            ? <Badge className="bg-red-600 text-white text-[9px] px-1.5 py-0">OUT</Badge>
-                                                            : <Badge className="bg-green-600 text-white text-[9px] px-1.5 py-0">OK</Badge>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <Input
-                                                id={`qc-reading-${idx}`}
-                                                type="number" step="0.01"
-                                                placeholder="Enter observed value..."
-                                                value={r.observed}
-                                                onChange={e => updateReading(idx, e.target.value)}
-                                                className={`h-9 font-bold ${oor ? 'border-red-400 focus-visible:ring-red-400' : ''}`}
-                                            />
-                                        </div>
-                                    )
-                                })}
-                            </CardContent>
-                        </Card>
-
+                        
+                        
                         {/* Quality Approver (conditional — only if any reading OOR) */}
                         {needsQualityApprover && (
                             <Card className="border-red-200 bg-red-50/20">
@@ -806,27 +817,9 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                             </Card>
                         )}
 
-                        {/* Action Buttons */}
-                        <div className="flex flex-col gap-2">
-                            <Button
-                                id="submit-button"
-                                onClick={handleSubmit}
-                                disabled={isSubmitting || !compoundInfo || !operatorName}
-                                className="w-full h-12 text-base font-black uppercase tracking-wide bg-primary hover:bg-primary/90"
-                            >
-                                {isSubmitting ? 'Submitting...' : 'Submit Inspection'}
-                            </Button>
-                            <Button
-                                id="reset-button"
-                                onClick={handleReset}
-                                variant="outline"
-                                disabled={isSubmitting}
-                                className="w-full h-10 font-bold uppercase tracking-wide text-muted-foreground"
-                            >
-                                Reset Form
-                            </Button>
-                        </div>
-                    </div>
+                        
+                        
+                    </div> 
                 </div>
             )}
         </div>
