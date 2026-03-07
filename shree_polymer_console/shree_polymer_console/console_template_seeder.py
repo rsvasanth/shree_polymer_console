@@ -8,6 +8,7 @@ import json
 
 def run():
     print("🔧 Setting up Console Process Templates (with Dev Data Sync)...")
+    seed_roles()
     
     templates_data = {
       "MIXING_PROCESS": {
@@ -193,8 +194,27 @@ def upsert_template(code, data):
     for step in steps:
         doc.append("steps", step)
     
+    doc.flags.ignore_links = True
     doc.save(ignore_permissions=True)
     frappe.db.commit()
+
+def seed_roles():
+    """Ensure core roles exist on the site."""
+    roles = [
+        "Mixing Operator",
+        "R&D Assistant",
+        "Lab Assistant",
+        "Quality Inspector",
+        "Quality Manager"
+    ]
+    for role in roles:
+        if not frappe.db.exists("Role", role):
+            frappe.get_doc({
+                "doctype": "Role",
+                "role_name": role,
+                "desk_access": 1
+            }).insert(ignore_permissions=True)
+            print(f"  + Created Role: {role}")
 
 if __name__ == "__main__":
     run()
