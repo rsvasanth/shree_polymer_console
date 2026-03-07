@@ -1598,6 +1598,59 @@ def get_test_payload():
     return log
 
 
+
+def generate_barcode_image(barcode_text: str) -> str:
+    """
+    Generates a PNG barcode image using code128 and returns the public file URL.
+    """
+    import code128
+    from PIL import Image, ImageDraw, ImageFont
+    import io
+    import os
+
+    try:
+        # Generate the barcode image from code128
+        img = code128.image(barcode_text, height=100)
+        
+        # Add padding and barcode text at the bottom
+        width, height = img.size
+        # Add 40px padding on sides and 60px on bottom for text
+        combined = Image.new('RGB', (width + 40, height + 60), 'white')
+        combined.paste(img, (20, 10))
+        
+        draw = ImageDraw.Draw(combined)
+        try:
+            # Common Linux font path
+            font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
+        except:
+            font = ImageFont.load_default()
+            
+        # Center the text
+        text_bbox = draw.textbbox((0, 0), barcode_text, font=font)
+        text_width = text_bbox[2] - text_bbox[0]
+        draw.text(((width + 40 - text_width) / 2, height + 20), barcode_text, fill="black", font=font)
+        
+        # Save to memory buffer
+        buf = io.BytesIO()
+        combined.save(buf, format="PNG")
+        file_content = buf.getvalue()
+        
+        # Create a public File document in Frappe
+        filename = f"barcode_{barcode_text.replace('/', '_')}.png"
+        file_doc = frappe.get_doc({
+            "doctype": "File",
+            "file_name": filename,
+            "is_private": 0,
+            "content": file_content
+        })
+        file_doc.insert(ignore_permissions=True)
+        
+        return file_doc.file_url
+        
+    except Exception as e:
+        frappe.log_error(title="generate_barcode_image", message=frappe.get_traceback())
+        return ""
+
 @frappe.whitelist()
 def save_mixing_label(label_data: str) -> dict:
     """
@@ -1609,7 +1662,7 @@ def save_mixing_label(label_data: str) -> dict:
         data = json.loads(label_data)
         
         # Check if already exists to avoid duplicates
-        existing = frappe.db.exists("Console Mixing Label", {
+        existing = frappe.db.get_value("Console Mixing Label", {
             "reference_id": data.get("reference_id"),
             "batch_no": data.get("batch_no")
         })
@@ -1632,12 +1685,19 @@ def save_mixing_label(label_data: str) -> dict:
             "mix_center": data.get("mix_center"),
             "printed_at": frappe.utils.now()
         })
+        
+        # Generate and attach barcode image
+        barcode_to_render = data.get("mix_barcode") or data.get("batch_no")
+        if barcode_to_render:
+            doc.barcode_image = generate_barcode_image(barcode_to_render)
+
         doc.insert(ignore_permissions=True)
         frappe.db.commit()
         
         return {
             "status": "Success",
             "name": doc.name,
+            "barcode_image": doc.barcode_image,
             "message": "Mixing label persisted successfully"
         }
         

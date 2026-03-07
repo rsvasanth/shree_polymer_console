@@ -19,6 +19,7 @@
         "operator",
         "mix_formula",
         "mix_center",
+        "barcode_image",
         "printed_at"
     ],
     "fields": [
@@ -88,6 +89,11 @@
             "fieldname": "mix_center",
             "fieldtype": "Data",
             "label": "Mix Center"
+        },
+        {
+            "fieldname": "barcode_image",
+            "fieldtype": "Attach Image",
+            "label": "Barcode Image"
         },
         {
             "fieldname": "printed_at",
