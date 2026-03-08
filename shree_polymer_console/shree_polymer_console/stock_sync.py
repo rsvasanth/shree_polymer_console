@@ -433,7 +433,8 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
             timestamp=sync_timestamp,
             trigger_type=trigger_type,
             duration_ms=duration_ms,
-            details=summary
+            details=summary,
+            response_payload=json.dumps(all_records[:100], indent=4) if all_records else None # Truncated for snapshot
         )
 
     except Exception as e:
@@ -570,7 +571,8 @@ def sync_stock_deltas(trigger_type="Background"):
             timestamp=now(),
             trigger_type=trigger_type,
             duration_ms=duration_ms,
-            details=f"Upserted: {inserted_count + update_count}, Max Event ID: {max_event_id}"
+            details=f"Upserted: {inserted_count + update_count}, Max Event ID: {max_event_id}",
+            response_payload=json.dumps(events, indent=4)
         )
 
     except Exception as e:
@@ -600,7 +602,8 @@ def log_sync(
     error_msg=None, 
     trigger_type="Background",
     duration_ms=None,
-    details=None
+    details=None,
+    response_payload=None
 ):
     """
     Helper to log sync operations with detailed metrics using Console Sync Log.
@@ -627,7 +630,8 @@ def log_sync(
             "items_synced": count or 0,
             "duration": (duration_ms / 1000.0) if duration_ms else 0,
             "error_log": error_msg,
-            "details": details
+            "details": details,
+            "response_payload": response_payload
         })
         log_doc.insert(ignore_permissions=True)
         frappe.db.commit()
