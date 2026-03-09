@@ -9,6 +9,8 @@
     "field_order": [
         "reference_id",
         "batch_no",
+        "mix_barcode",
+        "fg_item_batch_no",
         "item_code",
         "item_name",
         "qty",
@@ -36,6 +38,18 @@
             "in_list_view": 1,
             "label": "Batch No",
             "reqd": 1
+        },
+        {
+            "fieldname": "mix_barcode",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Mix Barcode"
+        },
+        {
+            "fieldname": "fg_item_batch_no",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "FG Item Batch No"
         },
         {
             "fieldname": "item_code",

@@ -868,12 +868,44 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
         detailed_err_val = err or captured_msg.get("sync_error")
         error_msg_val = (detailed_err_val[:140] if detailed_err_val else None) if status == "Failed" else None
         
+        # Extract metadata and capture mix_barcode/FG batch info
+        mix_barcode = ""
+        fg_item_batch_no = ""
+        barcode_image = ""
+        try:
+            stored_payload = json.loads(log.request_payload) if log.request_payload else {}
+            # Context or top-level mix_barcode
+            mix_barcode = stored_payload.get("mix_barcode") or stored_payload.get("context", {}).get("mix_barcode")
+            
+            if status == "Success":
+                impacted = captured_msg.get("impacted_balances") or []
+                # Try to find the FG item produced
+                produced_item = stored_payload.get("metadata", {}).get("produced_item") or \
+                                 stored_payload.get("context", {}).get("metadata", {}).get("produced_item")
+                
+                for bal in impacted:
+                    if bal.get("item_code") == produced_item and bal.get("batch_no"):
+                        fg_item_batch_no = bal.get("batch_no")
+                        break
+                
+                if not fg_item_batch_no and impacted:
+                    # Fallback: first available batch_no in the impact list
+                    fg_item_batch_no = next((b.get("batch_no") for b in impacted if b.get("batch_no")), "")
+                
+                if fg_item_batch_no:
+                    barcode_image = generate_barcode_image(fg_item_batch_no)
+        except Exception:
+            pass
+
         frappe.db.set_value("Console Transaction Log", log_name, {
             "status": status,
             "response_payload": json.dumps(res, default=str),
             "remote_log_name": captured_msg.get("log_name"),
             "remote_reference_doctype": captured_msg.get("reference_doctype"),
             "remote_reference_name": captured_msg.get("reference_name"),
+            "mix_barcode": mix_barcode,
+            "fg_item_batch_no": fg_item_batch_no,
+            "barcode_image": barcode_image,
             "detailed_error": detailed_err_val,
             "error_message": error_msg_val
         })
@@ -1211,11 +1243,41 @@ def retry_transaction(log_name: str):
 
         # 4. Update Log
         captured_msg = res.get("message", {})
+
+        # Extract metadata and capture mix_barcode/FG batch info
+        mix_barcode = ""
+        fg_item_batch_no = ""
+        barcode_image = ""
+        try:
+            stored_payload = json.loads(log.request_payload) if log.request_payload else {}
+            mix_barcode = stored_payload.get("mix_barcode") or stored_payload.get("context", {}).get("mix_barcode")
+            
+            if status == "Success":
+                impacted = captured_msg.get("impacted_balances") or []
+                produced_item = stored_payload.get("metadata", {}).get("produced_item") or \
+                                 stored_payload.get("context", {}).get("metadata", {}).get("produced_item")
+                
+                for bal in impacted:
+                    if bal.get("item_code") == produced_item and bal.get("batch_no"):
+                        fg_item_batch_no = bal.get("batch_no")
+                        break
+                
+                if not fg_item_batch_no and impacted:
+                    fg_item_batch_no = next((b.get("batch_no") for b in impacted if b.get("batch_no")), "")
+                
+                if fg_item_batch_no:
+                    barcode_image = generate_barcode_image(fg_item_batch_no)
+        except Exception:
+            pass
+
         log.status = status
         log.response_payload = json.dumps(res, default=str)
         log.remote_log_name = captured_msg.get("log_name")
         log.remote_reference_doctype = captured_msg.get("reference_doctype")
         log.remote_reference_name = captured_msg.get("reference_name")
+        log.mix_barcode = mix_barcode
+        log.fg_item_batch_no = fg_item_batch_no
+        log.barcode_image = barcode_image
         log.detailed_error = err or captured_msg.get("sync_error") or captured_msg.get("message")
         log.error_message = (log.detailed_error[:140] if log.detailed_error else None) if status == "Failed" else None
         log.save(ignore_permissions=True)
@@ -1674,6 +1736,8 @@ def save_mixing_label(label_data: str) -> dict:
             "doctype": "Console Mixing Label",
             "reference_id": data.get("reference_id"),
             "batch_no": data.get("batch_no"),
+            "mix_barcode": data.get("mix_barcode"),
+            "fg_item_batch_no": data.get("fg_item_batch_no"),
             "item_code": data.get("item_code"),
             "item_name": data.get("item_name"),
             "qty": data.get("qty"),
@@ -1687,7 +1751,8 @@ def save_mixing_label(label_data: str) -> dict:
         })
         
         # Generate and attach barcode image
-        barcode_to_render = data.get("mix_barcode") or data.get("batch_no")
+        # Priority: fg_item_batch_no (ERP Batch) > mix_barcode > batch_no
+        barcode_to_render = data.get("fg_item_batch_no") or data.get("mix_barcode") or data.get("batch_no")
         if barcode_to_render:
             doc.barcode_image = generate_barcode_image(barcode_to_render)
 

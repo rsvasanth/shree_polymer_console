@@ -333,10 +333,10 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                 current_now = now()
                 skipped = 0
                 for i, record in enumerate(all_records):
-                    batch_no = record.get("batch_no") or ""
+                    batch_no = record.get("batch_no")
                     item_code = record.get("item_code")
                     warehouse = record.get("warehouse")
-                    if not item_code or not warehouse:
+                    if not item_code or not warehouse or not batch_no:
                         skipped += 1
                         continue
                     unique_name = f"{item_code}-{warehouse}-{batch_no}"
@@ -515,7 +515,11 @@ def sync_stock_deltas(trigger_type="Background"):
             try:
                 # The Console Stock Cache has autoname format: {item_code}-{warehouse}-{batch_no}
                 # Construct deterministic PK
-                batch_suffix = event.get("batch_no") or ""
+                batch_suffix = event.get("batch_no")
+                if not batch_suffix:
+                    # Console app is strictly batch-driven. Skip records without batch.
+                    continue
+
                 cache_name = f"{event['item_code']}-{event['warehouse']}-{batch_suffix}"
                 
                 if frappe.db.exists("Console Stock Cache", cache_name):
@@ -707,10 +711,14 @@ def update_cache_from_balances(balances: list, trigger_type="Background", bundle
 
     for record in balances:
         try:
+            if not record.get("batch_no"):
+                # Proactive updates must also follow the "Must have batch" rule.
+                continue
+
             cache_key = {
                 "item_code": record["item_code"],
                 "warehouse": record["warehouse"],
-                "batch_no": record.get("batch_no") or ""
+                "batch_no": record.get("batch_no")
             }
             
             existing = frappe.db.get_value("Console Stock Cache", cache_key, "name")

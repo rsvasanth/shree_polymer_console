@@ -17,6 +17,9 @@
         "remote_log_name",
         "remote_reference_doctype",
         "remote_reference_name",
+        "mix_barcode",
+        "fg_item_batch_no",
+        "barcode_image",
         "site_url",
         "remote_method",
         "auth_method",
@@ -86,6 +89,26 @@
             "fieldname": "remote_reference_name",
             "fieldtype": "Data",
             "label": "Remote Reference Name",
+            "read_only": 1
+        },
+        {
+            "fieldname": "mix_barcode",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Mix Barcode",
+            "read_only": 1
+        },
+        {
+            "fieldname": "fg_item_batch_no",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "FG Item Batch No",
+            "read_only": 1
+        },
+        {
+            "fieldname": "barcode_image",
+            "fieldtype": "Attach Image",
+            "label": "Barcode Image",
             "read_only": 1
         },
         {

@@ -475,15 +475,22 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     const handlePrint = async () => {
         if (!submissionResult || submissionResult.status === 'Failed') return
 
+        // Extract FG batch no from impacted balances (Native ERP Batch)
+        const nativeFgBatch = submissionResult.impacted_balances?.find(
+            (b: any) => b.item_code === producedItem && b.batch_no
+        )?.batch_no || ""
+
         const labelData = {
             reference_id: submissionResult.reference_id,
             batch_no: primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
+            mix_barcode: mixBarcode,
+            fg_item_batch_no: nativeFgBatch,
             item_code: producedItem,
             item_name: bomInfo?.bom.item_name,
             qty: parseFloat(producedQty),
             uom: bomInfo?.bom.uom || 'Kg',
             warehouse: 'Compound Inspection - SPP INDIA',
-            expiry_date: endDate, // Fallback if no specific expiry
+            expiry_date: endDate,
             operator: operator,
             mix_formula: bomInfo?.bom.name,
             mix_center: workstation,
@@ -1243,6 +1250,10 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     <PrintableLabel
                         data={{
                             batch_no: primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
+                            mix_barcode: mixBarcode,
+                            fg_item_batch_no: submissionResult?.impacted_balances?.find(
+                                (b: any) => b.item_code === producedItem && b.batch_no
+                            )?.batch_no || "",
                             item_code: producedItem,
                             item_name: bomInfo?.bom.item_name || '',
                             qty: parseFloat(producedQty),
@@ -1263,6 +1274,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 interface PrintableLabelProps {
     data: {
         batch_no: string
+        mix_barcode?: string
+        fg_item_batch_no?: string
         item_code: string
         item_name: string
         qty: number
@@ -1317,9 +1330,15 @@ const PrintableLabel = ({ data }: PrintableLabelProps) => {
                     <span className="font-black">: {data.qty.toFixed(3)} {data.uom}</span>
                 </div>
                 <div className="flex">
-                    <span className="w-28 font-bold">Batch No</span>
-                    <span className="font-mono font-bold">: {data.batch_no}</span>
+                    <span className="w-28 font-bold">Mix Barcode</span>
+                    <span className="font-mono font-bold">: {data.mix_barcode || data.batch_no}</span>
                 </div>
+                {data.fg_item_batch_no && (
+                    <div className="flex">
+                        <span className="w-28 font-bold">FG Batch</span>
+                        <span className="font-mono font-bold">: {data.fg_item_batch_no}</span>
+                    </div>
+                )}
                 {data.expiry_date && (
                     <div className="flex">
                         <span className="w-28 font-bold">Expiry Date</span>
