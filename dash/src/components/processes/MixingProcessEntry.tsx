@@ -75,6 +75,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     // Generated just before submission and sent to both Ops and Legacy
     const [mixBarcode, setMixBarcode] = useState<string>('')
     const [barcodeImageUrl, setBarcodeImageUrl] = useState<string>('')
+    const [printTrigger, setPrintTrigger] = useState(0)
 
     // Derive primaryItem at component scope so it's accessible in JSX render (e.g. PrintableLabel).
     // Same logic as buildPayload — check for a marked primary step, fallback to Master Batch Mixing.
@@ -472,6 +473,48 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 
     const labelRef = useRef<HTMLDivElement>(null)
 
+    useEffect(() => {
+        if (printTrigger > 0 && barcodeImageUrl) {
+            triggerActualPrint()
+        }
+    }, [barcodeImageUrl, printTrigger])
+
+    const triggerActualPrint = () => {
+        const printContent = labelRef.current
+        if (!printContent) return
+
+        const printWindow = window.open('', 'Print', 'width=800,height=900,toolbar=0,scrollbars=0,status=0')
+        if (!printWindow) return
+
+        printWindow.document.write('<html><head><title>Print Label</title>')
+        // Force 150mm square size in CSS and print settings
+        printWindow.document.write(`
+            <style>
+                @page { size: 150mm 150mm; margin: 0; } 
+                body { margin: 0; font-family: sans-serif; background: white; }
+                img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+            </style>
+        `)
+        printWindow.document.write('</head><body>')
+        printWindow.document.write(printContent.innerHTML)
+        printWindow.document.write('</body></html>')
+        printWindow.document.close()
+
+        const img = printWindow.document.querySelector('img')
+        const doPrint = () => {
+            printWindow.focus()
+            printWindow.print()
+            printWindow.close()
+        }
+
+        if (img && !img.complete) {
+            img.onload = doPrint
+            img.onerror = doPrint
+        } else {
+            setTimeout(doPrint, 500)
+        }
+    }
+
     const handlePrint = async () => {
         if (!submissionResult || submissionResult.status === 'Failed') return
 
@@ -497,32 +540,16 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         }
 
         try {
-            // 1. Save to backend reference
             const result = await saveMixingLabel({ label_data: JSON.stringify(labelData) })
             const saveResult = result?.message || result
 
             if (saveResult?.status === 'Success' && saveResult.barcode_image) {
                 setBarcodeImageUrl(saveResult.barcode_image)
-            }
-
-            // 2. Trigger Print
-            const printContent = labelRef.current
-            const windowUrl = ''
-            const windowName = 'Print'
-            const printWindow = window.open(windowUrl, windowName, 'left=0,top=0,width=800,height=900,toolbar=0,scrollbars=0,status=0')
-
-            if (printWindow && printContent) {
-                printWindow.document.write('<html><head><title>Print Label</title>')
-                printWindow.document.write('<style>@page { size: auto; margin: 0; } body { font-family: sans-serif; }</style>')
-                printWindow.document.write('</head><body>')
-                printWindow.document.write(printContent.innerHTML)
-                printWindow.document.write('</body></html>')
-                printWindow.document.close()
-                printWindow.focus()
-                setTimeout(() => {
-                    printWindow.print()
-                    printWindow.close()
-                }, 250)
+                // Increment trigger to catch the change in useEffect
+                setPrintTrigger(prev => prev + 1)
+            } else {
+                // If already had an image or failed save but we want to retry print
+                setPrintTrigger(prev => prev + 1)
             }
         } catch (err) {
             console.error('Failed to save or print label:', err)
@@ -1288,66 +1315,71 @@ interface PrintableLabelProps {
 
 const PrintableLabel = ({ data }: PrintableLabelProps) => {
     return (
-        <div className="w-[4in] h-[3in] bg-white text-black p-4 border flex flex-col justify-between">
-            <div className="border-b pb-1 flex justify-between items-center text-xs font-bold">
+        <div className="w-[150mm] h-[150mm] bg-white text-black p-8 border-2 border-black flex flex-col justify-between overflow-hidden">
+            <div className="border-b-4 border-black pb-2 flex justify-between items-center text-lg font-black tracking-tighter">
                 <span>COMPOUND AGGREGATION</span>
-                <span>{format(new Date(), 'dd-MM-yyyy & HH:mm:ss')}</span>
+                <span>{format(new Date(), 'dd-MM-yyyy')}</span>
             </div>
 
-            <div className="flex flex-col items-center py-2">
+            <div className="flex flex-col items-center justify-center py-4 flex-1">
                 {data.barcode_image ? (
-                    <img
-                        src={`${window.location.origin}${data.barcode_image}`}
-                        alt="Barcode"
-                        className="h-20 w-auto mb-1"
-                        onError={(e) => {
-                            // Fallback if image fails to load
-                            const target = e.target as HTMLImageElement;
-                            target.style.display = 'none';
-                        }}
-                    />
+                    <div className="w-full space-y-2">
+                        <img
+                            src={`${window.location.origin}${data.barcode_image}`}
+                            alt="Barcode"
+                            className="w-full h-auto object-contain"
+                            onError={(e) => {
+                                const target = e.target as HTMLImageElement;
+                                target.style.display = 'none';
+                            }}
+                        />
+                    </div>
                 ) : (
-                    <>
-                        <div className="text-3xl font-bold tracking-widest font-mono mb-1">{data.batch_no}</div>
-                        <div className="h-10 w-full border-2 border-black flex items-center justify-center text-black text-[10px] uppercase font-bold">
+                    <div className="w-full border-4 border-black p-6 text-center space-y-4">
+                        <div className="text-5xl font-black tracking-widest font-mono">{data.batch_no}</div>
+                        <div className="text-xl font-bold uppercase tracking-widest border-t-2 border-black pt-2">
                             * {data.batch_no} *
                         </div>
-                    </>
+                    </div>
                 )}
             </div>
 
-            <div className="space-y-1 text-sm">
-                <div className="flex">
-                    <span className="w-28 font-bold">Mix Formula</span>
-                    <span>: {data.item_code}</span>
+            <div className="space-y-3 py-4 border-t-4 border-black">
+                <div className="flex items-baseline">
+                    <span className="w-40 font-black text-lg uppercase tracking-tight">Mix Formula</span>
+                    <span className="text-2xl font-bold">: {data.item_code}</span>
                 </div>
-                <div className="flex">
-                    <span className="w-28 font-bold">Mix Center</span>
-                    <span className="truncate">: {data.mix_center}</span>
+                <div className="flex items-baseline">
+                    <span className="w-40 font-black text-lg uppercase tracking-tight">Mix Center</span>
+                    <span className="text-xl font-bold truncate">: {data.mix_center}</span>
                 </div>
-                <div className="flex text-lg">
-                    <span className="w-28 font-bold">Cum WT</span>
-                    <span className="font-black">: {data.qty.toFixed(3)} {data.uom}</span>
+                <div className="flex items-center bg-gray-100 p-3 rounded-lg">
+                    <span className="w-40 font-black text-2xl uppercase tracking-tighter">Cum WT</span>
+                    <span className="text-5xl font-black">: {data.qty.toFixed(3)} <span className="text-2xl">{data.uom}</span></span>
                 </div>
-                <div className="flex">
-                    <span className="w-28 font-bold">Mix Barcode</span>
-                    <span className="font-mono font-bold">: {data.mix_barcode || data.batch_no}</span>
+                <div className="flex items-baseline">
+                    <span className="w-40 font-black text-lg uppercase tracking-tight">Mix Barcode</span>
+                    <span className="text-xl font-mono font-black">: {data.mix_barcode || data.batch_no}</span>
                 </div>
                 {data.fg_item_batch_no && (
-                    <div className="flex">
-                        <span className="w-28 font-bold">FG Batch</span>
-                        <span className="font-mono font-bold">: {data.fg_item_batch_no}</span>
+                    <div className="flex items-baseline">
+                        <span className="w-40 font-black text-lg uppercase tracking-tight">FG Batch</span>
+                        <span className="text-xl font-mono font-black bg-yellow-100 px-2">: {data.fg_item_batch_no}</span>
                     </div>
                 )}
-                {data.expiry_date && (
-                    <div className="flex">
-                        <span className="w-28 font-bold">Expiry Date</span>
-                        <span>: {format(new Date(data.expiry_date), 'dd-MM-yy')}</span>
+                <div className="flex justify-between items-end mt-2">
+                    <div className="flex flex-col">
+                        <span className="text-[10px] uppercase font-black text-gray-500">Expiry Date</span>
+                        <span className="text-xl font-bold">{data.expiry_date ? format(new Date(data.expiry_date), 'dd-MM-yyyy') : '-'}</span>
                     </div>
-                )}
+                    <div className="flex flex-col items-end">
+                        <span className="text-[10px] uppercase font-black text-gray-400">Printed At</span>
+                        <span className="text-[10px] font-bold">{format(new Date(), 'HH:mm:ss')}</span>
+                    </div>
+                </div>
             </div>
 
-            <div className="border-t pt-1 text-center font-bold text-xs uppercase tracking-widest">
+            <div className="border-t-4 border-black pt-2 text-center font-black text-xl uppercase tracking-[0.2em] bg-black text-white py-1">
                 SHREE POLYMER PRODUCTS
             </div>
         </div>
