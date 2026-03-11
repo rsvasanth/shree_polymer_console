@@ -1730,7 +1730,8 @@ def save_mixing_label(label_data: str) -> dict:
         })
         
         if existing:
-            return {"status": "Success", "name": existing, "message": "Label already exists"}
+            barcode_image = frappe.db.get_value("Console Mixing Label", existing, "barcode_image")
+            return {"status": "Success", "name": existing, "barcode_image": barcode_image, "message": "Label already exists"}
             
         doc = frappe.get_doc({
             "doctype": "Console Mixing Label",

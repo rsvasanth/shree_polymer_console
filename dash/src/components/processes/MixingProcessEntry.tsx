@@ -479,12 +479,21 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         }
     }, [barcodeImageUrl, printTrigger])
 
-    const triggerActualPrint = () => {
+    const triggerActualPrint = (imageUrl?: string) => {
         const printContent = labelRef.current
         if (!printContent) return
 
+        const activeImageUrl = imageUrl || barcodeImageUrl
+        if (!activeImageUrl) {
+            console.error("Cannot print: No barcode image URL available")
+            return
+        }
+
         const printWindow = window.open('', 'Print', 'width=800,height=900,toolbar=0,scrollbars=0,status=0')
-        if (!printWindow) return
+        if (!printWindow) {
+            alert("Popup blocked! Please allow popups for this site to print labels.")
+            return
+        }
 
         printWindow.document.write('<html><head><title>Print Label</title>')
         // Force 150mm square size in CSS and print settings
@@ -502,6 +511,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 
         const img = printWindow.document.querySelector('img')
         const doPrint = () => {
+            if (!printWindow) return
             printWindow.focus()
             printWindow.print()
             printWindow.close()
@@ -516,7 +526,10 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     }
 
     const handlePrint = async () => {
-        if (!submissionResult || submissionResult.status === 'Failed') return
+        if (!submissionResult || submissionResult.status === 'Failed') {
+            setError("Cannot print label: Transaction failed or not found.")
+            return
+        }
 
         // Extract FG batch no from impacted balances (Native ERP Batch)
         const nativeFgBatch = submissionResult.impacted_balances?.find(
@@ -540,19 +553,27 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         }
 
         try {
+            // Priority 1: If we already have the image, trigger immediately
+            if (barcodeImageUrl) {
+                triggerActualPrint(barcodeImageUrl)
+                return
+            }
+
+            // Priority 2: Fetch/Create via API
             const result = await saveMixingLabel({ label_data: JSON.stringify(labelData) })
             const saveResult = result?.message || result
 
             if (saveResult?.status === 'Success' && saveResult.barcode_image) {
                 setBarcodeImageUrl(saveResult.barcode_image)
-                // Increment trigger to catch the change in useEffect
-                setPrintTrigger(prev => prev + 1)
+                // Trigger will be caught by useEffect, but we also try to call directly 
+                // as it's still "close enough" to the user click for some browsers.
+                triggerActualPrint(saveResult.barcode_image)
             } else {
-                // If already had an image or failed save but we want to retry print
-                setPrintTrigger(prev => prev + 1)
+                setError("Failed to generate barcode image from server.")
             }
         } catch (err) {
             console.error('Failed to save or print label:', err)
+            setError("Network error while generating label.")
         }
     }
 
