@@ -1672,7 +1672,11 @@ def generate_barcode_image(barcode_text: str) -> str:
 
     try:
         # Generate the barcode image from code128
-        img = code128.image(barcode_text, height=100)
+        try:
+            img = code128.image(barcode_text, height=100)
+        except Exception as code_err:
+            frappe.log_error(title="barcode_generation_failure_code128", message=str(code_err))
+            return ""
         
         # Add padding and barcode text at the bottom
         width, height = img.size
