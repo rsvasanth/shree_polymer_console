@@ -553,10 +553,16 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             (b: any) => b.item_code === producedItem && b.batch_no
         )?.batch_no || ""
 
+        // Extract the specific mix barcode generated/stored for this produced item
+        const finalMixBarcode = submissionResult.generated_barcodes?.find(
+            (gb: any) => gb.item_code === producedItem
+        )?.mix_barcode || mixBarcode
+
         const labelData = {
             reference_id: submissionResult.reference_id,
-            batch_no: primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
-            mix_barcode: mixBarcode,
+            // Use ERP Batch if available, fallback to primary item barcode (Master Batch), then Ref ID
+            batch_no: nativeFgBatch || primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
+            mix_barcode: finalMixBarcode,
             fg_item_batch_no: nativeFgBatch,
             item_code: producedItem,
             item_name: bomInfo?.bom.item_name,
