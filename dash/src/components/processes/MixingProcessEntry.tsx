@@ -117,6 +117,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         }
     )
 
+    const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
+
     // Fetch BOM
     const { call: fetchBOM } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.get_bom_for_produced_item'
@@ -153,7 +155,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     // Handle operator selection
     const handleOperatorSelect = (employeeId: string) => {
         setOperator(employeeId)
-        const emp = Array.isArray(availableEmployees) ? availableEmployees.find(e => e.employee_id === employeeId) : null
+        const emp = employeesList.find((e: any) => e.employee_id === employeeId)
         if (emp) {
             setOperatorName(emp.employee_name)
             setError('')
@@ -1011,7 +1013,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         </Label>
                         <SearchableSelect
                             placeholder="Select or scan operator..."
-                            options={(availableEmployees || []).map((emp: any) => ({
+                            options={employeesList.map((emp: any) => ({
                                 value: emp.employee_id,
                                 label: `${emp.employee_name} (${emp.employee_id})`
                             }))}
