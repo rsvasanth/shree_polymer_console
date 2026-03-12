@@ -105,6 +105,15 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         }
     )
 
+    // Derived values for the summary/label after submission
+    const nativeFgBatch = submissionResult?.impacted_balances?.find(
+        (b: any) => b.item_code === producedItem && b.batch_no
+    )?.batch_no || ""
+
+    const finalMixBarcode = submissionResult?.generated_barcodes?.find(
+        (gb: any) => gb.item_code === producedItem
+    )?.mix_barcode || mixBarcode
+
     // Validate operator role
     const { data: availableEmployees } = useFrappeGetCall<any[]>(
         'shree_polymer_console.shree_polymer_console.api.get_available_employees',
