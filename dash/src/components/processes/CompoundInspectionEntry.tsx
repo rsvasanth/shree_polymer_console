@@ -112,7 +112,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
     // ── Derived values ────────────────────────────────────────────────────────
     const transferQty = compoundInfo
-        ? Math.max(0, compoundInfo.qty - (parseFloat(sampleWeight) || 0))
+        ? Math.max(0, compoundInfo.qty - (parseFloat(sampleWeight) || 0) / 1000)
         : 0
 
     const anyOOR = readings.some(r => isOOR(r.observed, r.min_value, r.max_value))
@@ -666,7 +666,14 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                             type="number" min="0" max="100" step="0.1"
                                             placeholder="0.0"
                                             value={sampleWeight}
-                                            onChange={e => setSampleWeight(e.target.value)}
+                                            onChange={e => {
+                                                const val = e.target.value;
+                                                if (parseFloat(val) > 100) {
+                                                    setSampleWeight('100');
+                                                } else {
+                                                    setSampleWeight(val);
+                                                }
+                                            }}
                                             className="h-10 font-bold"
                                         />
                                         {parseFloat(sampleWeight) > 100 && (
