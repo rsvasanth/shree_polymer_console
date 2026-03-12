@@ -548,16 +548,6 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         }
         printWindow.document.write('<html><head><title>Preparing Label...</title></head><body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;"><h3>Generating Label...</h3></body></html>');
 
-        // Extract FG batch no from impacted balances (Native ERP Batch)
-        const nativeFgBatch = submissionResult.impacted_balances?.find(
-            (b: any) => b.item_code === producedItem && b.batch_no
-        )?.batch_no || ""
-
-        // Extract the specific mix barcode generated/stored for this produced item
-        const finalMixBarcode = submissionResult.generated_barcodes?.find(
-            (gb: any) => gb.item_code === producedItem
-        )?.mix_barcode || mixBarcode
-
         const labelData = {
             reference_id: submissionResult.reference_id,
             // Use ERP Batch if available, fallback to primary item barcode (Master Batch), then Ref ID
@@ -582,10 +572,11 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 
             if (saveResult?.status === 'Success' && saveResult.barcode_image) {
                 setBarcodeImageUrl(saveResult.barcode_image)
-                // Small defer to ensure hidden component renders with new URL
+                // Small defer to ensure components re-renders with the new barcode URL
+                // before we capture its innerHTML for printing.
                 setTimeout(() => {
                     triggerActualPrint(printWindow, saveResult.barcode_image)
-                }, 100)
+                }, 200)
             } else {
                 setError("Failed to generate barcode image from server.")
                 printWindow.close()
