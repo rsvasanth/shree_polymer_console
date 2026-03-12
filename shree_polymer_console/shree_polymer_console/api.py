@@ -467,6 +467,39 @@ def validate_operator_role(employee_id: str, required_role: str) -> dict:
         return {"status": "Failed", "message": str(e)}
 
 
+@frappe.whitelist()
+def get_available_employees(required_role: str = None) -> list:
+    """
+    Get active employees, optionally filtered by role.
+    """
+    try:
+        filters = {"is_active": 1}
+        employees = frappe.get_all(
+            "Console Employee",
+            filters=filters,
+            fields=["name", "employee_id", "employee_name", "user_id"]
+        )
+
+        if required_role:
+            filtered = []
+            required_roles_list = [r.strip() for r in required_role.split(",") if r.strip()]
+            
+            # Fetch all user roles for the employees in one go if possible, but for now simple loop
+            for emp in employees:
+                if not emp.user_id:
+                    continue
+                user_roles = frappe.db.get_value("Console User", emp.user_id, "roles") or ""
+                roles_list = [r.strip() for r in user_roles.split(",") if r.strip()]
+                if any(r in roles_list for r in required_roles_list):
+                    filtered.append(emp)
+            return filtered
+
+        return employees
+    except Exception as e:
+        frappe.log_error(title="get_available_employees", message=str(e))
+        return []
+
+
 
 @frappe.whitelist()
 def submit_mixing_process(payload: dict) -> dict:

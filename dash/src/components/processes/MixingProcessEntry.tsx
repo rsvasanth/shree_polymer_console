@@ -70,6 +70,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
     const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
+    const [isScanning, setIsScanning] = useState<boolean>(false)
     const [currentReferenceID, setCurrentReferenceID] = useState<string>('')
     // Console-generated compound mix barcode (e.g. C_26C03X1)
     // Generated just before submission and sent to both Ops and Legacy
@@ -105,8 +106,15 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     )
 
     // Validate operator role
-    const { call: validateOperator } = useFrappePostCall(
-        'shree_polymer_console.shree_polymer_console.api.validate_operator_role'
+    const { data: availableEmployees } = useFrappeGetCall<any[]>(
+        'shree_polymer_console.shree_polymer_console.api.get_available_employees',
+        {
+            required_role: getStepValidations('Operator')?.required_role || 'Mixing Operator'
+        },
+        undefined,
+        {
+            revalidateOnFocus: false
+        }
     )
 
     // Fetch BOM
@@ -142,26 +150,15 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         'shree_polymer_console.shree_polymer_console.api.save_mixing_label'
     )
 
-    // Handle operator scan
-    const handleOperatorScan = async () => {
-        if (!operator) return
-        try {
-            const requiredRole = getStepValidations('Operator')?.required_role || 'Mixing Operator'
-            const apiResult = await validateOperator({
-                employee_id: operator,
-                required_role: requiredRole
-            })
-            const result = apiResult?.message || apiResult
-
-            if (result?.status === 'Success') {
-                setOperatorName(result.employee_name)
-                setError('')
-            } else {
-                setOperatorName('')
-                setError(result?.message || `Employee ${operator} is not assigned as ${requiredRole}`)
-            }
-        } catch (err: any) {
-            setError(err.message || String(err))
+    // Handle operator selection
+    const handleOperatorSelect = (employeeId: string) => {
+        setOperator(employeeId)
+        const emp = Array.isArray(availableEmployees) ? availableEmployees.find(e => e.employee_id === employeeId) : null
+        if (emp) {
+            setOperatorName(emp.employee_name)
+            setError('')
+        } else {
+            setOperatorName('')
         }
     }
 
@@ -235,22 +232,25 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     }
 
     const handleBarcodeScan = async () => {
-        if (!barcode || !bomInfo) return
+        if (!barcode || !bomInfo || isScanning) return
+        setIsScanning(true)
+        const scannedBarcode = barcode
+        setBarcode('')
 
         // 1. Check for duplicate scan in the current session
         const isDuplicate = scannedItems.some(item =>
-            item.mix_barcode === barcode || item.batch_no === barcode
+            item.mix_barcode === scannedBarcode || item.batch_no === scannedBarcode
         )
         if (isDuplicate) {
-            setError(`Barcode ${barcode} has already been scanned in this session.`)
-            setBarcode('')
+            setError(`Barcode ${scannedBarcode} has already been scanned in this session.`)
+            setIsScanning(false)
             return
         }
 
         try {
             const validations = getStepValidations('Scan Consumption Mix Barcode')
             const apiResult = await validateBarcode({
-                barcode,
+                barcode: scannedBarcode,
                 bom_items: JSON.stringify(bomInfo.bom_items),
                 validations: JSON.stringify(validations)
             })
@@ -268,7 +268,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 
                     if (alreadyScannedQty >= matchingBOMItem.qty) {
                         setError(`Requirement for ${stockItem.item_code} is already fulfilled (${alreadyScannedQty.toFixed(3)} / ${matchingBOMItem.qty.toFixed(3)}).`)
-                        setBarcode('')
+                        setIsScanning(false)
                         return;
                     }
                 }
@@ -280,7 +280,6 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 }
 
                 setScannedItems(prev => [...prev, scannedItem])
-                setBarcode('')
                 setError('')
 
                 // Auto-calculate produced qty as sum of scanned items
@@ -291,6 +290,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             }
         } catch (err: any) {
             setError(err.message || String(err))
+        } finally {
+            setIsScanning(false)
         }
     }
 
@@ -363,6 +364,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         setIsSubmitting(false)
         setShowSuccessModal(false)
         setSubmissionResult(null)
+        setIsScanning(false)
         setCurrentReferenceID('')
         setMixBarcode('')
     }
@@ -1007,21 +1009,17 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
                             <User className="h-3 w-3" /> Operator
                         </Label>
-                        <div className="flex gap-2">
-                            <Input
-                                placeholder="Scan Employee ID..."
-                                value={operator}
-                                onChange={(e) => setOperator(e.target.value)}
-                                onKeyDown={(e) => e.key === 'Enter' && handleOperatorScan()}
-                                className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none border-2 border-primary/40"
-                            />
-                            <Button
-                                onClick={handleOperatorScan}
-                                className="h-10 px-4 bg-white/20 hover:bg-white/30 text-white border-0 rounded-lg"
-                            >
-                                {operatorName ? <CheckCircle2 className="h-5 w-5" /> : <Search className="h-5 w-5" />}
-                            </Button>
-                        </div>
+                        <SearchableSelect
+                            placeholder="Select or scan operator..."
+                            options={(availableEmployees || []).map((emp: any) => ({
+                                value: emp.employee_id,
+                                label: `${emp.employee_name} (${emp.employee_id})`
+                            }))}
+                            value={operator}
+                            onChange={handleOperatorSelect}
+                            disabled={currentStep !== 'initial'}
+                            className="bg-white text-slate-900 font-bold border-2 border-white/30 hover:bg-white disabled:bg-white disabled:opacity-100 disabled:text-slate-900 placeholder:text-slate-400 rounded-none shadow-none border-2 border-primary/40"
+                        />
                     </div>
                     <div className="col-span-2 flex items-center">
                         {operatorName && (
@@ -1094,20 +1092,27 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                                     <Search className="h-5 w-5" />
                                                 </Label>
                                                 <Input
-                                                    placeholder="SCAN MATERIAL BARCODE..."
+                                                    placeholder={isScanning ? "SCANNING..." : "SCAN MATERIAL BARCODE..."}
                                                     value={barcode}
                                                     onChange={(e) => setBarcode(e.target.value)}
                                                     onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()}
                                                     autoFocus
-                                                    className="h-14 pl-12 text-xl font-mono tracking-widest bg-white border-2 border-slate-300 focus:border-blue-500 text-slate-800"
+                                                    disabled={isScanning}
+                                                    className="h-14 pl-12 text-xl font-mono tracking-widest bg-white border-2 border-slate-300 focus:border-blue-500 text-slate-800 disabled:bg-slate-100 disabled:opacity-50"
                                                 />
                                             </div>
                                             {/* ADD RAW Button */}
                                             <Button
                                                 onClick={handleBarcodeScan}
-                                                className="h-14 px-6 font-bold bg-gray-500 hover:bg-gray-600 text-white"
+                                                disabled={isScanning || !barcode}
+                                                className="h-14 px-6 font-bold bg-gray-500 hover:bg-gray-600 text-white disabled:bg-slate-300"
                                             >
-                                                ADD RAW
+                                                {isScanning ? (
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                                        ADDING...
+                                                    </div>
+                                                ) : "ADD RAW"}
                                             </Button>
                                             {/* Divider */}
                                             <Separator orientation="vertical" className="h-10 bg-slate-300" />
