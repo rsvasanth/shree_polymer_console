@@ -411,10 +411,15 @@ def sync_master_data(is_background=False, force=False):
 			if key in processor_map and records:
 				processor_map[key](records)
 				total_items += len(records)
+				# Commit after each doctype to prevent massive transactions and potential conflicts
+				frappe.db.commit()
 		
 		# Consolidate all settings updates and save once to prevent "Document Modified" conflicts
+		# Re-fetch settings from DB to get latest modified timestamp and prevent "Document Modified" error
+		# during long-running sync processes where background jobs might update connection status.
 		server_time = data.get("server_time")
-		settings = frappe.get_single("Console Device Settings")
+		frappe.db.commit() # Flush any pending DB changes before re-fetching
+		settings = frappe.get_doc("Console Device Settings", "Console Device Settings")
 		
 		# 1. Update child sync configurations
 		synced_doctypes = data.keys()
@@ -753,26 +758,37 @@ def _upsert_doc(doctype, name, values):
     values["last_synced"] = now()
     values["is_active"] = 1
 
-    if not frappe.db.exists(doctype, name):
-        # Check if another record exists with this ops_name but different primary name
-        if values.get("ops_name"):
-            existing_name = frappe.db.get_value(doctype, {"ops_name": values["ops_name"]}, "name")
-            if existing_name and existing_name != name:
-                print(f"⚠️ Renaming {doctype} from {existing_name} to {name} to match Ops")
-                frappe.rename_doc(doctype, existing_name, name, force=1)
-        
+    # Idempotent approach: Try to get existing, update if needed. Fallback to insert.
+    doc = None
     if frappe.db.exists(doctype, name):
         doc = frappe.get_doc(doctype, name)
+    elif values.get("ops_name"):
+        existing_name = frappe.db.get_value(doctype, {"ops_name": values["ops_name"]}, "name")
+        if existing_name:
+            if existing_name != name:
+                print(f"⚠️ Renaming {doctype} from {existing_name} to {name} to match Ops")
+                frappe.rename_doc(doctype, existing_name, name, force=1)
+            doc = frappe.get_doc(doctype, name)
+
+    if doc:
         if doc.sync_hash != sync_hash:
             doc.update(values)
             doc.flags.ignore_links = True
             doc.save(ignore_permissions=True)
         return doc
     else:
-        values["name"] = name
-        doc = frappe.get_doc({"doctype": doctype, **values})
-        doc.insert(ignore_permissions=True, ignore_links=True)
-        return doc
+        try:
+            values["name"] = name
+            doc = frappe.get_doc({"doctype": doctype, **values})
+            doc.insert(ignore_permissions=True, ignore_links=True)
+            return doc
+        except frappe.DuplicateEntryError:
+            # Race condition recovery: If it was created between check and insert, update it
+            doc = frappe.get_doc(doctype, name)
+            if doc.sync_hash != sync_hash:
+                doc.update(values)
+                doc.save(ignore_permissions=True)
+            return doc
 
 def _calculate_hash(data_dict):
     clean_data = {k: v for k, v in data_dict.items() if k not in ["last_synced", "sync_hash", "is_active"]}
