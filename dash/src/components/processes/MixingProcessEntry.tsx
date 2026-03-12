@@ -75,7 +75,6 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     // Generated just before submission and sent to both Ops and Legacy
     const [mixBarcode, setMixBarcode] = useState<string>('')
     const [barcodeImageUrl, setBarcodeImageUrl] = useState<string>('')
-    const [printTrigger, setPrintTrigger] = useState(0)
 
     // Derive primaryItem at component scope so it's accessible in JSX render (e.g. PrintableLabel).
     // Same logic as buildPayload — check for a marked primary step, fallback to Master Batch Mixing.
@@ -473,56 +472,62 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 
     const labelRef = useRef<HTMLDivElement>(null)
 
-    useEffect(() => {
-        if (printTrigger > 0 && barcodeImageUrl) {
-            triggerActualPrint()
-        }
-    }, [barcodeImageUrl, printTrigger])
 
-    const triggerActualPrint = (imageUrl?: string) => {
+    const triggerActualPrint = (printWindow: Window, imageUrl?: string) => {
         const printContent = labelRef.current
-        if (!printContent) return
+        if (!printContent || !printWindow) return
 
-        const activeImageUrl = imageUrl || barcodeImageUrl
-        if (!activeImageUrl) {
-            console.error("Cannot print: No barcode image URL available")
-            return
-        }
+        const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+            .map(s => s.outerHTML)
+            .join('\n')
 
-        const printWindow = window.open('', 'Print', 'width=800,height=900,toolbar=0,scrollbars=0,status=0')
-        if (!printWindow) {
-            alert("Popup blocked! Please allow popups for this site to print labels.")
-            return
-        }
-
-        printWindow.document.write('<html><head><title>Print Label</title>')
-        // Force 150mm square size in CSS and print settings
+        printWindow.document.open()
         printWindow.document.write(`
-            <style>
-                @page { size: 150mm 150mm; margin: 0; } 
-                body { margin: 0; font-family: sans-serif; background: white; }
-                img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
-            </style>
-        `)
-        printWindow.document.write('</head><body>')
-        printWindow.document.write(printContent.innerHTML)
-        printWindow.document.write('</body></html>')
+      <html>
+        <head>
+          <title>Print Label</title>
+          ${styles}
+          <style>
+            @page { size: 150mm 150mm; margin: 0; }
+            body { margin: 0; padding: 0; background: white; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+          </style>
+        </head>
+        <body>
+          ${printContent.innerHTML}
+          <script>
+            window.onload = function() {
+              const images = document.getElementsByTagName('img');
+              if (images.length > 0) {
+                let loadedCount = 0;
+                const onImageLoad = () => {
+                  loadedCount++;
+                  if (loadedCount === images.length) {
+                    window.focus();
+                    window.print();
+                    setTimeout(() => window.close(), 500);
+                  }
+                };
+                for (let i = 0; i < images.length; i++) {
+                  if (images[i].complete) {
+                    onImageLoad();
+                  } else {
+                    images[i].onload = onImageLoad;
+                    images[i].onerror = onImageLoad;
+                  }
+                }
+              } else {
+                window.focus();
+                window.print();
+                setTimeout(() => window.close(), 500);
+              }
+            };
+          </script>
+        </body>
+      </html>
+    `)
         printWindow.document.close()
-
-        const img = printWindow.document.querySelector('img')
-        const doPrint = () => {
-            if (!printWindow) return
-            printWindow.focus()
-            printWindow.print()
-            printWindow.close()
-        }
-
-        if (img && !img.complete) {
-            img.onload = doPrint
-            img.onerror = doPrint
-        } else {
-            setTimeout(doPrint, 500)
-        }
     }
 
     const handlePrint = async () => {
@@ -530,6 +535,14 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             setError("Cannot print label: Transaction failed or not found.")
             return
         }
+
+        // Open window immediately to avoid popup blockers
+        const printWindow = window.open('', '_blank', 'width=800,height=900,toolbar=0,scrollbars=0,status=0')
+        if (!printWindow) {
+            alert("Popup blocked! Please allow popups for this site to print labels.")
+            return
+        }
+        printWindow.document.write('<html><head><title>Preparing Label...</title></head><body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;"><h3>Generating Label...</h3></body></html>');
 
         // Extract FG batch no from impacted balances (Native ERP Batch)
         const nativeFgBatch = submissionResult.impacted_balances?.find(
@@ -553,27 +566,24 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         }
 
         try {
-            // Priority 1: If we already have the image, trigger immediately
-            if (barcodeImageUrl) {
-                triggerActualPrint(barcodeImageUrl)
-                return
-            }
-
-            // Priority 2: Fetch/Create via API
+            // Fetch/Create via API
             const result = await saveMixingLabel({ label_data: JSON.stringify(labelData) })
             const saveResult = result?.message || result
 
             if (saveResult?.status === 'Success' && saveResult.barcode_image) {
                 setBarcodeImageUrl(saveResult.barcode_image)
-                // Trigger will be caught by useEffect, but we also try to call directly 
-                // as it's still "close enough" to the user click for some browsers.
-                triggerActualPrint(saveResult.barcode_image)
+                // Small defer to ensure hidden component renders with new URL
+                setTimeout(() => {
+                    triggerActualPrint(printWindow, saveResult.barcode_image)
+                }, 100)
             } else {
                 setError("Failed to generate barcode image from server.")
+                printWindow.close()
             }
         } catch (err) {
             console.error('Failed to save or print label:', err)
             setError("Network error while generating label.")
+            printWindow.close()
         }
     }
 
@@ -1346,7 +1356,7 @@ const PrintableLabel = ({ data }: PrintableLabelProps) => {
                 {data.barcode_image ? (
                     <div className="w-full space-y-2">
                         <img
-                            src={`${window.location.origin}${data.barcode_image}`}
+                            src={data.barcode_image.startsWith('http') ? data.barcode_image : `${window.location.origin}${data.barcode_image}`}
                             alt="Barcode"
                             className="w-full h-auto object-contain"
                             onError={(e) => {
