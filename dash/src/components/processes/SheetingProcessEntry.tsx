@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { toast } from "sonner"
 import { Separator } from '@/components/ui/separator'
 import {
     Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -19,42 +20,12 @@ import {
 import { format } from 'date-fns'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-interface QCReading {
-    specification: string
-    observed: string
-    min_value: number
-    max_value: number
-    unit: string
-    legacy_key: string   // e.g. 'hardness_observed'
-    oor_key: string      // e.g. 'no_enough_hardness'
-    min_key: string      // e.g. 'min_hardness'
-    max_key: string      // e.g. 'max_hardness'
-}
-
-interface CompoundInfo {
-    item_code: string
-    compound_ref: string
-    batch_no: string
-    qty: number
-    stock_id: string
-    dc_receipt_id: string
-    warehouse: string
-    qc_template: string
-    min_hardness: number; max_hardness: number
-    sg_min: number; sg_max: number
-    ts2_min: number; ts2_max: number
-    tc_90_min: number; tc_90_max: number
-    parameters: Array<{ specification: string; min_value: number; max_value: number; unit: string }>
-}
-
-// ─── QC Out-of-range helper ───────────────────────────────────────────────────
-
-function isOOR(observed: string, min: number, max: number): boolean {
-    const v = parseFloat(observed)
-    if (isNaN(v) || observed === '') return false
-    return v < min || v > max
+type CompoundInfo = {
+  item_code: string
+  batch_no: string
+  qty: number
+  warehouse: string
+  dc_receipt_id?: string
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -77,23 +48,16 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     const [sampleWeight, setSampleWeight] = useState('')
     const [cavityNo, setCavityNo] = useState('')
 
-    const [noEnoughAging, setNoEnoughAging] = useState(false)
-    const [agingChecked, setAgingChecked] = useState(false)
-
-    const [approverId, setApproverId] = useState('')
-    const [approverName, setApproverName] = useState('')
-
-    // QC readings — built dynamically from compoundInfo.parameters
-    const [readings, setReadings] = useState<QCReading[]>([])
-
-    const [qualityApproverId, setQualityApproverId] = useState('')
-    const [qualityApproverName, setQualityApproverName] = useState('')
-
     //sheeting
     const [sheetingQty, setSheetingQty] = useState("")
     const [clipInput, setClipInput] = useState("")
-    const [clips, setClips] = useState<string[]>([])
+    type Clip = {
+  clip_name: string
+  clip_barcode: string
+  batch: string
+}
 
+const [clips, setClips] = useState<Clip[]>([])
     // UI state
     const [error, setError] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
@@ -107,9 +71,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     const { call: validateCompoundBarcode } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.validate_compound_barcode'
     )
-    const { call: checkAging } = useFrappePostCall(
-        'shree_polymer_console.shree_polymer_console.api.check_compound_aging'
-    )
+   
     const { call: initializeSubmission } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.initialize_submission'
     )
@@ -122,19 +84,6 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     const { call: validateSheetingClip } = useFrappePostCall(
     "shree_polymer_console.shree_polymer_console.api.validate_sheeting_clip"
     )
-
-    // ── Derived values ────────────────────────────────────────────────────────
-    const transferQty = compoundInfo
-        ? Math.max(0, compoundInfo.qty - (parseFloat(sampleWeight) || 0))
-        : 0
-
-    const anyOOR = readings.some(r => isOOR(r.observed, r.min_value, r.max_value))
-    const needsQualityApprover = anyOOR
-
-    const status: 'Accepted' | 'Rejected' | '' = readings.length > 0 && readings.every(r => r.observed !== '')
-        ? (anyOOR && !qualityApproverName ? '' : anyOOR ? 'Rejected' : 'Accepted')
-        : ''
-
     // ── Event handlers ────────────────────────────────────────────────────────
 
     const handleOperatorScan = async () => {
@@ -176,13 +125,13 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
             } else {
 
-                setError(result?.message || "Invalid barcode")
+                toast.error(result?.message || "Invalid barcode")
 
             }
 
         } catch (e: any) {
 
-            setError(e.message || String(e))
+            toast.error(e.message || String(e))
 
         }
 
@@ -196,7 +145,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
         const enteredQty = parseFloat(sheetingQty)
 
         if (enteredQty > batchQty) {
-            setError(`Sheeting quantity cannot exceed batch quantity (${batchQty} Kg)`)
+            toast.error(`Sheeting quantity cannot exceed batch quantity (${batchQty} Kg)`)
             return false
         }
 
@@ -206,77 +155,45 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
     const handleClipScan = async () => {
 
-        if (!clipInput.trim()) return
+    if (!clipInput.trim()) return
 
-        if (!compoundInfo) {
-            setError("Please scan compound barcode first")
-            return
-        }
+    console.log("SCANNED CLIP:", clipInput)
 
-        try {
+    if (!compoundInfo) {
+        toast.error("Scan compound barcode first")
+        return
+    }
 
-            const res = await validateSheetingClip({
-                clip_barcode: clipInput,
-                item_code: compoundInfo.item_code
-            })
+    try {
 
-            const result = res?.message || res
+        const res = await validateSheetingClip({
+            clip_barcode: clipInput,
+            item_code: compoundInfo?.item_code
+        })
+        console.log("API RESPONSE:", res)
+        const result = res?.message || res
+        console.log("RESULT:", result)
 
-            if (result?.status === "Success") {
+        if (result?.clip_barcode) {
 
-                // prevent duplicate clip
-                if (clips.includes(clipInput)) {
-                    setError("Clip already scanned")
-                    return
-                }
-
-                setClips(prev => [...prev, clipInput])
-                setClipInput('')
-                setError('')
-
-            } else {
-                setError(result?.message || "Invalid clip")
+            // prevent duplicate
+            if (clips.find(c => c.clip_barcode === result.clip_barcode)) {
+                toast.error("Clip already scanned")
+                return
             }
 
-        } catch (e:any) {
-            setError(e.message || String(e))
+            setClips(prev => [...prev, result])
+            setClipInput("")
+            setError("")
+
         }
-    }
-    const handleCheckAging = async (compoundRef: string) => {
-        try {
-            const res = await checkAging({ compound_ref: compoundRef })
-            const result = res?.message || res
-            setNoEnoughAging(result?.no_enough_aging === 1 || result?.no_enough_aging === true)
-            setAgingChecked(true)
-        } catch { setAgingChecked(true) }
-    }
 
-    const handleApproverScan = async () => {
-        if (!approverId.trim()) return
-        setError('')
-        try {
-            const res = await validateOperator({ employee_id: approverId, required_role: 'Lab Assistant' })
-            const result = res?.message || res
-            if (result?.status === 'Success') setApproverName(result.employee_name || approverId)
-            else { setApproverName(''); setError(result?.message || 'Approver not authorized') }
-        } catch (e: any) { setError(e.message || String(e)) }
+    } catch (e:any) {
+        console.error("API ERROR:", e)
+        toast.error(e.message || "Error validating clip")
     }
-
-    const handleQualityApproverScan = async () => {
-        if (!qualityApproverId.trim()) return
-        setError('')
-        try {
-            const res = await validateOperator({ employee_id: qualityApproverId, required_role: 'Quality Inspector' })
-            const result = res?.message || res
-            if (result?.status === 'Success') setQualityApproverName(result.employee_name || qualityApproverId)
-            else { setQualityApproverName(''); setError(result?.message || 'Quality approver not authorized') }
-        } catch (e: any) { setError(e.message || String(e)) }
-    }
-
-    const updateReading = (idx: number, value: string) => {
-        setReadings(prev => prev.map((r, i) => i === idx ? { ...r, observed: value } : r))
-    }
-
+}
+    
     const buildPayload = () => {
 
         if (!compoundInfo || !operatorName) return null
@@ -314,7 +231,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
             // ── Stock Entry creation ──
             stock_entry_data: {
             posting_date: postingDate,
-            purpose: "Material Transfer",
+            stock_entry_type: 'Material Transfer',
 
             items: [
                 {
@@ -335,21 +252,21 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     const handleSubmit = async () => {
         setError('')
         // Validate required fields
-        if (!operatorName) return setError('Please scan a valid Mixing Operator ID first')
-        if (!compoundInfo) return setError('Please scan a compound barcode first')
+        if (!operatorName) return toast.error('Please scan a valid Mixing Operator ID first')
+        if (!compoundInfo) return toast.error('Please scan a compound barcode first')
         if (!operatorName)
-    return setError('Please scan a valid Operator ID first')
+    return toast.error('Please scan a valid Operator ID first')
 
         if (!compoundInfo)
-            return setError('Please scan a compound barcode first')
+            return toast.error('Please scan a compound barcode first')
 
         if (!sheetingQty || parseFloat(sheetingQty) <= 0)
-            return setError('Please enter a valid Sheeting Quantity')
+            return toast.error('Please enter a valid Sheeting Quantity')
 
         if (parseFloat(sheetingQty) > compoundInfo.qty)
-            return setError(`Sheeting quantity cannot exceed batch quantity (${compoundInfo.qty} Kg)`)
+            return toast.error(`Sheeting quantity cannot exceed batch quantity (${compoundInfo.qty} Kg)`)
         const payload = buildPayload()
-        if (!payload) return setError('Failed to build payload — please check all fields')
+        if (!payload) return toast.error('Failed to build payload — please check all fields')
 
         setIsSubmitting(true)
         try {
@@ -630,42 +547,54 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                         </Label>
 
                         <Input
-                            placeholder="Scan clip barcode..."
-                            value={clipInput}
-                            onChange={(e) => setClipInput(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && handleClipScan()}
-                            disabled={!sheetingQty}
-                            className="h-10 font-bold"
+                                placeholder="Scan clip barcode..."
+                                value={clipInput}
+                                onChange={(e) => setClipInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                        e.preventDefault()
+                                        handleClipScan()
+                                    }
+                                }}
+                                disabled={!sheetingQty}
+                                autoFocus
+                                className="h-12 bg-blue-800 text-white font-bold border-none"
                         />
+
+                        {/* Error Message 
+                        {error && (
+                            <p className="text-red-400 text-sm mt-1 font-bold">
+                                {error}
+                            </p>
+                        )}*/}
+
+                        {/* Scanned Clips */}
                         {clips.length > 0 && (
-                            <div className="flex flex-wrap gap-2 mt-2">
-
-                            {clips.map((clip, index) => (
-                            <Badge key={index} className="bg-green-600 text-white">
-                            {clip}
-                            </Badge>
-                            ))}
-
+                            <>
+                            
+                            <div className="flex flex-wrap gap-2 mt-3">
+                                {clips.map((clip, index) => (
+                                    <Badge
+                                        key={index}
+                                        className="bg-green-600 text-white text-sm px-3 py-1"
+                                    >
+                                        {clip.clip_name}
+                                    </Badge>
+                                ))}
                             </div>
+                            </>
                         )}
-                        <div className="mt-3 space-y-1">
-                            {clips.map((clip, index) => (
-                                <div key={index} className="text-sm font-mono bg-muted px-2 py-1 rounded">
-                                {clip}
-                                </div>
-                            ))}
-                        </div>
                     </div>
                 </div>
             </header>
 
-            {/* ── Error banner ── */}
+            {/* ── Error banner ── 
             {error && (
                 <Alert className="py-3 px-4 bg-red-50 border-l-4 border-red-600 shadow-xl font-bold animate-in">
                     <AlertCircle className="h-5 w-5 text-red-600" />
                     <AlertDescription className="text-sm text-red-900 ml-2">{error}</AlertDescription>
                 </Alert>
-            )}
+            )}*/}
 
             {/* ── Body ── */}
             {!compoundInfo ? (
@@ -679,42 +608,11 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     </p>
                 </Card>
             ) : (
-                <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0 overflow-y-auto">
-
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0 overflow-y-auto">
                     {/* ── Left column ── */}
-                    <div className="lg:col-span-7 space-y-4">
+                    {/*<div className="lg:w-1/2 space-y-4">*/}
 
-                        {/* Compound details */}
                         <Card>
-                            <CardHeader className="pb-3">
-                                <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
-                                    <FlaskConical className="h-4 w-4 text-primary" />
-                                    Compound Details
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="grid grid-cols-2 gap-4 text-sm">
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Item Code</Label><div className="font-black mt-0.5">{compoundInfo.item_code}</div></div>
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Batch No.</Label><div className="font-mono font-bold mt-0.5">{compoundInfo.batch_no}</div></div>
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Batch Qty</Label><div className="font-black mt-0.5">{compoundInfo.qty} Kg</div></div>
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Warehouse</Label><div className="font-medium text-xs mt-0.5 truncate">{compoundInfo.warehouse}</div></div>
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">DC Receipt</Label><div className="font-mono text-xs mt-0.5">{compoundInfo.dc_receipt_id || '—'}</div></div>
-                                    
-                                </div>
-
-                                {/* Aging alert */}
-                                {agingChecked && noEnoughAging && (
-                                    <Alert className="mt-4 bg-orange-50 border-l-4 border-orange-500">
-                                        <AlertTriangle className="h-4 w-4 text-orange-600" />
-                                        <AlertDescription className="text-orange-900 text-xs font-bold ml-2">
-                                            Aging insufficient — Maturation Approver required
-                                        </AlertDescription>
-                                    </Alert>
-                                )}
-                            </CardContent>
-                        </Card>
-
-                                        <Card>
                     <CardHeader className="pb-3">
                         <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
                             <Weight className="h-4 w-4 text-primary" />
@@ -744,12 +642,12 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                     if (!compoundInfo) return
 
                                     if (enteredQty > compoundInfo.qty) {
-                                        setError(`Sheeting quantity cannot exceed batch quantity (${compoundInfo.qty} Kg)`)
+                                        toast.error(`Sheeting quantity cannot exceed batch quantity (${compoundInfo.qty} Kg)`)
                                         return
                                     }
 
                                     if (enteredQty <= 0) {
-                                        setError("Sheeting quantity must be greater than 0")
+                                        toast.error("Sheeting quantity must be greater than 0")
                                         return
                                     }
 
@@ -757,11 +655,11 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                     }
                                 }}
 
-                                className="h-10 font-bold no-spinner"
+                                className="h-14 text-xl font-black bg-blue-800 text-white border-none text-center no-spinner"
                             />
-                            {error && (
+                            {/*{error && (
                                 <p className="text-red-500 text-xs mt-1">{error}</p>
-                            )}
+                            )}*/}
                         </div>
                         <Button
                                 onClick={handleSubmit}
@@ -770,57 +668,41 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                 SAVE & SUBMIT
                         </Button>
                         
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
 
-                        
-                        
-                    </div>
+                
 
-                    {/* ── Right column: QC Readings + Actions */}
-                    <div className="lg:col-span-5 space-y-4">
+                    {/* ── Right column: QC Readings + Actions*/} 
+                    {/*<div className="lg:w-1/2 space-y-4">*/}
+                            {/* Compound details */}
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                                    <FlaskConical className="h-4 w-4 text-primary" />
+                                    Compound Details
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="grid grid-cols-2 gap-y-4 gap-x-6 text-sm">
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Item Code</Label><div className="font-black mt-0.5">{compoundInfo.item_code}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Batch No.</Label><div className="font-mono font-bold mt-0.5">{compoundInfo.batch_no}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Batch Qty</Label><div className="font-black mt-0.5">{compoundInfo.qty} Kg</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Warehouse</Label><div className="font-medium text-xs mt-0.5 truncate">{compoundInfo.warehouse}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">DC Receipt</Label><div className="font-mono text-xs mt-0.5">{compoundInfo.dc_receipt_id || '—'}</div></div>
+                                    
+                                </div>
 
+                                
+                            </CardContent>
+                        </Card>
                         
                         
-                        {/* Quality Approver (conditional — only if any reading OOR) */}
-                        {needsQualityApprover && (
-                            <Card className="border-red-200 bg-red-50/20">
-                                <CardHeader className="pb-3">
-                                    <CardTitle className="text-sm font-black uppercase tracking-widest text-red-700 flex items-center gap-2">
-                                        <AlertCircle className="h-4 w-4" />
-                                        Quality Approver Required
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <p className="text-xs text-red-700 font-semibold mb-3">
-                                        One or more readings are out of spec. A Quality Inspector must approve.
-                                    </p>
-                                    <div className="flex gap-2">
-                                        <Input
-                                            id="quality-approver-input"
-                                            placeholder="Scan Quality Inspector ID..."
-                                            value={qualityApproverId}
-                                            onChange={e => setQualityApproverId(e.target.value)}
-                                            onKeyDown={e => e.key === 'Enter' && handleQualityApproverScan()}
-                                            disabled={!!qualityApproverName}
-                                            className="h-10 font-bold"
-                                        />
-                                        <Button onClick={handleQualityApproverScan} disabled={!!qualityApproverName}
-                                            variant="outline" className="h-10 px-4">
-                                            {qualityApproverName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
-                                        </Button>
-                                    </div>
-                                    {qualityApproverName && (
-                                        <Badge className="mt-2 bg-green-600 text-white font-bold">✓ {qualityApproverName}</Badge>
-                                    )}
-                                </CardContent>
-                            </Card>
-                        )}
-
                         
                         
-                    </div> 
-                </div>
+                        
+                        </div> 
+                    
             )}
         </div>
     )

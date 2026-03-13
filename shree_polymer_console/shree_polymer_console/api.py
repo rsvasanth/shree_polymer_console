@@ -1973,14 +1973,14 @@ def validate_sheeting_barcode(barcode: str) -> dict:
         return {"status": "Failed", "message": f"Error validating barcode: {str(e)}"}
 
 @frappe.whitelist()
-def validate_sheeting_clip(clip_barcode: str, item_code: str):
+def validate_sheeting_clip(clip_barcode: str):
 
     if not clip_barcode:
         return {"status": "Failed", "message": "Clip barcode required"}
 
-    # 1️⃣ Find Sheeting Clip by barcode text
+    # 1️⃣ Find clip
     clip = frappe.db.get_value(
-        "Sheeting Clip",
+        "Console Clipping",
         {"barcode_text": clip_barcode},
         ["name"],
         as_dict=True
@@ -1992,27 +1992,26 @@ def validate_sheeting_clip(clip_barcode: str, item_code: str):
             "message": f"Clip barcode <b>{clip_barcode}</b> not found"
         }
 
-    # 2️⃣ Validate mapping to compound
-    mapping = frappe.db.get_value(
-        "Item Clip Mapping",
+    # 2️⃣ Check if clip is released
+    released = frappe.db.get_value(
+        "Console Item Clip Mapping",
         {
             "sheeting_clip": clip.name,
-            "compound": item_code,
-            "is_retired": 0
+            "is_retired": 1
         },
         ["name"],
         as_dict=True
     )
 
-    if not mapping:
+    if not released:
         return {
             "status": "Failed",
-            "message": f"Clip not released for compound <b>{item_code}</b>"
+            "message": f"Clip <b>{clip_barcode}</b> is not released"
         }
 
     return {
         "status": "Success",
-        "clip_code": clip_barcode,
+        "clip_barcode": clip_barcode,
         "clip_name": clip.name
     }
 

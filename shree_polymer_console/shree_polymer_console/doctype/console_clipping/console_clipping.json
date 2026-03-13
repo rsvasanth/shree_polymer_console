@@ -1,0 +1,84 @@
+{
+ "actions": [],
+ "autoname": "field:clip_name",
+ "creation": "2026-03-10 12:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "clip_name",
+  "barcode_text",
+  "barcode",
+  "barcode_img",
+  "ops_name",
+  "sync_hash",
+  "last_synced",
+  "is_active"
+ ],
+ "fields": [
+  {
+   "fieldname": "clip_name",
+   "fieldtype": "Data",
+   "label": "Clip Name",
+   "unique": 1
+  },
+  {
+   "fieldname": "barcode_text",
+   "fieldtype": "Data",
+   "label": "Barcode Text"
+  },
+  {
+   "fieldname": "barcode",
+   "fieldtype": "Attach Image",
+   "label": "Barcode"
+  },
+  {
+   "fieldname": "barcode_img",
+   "fieldtype": "Image",
+   "label": "Barcode"
+  },
+  {
+   "fieldname": "ops_name",
+   "fieldtype": "Data",
+   "label": "Ops Name"
+  },
+  {
+   "fieldname": "sync_hash",
+   "fieldtype": "Data",
+   "label": "Sync Hash"
+  },
+  {
+   "fieldname": "last_synced",
+   "fieldtype": "Data",
+   "label": "Last Synced"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Is Active"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-03-11 10:54:08.553005",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console Clipping",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "quick_entry": 1,
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
