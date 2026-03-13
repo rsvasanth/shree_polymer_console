@@ -1992,18 +1992,16 @@ def validate_sheeting_clip(clip_barcode: str):
             "message": f"Clip barcode <b>{clip_barcode}</b> not found"
         }
 
-    # 2️⃣ Check if clip is released
-    released = frappe.db.get_value(
+    # 2️⃣ Check if ANY mapping has is_retired = 0 (not released)
+    not_released = frappe.db.exists(
         "Console Item Clip Mapping",
         {
             "sheeting_clip": clip.name,
-            "is_retired": 1
-        },
-        ["name"],
-        as_dict=True
+            "is_retired": 0
+        }
     )
 
-    if not released:
+    if not_released:
         return {
             "status": "Failed",
             "message": f"Clip <b>{clip_barcode}</b> is not released"
@@ -2014,8 +2012,6 @@ def validate_sheeting_clip(clip_barcode: str):
         "clip_barcode": clip_barcode,
         "clip_name": clip.name
     }
-
-
 @frappe.whitelist()
 def create_sheeting_transfer(data):
 

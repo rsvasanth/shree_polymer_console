@@ -167,25 +167,35 @@ const [clips, setClips] = useState<Clip[]>([])
     try {
 
         const res = await validateSheetingClip({
-            clip_barcode: clipInput,
+            clip_barcode: clipInput.trim(),
             item_code: compoundInfo?.item_code
         })
+
         console.log("API RESPONSE:", res)
-        const result = res?.message || res
+
+        const result = res?.message
         console.log("RESULT:", result)
 
-        if (result?.clip_barcode) {
+        // ❌ Backend validation failed
+        if (result?.status === "Failed") {
+            toast.error(result.message)
+            setClipInput("")
+            return
+        }
 
-            // prevent duplicate
-            if (clips.find(c => c.clip_barcode === result.clip_barcode)) {
+        // ✅ Success
+        if (result?.status === "Success") {
+
+            // Prevent duplicate
+            if (clips.some(c => c.clip_barcode === result.clip_barcode)) {
                 toast.error("Clip already scanned")
+                setClipInput("")
                 return
             }
 
             setClips(prev => [...prev, result])
             setClipInput("")
             setError("")
-
         }
 
     } catch (e:any) {
