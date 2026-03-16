@@ -512,7 +512,7 @@ const [clips, setClips] = useState<Clip[]>([])
                                 onChange={e => setOperatorId(e.target.value)}
                                 onKeyDown={e => e.key === 'Enter' && handleOperatorScan()}
                                 disabled={!!operatorName}
-                                className="h-10 font-bold bg-white border-2 border-primary/40 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none"
+                                className="h-12 font-bold bg-white border-2 border-primary/40 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none"
                             />
                             <Button onClick={handleOperatorScan} disabled={!!operatorName}
                                 className="h-10 px-4 bg-white/20 hover:bg-white/30 text-white border-0 rounded-lg">
@@ -541,7 +541,7 @@ const [clips, setClips] = useState<Clip[]>([])
                                 onChange={e => setBarcodeInput(e.target.value)}
                                 onKeyDown={e => e.key === 'Enter' && handleBarcodeScan()}
                                 disabled={!!compoundInfo || !operatorName}
-                                className="h-10 font-bold bg-white border-2 border-primary/40 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none"
+                                className="h-12 font-bold bg-white border-2 border-primary/40 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none"
                             />
                             <Button onClick={handleBarcodeScan} disabled={!!compoundInfo || !operatorName}
                                 className="h-10 px-4 bg-white/20 hover:bg-white/30 text-white border-0 rounded-lg">
@@ -566,9 +566,9 @@ const [clips, setClips] = useState<Clip[]>([])
                                         handleClipScan()
                                     }
                                 }}
-                                disabled={!sheetingQty}
+                                disabled={!compoundInfo}
                                 autoFocus
-                                className="h-12 bg-blue-800 text-white font-bold border-none"
+                                className="h-12 font-bold bg-white border-2 border-primary/40 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none"
                         />
 
                         {/* Error Message 
@@ -642,7 +642,7 @@ const [clips, setClips] = useState<Clip[]>([])
                                 value={sheetingQty}
                                 onChange={(e) => setSheetingQty(e.target.value)}
 
-                                onWheel={(e) => (e.target as HTMLInputElement).blur()}
+                                //onWheel={(e) => (e.target as HTMLInputElement).blur()}
 
                                 onKeyDown={(e) => {
                                     if (e.key === "Enter") {
@@ -665,7 +665,7 @@ const [clips, setClips] = useState<Clip[]>([])
                                     }
                                 }}
 
-                                className="h-14 text-xl font-black bg-blue-800 text-white border-none text-center no-spinner"
+                                className="h-12 text-lg font-bold bg-white border-2 border-primary/40 text-slate-900 text-center rounded-none shadow-none"
                             />
                             {/*{error && (
                                 <p className="text-red-500 text-xs mt-1">{error}</p>
