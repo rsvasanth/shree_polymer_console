@@ -463,22 +463,23 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             <html>
                 <head>
                     <style>
-                        @page { size: 75mm 75mm; margin: 0; }
+                    <style>
+                        @page { size: 150mm 150mm; margin: 0; }
                         body { 
-                            margin: 0; padding: 5mm; 
+                            margin: 0; padding: 10mm; 
                             font-family: 'Inter', sans-serif;
                             display: flex; flex-direction: column; align-items: center; justify-content: center;
                             text-align: center;
                             background: white;
                         }
-                        .header { font-size: 10pt; font-weight: 900; margin-bottom: 2mm; text-transform: uppercase; border-bottom: 2px solid black; width: 100%; padding-bottom: 1mm; }
-                        .ref-id { font-size: 8pt; font-weight: 800; color: #444; margin-bottom: 1mm; font-family: monospace; }
-                        .item { font-size: 12pt; font-weight: 900; margin: 1mm 0; line-height: 1.1; }
-                        .batch { font-size: 9pt; font-weight: 700; background: #eee; padding: 0.5mm 2mm; border-radius: 1mm; margin-bottom: 2mm; }
-                        .details { margin: 2mm 0; font-size: 9pt; font-weight: 700; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 1.5mm; }
-                        .detail-item { border: 1px solid #ddd; padding: 1.5mm; border-radius: 1mm; }
-                        .barcode { width: 55mm; height: auto; margin-top: 2mm; }
-                        .result { font-size: 12pt; font-weight: 900; color: ${inspectedDoc.status === 'Accepted' ? 'green' : 'red'}; margin-top: 2mm; border-top: 1px dashed #ccc; width: 100%; pt: 1mm; }
+                        .header { font-size: 24pt; font-weight: 900; margin-bottom: 5mm; text-transform: uppercase; border-bottom: 5px solid black; width: 100%; padding-bottom: 2mm; }
+                        .ref-id { font-size: 14pt; font-weight: 800; color: #444; margin-bottom: 2mm; font-family: monospace; }
+                        .item { font-size: 28pt; font-weight: 900; margin: 2mm 0; line-height: 1.1; }
+                        .batch { font-size: 18pt; font-weight: 700; background: #eee; padding: 1mm 4mm; border-radius: 2mm; margin-bottom: 4mm; }
+                        .details { margin: 4mm 0; font-size: 16pt; font-weight: 700; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+                        .detail-item { border: 2px solid #ddd; padding: 3mm; border-radius: 2mm; }
+                        .barcode { width: 100mm; height: auto; margin-top: 5mm; }
+                        .result { font-size: 24pt; font-weight: 900; color: ${inspectedDoc.status === 'Accepted' ? 'green' : 'red'}; margin-top: 5mm; border-top: 2px dashed #ccc; width: 100%; pt: 2mm; }
                     </style>
                 </head>
                 <body>

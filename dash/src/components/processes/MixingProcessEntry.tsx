@@ -510,9 +510,9 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
           <title>Print Label</title>
           ${styles}
           <style>
-            @page { size: 150mm 150mm; margin: 0; }
-            body { margin: 0; padding: 0; background: white; }
-            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            @page { size: 75mm 75mm; margin: 0; }
+            body { margin: 0; padding: 0; background: white; font-family: 'Inter', sans-serif; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
             img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
           </style>
         </head>
@@ -1358,19 +1358,19 @@ interface PrintableLabelProps {
 
 const PrintableLabel = ({ data }: PrintableLabelProps) => {
     return (
-        <div className="w-[150mm] h-[150mm] bg-white text-black p-8 border-2 border-black flex flex-col justify-between overflow-hidden">
-            <div className="border-b-4 border-black pb-2 flex justify-between items-center text-lg font-black tracking-tighter">
+        <div className="w-[75mm] h-[75mm] bg-white text-black p-4 border-2 border-black flex flex-col justify-between overflow-hidden">
+            <div className="border-b-2 border-black pb-1 flex justify-between items-center text-[10px] font-black tracking-tighter">
                 <span>COMPOUND AGGREGATION</span>
                 <span>{format(new Date(), 'dd-MM-yyyy')}</span>
             </div>
 
-            <div className="flex flex-col items-center justify-center py-4 flex-1">
+            <div className="flex flex-col items-center justify-center py-2 flex-1">
                 {data.barcode_image ? (
-                    <div className="w-full space-y-2">
+                    <div className="w-full space-y-1">
                         <img
                             src={data.barcode_image.startsWith('http') ? data.barcode_image : `${window.location.origin}${data.barcode_image}`}
                             alt="Barcode"
-                            className="w-full h-auto object-contain"
+                            className="w-full h-auto object-contain max-h-[25mm]"
                             onError={(e) => {
                                 const target = e.target as HTMLImageElement;
                                 target.style.display = 'none';
@@ -1378,51 +1378,51 @@ const PrintableLabel = ({ data }: PrintableLabelProps) => {
                         />
                     </div>
                 ) : (
-                    <div className="w-full border-4 border-black p-6 text-center space-y-4">
-                        <div className="text-5xl font-black tracking-widest font-mono">{data.batch_no}</div>
-                        <div className="text-xl font-bold uppercase tracking-widest border-t-2 border-black pt-2">
+                    <div className="w-full border-2 border-black p-2 text-center space-y-2">
+                        <div className="text-xl font-black tracking-widest font-mono">{data.batch_no}</div>
+                        <div className="text-[10px] font-bold uppercase tracking-widest border-t border-black pt-1">
                             * {data.batch_no} *
                         </div>
                     </div>
                 )}
             </div>
 
-            <div className="space-y-3 py-4 border-t-4 border-black">
-                <div className="flex items-baseline">
-                    <span className="w-40 font-black text-lg uppercase tracking-tight">Mix Formula</span>
-                    <span className="text-2xl font-bold">: {data.item_code}</span>
+            <div className="space-y-1 py-2 border-t-2 border-black">
+                <div className="flex items-baseline leading-none">
+                    <span className="w-20 font-black text-[9px] uppercase tracking-tight">Mix Formula</span>
+                    <span className="text-[11px] font-bold">: {data.item_code}</span>
                 </div>
-                <div className="flex items-baseline">
-                    <span className="w-40 font-black text-lg uppercase tracking-tight">Mix Center</span>
-                    <span className="text-xl font-bold truncate">: {data.mix_center}</span>
+                <div className="flex items-baseline leading-none">
+                    <span className="w-20 font-black text-[9px] uppercase tracking-tight">Mix Center</span>
+                    <span className="text-[10px] font-bold truncate">: {data.mix_center}</span>
                 </div>
-                <div className="flex items-center bg-gray-100 p-3 rounded-lg">
-                    <span className="w-40 font-black text-2xl uppercase tracking-tighter">Cum WT</span>
-                    <span className="text-5xl font-black">: {data.qty.toFixed(3)} <span className="text-2xl">{data.uom}</span></span>
+                <div className="flex items-center bg-gray-100 p-1 rounded">
+                    <span className="w-20 font-black text-[12px] uppercase tracking-tighter">Cum WT</span>
+                    <span className="text-[18px] font-black">: {data.qty.toFixed(3)} <span className="text-[10px]">{data.uom}</span></span>
                 </div>
-                <div className="flex items-baseline">
-                    <span className="w-40 font-black text-lg uppercase tracking-tight">Mix Barcode</span>
-                    <span className="text-xl font-mono font-black">: {data.mix_barcode || data.batch_no}</span>
+                <div className="flex items-baseline leading-none">
+                    <span className="w-20 font-black text-[9px] uppercase tracking-tight">Mix Barcode</span>
+                    <span className="text-[10px] font-mono font-black">: {data.mix_barcode || data.batch_no}</span>
                 </div>
                 {data.fg_item_batch_no && (
-                    <div className="flex items-baseline">
-                        <span className="w-40 font-black text-lg uppercase tracking-tight">FG Batch</span>
-                        <span className="text-xl font-mono font-black bg-yellow-100 px-2">: {data.fg_item_batch_no}</span>
+                    <div className="flex items-baseline leading-none">
+                        <span className="w-20 font-black text-[9px] uppercase tracking-tight">FG Batch</span>
+                        <span className="text-[10px] font-mono font-black bg-yellow-100 px-1">: {data.fg_item_batch_no}</span>
                     </div>
                 )}
-                <div className="flex justify-between items-end mt-2">
+                <div className="flex justify-between items-end mt-1">
                     <div className="flex flex-col">
-                        <span className="text-[10px] uppercase font-black text-gray-500">Expiry Date</span>
-                        <span className="text-xl font-bold">{data.expiry_date ? format(new Date(data.expiry_date), 'dd-MM-yyyy') : '-'}</span>
+                        <span className="text-[7px] uppercase font-black text-gray-500">Expiry Date</span>
+                        <span className="text-[9px] font-bold">{data.expiry_date ? format(new Date(data.expiry_date), 'dd-MM-yyyy') : '-'}</span>
                     </div>
                     <div className="flex flex-col items-end">
-                        <span className="text-[10px] uppercase font-black text-gray-400">Printed At</span>
-                        <span className="text-[10px] font-bold">{format(new Date(), 'HH:mm:ss')}</span>
+                        <span className="text-[7px] uppercase font-black text-gray-400">Printed At</span>
+                        <span className="text-[7px] font-bold">{format(new Date(), 'HH:mm:ss')}</span>
                     </div>
                 </div>
             </div>
 
-            <div className="border-t-4 border-black pt-2 text-center font-black text-xl uppercase tracking-[0.2em] bg-black text-white py-1">
+            <div className="border-t border-black pt-1 text-center font-black text-[10px] uppercase tracking-[0.1em] bg-black text-white py-0.5">
                 SHREE POLYMER PRODUCTS
             </div>
         </div>
