@@ -1,12 +1,13 @@
 {
     "actions": [],
     "allow_rename": 1,
-    "autoname": "format:{item_code}-{batch_no}-{inspected_at}",
+    "autoname": "naming_series:",
     "creation": "2026-03-18 10:00:00.000000",
     "doctype": "DocType",
     "editable_grid": 1,
     "engine": "InnoDB",
     "field_order": [
+        "naming_series",
         "native_batch_no",
         "spp_batch_no",
         "item_code",
@@ -23,6 +24,12 @@
         "comments"
     ],
     "fields": [
+        {
+            "fieldname": "naming_series",
+            "fieldtype": "Select",
+            "label": "Naming Series",
+            "options": "QC-INSP-.YYYY.-.#####"
+        },
         {
             "fieldname": "native_batch_no",
             "fieldtype": "Data",
@@ -106,7 +113,7 @@
     "modified_by": "Administrator",
     "module": "Shree Polymer Console",
     "name": "Console Compound Inspection Label",
-    "naming_rule": "Expression",
+    "naming_rule": "By \"Naming Series\" field",
     "owner": "Administrator",
     "permissions": [
         {

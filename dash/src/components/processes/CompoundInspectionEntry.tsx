@@ -429,7 +429,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                     if (labelRes?.message?.barcode_image) {
                         setSubmissionResult((prev: any) => ({
                             ...prev,
-                            barcode_image: labelRes.message.barcode_image
+                            barcode_image: labelRes.message.barcode_image,
+                            name: labelRes.message.name
                         }))
                     }
                 } catch (labelErr) {
@@ -462,29 +463,32 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             <html>
                 <head>
                     <style>
-                        @page { size: 100mm 100mm; margin: 0; }
+                        @page { size: 75mm 75mm; margin: 0; }
                         body { 
-                            margin: 0; padding: 10mm; 
+                            margin: 0; padding: 5mm; 
                             font-family: 'Inter', sans-serif;
                             display: flex; flex-direction: column; align-items: center; justify-content: center;
                             text-align: center;
+                            background: white;
                         }
-                        .header { font-size: 14pt; font-weight: 900; margin-bottom: 5mm; text-transform: uppercase; border-bottom: 2px solid black; width: 100%; padding-bottom: 2mm; }
-                        .item { font-size: 18pt; font-weight: 900; margin: 2mm 0; }
-                        .batch { font-size: 12pt; font-weight: 700; background: #eee; padding: 1mm 3mm; border-radius: 2mm; }
-                        .details { margin: 5mm 0; font-size: 11pt; font-weight: 600; width: 100%; display: grid; grid-template-cols: 1fr 1fr; gap: 2mm; }
-                        .detail-item { border: 1px solid #ddd; padding: 2mm; border-radius: 1mm; }
-                        .barcode { width: 80mm; height: auto; margin-top: 5mm; }
-                        .result { font-size: 16pt; font-weight: 900; color: ${inspectedDoc.status === 'Accepted' ? 'green' : 'red'}; margin-top: 3mm; }
+                        .header { font-size: 10pt; font-weight: 900; margin-bottom: 2mm; text-transform: uppercase; border-bottom: 2px solid black; width: 100%; padding-bottom: 1mm; }
+                        .ref-id { font-size: 8pt; font-weight: 800; color: #444; margin-bottom: 1mm; font-family: monospace; }
+                        .item { font-size: 12pt; font-weight: 900; margin: 1mm 0; line-height: 1.1; }
+                        .batch { font-size: 9pt; font-weight: 700; background: #eee; padding: 0.5mm 2mm; border-radius: 1mm; margin-bottom: 2mm; }
+                        .details { margin: 2mm 0; font-size: 9pt; font-weight: 700; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 1.5mm; }
+                        .detail-item { border: 1px solid #ddd; padding: 1.5mm; border-radius: 1mm; }
+                        .barcode { width: 55mm; height: auto; margin-top: 2mm; }
+                        .result { font-size: 12pt; font-weight: 900; color: ${inspectedDoc.status === 'Accepted' ? 'green' : 'red'}; margin-top: 2mm; border-top: 1px dashed #ccc; width: 100%; pt: 1mm; }
                     </style>
                 </head>
                 <body>
-                    <div class="header">Compound Inspection Label</div>
+                    <div class="header">QC Inspection Label</div>
+                    <div class="ref-id">${inspectedDoc.name || 'NEW ENTRY'}</div>
                     <div class="item">${inspectedDoc.item_name || inspectedDoc.item_code}</div>
                     <div class="batch">${inspectedDoc.spp_batch_no || inspectedDoc.native_batch_no}</div>
                     <div class="details">
-                        <div class="detail-item">Wt: ${inspectedDoc.transfer_qty?.toFixed(3) || '0.000'} Kg</div>
-                        <div class="detail-item">Sample: ${inspectedDoc.sample_weight || '0'}g</div>
+                        <div class="detail-item">Wt: ${parseFloat(inspectedDoc.transfer_qty || 0).toFixed(3)} Kg</div>
+                        <div class="detail-item">Smpl: ${inspectedDoc.sample_weight || '0'}g</div>
                     </div>
                     <div class="result">${inspectedDoc.status?.toUpperCase() || 'PASSED'}</div>
                     <img class="barcode" src="${window.location.origin}${barcodeUrl}" onload="window.print(); setTimeout(() => { window.parent.document.body.removeChild(window.frameElement); }, 500);" />
@@ -577,6 +581,15 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                 {status === 'Accepted' && <div className="text-[10px] text-muted-foreground mt-1">→ U3-Store</div>}
                             </div>
                         </div>
+
+                        {submissionResult?.name && (
+                            <div className="flex flex-col items-center justify-center p-8 bg-blue-50/50 rounded-2xl border-2 border-dashed border-blue-200">
+                                <div className="text-[10px] font-black text-blue-600 uppercase tracking-widest mb-1">Unique Reference ID</div>
+                                <div className="text-2xl font-black text-blue-900 font-mono tracking-tighter">
+                                    {submissionResult.name}
+                                </div>
+                            </div>
+                        )}
 
                         {/* Per-target sync status */}
                         <div className="space-y-2">
@@ -685,8 +698,9 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                             <div key={idx} className="bg-white p-4 rounded-xl border-2 border-slate-200 shadow-sm hover:border-primary transition-all group">
                                                 <div className="flex justify-between items-start mb-3">
                                                     <div>
-                                                        <div className="text-[10px] font-black text-primary uppercase tracking-widest mb-0.5">{entry.item_code}</div>
+                                                        <div className="text-[10px] font-black text-primary uppercase tracking-widest mb-0.5">{entry.name}</div>
                                                         <div className="text-sm font-black text-slate-800 leading-tight">{entry.item_name}</div>
+                                                        <div className="text-[9px] font-bold text-slate-400 uppercase">{entry.item_code}</div>
                                                     </div>
                                                     <Badge className={entry.status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}>
                                                         {entry.status}
