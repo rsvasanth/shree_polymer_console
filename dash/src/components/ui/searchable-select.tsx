@@ -27,9 +27,9 @@ interface SearchableSelectProps {
     disabled?: boolean
     required?: boolean
     error?: string
-    error?: string
     isLoading?: boolean
     className?: string
+    id?: string
 }
 
 export function SearchableSelect({
@@ -44,6 +44,7 @@ export function SearchableSelect({
     error,
     isLoading = false,
     className,
+    id,
 }: SearchableSelectProps) {
     const [open, setOpen] = React.useState(false)
 
@@ -68,6 +69,7 @@ export function SearchableSelect({
                             className
                         )}
                         disabled={disabled || isLoading}
+                        id={id}
                     >
                         {isLoading
                             ? "Loading..."

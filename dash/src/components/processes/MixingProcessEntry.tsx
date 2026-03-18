@@ -167,6 +167,15 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         const emp = employeesList.find((e: any) => e.employee_id === employeeId)
         if (emp) {
             setOperatorName(emp.employee_name)
+            // Auto-focus the produced item selection after operator is selected
+            setTimeout(() => {
+                const producedItemSelect = document.getElementById('produced-item-select')
+                if (producedItemSelect) {
+                    producedItemSelect.focus()
+                    // If it's a SearchableSelect (Button), clicking it might be better to open the dropdown
+                    producedItemSelect.click()
+                }
+            }, 100)
             setError('')
         } else {
             setOperatorName('')
@@ -956,112 +965,96 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             )}
 
             {/* Industrial Header - Brand Blue */}
-            <header className="p-4 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-3">
-                {/* Row 1: Produced Item, Date, Time, BOM Badge */}
-                <div className="grid grid-cols-12 gap-4 items-end">
-                    <div className="col-span-6 space-y-1.5">
-                        <Label className="text-sm uppercase tracking-widest text-white font-bold">Produced Item</Label>
-                        <SearchableSelect
-                            placeholder="Select item to produce..."
-                            options={(() => {
-                                const items = Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message;
-                                return Array.isArray(items) ? items.map((item: any) => ({
-                                    value: item.name,
-                                    label: `${item.item_name} (${item.item_code})`
-                                })) : [];
-                            })()}
-                            value={producedItem}
-                            onChange={handleProducedItemSelect}
-                            disabled={currentStep !== 'initial'}
-                            className="bg-white text-slate-900 font-bold border-2 border-white/30 hover:bg-white disabled:bg-white disabled:opacity-100 disabled:text-slate-900 placeholder:text-slate-400 rounded-none shadow-none border-2 border-primary/40"
-                        />
+            <header className="p-3 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-2">
+                {/* Row 1: Title and Operator Scan (Priority) */}
+                <div className="grid grid-cols-12 gap-3 items-center">
+                    <div className="col-span-4 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                            <Clock className="h-4 w-4 text-white" />
+                            <span className="text-base font-black uppercase tracking-tighter text-white">Mixing Process</span>
+                        </div>
+                        <div className="text-[10px] text-white/70 font-bold uppercase tracking-widest">
+                            Compound Preparation — Factory Floor
+                        </div>
                     </div>
-                    <div className="col-span-2 space-y-1.5">
-                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
-                            <Calendar className="h-3 w-3" /> Date
-                        </Label>
-                        <Input
-                            type="date"
-                            value={startDate}
-                            onChange={(e) => setStartDate(e.target.value)}
-                            min={format(new Date(Date.now() - 86400000), 'yyyy-MM-dd')}
-                            max={format(new Date(), 'yyyy-MM-dd')}
-                            disabled={currentStep !== 'initial'}
-                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 disabled:bg-white disabled:opacity-100 disabled:text-slate-900 rounded-none shadow-none border-2 border-primary/40"
-                        />
+
+                    <div className="col-span-5 flex items-center gap-3 bg-white/10 p-1.5 rounded-lg border border-white/20">
+                        <div className="flex-1 space-y-1">
+                            <SearchableSelect
+                                placeholder="SELECT OPERATOR..."
+                                options={employeesList.map((emp: any) => ({
+                                    value: emp.employee_id,
+                                    label: `${emp.employee_name} (${emp.employee_id})`
+                                }))}
+                                value={operator}
+                                onChange={handleOperatorSelect}
+                                disabled={currentStep !== 'initial'}
+                                className="h-10 bg-white text-slate-900 font-black border-2 border-blue-400 text-lg"
+                            />
+                        </div>
+                        {operatorName && (
+                            <Badge className="h-10 px-3 text-sm font-black bg-green-500 text-white border-0 shadow-lg">
+                                {operatorName}
+                            </Badge>
+                        )}
                     </div>
-                    <div className="col-span-2 space-y-1.5">
-                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
-                            <Clock className="h-3 w-3" /> Time
-                        </Label>
-                        <Input
-                            type="time"
-                            value={startTime}
-                            onChange={(e) => setStartTime(e.target.value)}
-                            disabled={currentStep !== 'initial'}
-                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 disabled:bg-white disabled:opacity-100 disabled:text-slate-900 rounded-none shadow-none border-2 border-primary/40"
-                        />
-                    </div>
-                    <div className="col-span-2 flex items-center justify-end">
+
+                    <div className="col-span-3 flex justify-end">
                         {bomInfo && (
-                            <Badge className="h-9 px-4 text-sm font-black bg-white text-primary shadow-xl border-0 rounded-lg ring-2 ring-secondary/20">
+                            <Badge className="h-10 px-4 text-sm font-black bg-industrial-yellow text-black shadow-xl border-0 rounded-lg ring-2 ring-black/10">
                                 {bomInfo.bom.name}
                             </Badge>
                         )}
                     </div>
                 </div>
 
-                {/* Row 2: Operator, Workstation, Operation */}
-                <div className="grid grid-cols-12 gap-4 items-end pt-3 border-t border-white/20">
-                    <div className="col-span-4 space-y-1.5">
-                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
-                            <User className="h-3 w-3" /> Operator
+                <Separator className="bg-white/20" />
+
+                {/* Row 2: Readonly Info + Basic Config */}
+                <div className="grid grid-cols-12 gap-3 items-end">
+                    <div className="col-span-2 space-y-1">
+                        <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black flex items-center gap-1">
+                            <Calendar className="h-3 w-3" /> Date
                         </Label>
-                        <SearchableSelect
-                            placeholder="Select or scan operator..."
-                            options={employeesList.map((emp: any) => ({
-                                value: emp.employee_id,
-                                label: `${emp.employee_name} (${emp.employee_id})`
-                            }))}
-                            value={operator}
-                            onChange={handleOperatorSelect}
-                            disabled={currentStep !== 'initial'}
-                            className="bg-white text-slate-900 font-bold border-2 border-white/30 hover:bg-white disabled:bg-white disabled:opacity-100 disabled:text-slate-900 placeholder:text-slate-400 rounded-none shadow-none border-2 border-primary/40"
-                        />
+                        <div className="h-9 px-3 flex items-center bg-white/20 text-white font-black text-xs rounded border border-white/30">
+                            {format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}
+                        </div>
                     </div>
-                    <div className="col-span-2 flex items-center">
-                        {operatorName && (
-                            <Badge className="h-9 px-3 text-sm font-bold bg-green-500 text-white border-0">
-                                {operatorName}
-                            </Badge>
-                        )}
+                    <div className="col-span-2 space-y-1">
+                        <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black flex items-center gap-1">
+                            <Clock className="h-3 w-3" /> Time
+                        </Label>
+                        <div className="h-9 px-3 flex items-center bg-white/20 text-white font-black text-xs rounded border border-white/30">
+                            {format(new Date(`${startDate}T${startTime}`), 'HH:mm')}
+                        </div>
                     </div>
-                    <div className="col-span-3 space-y-1.5">
-                        <Label className="text-sm uppercase tracking-widest text-white font-bold">Workstation</Label>
+                    
+                    <div className="col-span-4 space-y-1">
+                        <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black">Workstation</Label>
                         <Input
                             value={workstation}
                             onChange={(e) => setWorkstation(e.target.value)}
                             placeholder="Select workstation..."
-                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none border-2 border-primary/40"
+                            className="h-9 font-bold bg-white text-slate-900 text-xs border-2 border-primary/40 focus:border-secondary"
                         />
                     </div>
-                    <div className="col-span-3 space-y-1.5">
-                        <Label className="text-sm uppercase tracking-widest text-white font-bold">Operation</Label>
+                    <div className="col-span-4 space-y-1">
+                        <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black">Operation</Label>
                         <Input
                             value={operation}
                             onChange={(e) => setOperation(e.target.value)}
                             placeholder="Select operation..."
-                            className="h-10 font-bold bg-white border-2 border-white/30 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none border-2 border-primary/40"
+                            className="h-9 font-bold bg-white text-slate-900 text-xs border-2 border-primary/40 focus:border-secondary"
                         />
                     </div>
                 </div>
             </header>
 
             {error && (
-                <Alert className="py-3 px-4 bg-red-50 border-l-4 border-red-600 shadow-xl animate-in font-bold">
-                    <AlertCircle className="h-5 w-5 text-red-600" />
-                    <AlertDescription className="text-sm text-red-900 ml-2">
-                        {typeof error === 'string' ? error : JSON.stringify(error)}
+                <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 shadow-2xl font-black animate-in zoom-in-95 duration-200">
+                    <AlertCircle className="h-5 w-5 text-white" />
+                    <AlertDescription className="text-sm text-white ml-2 uppercase tracking-wide">
+                        {error}
                     </AlertDescription>
                 </Alert>
             )}
@@ -1203,6 +1196,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                                         <div className="flex flex-col items-center justify-center p-12 text-muted-foreground/40">
                                             <Circle className="h-12 w-12 mb-2 opacity-20" />
                                             <p className="text-sm font-medium">No items scanned yet</p>
+                                            {error && (
+                                                <div className="p-3 bg-red-600 border-2 border-red-900 rounded-lg flex items-center gap-2 shadow-lg animate-pulse">
+                                                    <AlertCircle className="h-4 w-4 text-white" />
+                                                    <span className="text-xs font-black text-white uppercase">{error}</span>
+                                                </div>
+                                            )}
                                         </div>
                                     )}
                                 </div>

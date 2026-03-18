@@ -14,8 +14,12 @@ import {
 } from '@/components/ui/dialog'
 import {
     Calendar, User, FlaskConical, Weight, CheckCircle2,
-    AlertCircle, Search, Package, Database, Clock, AlertTriangle,
+    AlertCircle, Search, Package, Database, Clock, 
+    AlertTriangle, History, Printer, ArrowRight, FileText, ChevronRight
 } from 'lucide-react'
+import {
+    Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger,
+} from '@/components/ui/sheet'
 import { format } from 'date-fns'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 
@@ -100,6 +104,12 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     const { call: validateCompoundBarcode } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.validate_compound_barcode'
     )
+    const { call: saveLabel } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.save_compound_inspection_label'
+    )
+    const { call: getHistory } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.get_compound_inspection_history'
+    )
     const { call: checkAging } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.check_compound_aging'
     )
@@ -109,6 +119,25 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     const { call: executeSubmissionStep } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.execute_submission_step'
     )
+
+    // History state
+    const [history, setHistory] = useState<any[]>([])
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false)
+
+    useEffect(() => {
+        if (isHistoryOpen) {
+            fetchHistory()
+        }
+    }, [isHistoryOpen])
+
+    const fetchHistory = async () => {
+        try {
+            const res = await getHistory({})
+            if (res?.message) setHistory(res.message)
+        } catch (e) {
+            console.error('Failed to fetch inspection history:', e)
+        }
+    }
 
     // ── Derived values ────────────────────────────────────────────────────────
     const transferQty = compoundInfo
@@ -376,13 +405,96 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             // 3. Finalize overall status
             const finalStatus = allResults.every(r => r.status === 'Success') ? 'Success'
                 : allResults.some(r => r.status === 'Success') ? 'Partial Success' : 'Failed'
-            setSubmissionResult((prev: any) => ({ ...prev, status: finalStatus, results: allResults }))
+            
+            const updatedResult = { ...submissionResult, status: finalStatus, results: allResults }
+            setSubmissionResult(updatedResult)
+
+            // 4. If success, persist as label for history/reprint
+            if (finalStatus === 'Success') {
+                try {
+                    const labelRes = await saveLabel({
+                        label_data: JSON.stringify({
+                            native_batch_no: compoundInfo.batch_no,
+                            spp_batch_no: compoundInfo.spp_batch_no,
+                            item_code: compoundInfo.item_code,
+                            item_name: compoundInfo.item_name,
+                            sample_weight: parseFloat(sampleWeight),
+                            transfer_qty: transferQty,
+                            status: status,
+                            inspected_by: operatorName,
+                            operator_id: operatorId,
+                            readings: readings,
+                        })
+                    })
+                    if (labelRes?.message?.barcode_image) {
+                        setSubmissionResult((prev: any) => ({
+                            ...prev,
+                            barcode_image: labelRes.message.barcode_image
+                        }))
+                    }
+                } catch (labelErr) {
+                    console.error("Failed to persist inspection label:", labelErr)
+                }
+            }
         } catch (e: any) {
             setError(e.message || String(e))
-            setShowResultModal(false)
+            // Only hide modal if we haven't reached the "Processing" state yet
+            if (!submissionResult) setShowResultModal(false)
         } finally {
             setIsSubmitting(false)
         }
+    }
+
+    const handleReprint = async (inspectedDoc: any) => {
+        const barcodeUrl = inspectedDoc.barcode_image;
+        if (!barcodeUrl) return alert("Barcode image not found for this entry.");
+
+        const printFrame = document.createElement('iframe');
+        printFrame.style.position = 'fixed';
+        printFrame.style.right = '0';
+        printFrame.style.bottom = '0';
+        printFrame.style.width = '0';
+        printFrame.style.height = '0';
+        printFrame.style.border = '0';
+        document.body.appendChild(printFrame);
+
+        const labelHtml = `
+            <html>
+                <head>
+                    <style>
+                        @page { size: 100mm 100mm; margin: 0; }
+                        body { 
+                            margin: 0; padding: 10mm; 
+                            font-family: 'Inter', sans-serif;
+                            display: flex; flex-direction: column; align-items: center; justify-content: center;
+                            text-align: center;
+                        }
+                        .header { font-size: 14pt; font-weight: 900; margin-bottom: 5mm; text-transform: uppercase; border-bottom: 2px solid black; width: 100%; padding-bottom: 2mm; }
+                        .item { font-size: 18pt; font-weight: 900; margin: 2mm 0; }
+                        .batch { font-size: 12pt; font-weight: 700; background: #eee; padding: 1mm 3mm; border-radius: 2mm; }
+                        .details { margin: 5mm 0; font-size: 11pt; font-weight: 600; width: 100%; display: grid; grid-template-cols: 1fr 1fr; gap: 2mm; }
+                        .detail-item { border: 1px solid #ddd; padding: 2mm; border-radius: 1mm; }
+                        .barcode { width: 80mm; height: auto; margin-top: 5mm; }
+                        .result { font-size: 16pt; font-weight: 900; color: ${inspectedDoc.status === 'Accepted' ? 'green' : 'red'}; margin-top: 3mm; }
+                    </style>
+                </head>
+                <body>
+                    <div class="header">Compound Inspection Label</div>
+                    <div class="item">${inspectedDoc.item_name || inspectedDoc.item_code}</div>
+                    <div class="batch">${inspectedDoc.spp_batch_no || inspectedDoc.native_batch_no}</div>
+                    <div class="details">
+                        <div class="detail-item">Wt: ${inspectedDoc.transfer_qty?.toFixed(3) || '0.000'} Kg</div>
+                        <div class="detail-item">Sample: ${inspectedDoc.sample_weight || '0'}g</div>
+                    </div>
+                    <div class="result">${inspectedDoc.status?.toUpperCase() || 'PASSED'}</div>
+                    <img class="barcode" src="${window.location.origin}${barcodeUrl}" onload="window.print(); setTimeout(() => { window.parent.document.body.removeChild(window.frameElement); }, 500);" />
+                </body>
+            </html>
+        `;
+
+        printFrame.contentWindow?.document.open();
+        printFrame.contentWindow?.document.write(labelHtml);
+        printFrame.contentWindow?.document.close();
     }
 
     // ── Reset ─────────────────────────────────────────────────────────────────
@@ -488,11 +600,33 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         </div>
                     </div>
 
-                    <DialogFooter>
-                        <Button className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8"
-                            onClick={() => { setShowResultModal(false); onComplete?.(submissionResult) }}>
-                            Confirm &amp; Continue
-                        </Button>
+                    <DialogFooter className="gap-2 sm:justify-between">
+                        <DialogClose asChild>
+                            <Button variant="ghost" className="font-bold border-2" onClick={() => { setShowResultModal(false); onComplete?.(submissionResult) }}>
+                                Close
+                            </Button>
+                        </DialogClose>
+                        <div className="flex gap-2">
+                            {submissionResult?.status === 'Success' && (
+                                <Button className="bg-blue-600 hover:bg-blue-700 font-bold uppercase tracking-wide gap-2"
+                                    onClick={() => handleReprint({
+                                        item_name: compoundInfo?.item_name,
+                                        item_code: compoundInfo?.item_code,
+                                        spp_batch_no: compoundInfo?.spp_batch_no,
+                                        native_batch_no: compoundInfo?.batch_no,
+                                        transfer_qty: transferQty,
+                                        sample_weight: sampleWeight,
+                                        status: status,
+                                        barcode_image: submissionResult?.barcode_image
+                                    })}>
+                                    <Printer className="h-4 w-4" /> Reprint Label
+                                </Button>
+                            )}
+                            <Button className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8"
+                                onClick={() => { setShowResultModal(false); onComplete?.(submissionResult) }}>
+                                Continue
+                            </Button>
+                        </div>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -515,22 +649,76 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
             {/* ── Industrial Header — identical style to MixingProcessEntry ── */}
             <header className="p-4 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-3">
-                {/* Row 1: Title, Date */}
-                <div className="grid grid-cols-12 gap-4 items-end">
-                    <div className="col-span-8 space-y-1">
+                {/* Row 1: Title, History, Date */}
+                <div className="grid grid-cols-12 gap-4 items-center">
+                    <div className="col-span-5 space-y-1">
                         <div className="flex items-center gap-2">
                             <FlaskConical className="h-5 w-5 text-white" />
                             <span className="text-lg font-black uppercase tracking-tighter text-white">Compound Inspection</span>
                         </div>
-                        <div className="text-xs text-white/60 font-medium uppercase tracking-widest">
+                        <div className="text-[10px] text-white/70 font-bold uppercase tracking-widest">
                             QC Entry — Lab Testing Station
                         </div>
                     </div>
-                    <div className="col-span-4 space-y-1.5 flex flex-col items-end">
-                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
+                    
+                    <div className="col-span-3 flex justify-center">
+                        <Sheet open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
+                            <SheetTrigger asChild>
+                                <Button variant="ghost" className="bg-white/10 hover:bg-white/20 text-white font-black uppercase tracking-widest text-[10px] gap-2 h-10 border border-white/20 px-4">
+                                    <History className="h-4 w-4" /> View History
+                                </Button>
+                            </SheetTrigger>
+                            <SheetContent side="right" className="w-[450px] sm:w-[540px] bg-slate-50 p-0 border-l-4 border-primary">
+                                <SheetHeader className="p-6 bg-primary text-white">
+                                    <SheetTitle className="text-white font-black uppercase tracking-tighter flex items-center gap-2">
+                                        <History className="h-5 w-5" /> Recent Inspections
+                                    </SheetTitle>
+                                </SheetHeader>
+                                <div className="p-4 space-y-3 overflow-y-auto max-h-[calc(100vh-100px)]">
+                                    {history.length === 0 ? (
+                                        <div className="text-center py-20 text-slate-400">
+                                            <FileText className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                                            <p className="font-bold">No recent inspections found</p>
+                                        </div>
+                                    ) : (
+                                        history.map((entry, idx) => (
+                                            <div key={idx} className="bg-white p-4 rounded-xl border-2 border-slate-200 shadow-sm hover:border-primary transition-all group">
+                                                <div className="flex justify-between items-start mb-3">
+                                                    <div>
+                                                        <div className="text-[10px] font-black text-primary uppercase tracking-widest mb-0.5">{entry.item_code}</div>
+                                                        <div className="text-sm font-black text-slate-800 leading-tight">{entry.item_name}</div>
+                                                    </div>
+                                                    <Badge className={entry.status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}>
+                                                        {entry.status}
+                                                    </Badge>
+                                                </div>
+                                                <Separator className="my-2 opacity-50" />
+                                                <div className="grid grid-cols-2 gap-2 text-[10px] text-slate-500 font-bold mb-3">
+                                                    <div className="flex items-center gap-1"><Clock className="h-3 w-3" /> {format(new Date(entry.inspected_at), 'dd MMM, HH:mm')}</div>
+                                                    <div className="flex items-center gap-1 justify-end"><User className="h-3 w-3" /> {entry.operator_id}</div>
+                                                    <div className="flex items-center gap-1"><Package className="h-3 w-3" /> {entry.spp_batch_no}</div>
+                                                    <div className="flex items-center gap-1 justify-end"><Weight className="h-3 w-3" /> {entry.transfer_qty?.toFixed(3)} Kg</div>
+                                                </div>
+                                                <Button 
+                                                    variant="outline" 
+                                                    className="w-full font-black uppercase text-[10px] h-8 gap-2 border-2 hover:bg-slate-50"
+                                                    onClick={() => handleReprint(entry)}
+                                                >
+                                                    <Printer className="h-3.5 w-3.5" /> Reprint Barcode
+                                                </Button>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            </SheetContent>
+                        </Sheet>
+                    </div>
+
+                    <div className="col-span-4 space-y-1 flex flex-col items-end">
+                        <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black flex items-center gap-1">
                             <Calendar className="h-3 w-3" /> Posting Date
                         </Label>
-                        <Badge className="h-9 px-4 text-sm font-black bg-white text-primary shadow-xl border-0 rounded-lg">
+                        <Badge className="h-10 px-6 text-sm font-black bg-white text-primary shadow-xl border-0 rounded-lg ring-4 ring-white/10">
                             {postingDate}
                         </Badge>
                     </div>
@@ -594,9 +782,11 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
             {/* ── Error banner ── */}
             {error && (
-                <Alert className="py-3 px-4 bg-red-50 border-l-4 border-red-600 shadow-xl font-bold animate-in">
-                    <AlertCircle className="h-5 w-5 text-red-600" />
-                    <AlertDescription className="text-sm text-red-900 ml-2">{error}</AlertDescription>
+                <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 shadow-2xl font-black animate-in zoom-in-95 duration-200">
+                    <AlertCircle className="h-5 w-5 text-white" />
+                    <AlertDescription className="text-sm text-white ml-2 uppercase tracking-wide">
+                        {error}
+                    </AlertDescription>
                 </Alert>
             )}
 

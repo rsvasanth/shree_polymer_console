@@ -1809,3 +1809,62 @@ def save_mixing_label(label_data: str) -> dict:
         return {"status": "Failed", "message": str(e)}
 
 
+@frappe.whitelist()
+def save_compound_inspection_label(label_data: str) -> dict:
+    """
+    Persist compound inspection results for history and re-printing.
+    """
+    import json
+    try:
+        data = json.loads(label_data)
+        
+        # Use native_batch_no + inspected_at for a decent handle if possible 
+        # but insertion will handle naming via doctype settings.
+        
+        doc = frappe.get_doc({
+            "doctype": "Console Compound Inspection Label",
+            "native_batch_no": data.get("native_batch_no"),
+            "spp_batch_no": data.get("spp_batch_no"),
+            "item_code": data.get("item_code"),
+            "item_name": data.get("item_name"),
+            "sample_weight": data.get("sample_weight"),
+            "transfer_qty": data.get("transfer_qty"),
+            "status": data.get("status"),
+            "inspected_by": data.get("inspected_by"),
+            "operator_id": data.get("operator_id"),
+            "readings_json": json.dumps(data.get("readings", {})) if isinstance(data.get("readings"), dict) else data.get("readings"),
+            "comments": data.get("comments"),
+            "inspected_at": frappe.utils.now()
+        })
+        
+        # Generate and attach barcode image (SPP Barcode is what they print)
+        barcode_to_render = data.get("spp_batch_no")
+        if barcode_to_render:
+            doc.barcode_image = generate_barcode_image(barcode_to_render)
+
+        doc.insert(ignore_permissions=True)
+        frappe.db.commit()
+        
+        return {
+            "status": "Success",
+            "name": doc.name,
+            "barcode_image": doc.barcode_image,
+            "message": "Compound inspection label persisted"
+        }
+    except Exception as e:
+        frappe.log_error(title="save_compound_inspection_label", message=frappe.get_traceback())
+        return {"status": "Failed", "message": str(e)}
+
+@frappe.whitelist()
+def get_compound_inspection_history(limit: int = 20) -> list:
+    """
+    Fetch history of recent compound inspections.
+    """
+    return frappe.db.get_all(
+        "Console Compound Inspection Label",
+        fields=["name", "native_batch_no", "spp_batch_no", "item_code", "item_name", "status", "inspected_at", "barcode_image", "transfer_qty", "sample_weight", "operator_id"],
+        order_by="inspected_at desc",
+        limit=limit
+    )
+
+
