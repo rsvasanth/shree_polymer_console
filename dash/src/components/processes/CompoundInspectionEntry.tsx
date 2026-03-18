@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Separator } from '@/components/ui/separator'
 import {
     Dialog, DialogContent, DialogHeader, DialogTitle,
-    DialogDescription, DialogFooter,
+    DialogDescription, DialogFooter, DialogClose
 } from '@/components/ui/dialog'
 import {
     Calendar, User, FlaskConical, Weight, CheckCircle2,
