@@ -52,10 +52,12 @@ export function SearchableSelect({
 
     return (
         <div className="space-y-2">
-            <Label>
-                {label}
-                {required && <span className="text-destructive ml-1">*</span>}
-            </Label>
+            {label && (
+                <Label>
+                    {label}
+                    {required && <span className="text-destructive ml-1">*</span>}
+                </Label>
+            )}
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
                     <Button

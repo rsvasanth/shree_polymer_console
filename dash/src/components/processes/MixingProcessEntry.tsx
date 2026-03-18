@@ -965,104 +965,87 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             )}
 
             {/* Industrial Header - Brand Blue */}
-            <header className="p-3 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-2 text-white">
-                {/* Row 1: Title, Operator, and Produced Item Selection */}
-                <div className="grid grid-cols-12 gap-3 items-center">
-                    {/* Col 1-3: Title */}
-                    <div className="col-span-3 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                            <Clock className="h-4 w-4 text-white" />
-                            <span className="text-base font-black uppercase tracking-tighter text-white">Mixing Process</span>
+            <header className="p-3 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-3 text-white">
+                {/* Row 1: Title + Info */}
+                <div className="flex items-center justify-between border-b border-white/20 pb-2">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2 bg-white/10 rounded-lg">
+                            <Clock className="h-5 w-5 text-industrial-yellow" />
                         </div>
-                        <div className="text-[10px] text-white/70 font-bold uppercase tracking-widest whitespace-nowrap">
-                            Compound Prep — Factory Floor
+                        <div>
+                            <h1 className="text-xl font-black uppercase tracking-tighter">Mixing Process</h1>
+                            <p className="text-[10px] text-white/60 font-bold uppercase tracking-widest">Compound Prep — Factory Floor</p>
                         </div>
                     </div>
-
-                    {/* Col 4-7: Operator Selection */}
-                    <div className="col-span-4 flex items-center gap-2 bg-white/10 p-1 rounded-lg border border-white/20">
-                        <div className="flex-1">
-                            <SearchableSelect
-                                placeholder="SELECT OPERATOR..."
-                                options={employeesList.map((emp: any) => ({
-                                    value: emp.employee_id,
-                                    label: `${emp.employee_name} (${emp.employee_id})`
-                                }))}
-                                value={operator}
-                                onChange={handleOperatorSelect}
-                                disabled={currentStep !== 'initial'}
-                                className="h-10 bg-white text-slate-900 font-black border-2 border-blue-400 text-lg"
-                            />
+                    
+                    <div className="flex items-center gap-4">
+                        <div className="text-right">
+                            <div className="text-[10px] uppercase font-black text-white/50 tracking-widest">Production Date</div>
+                            <div className="text-sm font-black">{format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}</div>
                         </div>
-                        {operatorName && (
-                            <Badge className="h-10 px-3 text-sm font-black bg-green-500 text-white border-0 shadow-lg whitespace-nowrap">
-                                {operatorName}
-                            </Badge>
-                        )}
-                    </div>
-
-                    {/* Col 8-12: Produced Item Selection */}
-                    <div className="col-span-5 flex items-center gap-2 bg-white/10 p-1 rounded-lg border border-white/20">
-                        <div className="flex-1">
-                            <SearchableSelect
-                                id="produced-item-select"
-                                placeholder="SELECT PRODUCED ITEM..."
-                                options={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({
-                                    value: i.name,
-                                    label: `${i.item_name} (${i.name})`
-                                }))}
-                                value={producedItem}
-                                onChange={handleProducedItemSelect}
-                                disabled={currentStep !== 'initial'}
-                                className="h-10 bg-white text-slate-900 font-black border-2 border-emerald-400 text-lg"
-                            />
+                        <Separator orientation="vertical" className="h-8 bg-white/20" />
+                        <div className="text-right">
+                            <div className="text-[10px] uppercase font-black text-white/50 tracking-widest">Shift Time</div>
+                            <div className="text-sm font-black">{format(new Date(`${startDate}T${startTime}`), 'HH:mm')}</div>
                         </div>
                     </div>
                 </div>
 
-                <Separator className="bg-white/20" />
+                {/* Row 2: Primaries (Operator & Item) */}
+                <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                        <Label className="text-[10px] uppercase font-black text-white/70 tracking-widest px-1">Operator</Label>
+                        <SearchableSelect
+                            placeholder="SELECT OPERATOR..."
+                            options={employeesList.map((emp: any) => ({
+                                value: emp.employee_id,
+                                label: `${emp.employee_name} (${emp.employee_id})`
+                            }))}
+                            value={operator}
+                            onChange={handleOperatorSelect}
+                            disabled={currentStep !== 'initial'}
+                            className="h-11 bg-white text-slate-900 font-bold border-2 border-blue-400 text-base"
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <Label className="text-[10px] uppercase font-black text-white/70 tracking-widest px-1">Produced Item</Label>
+                        <SearchableSelect
+                            id="produced-item-select"
+                            placeholder="SELECT PRODUCED ITEM..."
+                            options={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({
+                                value: i.name,
+                                label: `${i.item_name} (${i.name})`
+                            }))}
+                            value={producedItem}
+                            onChange={handleProducedItemSelect}
+                            disabled={currentStep !== 'initial'}
+                            className="h-11 bg-white text-slate-900 font-bold border-2 border-emerald-400 text-base"
+                        />
+                    </div>
+                </div>
 
-                {/* Row 2: Secondary Metadata & Workstation/Operation */}
-                <div className="grid grid-cols-12 gap-3 items-end">
-                    <div className="col-span-2 space-y-1">
-                        <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black flex items-center gap-1">
-                            <Calendar className="h-3 w-3" /> Date
-                        </Label>
-                        <div className="h-9 px-3 flex items-center bg-white/20 text-white font-black text-xs rounded border border-white/30">
-                            {format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}
-                        </div>
-                    </div>
-                    <div className="col-span-1 space-y-1">
-                        <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black flex items-center gap-1">
-                            <Clock className="h-3 w-3" /> Time
-                        </Label>
-                        <div className="h-9 px-3 flex items-center bg-white/20 text-white font-black text-xs rounded border border-white/30">
-                            {format(new Date(`${startDate}T${startTime}`), 'HH:mm')}
-                        </div>
-                    </div>
-                    
-                    <div className="col-span-3 space-y-1">
-                        <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black">Workstation</Label>
+                {/* Row 3: Config & BOM */}
+                <div className="grid grid-cols-12 gap-3 items-end bg-black/20 p-2 rounded-lg border border-white/10">
+                    <div className="col-span-4 space-y-1">
+                        <Label className="text-[10px] uppercase font-black text-white/50 tracking-widest">Workstation</Label>
                         <Input
                             value={workstation}
                             onChange={(e) => setWorkstation(e.target.value)}
-                            placeholder="Select workstation..."
-                            className="h-9 font-bold bg-white text-slate-900 text-xs border-2 border-primary/40 focus:border-secondary"
+                            className="h-8 bg-white/10 border-white/20 text-white placeholder:text-white/30 text-xs font-bold"
                         />
                     </div>
-                    <div className="col-span-3 space-y-1">
-                        <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black">Operation</Label>
+                    <div className="col-span-4 space-y-1">
+                        <Label className="text-[10px] uppercase font-black text-white/50 tracking-widest">Operation</Label>
                         <Input
                             value={operation}
                             onChange={(e) => setOperation(e.target.value)}
-                            placeholder="Select operation..."
-                            className="h-9 font-bold bg-white text-slate-900 text-xs border-2 border-primary/40 focus:border-secondary"
+                            className="h-8 bg-white/10 border-white/20 text-white placeholder:text-white/30 text-xs font-bold"
                         />
                     </div>
-                    <div className="col-span-3 flex justify-end">
+                    <div className="col-span-4 flex justify-end">
                         {bomInfo && (
-                            <Badge className="h-9 px-4 text-xs font-black bg-industrial-yellow text-black shadow-xl border-0 rounded-lg ring-2 ring-black/10">
-                                {bomInfo.bom.name}
+                            <Badge className="h-8 bg-industrial-yellow text-black font-black border-0 ring-2 ring-black/20 shadow-lg px-4 uppercase text-[10px]">
+                                BOM: {bomInfo.bom.name}
                             </Badge>
                         )}
                     </div>
