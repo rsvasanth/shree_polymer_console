@@ -965,21 +965,23 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             )}
 
             {/* Industrial Header - Brand Blue */}
-            <header className="p-3 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-2">
-                {/* Row 1: Title and Operator Scan (Priority) */}
+            <header className="p-3 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-2 text-white">
+                {/* Row 1: Title, Operator, and Produced Item Selection */}
                 <div className="grid grid-cols-12 gap-3 items-center">
-                    <div className="col-span-4 space-y-0.5">
+                    {/* Col 1-3: Title */}
+                    <div className="col-span-3 space-y-0.5">
                         <div className="flex items-center gap-2">
                             <Clock className="h-4 w-4 text-white" />
                             <span className="text-base font-black uppercase tracking-tighter text-white">Mixing Process</span>
                         </div>
-                        <div className="text-[10px] text-white/70 font-bold uppercase tracking-widest">
-                            Compound Preparation — Factory Floor
+                        <div className="text-[10px] text-white/70 font-bold uppercase tracking-widest whitespace-nowrap">
+                            Compound Prep — Factory Floor
                         </div>
                     </div>
 
-                    <div className="col-span-5 flex items-center gap-3 bg-white/10 p-1.5 rounded-lg border border-white/20">
-                        <div className="flex-1 space-y-1">
+                    {/* Col 4-7: Operator Selection */}
+                    <div className="col-span-4 flex items-center gap-2 bg-white/10 p-1 rounded-lg border border-white/20">
+                        <div className="flex-1">
                             <SearchableSelect
                                 placeholder="SELECT OPERATOR..."
                                 options={employeesList.map((emp: any) => ({
@@ -993,24 +995,34 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             />
                         </div>
                         {operatorName && (
-                            <Badge className="h-10 px-3 text-sm font-black bg-green-500 text-white border-0 shadow-lg">
+                            <Badge className="h-10 px-3 text-sm font-black bg-green-500 text-white border-0 shadow-lg whitespace-nowrap">
                                 {operatorName}
                             </Badge>
                         )}
                     </div>
 
-                    <div className="col-span-3 flex justify-end">
-                        {bomInfo && (
-                            <Badge className="h-10 px-4 text-sm font-black bg-industrial-yellow text-black shadow-xl border-0 rounded-lg ring-2 ring-black/10">
-                                {bomInfo.bom.name}
-                            </Badge>
-                        )}
+                    {/* Col 8-12: Produced Item Selection */}
+                    <div className="col-span-5 flex items-center gap-2 bg-white/10 p-1 rounded-lg border border-white/20">
+                        <div className="flex-1">
+                            <SearchableSelect
+                                id="produced-item-select"
+                                placeholder="SELECT PRODUCED ITEM..."
+                                options={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({
+                                    value: i.name,
+                                    label: `${i.item_name} (${i.name})`
+                                }))}
+                                value={producedItem}
+                                onChange={handleProducedItemSelect}
+                                disabled={currentStep !== 'initial'}
+                                className="h-10 bg-white text-slate-900 font-black border-2 border-emerald-400 text-lg"
+                            />
+                        </div>
                     </div>
                 </div>
 
                 <Separator className="bg-white/20" />
 
-                {/* Row 2: Readonly Info + Basic Config */}
+                {/* Row 2: Secondary Metadata & Workstation/Operation */}
                 <div className="grid grid-cols-12 gap-3 items-end">
                     <div className="col-span-2 space-y-1">
                         <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black flex items-center gap-1">
@@ -1020,7 +1032,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             {format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}
                         </div>
                     </div>
-                    <div className="col-span-2 space-y-1">
+                    <div className="col-span-1 space-y-1">
                         <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black flex items-center gap-1">
                             <Clock className="h-3 w-3" /> Time
                         </Label>
@@ -1029,7 +1041,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         </div>
                     </div>
                     
-                    <div className="col-span-4 space-y-1">
+                    <div className="col-span-3 space-y-1">
                         <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black">Workstation</Label>
                         <Input
                             value={workstation}
@@ -1038,7 +1050,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             className="h-9 font-bold bg-white text-slate-900 text-xs border-2 border-primary/40 focus:border-secondary"
                         />
                     </div>
-                    <div className="col-span-4 space-y-1">
+                    <div className="col-span-3 space-y-1">
                         <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black">Operation</Label>
                         <Input
                             value={operation}
@@ -1046,6 +1058,13 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             placeholder="Select operation..."
                             className="h-9 font-bold bg-white text-slate-900 text-xs border-2 border-primary/40 focus:border-secondary"
                         />
+                    </div>
+                    <div className="col-span-3 flex justify-end">
+                        {bomInfo && (
+                            <Badge className="h-9 px-4 text-xs font-black bg-industrial-yellow text-black shadow-xl border-0 rounded-lg ring-2 ring-black/10">
+                                {bomInfo.bom.name}
+                            </Badge>
+                        )}
                     </div>
                 </div>
             </header>
