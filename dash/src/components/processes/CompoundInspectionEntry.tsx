@@ -222,7 +222,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         if (!approverId.trim()) return
         setError('')
         try {
-            const res = await validateOperator({ employee_id: approverId, required_role: 'Lab Assistant' })
+            const res = await validateOperator({ employee_id: approverId, required_role: 'Quality Exective' })
             const result = res?.message || res
             if (result?.status === 'Success') setApproverName(result.employee_name || approverId)
             else { setApproverName(''); setError(result?.message || 'Approver not authorized') }
@@ -233,7 +233,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         if (!qualityApproverId.trim()) return
         setError('')
         try {
-            const res = await validateOperator({ employee_id: qualityApproverId, required_role: 'Quality Inspector' })
+            const res = await validateOperator({ employee_id: qualityApproverId, required_role: 'Quality Manager' })
             const result = res?.message || res
             if (result?.status === 'Success') setQualityApproverName(result.employee_name || qualityApproverId)
             else { setQualityApproverName(''); setError(result?.message || 'Quality approver not authorized') }
@@ -262,7 +262,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             metadata: {
                 process_type: 'COMPOUND_INSPECTION',
                 process_code: processCode,
-                entry_role: 'Lab Assistant',
+                entry_role: 'Quality Exective',
             },
             config: {
                 source_warehouse: compoundInfo.warehouse,
@@ -1007,12 +1007,12 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                 </CardHeader>
                                 <CardContent>
                                     <p className="text-xs text-red-700 font-semibold mb-3">
-                                        One or more readings are out of spec. A Quality Inspector must approve.
+                                        One or more readings are out of spec. A Quality Manager must approve.
                                     </p>
                                     <div className="flex gap-2">
                                         <Input
                                             id="quality-approver-input"
-                                            placeholder="Scan Quality Inspector ID..."
+                                            placeholder="Scan Quality Manager ID..."
                                             value={qualityApproverId}
                                             onChange={e => setQualityApproverId(e.target.value)}
                                             onKeyDown={e => e.key === 'Enter' && handleQualityApproverScan()}
