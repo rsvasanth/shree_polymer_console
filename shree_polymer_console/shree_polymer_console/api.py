@@ -631,9 +631,19 @@ def build_transaction_payload(payload: dict) -> dict:
     for action in template.actions:
         # Check if condition is met
         if action.condition:
-            from frappe.utils.safe_exec import safe_eval
-            # Evaluate condition against the payload context
-            if not safe_eval(action.condition, None, payload):
+            try:
+                from frappe.utils.safe_exec import safe_eval
+                # Evaluate condition against the payload context; skip step if False
+                if not safe_eval(action.condition, None, payload):
+                    continue
+            except Exception as cond_err:
+                # Fail SAFE: if condition cannot be evaluated, SKIP the step.
+                # This prevents a broken expression from executing restricted actions
+                # (e.g. transfer_to_store firing for a Rejected inspection).
+                frappe.log_error(
+                    title="build_transaction_payload: condition eval failed — step SKIPPED",
+                    message=f"action={action.action_id}, condition={action.condition!r}, error={cond_err}"
+                )
                 continue
 
         # Parse payload template
