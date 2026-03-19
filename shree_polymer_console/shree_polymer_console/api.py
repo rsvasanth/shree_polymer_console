@@ -1813,7 +1813,6 @@ def save_mixing_label(label_data: str) -> dict:
 # ═══════════════════════════════════════════════════════════════
 
 @frappe.whitelist()
-<<<<<<< HEAD
 def save_compound_inspection_label(label_data: str) -> dict:
     """
     Persist compound inspection results for history and re-printing.
@@ -1872,7 +1871,6 @@ def get_compound_inspection_history(limit: int = 20) -> list:
     )
 
 
-=======
 def validate_sheeting_barcode(barcode: str) -> dict:
     """
     Validate a compound barcode for Sheeting process.
@@ -2035,4 +2033,23 @@ def create_sheeting_transfer(data):
         "status":"Success",
         "stock_entry": se.name
     }
->>>>>>> cf461ce (Sheeting process implementation: sheeting qty validation,submission integration)
+
+
+# ═══════════════════════════════════════════════════════════════
+# purchase receipt APIs
+# ═══════════════════════════════════════════════════════════════
+@frappe.whitelist()
+def get_suppliers(search_text=""):
+    suppliers = frappe.get_all(
+        "Supplier List",
+        filters={
+            "name": ["like", f"%{search_text}%"]
+        },
+        fields=["name", "supplier_name"],
+        limit=10
+    )
+
+    return {
+        "status": "Success",
+        "data": suppliers
+    }

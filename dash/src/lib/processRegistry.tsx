@@ -8,6 +8,8 @@ import { MixingProcessEntry } from '@/components/processes/MixingProcessEntry';
 import { CompoundInspectionEntry } from '@/components/processes/CompoundInspectionEntry';
 import { CompoundDeviationEntry } from '@/components/processes/CompoundDeviationEntry';
 import { SheetingProcessEntry } from '@/components/processes/SheetingProcessEntry';
+import { CutbitTransferEntry } from '@/components/processes/CutbitTransferEntry';
+import { PurchaseReceiptEntry } from '@/components/processes/PurchaseReceiptEntry';
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -27,7 +29,7 @@ const FallbackComponent = ({ processCode }: ProcessComponentProps) => {
                 Please create a component in src/components/processes/ and register it in processRegistry.tsx
             </div>
         </div>
-    );
+    );  
 };
 
 // Registry of specialized process components
@@ -36,20 +38,26 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'MixingProcessEntry': MixingProcessEntry,
     'CompoundInspectionEntry': CompoundInspectionEntry,
     'CompoundDeviationEntry': CompoundDeviationEntry,
+    'SheetingProcessEntry': SheetingProcessEntry,
+    'CutbitTransferEntry': CutbitTransferEntry,
+    'PurchaseReceiptEntry':PurchaseReceiptEntry,
+    
 
     // Process code mappings (as fallback if component_name lookup fails)
     'MIXING_PROCESS': MixingProcessEntry,
     'COMPOUND_INSPECTION': CompoundInspectionEntry,
     'COMPOUND_DEVIATION': CompoundDeviationEntry,
 
-    'SheetingProcessEntry': SheetingProcessEntry,
+    'SHEETING_PROCESS': SheetingProcessEntry,
+    'CUTBIT_TRANSFER' : CutbitTransferEntry,
+    'PURCHASE_RECEIPT':PurchaseReceiptEntry
 };
 
 /**
  * Get the component for a specific process
  * Returns fallback component if no specialized component exists
  */
-export function getProcessComponent(
+/*export function getProcessComponent(
     componentName?: string | null
 ): ComponentType<ProcessComponentProps> {
     if (!componentName) {
@@ -57,7 +65,35 @@ export function getProcessComponent(
     }
 
     return PROCESS_COMPONENTS[componentName] || FallbackComponent;
+}*/
+
+export function getProcessComponent(
+    componentName?: string | null,
+    processCode?: string
+) {
+    const key = (componentName || processCode || '')
+        .trim()
+        .replace(/\s+/g, '_');
+
+    return PROCESS_COMPONENTS[key] || FallbackComponent;
 }
+
+/*export function getProcessComponent(
+    componentName?: string | null,
+    processCode?: string
+): ComponentType<ProcessComponentProps> {
+
+    const rawKey = componentName || processCode;
+
+    if (!rawKey) return FallbackComponent;
+
+    const key = rawKey
+        .trim()
+        .replace(/\s+/g, '_')
+        .toUpperCase();
+
+    return PROCESS_COMPONENTS[key] || FallbackComponent;
+}*/
 
 /**
  * Register a new process component

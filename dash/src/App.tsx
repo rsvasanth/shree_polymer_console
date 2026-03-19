@@ -62,8 +62,14 @@ function ProcessComponentLoader({ processCode, onComplete, onCancel }: ProcessCo
   }
 
   // Get the component to render
+  /*const componentName = data?.message?.component_name
+  const ProcessComponent = getProcessComponent(componentName)*/
   const componentName = data?.message?.component_name
-  const ProcessComponent = getProcessComponent(componentName)
+
+const ProcessComponent = getProcessComponent(
+  componentName,
+  processCode
+)
 
   return (
     <ProcessComponent
