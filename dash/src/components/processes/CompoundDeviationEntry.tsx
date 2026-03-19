@@ -131,6 +131,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             item_code: compoundInfo.item_code,
             batch_no: compoundInfo.batch_no,
             qty: compoundInfo.qty,
+            status: status,
             source_warehouse: compoundInfo.warehouse,
             from_warehouse: compoundInfo.warehouse,
             compound_deviation_data: {
