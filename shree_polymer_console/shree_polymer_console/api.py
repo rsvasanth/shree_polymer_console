@@ -589,7 +589,7 @@ def build_transaction_payload(payload: dict) -> dict:
         raise ValueError("Missing process_code in metadata")
 
     # Normalize items in stock_entry_data (Raw Materials use scanned batch, Finished Items get generated)
-    if "stock_entry_data" in payload and "items" in payload["stock_entry_data"]:
+    if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
             if item.get("is_finished_item"):
                 # Clear batch_no for finished items so ERPNext can generate it
@@ -1596,7 +1596,7 @@ def _get_qc_parameters(compound_ref: str) -> dict:
 
 
 @frappe.whitelist()
-def check_compound_aging(barcode: str, stock_id: str = None, dc_receipt_id: str = None, compound_ref: str = None) -> dict:
+def check_compound_aging(barcode: str = None, stock_id: str = None, dc_receipt_id: str = None, compound_ref: str = None) -> dict:
     """
     Check if compound has completed its maturation/aging time.
     
