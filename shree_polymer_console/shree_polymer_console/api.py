@@ -1510,12 +1510,14 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
             "status": "Success",
             "compound": {
                 "scan_compound": barcode,
+                "item_code": compound_ref,                      # Required by Deviation component
                 "compound_ref": compound_ref,
                 "item_name": compound.item_name,
                 "spp_batch_no": barcode,                         # SPP scan barcode
                 "batch_no": native_batch_no,                    # Native ERPNext batch (for QI / SE)
                 "qty": float(batch_info.get("qty") or compound.actual_qty or 0),
-                "dc_receipt_id": "",
+                "stock_id": compound.mix_barcode or barcode,     # Required by Deviation component
+                "dc_receipt_id": compound.get("dc_receipt_id") or "",
                 "warehouse": compound.warehouse,
                 "item_aging": float(item_aging),
                 # Legacy QC ranges (backward compat for current frontend)

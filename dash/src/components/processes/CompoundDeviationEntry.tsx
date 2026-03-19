@@ -432,11 +432,11 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                             </CardHeader>
                             <CardContent>
                                 <div className="grid grid-cols-2 lg:grid-cols-3 gap-6 text-sm">
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Item Code</Label><div className="font-black mt-0.5 text-base">{compoundInfo.item_code}</div></div>
-                                    <div className="lg:col-span-2"><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Batch No.</Label><div className="font-mono font-bold mt-0.5 text-base tracking-tight">{compoundInfo.batch_no}</div></div>
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Qty</Label><div className="font-black mt-0.5 bg-muted/50 p-2 rounded-lg text-center">{compoundInfo.qty} Kg</div></div>
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Warehouse</Label><div className="font-medium text-xs mt-0.5 truncate bg-muted/50 p-2 rounded-lg">{compoundInfo.warehouse}</div></div>
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">DC Receipt</Label><div className="font-mono text-xs mt-0.5 bg-muted/50 p-2 rounded-lg truncate">{compoundInfo.dc_receipt_id || '—'}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Item Code</Label><div className="font-black mt-0.5 text-base">{compoundInfo?.item_code || '—'}</div></div>
+                                    <div className="lg:col-span-2"><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Batch No.</Label><div className="font-mono font-bold mt-0.5 text-base tracking-tight">{compoundInfo?.batch_no || '—'}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Qty</Label><div className="font-black mt-0.5 bg-muted/50 p-2 rounded-lg text-center">{compoundInfo?.qty || 0} Kg</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Warehouse</Label><div className="font-medium text-xs mt-0.5 truncate bg-muted/50 p-2 rounded-lg">{compoundInfo?.warehouse || '—'}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">DC Receipt</Label><div className="font-mono text-xs mt-0.5 bg-muted/50 p-2 rounded-lg truncate">{compoundInfo?.dc_receipt_id || '—'}</div></div>
                                 </div>
                             </CardContent>
                         </Card>
