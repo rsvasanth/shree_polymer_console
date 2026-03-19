@@ -91,8 +91,8 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
         try {
             const res = await validateCompoundBarcode({ barcode: barcodeInput })
             const result = res?.message || res
-            if (result?.status === 'Success') {
-                setCompoundInfo(result)
+            if (result?.status === 'Success' && result.compound) {
+                setCompoundInfo(result.compound)
                 setBarcodeInput('')
             } else {
                 setError(result?.message || 'Invalid compound barcode')
@@ -126,6 +126,13 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 source_warehouse: compoundInfo.warehouse,
                 operation: 'Compound Deviation',
             },
+            // ── Flat context keys for Ops TransactionEngine {{placeholder}} resolution ──
+            compound_ref: compoundInfo.compound_ref,
+            item_code: compoundInfo.item_code,
+            batch_no: compoundInfo.batch_no,
+            qty: compoundInfo.qty,
+            source_warehouse: compoundInfo.warehouse,
+            from_warehouse: compoundInfo.warehouse,
             compound_deviation_data: {
                 posting_date: postingDate,
                 scan_compound: compoundInfo.stock_id,
@@ -141,7 +148,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 approver_id: approverId,
                 approver_name: approverName,
                 status: status,
-                destination_warehouse: status === 'Accepted' ? 'U3-Store - SPP INDIA' : 'U3-Scrap - SPP INDIA',
+                destination_warehouse: status === 'Accepted' ? 'U3-Store - SPP INDIA' : 'F1 - Scrap - SPP',
             },
         }
     }
