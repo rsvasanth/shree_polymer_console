@@ -629,6 +629,13 @@ def build_transaction_payload(payload: dict) -> dict:
     # Build sequence from actions
     sequence = []
     for action in template.actions:
+        # Check if condition is met
+        if action.condition:
+            from frappe.utils.safe_exec import safe_eval
+            # Evaluate condition against the payload context
+            if not safe_eval(action.condition, None, payload):
+                continue
+
         # Parse payload template
         action_payload = json.loads(action.payload_template) if action.payload_template else {}
         
