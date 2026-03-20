@@ -318,7 +318,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             )}
 
             {/* ── Industrial Header ── */}
-            <header className="p-6 rounded-2xl bg-slate-900 shadow-xl border-b-4 border-blue-600/30 space-y-6">
+            <header className="p-6 rounded-2xl bg-[#2b81b7] shadow-xl border-b-4 border-blue-900/30 space-y-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="space-y-1">
                         <div className="flex items-center gap-3">
