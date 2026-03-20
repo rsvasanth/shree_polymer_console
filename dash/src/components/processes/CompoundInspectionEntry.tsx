@@ -15,7 +15,7 @@ import {
 import {
     Calendar, User, FlaskConical, Weight, CheckCircle2,
     AlertCircle, Search, Package, Database, Clock, 
-    AlertTriangle, History, Printer, ArrowRight, FileText, ChevronRight
+    AlertTriangle, History, Printer, ArrowRight, FileText, ChevronRight, ShieldCheck, UserCheck
 } from 'lucide-react'
 import {
     Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger,

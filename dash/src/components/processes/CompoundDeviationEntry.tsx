@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import {
     Calendar, User, FlaskConical, CheckCircle2,
-    AlertCircle, Search, Package, Database, AlertTriangle, ArrowRight, XCircle
+    AlertCircle, Search, Package, Database, AlertTriangle, ArrowRight, XCircle, ShieldCheck, UserCheck
 } from 'lucide-react'
 import { format } from 'date-fns'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
