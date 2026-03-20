@@ -662,28 +662,30 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             )}
 
             {/* ── Industrial Header — identical style to MixingProcessEntry ── */}
-            <header className="p-4 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-3">
+            <header className="p-4 rounded-xl border-2 border-slate-200 bg-white/50 backdrop-blur-sm shadow-sm space-y-4">
                 {/* Row 1: Title, History, Date */}
-                <div className="grid grid-cols-12 gap-4 items-center">
-                    <div className="col-span-5 space-y-1">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                            <FlaskConical className="h-5 w-5 text-white" />
-                            <span className="text-lg font-black uppercase tracking-tighter text-white">Compound Inspection</span>
+                            <div className="p-2 bg-blue-600 rounded-lg shadow-blue-200 shadow-lg">
+                                <FlaskConical className="h-5 w-5 text-white" />
+                            </div>
+                            <h2 className="text-xl font-black uppercase tracking-tight text-slate-900">Compound Inspection</h2>
                         </div>
-                        <div className="text-[10px] text-white/70 font-bold uppercase tracking-widest">
+                        <div className="text-[10px] text-slate-500 font-bold uppercase tracking-widest pl-11">
                             QC Entry — Lab Testing Station
                         </div>
                     </div>
                     
-                    <div className="col-span-3 flex justify-center">
+                    <div className="flex items-center gap-3">
                         <Sheet open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
                             <SheetTrigger asChild>
-                                <Button variant="ghost" className="bg-white/10 hover:bg-white/20 text-white font-black uppercase tracking-widest text-[10px] gap-2 h-10 border border-white/20 px-4">
-                                    <History className="h-4 w-4" /> View History
+                                <Button variant="ghost" className="bg-white hover:bg-slate-50 text-slate-900 font-black uppercase tracking-widest text-[10px] gap-2 h-10 border-2 border-slate-200 px-4 rounded-xl shadow-sm">
+                                    <History className="h-4 w-4 text-blue-600" /> View History
                                 </Button>
                             </SheetTrigger>
-                            <SheetContent side="right" className="w-[450px] sm:w-[540px] bg-slate-50 p-0 border-l-4 border-primary">
-                                <SheetHeader className="p-6 bg-primary text-white">
+                            <SheetContent side="right" className="w-[450px] sm:w-[540px] bg-slate-50 p-0 border-l-4 border-blue-600">
+                                <SheetHeader className="p-6 bg-blue-600 text-white">
                                     <SheetTitle className="text-white font-black uppercase tracking-tighter flex items-center gap-2">
                                         <History className="h-5 w-5" /> Recent Inspections
                                     </SheetTitle>
@@ -696,10 +698,10 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                         </div>
                                     ) : (
                                         history.map((entry, idx) => (
-                                            <div key={idx} className="bg-white p-4 rounded-xl border-2 border-slate-200 shadow-sm hover:border-primary transition-all group">
+                                            <div key={idx} className="bg-white p-4 rounded-xl border-2 border-slate-200 shadow-sm hover:border-blue-600 transition-all group">
                                                 <div className="flex justify-between items-start mb-3">
                                                     <div>
-                                                        <div className="text-[10px] font-black text-primary uppercase tracking-widest mb-0.5">{entry.name}</div>
+                                                        <div className="text-[10px] font-black text-blue-600 uppercase tracking-widest mb-0.5">{entry.name}</div>
                                                         <div className="text-sm font-black text-slate-800 leading-tight">{entry.item_name}</div>
                                                         <div className="text-[9px] font-bold text-slate-400 uppercase">{entry.item_code}</div>
                                                     </div>
@@ -716,7 +718,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                                 </div>
                                                 <Button 
                                                     variant="outline" 
-                                                    className="w-full font-black uppercase text-[10px] h-8 gap-2 border-2 hover:bg-slate-50"
+                                                    className="w-full font-black uppercase text-[10px] h-8 gap-2 border-2 hover:bg-slate-50 rounded-lg"
                                                     onClick={() => handleReprint(entry)}
                                                 >
                                                     <Printer className="h-3.5 w-3.5" /> Reprint Barcode
@@ -727,69 +729,83 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                 </div>
                             </SheetContent>
                         </Sheet>
-                    </div>
-
-                    <div className="col-span-4 space-y-1 flex flex-col items-end">
-                        <Label className="text-[10px] uppercase tracking-widest text-white/80 font-black flex items-center gap-1">
-                            <Calendar className="h-3 w-3" /> Posting Date
-                        </Label>
-                        <Badge className="h-10 px-6 text-sm font-black bg-white text-primary shadow-xl border-0 rounded-lg ring-4 ring-white/10">
-                            {postingDate}
-                        </Badge>
+                        <div className="flex flex-col items-end gap-0.5">
+                            <Label className="text-[10px] uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
+                                <Calendar className="h-3 w-3" /> Posting Date
+                            </Label>
+                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-white text-blue-700 border-2 border-slate-200 shadow-sm rounded-lg">
+                                {postingDate}
+                            </Badge>
+                        </div>
                     </div>
                 </div>
 
-                <Separator className="bg-white/20" />
+                <Separator className="bg-slate-200" />
 
-                {/* Row 2: Operator scan */}
-                <div className="grid grid-cols-12 gap-4 items-end">
-                    <div className="col-span-5 space-y-1.5">
-                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {/* Operator */}
+                    <div className="space-y-2">
+                        <Label className="text-[10px] uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
                             <User className="h-3 w-3" /> Compound Inspector
                         </Label>
-                        <div className="flex gap-2">
-                            <Input
-                                id="operator-input"
-                                placeholder="Scan Compound Inspector ID..."
-                                value={operatorId}
-                                onChange={e => setOperatorId(e.target.value)}
-                                onKeyDown={e => e.key === 'Enter' && handleOperatorScan()}
-                                disabled={!!operatorName}
-                                className="h-10 font-bold bg-white border-2 border-primary/40 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none"
-                            />
-                            <Button onClick={handleOperatorScan} disabled={!!operatorName}
-                                className="h-10 px-4 bg-white/20 hover:bg-white/30 text-white border-0 rounded-lg">
-                                {operatorName ? <CheckCircle2 className="h-5 w-5" /> : <Search className="h-5 w-5" />}
-                            </Button>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                            <div className="flex-1 flex gap-2">
+                                <Input
+                                    id="operator-input"
+                                    placeholder="Scan Inspector ID..."
+                                    value={operatorId}
+                                    onChange={e => setOperatorId(e.target.value)}
+                                    onKeyDown={e => e.key === 'Enter' && handleOperatorScan()}
+                                    disabled={!!operatorName}
+                                    className="h-12 font-bold bg-white border-2 border-slate-200 focus:border-blue-500 text-slate-900 placeholder:text-slate-300 rounded-xl shadow-none transition-all"
+                                />
+                                <Button 
+                                    onClick={handleOperatorScan} 
+                                    disabled={!!operatorName}
+                                    className="h-12 w-12 bg-white hover:bg-slate-50 text-slate-400 border-2 border-slate-200 rounded-xl transition-all"
+                                >
+                                    {operatorName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
+                                </Button>
+                            </div>
+                            {operatorName && (
+                                <Badge className="h-12 px-4 text-sm font-bold bg-green-500 text-white border-0 rounded-xl flex items-center gap-2 shadow-green-100 shadow-lg shrink-0 max-w-[240px]">
+                                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                                    <span className="truncate">{operatorName}</span>
+                                </Badge>
+                            )}
                         </div>
                     </div>
-                    <div className="col-span-3 flex items-end pb-0.5">
-                        {operatorName && (
-                            <Badge className="h-9 px-3 text-sm font-bold bg-green-500 text-white border-0">
-                                ✓ {operatorName}
-                            </Badge>
-                        )}
-                    </div>
 
-                    {/* Compound barcode */}
-                    <div className="col-span-4 space-y-1.5">
-                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
+                    {/* Compound Barcode */}
+                    <div className="space-y-2">
+                        <Label className="text-[10px] uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
                             <FlaskConical className="h-3 w-3" /> Compound Barcode
                         </Label>
-                        <div className="flex gap-2">
-                            <Input
-                                id="barcode-input"
-                                placeholder="Scan barcode..."
-                                value={barcodeInput}
-                                onChange={e => setBarcodeInput(e.target.value)}
-                                onKeyDown={e => e.key === 'Enter' && handleBarcodeScan()}
-                                disabled={!!compoundInfo || !operatorName}
-                                className="h-10 font-bold bg-white border-2 border-primary/40 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none"
-                            />
-                            <Button onClick={handleBarcodeScan} disabled={!!compoundInfo || !operatorName}
-                                className="h-10 px-4 bg-white/20 hover:bg-white/30 text-white border-0 rounded-lg">
-                                {compoundInfo ? <CheckCircle2 className="h-5 w-5" /> : <Search className="h-5 w-5" />}
-                            </Button>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                            <div className="flex-1 flex gap-2">
+                                <Input
+                                    id="barcode-input"
+                                    placeholder="Scan barcode..."
+                                    value={barcodeInput}
+                                    onChange={e => setBarcodeInput(e.target.value)}
+                                    onKeyDown={e => e.key === 'Enter' && handleBarcodeScan()}
+                                    disabled={!!compoundInfo || !operatorName}
+                                    className="h-12 font-bold bg-white border-2 border-slate-200 focus:border-blue-500 text-slate-900 placeholder:text-slate-300 rounded-xl shadow-none transition-all"
+                                />
+                                <Button 
+                                    onClick={handleBarcodeScan} 
+                                    disabled={!!compoundInfo || !operatorName}
+                                    className="h-12 w-12 bg-white hover:bg-slate-50 text-slate-400 border-2 border-slate-200 rounded-xl transition-all"
+                                >
+                                    {compoundInfo ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
+                                </Button>
+                            </div>
+                            {compoundInfo && (
+                                <Badge className="h-12 px-4 text-sm font-bold bg-blue-600 text-white border-0 rounded-xl flex items-center gap-2 shadow-blue-100 shadow-lg shrink-0 max-w-[240px]">
+                                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                                    <span className="truncate">{compoundInfo.batch_no}</span>
+                                </Badge>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -912,32 +928,43 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
                         {/* Maturation Approver (conditional) */}
                         {agingChecked && noEnoughAging && (
-                            <Card className="border-orange-200 bg-orange-50/30">
-                                <CardHeader className="pb-3">
+                            <Card className="border-2 border-orange-200 bg-orange-50/20 backdrop-blur-sm shadow-sm rounded-xl overflow-hidden">
+                                <CardHeader className="pb-3 bg-orange-50 border-b-2 border-orange-100">
                                     <CardTitle className="text-sm font-black uppercase tracking-widest text-orange-700 flex items-center gap-2">
                                         <AlertTriangle className="h-4 w-4" />
                                         Maturation Approver
                                     </CardTitle>
                                 </CardHeader>
-                                <CardContent>
-                                    <div className="flex gap-2">
-                                        <Input
-                                            id="approver-input"
-                                            placeholder="Scan Approver Employee ID..."
-                                            value={approverId}
-                                            onChange={e => setApproverId(e.target.value)}
-                                            onKeyDown={e => e.key === 'Enter' && handleApproverScan()}
-                                            disabled={!!approverName}
-                                            className="h-10 font-bold"
-                                        />
-                                        <Button onClick={handleApproverScan} disabled={!!approverName}
-                                            variant="outline" className="h-10 px-4">
-                                            {approverName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
-                                        </Button>
+                                <CardContent className="pt-4 space-y-4">
+                                    <p className="text-xs text-orange-800 font-bold leading-relaxed">
+                                        This batch has not completed its required maturation period. A Quality Manager must approve this use.
+                                    </p>
+                                    <div className="flex flex-col gap-2">
+                                        <div className="flex gap-2">
+                                            <Input
+                                                id="approver-input"
+                                                placeholder="Scan Approver ID..."
+                                                value={approverId}
+                                                onChange={e => setApproverId(e.target.value)}
+                                                onKeyDown={e => e.key === 'Enter' && handleApproverScan()}
+                                                disabled={!!approverName}
+                                                className="h-12 font-bold bg-white border-2 border-orange-200 focus:border-orange-500 text-slate-900 placeholder:text-slate-300 rounded-xl shadow-none transition-all"
+                                            />
+                                            <Button 
+                                                onClick={handleApproverScan} 
+                                                disabled={!!approverName}
+                                                className="h-12 w-12 bg-white hover:bg-orange-50 text-orange-400 border-2 border-orange-200 rounded-xl transition-all"
+                                            >
+                                                {approverName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
+                                            </Button>
+                                        </div>
+                                        {approverName && (
+                                            <Badge className="h-12 px-4 text-sm font-bold bg-green-500 text-white border-0 rounded-xl flex items-center gap-2 shadow-green-100 shadow-lg shrink-0 w-full overflow-hidden">
+                                                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                                                <span className="truncate">{approverName}</span>
+                                            </Badge>
+                                        )}
                                     </div>
-                                    {approverName && (
-                                        <Badge className="mt-2 bg-green-600 text-white font-bold">✓ {approverName}</Badge>
-                                    )}
                                 </CardContent>
                             </Card>
                         )}
@@ -998,35 +1025,43 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
                         {/* Quality Approver (conditional — only if any reading OOR) */}
                         {needsQualityApprover && (
-                            <Card className="border-red-200 bg-red-50/20">
-                                <CardHeader className="pb-3">
+                            <Card className="border-2 border-red-200 bg-red-50/20 backdrop-blur-sm shadow-sm rounded-xl overflow-hidden">
+                                <CardHeader className="pb-3 bg-red-50 border-b-2 border-red-100">
                                     <CardTitle className="text-sm font-black uppercase tracking-widest text-red-700 flex items-center gap-2">
-                                        <AlertCircle className="h-4 w-4" />
+                                        <ShieldCheck className="h-4 w-4" />
                                         Quality Approver Required
                                     </CardTitle>
                                 </CardHeader>
-                                <CardContent>
-                                    <p className="text-xs text-red-700 font-semibold mb-3">
-                                        One or more readings are out of spec. A Quality Manager must approve.
+                                <CardContent className="pt-4 space-y-4">
+                                    <p className="text-xs text-red-700 font-bold leading-relaxed">
+                                        One or more readings are out of spec. A Quality Manager must approve this inspection.
                                     </p>
-                                    <div className="flex gap-2">
-                                        <Input
-                                            id="quality-approver-input"
-                                            placeholder="Scan Quality Manager ID..."
-                                            value={qualityApproverId}
-                                            onChange={e => setQualityApproverId(e.target.value)}
-                                            onKeyDown={e => e.key === 'Enter' && handleQualityApproverScan()}
-                                            disabled={!!qualityApproverName}
-                                            className="h-10 font-bold"
-                                        />
-                                        <Button onClick={handleQualityApproverScan} disabled={!!qualityApproverName}
-                                            variant="outline" className="h-10 px-4">
-                                            {qualityApproverName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
-                                        </Button>
+                                    <div className="flex flex-col gap-2">
+                                        <div className="flex gap-2">
+                                            <Input
+                                                id="quality-approver-input"
+                                                placeholder="Scan Quality Manager ID..."
+                                                value={qualityApproverId}
+                                                onChange={e => setQualityApproverId(e.target.value)}
+                                                onKeyDown={e => e.key === 'Enter' && handleQualityApproverScan()}
+                                                disabled={!!qualityApproverName}
+                                                className="h-12 font-bold bg-white border-2 border-red-200 focus:border-red-500 text-slate-900 placeholder:text-slate-300 rounded-xl shadow-none transition-all"
+                                            />
+                                            <Button 
+                                                onClick={handleQualityApproverScan} 
+                                                disabled={!!qualityApproverName}
+                                                className="h-12 w-12 bg-white hover:bg-red-50 text-red-400 border-2 border-red-200 rounded-xl transition-all"
+                                            >
+                                                {qualityApproverName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
+                                            </Button>
+                                        </div>
+                                        {qualityApproverName && (
+                                            <Badge className="h-12 px-4 text-sm font-bold bg-green-500 text-white border-0 rounded-xl flex items-center gap-2 shadow-green-100 shadow-lg shrink-0 w-full overflow-hidden">
+                                                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                                                <span className="truncate">{qualityApproverName}</span>
+                                            </Badge>
+                                        )}
                                     </div>
-                                    {qualityApproverName && (
-                                        <Badge className="mt-2 bg-green-600 text-white font-bold">✓ {qualityApproverName}</Badge>
-                                    )}
                                 </CardContent>
                             </Card>
                         )}

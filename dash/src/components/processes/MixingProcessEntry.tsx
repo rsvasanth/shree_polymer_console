@@ -964,37 +964,48 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 </div>
             )}
 
-            {/* Industrial Header - Brand Blue */}
-            <header className="p-3 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-3 text-white">
+            <header className="p-4 rounded-xl border-2 border-slate-200 bg-white/50 backdrop-blur-sm shadow-sm space-y-4">
                 {/* Row 1: Title + Info */}
-                <div className="flex items-center justify-between border-b border-white/20 pb-2">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2 bg-white/10 rounded-lg">
-                            <Clock className="h-5 w-5 text-industrial-yellow" />
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                             <div className="p-2 bg-blue-600 rounded-lg shadow-blue-200 shadow-lg">
+                                <Clock className="h-5 w-5 text-industrial-yellow" />
+                            </div>
+                            <h2 className="text-xl font-black uppercase tracking-tight text-slate-900">Mixing Process</h2>
                         </div>
-                        <div>
-                            <h1 className="text-xl font-black uppercase tracking-tighter">Mixing Process</h1>
-                            <p className="text-[10px] text-white/60 font-bold uppercase tracking-widest">Compound Prep — Factory Floor</p>
+                        <div className="text-[10px] text-slate-500 font-bold uppercase tracking-widest pl-11">
+                            Compound Prep — Factory Floor
                         </div>
                     </div>
                     
                     <div className="flex items-center gap-4">
-                        <div className="text-right">
-                            <div className="text-[10px] uppercase font-black text-white/50 tracking-widest">Production Date</div>
-                            <div className="text-sm font-black">{format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}</div>
+                        <div className="flex flex-col items-end gap-0.5">
+                            <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                                <Calendar className="h-3 w-3" /> Production Date
+                            </Label>
+                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-white text-blue-700 border-2 border-slate-200 shadow-sm rounded-lg">
+                                {format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}
+                            </Badge>
                         </div>
-                        <Separator orientation="vertical" className="h-8 bg-white/20" />
-                        <div className="text-right">
-                            <div className="text-[10px] uppercase font-black text-white/50 tracking-widest">Shift Time</div>
-                            <div className="text-sm font-black">{format(new Date(`${startDate}T${startTime}`), 'HH:mm')}</div>
+                        <div className="flex flex-col items-end gap-0.5">
+                            <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                                <Clock className="h-3 w-3" /> Shift Time
+                            </Label>
+                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-white text-blue-700 border-2 border-slate-200 shadow-sm rounded-lg">
+                                {format(new Date(`${startDate}T${startTime}`), 'HH:mm')}
+                            </Badge>
                         </div>
                     </div>
                 </div>
 
-                {/* Row 2: Primaries (Operator & Item) */}
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1">
-                        <Label className="text-[10px] uppercase font-black text-white/70 tracking-widest px-1">Operator</Label>
+                <Separator className="bg-slate-200" />
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                            <User className="h-3 w-3" /> Operator
+                        </Label>
                         <SearchableSelect
                             placeholder="SELECT OPERATOR..."
                             options={employeesList.map((emp: any) => ({
@@ -1004,11 +1015,13 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={operator}
                             onChange={handleOperatorSelect}
                             disabled={currentStep !== 'initial'}
-                            className="h-11 bg-white text-slate-900 font-bold border-2 border-blue-400 text-base"
+                            className="h-12 bg-white text-slate-900 font-bold border-2 border-slate-200 focus:border-blue-500 rounded-xl shadow-none"
                         />
                     </div>
-                    <div className="space-y-1">
-                        <Label className="text-[10px] uppercase font-black text-white/70 tracking-widest px-1">Produced Item</Label>
+                    <div className="space-y-2">
+                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                            <Package className="h-3 w-3" /> Produced Item
+                        </Label>
                         <SearchableSelect
                             id="produced-item-select"
                             placeholder="SELECT PRODUCED ITEM..."
@@ -1019,33 +1032,37 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={producedItem}
                             onChange={handleProducedItemSelect}
                             disabled={currentStep !== 'initial'}
-                            className="h-11 bg-white text-slate-900 font-bold border-2 border-emerald-400 text-base"
+                            className="h-12 bg-white text-slate-900 font-bold border-2 border-slate-200 focus:border-blue-500 rounded-xl shadow-none"
                         />
                     </div>
                 </div>
 
                 {/* Row 3: Config & BOM */}
-                <div className="grid grid-cols-12 gap-3 items-end bg-black/20 p-2 rounded-lg border border-white/10">
-                    <div className="col-span-4 space-y-1">
-                        <Label className="text-[10px] uppercase font-black text-white/50 tracking-widest">Workstation</Label>
+                <div className="grid grid-cols-12 gap-3 items-end bg-slate-100 p-3 rounded-xl border-2 border-slate-200">
+                    <div className="col-span-4 space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                            <Factory className="h-3 w-3" /> Workstation
+                        </Label>
                         <Input
                             value={workstation}
                             onChange={(e) => setWorkstation(e.target.value)}
-                            className="h-8 bg-white/10 border-white/20 text-white placeholder:text-white/30 text-xs font-bold"
+                            className="h-9 bg-white border-2 border-slate-200 text-slate-900 placeholder:text-slate-300 text-xs font-bold rounded-lg focus:border-blue-500 transition-all"
                         />
                     </div>
-                    <div className="col-span-4 space-y-1">
-                        <Label className="text-[10px] uppercase font-black text-white/50 tracking-widest">Operation</Label>
+                    <div className="col-span-4 space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                            <Settings2 className="h-3 w-3" /> Operation
+                        </Label>
                         <Input
                             value={operation}
                             onChange={(e) => setOperation(e.target.value)}
-                            className="h-8 bg-white/10 border-white/20 text-white placeholder:text-white/30 text-xs font-bold"
+                            className="h-9 bg-white border-2 border-slate-200 text-slate-900 placeholder:text-slate-300 text-xs font-bold rounded-lg focus:border-blue-500 transition-all"
                         />
                     </div>
-                    <div className="col-span-4 flex justify-end">
+                    <div className="col-span-4 flex justify-end pb-0.5">
                         {bomInfo && (
-                            <Badge className="h-8 bg-industrial-yellow text-black font-black border-0 ring-2 ring-black/20 shadow-lg px-4 uppercase text-[10px]">
-                                BOM: {bomInfo.bom.name}
+                            <Badge className="h-9 bg-blue-600 text-white font-black border-0 shadow-lg shadow-blue-100 px-4 uppercase text-[10px] rounded-lg flex items-center gap-2">
+                                <FileText className="h-3.5 w-3.5" /> BOM: {bomInfo.bom.name}
                             </Badge>
                         )}
                     </div>
