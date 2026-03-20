@@ -563,4 +563,3 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
         </div>
     )
 }
-}
