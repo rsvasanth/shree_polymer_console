@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { BOMPanel } from '@/components/shared/BOMPanel'
-import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, AlertTriangle, Search, Circle, Database, Printer, Factory, FileText } from 'lucide-react'
+import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, AlertTriangle, Search, Circle, Database, Printer, Factory, FileText, Settings2 } from 'lucide-react'
 import { format } from 'date-fns'
 import {
     Dialog,
@@ -964,42 +964,42 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 </div>
             )}
 
-            <header className="p-4 rounded-xl border-2 border-slate-200 bg-white/50 backdrop-blur-sm shadow-sm space-y-4">
+            <header className="p-6 rounded-2xl bg-slate-900 shadow-xl border-b-4 border-blue-600/30 space-y-6">
                 {/* Row 1: Title + Info */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                             <div className="p-2 bg-blue-600 rounded-lg shadow-blue-200 shadow-lg">
-                                <Clock className="h-5 w-5 text-industrial-yellow" />
+                        <div className="flex items-center gap-3">
+                             <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20">
+                                <Clock className="h-6 w-6 text-white" />
                             </div>
-                            <h2 className="text-xl font-black uppercase tracking-tight text-slate-900">Mixing Process</h2>
+                            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Mixing Process</h2>
                         </div>
-                        <div className="text-[10px] text-slate-500 font-bold uppercase tracking-widest pl-11">
+                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">
                             Compound Prep — Factory Floor
                         </div>
                     </div>
                     
-                    <div className="flex items-center gap-4">
-                        <div className="flex flex-col items-end gap-0.5">
+                    <div className="flex items-center gap-3">
+                        <div className="flex flex-col items-end gap-1">
                             <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
                                 <Calendar className="h-3 w-3" /> Production Date
                             </Label>
-                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-white text-blue-700 border-2 border-slate-200 shadow-sm rounded-lg">
+                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
                                 {format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}
                             </Badge>
                         </div>
-                        <div className="flex flex-col items-end gap-0.5">
+                        <div className="flex flex-col items-end gap-1">
                             <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
                                 <Clock className="h-3 w-3" /> Shift Time
                             </Label>
-                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-white text-blue-700 border-2 border-slate-200 shadow-sm rounded-lg">
+                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
                                 {format(new Date(`${startDate}T${startTime}`), 'HH:mm')}
                             </Badge>
                         </div>
                     </div>
                 </div>
 
-                <Separator className="bg-slate-200" />
+                <Separator className="bg-slate-800" />
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div className="space-y-2">
@@ -1015,7 +1015,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={operator}
                             onChange={handleOperatorSelect}
                             disabled={currentStep !== 'initial'}
-                            className="h-12 bg-white text-slate-900 font-bold border-2 border-slate-200 focus:border-blue-500 rounded-xl shadow-none"
+                            className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500"
                         />
                     </div>
                     <div className="space-y-2">
@@ -1032,13 +1032,13 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={producedItem}
                             onChange={handleProducedItemSelect}
                             disabled={currentStep !== 'initial'}
-                            className="h-12 bg-white text-slate-900 font-bold border-2 border-slate-200 focus:border-blue-500 rounded-xl shadow-none"
+                            className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500"
                         />
                     </div>
                 </div>
 
                 {/* Row 3: Config & BOM */}
-                <div className="grid grid-cols-12 gap-3 items-end bg-slate-100 p-3 rounded-xl border-2 border-slate-200">
+                <div className="grid grid-cols-12 gap-3 items-end bg-slate-800/50 p-3 rounded-xl border border-slate-700">
                     <div className="col-span-4 space-y-1.5">
                         <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
                             <Factory className="h-3 w-3" /> Workstation
@@ -1046,7 +1046,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         <Input
                             value={workstation}
                             onChange={(e) => setWorkstation(e.target.value)}
-                            className="h-9 bg-white border-2 border-slate-200 text-slate-900 placeholder:text-slate-300 text-xs font-bold rounded-lg focus:border-blue-500 transition-all"
+                            className="h-9 bg-slate-800 border-slate-700 text-white placeholder:text-slate-500 text-xs font-bold rounded-lg focus:border-blue-500 transition-all"
                         />
                     </div>
                     <div className="col-span-4 space-y-1.5">
@@ -1056,7 +1056,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         <Input
                             value={operation}
                             onChange={(e) => setOperation(e.target.value)}
-                            className="h-9 bg-white border-2 border-slate-200 text-slate-900 placeholder:text-slate-300 text-xs font-bold rounded-lg focus:border-blue-500 transition-all"
+                            className="h-9 bg-slate-800 border-slate-700 text-white placeholder:text-slate-500 text-xs font-bold rounded-lg focus:border-blue-500 transition-all"
                         />
                     </div>
                     <div className="col-span-4 flex justify-end pb-0.5">

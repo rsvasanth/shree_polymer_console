@@ -318,16 +318,16 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             )}
 
             {/* ── Industrial Header ── */}
-            <header className="p-4 rounded-xl border-2 border-slate-200 bg-white/50 backdrop-blur-sm shadow-sm space-y-4">
+            <header className="p-6 rounded-2xl bg-slate-900 shadow-xl border-b-4 border-blue-600/30 space-y-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                            <div className="p-2 bg-blue-600 rounded-lg shadow-blue-200 shadow-lg">
-                                <AlertTriangle className="h-5 w-5 text-white" />
+                        <div className="flex items-center gap-3">
+                            <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20">
+                                <AlertTriangle className="h-6 w-6 text-white" />
                             </div>
-                            <h2 className="text-xl font-black uppercase tracking-tight text-slate-900">Compound Deviation</h2>
+                            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Compound Deviation</h2>
                         </div>
-                        <div className="text-[10px] text-slate-500 font-bold uppercase tracking-widest pl-11">
+                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">
                             Reason Entry &amp; Quality Manager Verification
                         </div>
                     </div>
@@ -335,13 +335,13 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                         <Label className="text-[10px] uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
                             <Calendar className="h-3 w-3" /> Posting Date
                         </Label>
-                        <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-white text-blue-700 border-2 border-slate-200 shadow-sm rounded-lg">
-                            {postingDate}
-                        </Badge>
+                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
+                                {postingDate}
+                            </Badge>
                     </div>
                 </div>
 
-                <Separator className="bg-slate-200" />
+                <Separator className="bg-slate-800" />
 
                 {/* Header row 2: Operator + Barcode */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -359,12 +359,12 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                     onChange={e => setOperatorId(e.target.value)}
                                     onKeyDown={e => e.key === 'Enter' && handleOperatorScan()}
                                     disabled={!!operatorName}
-                                    className="h-12 font-bold bg-white border-2 border-slate-200 focus:border-blue-500 text-slate-900 placeholder:text-slate-300 rounded-xl shadow-none transition-all"
+                                    className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-xl shadow-none transition-all"
                                 />
                                 <Button 
                                     onClick={handleOperatorScan} 
                                     disabled={!!operatorName}
-                                    className="h-12 w-12 bg-white hover:bg-slate-50 text-slate-400 border-2 border-slate-200 rounded-xl transition-all"
+                                    className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-xl transition-all"
                                 >
                                     {operatorName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
                                 </Button>
@@ -392,12 +392,12 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                     onChange={e => setBarcodeInput(e.target.value)}
                                     onKeyDown={e => e.key === 'Enter' && handleBarcodeScan()}
                                     disabled={!!compoundInfo || !operatorName}
-                                    className="h-12 font-bold bg-white border-2 border-slate-200 focus:border-blue-500 text-slate-900 placeholder:text-slate-300 rounded-xl shadow-none transition-all"
+                                    className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-xl shadow-none transition-all"
                                 />
                                 <Button 
                                     onClick={handleBarcodeScan} 
                                     disabled={!!compoundInfo || !operatorName}
-                                    className="h-12 w-12 bg-white hover:bg-slate-50 text-slate-400 border-2 border-slate-200 rounded-xl transition-all"
+                                    className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-xl transition-all"
                                 >
                                     {compoundInfo ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
                                 </Button>

@@ -662,17 +662,16 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             )}
 
             {/* ── Industrial Header — identical style to MixingProcessEntry ── */}
-            <header className="p-4 rounded-xl border-2 border-slate-200 bg-white/50 backdrop-blur-sm shadow-sm space-y-4">
-                {/* Row 1: Title, History, Date */}
+            <header className="p-6 rounded-2xl bg-slate-900 shadow-xl border-b-4 border-blue-600/30 space-y-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                            <div className="p-2 bg-blue-600 rounded-lg shadow-blue-200 shadow-lg">
-                                <FlaskConical className="h-5 w-5 text-white" />
+                        <div className="flex items-center gap-3">
+                            <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20">
+                                <FlaskConical className="h-6 w-6 text-white" />
                             </div>
-                            <h2 className="text-xl font-black uppercase tracking-tight text-slate-900">Compound Inspection</h2>
+                            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Compound Inspection</h2>
                         </div>
-                        <div className="text-[10px] text-slate-500 font-bold uppercase tracking-widest pl-11">
+                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">
                             QC Entry — Lab Testing Station
                         </div>
                     </div>
@@ -680,8 +679,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                     <div className="flex items-center gap-3">
                         <Sheet open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
                             <SheetTrigger asChild>
-                                <Button variant="ghost" className="bg-white hover:bg-slate-50 text-slate-900 font-black uppercase tracking-widest text-[10px] gap-2 h-10 border-2 border-slate-200 px-4 rounded-xl shadow-sm">
-                                    <History className="h-4 w-4 text-blue-600" /> View History
+                                <Button variant="ghost" className="bg-slate-800 hover:bg-slate-700 text-blue-400 font-black uppercase tracking-widest text-[10px] gap-2 h-10 border border-slate-700 px-4 rounded-xl shadow-sm transition-all">
+                                    <History className="h-4 w-4" /> View History
                                 </Button>
                             </SheetTrigger>
                             <SheetContent side="right" className="w-[450px] sm:w-[540px] bg-slate-50 p-0 border-l-4 border-blue-600">
@@ -733,14 +732,14 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                             <Label className="text-[10px] uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
                                 <Calendar className="h-3 w-3" /> Posting Date
                             </Label>
-                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-white text-blue-700 border-2 border-slate-200 shadow-sm rounded-lg">
+                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
                                 {postingDate}
                             </Badge>
                         </div>
                     </div>
                 </div>
 
-                <Separator className="bg-slate-200" />
+                <Separator className="bg-slate-800" />
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     {/* Operator */}
@@ -757,12 +756,12 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                     onChange={e => setOperatorId(e.target.value)}
                                     onKeyDown={e => e.key === 'Enter' && handleOperatorScan()}
                                     disabled={!!operatorName}
-                                    className="h-12 font-bold bg-white border-2 border-slate-200 focus:border-blue-500 text-slate-900 placeholder:text-slate-300 rounded-xl shadow-none transition-all"
+                                    className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-xl shadow-none transition-all"
                                 />
                                 <Button 
                                     onClick={handleOperatorScan} 
                                     disabled={!!operatorName}
-                                    className="h-12 w-12 bg-white hover:bg-slate-50 text-slate-400 border-2 border-slate-200 rounded-xl transition-all"
+                                    className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-xl transition-all"
                                 >
                                     {operatorName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
                                 </Button>
@@ -790,12 +789,12 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                     onChange={e => setBarcodeInput(e.target.value)}
                                     onKeyDown={e => e.key === 'Enter' && handleBarcodeScan()}
                                     disabled={!!compoundInfo || !operatorName}
-                                    className="h-12 font-bold bg-white border-2 border-slate-200 focus:border-blue-500 text-slate-900 placeholder:text-slate-300 rounded-xl shadow-none transition-all"
+                                    className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-xl shadow-none transition-all"
                                 />
                                 <Button 
                                     onClick={handleBarcodeScan} 
                                     disabled={!!compoundInfo || !operatorName}
-                                    className="h-12 w-12 bg-white hover:bg-slate-50 text-slate-400 border-2 border-slate-200 rounded-xl transition-all"
+                                    className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-xl transition-all"
                                 >
                                     {compoundInfo ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
                                 </Button>
