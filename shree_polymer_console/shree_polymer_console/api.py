@@ -869,6 +869,42 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
         # Use form-encoded data (not JSON body) — Frappe @whitelist reads from frappe.form_dict reliably.
         # Strip Content-Type from headers so requests can set the correct multipart/form-data boundary.
         send_headers = {k: v for k, v in headers.items() if k.lower() != 'content-type'}
+        # 🔥 CREATE BATCH BEFORE SENDING TO OPS
+        payload_data = req_params.get("payload")
+        if payload_data:
+            payload_json = json.loads(payload_data)
+
+            for step in payload_json.get("sequence", []):
+                if step.get("action") == "create_doc":
+                    params = step.get("params", {})
+
+                    # ✅ FIX items FIRST
+                    if isinstance(params.get("items"), str):
+                        params["items"] = json.loads(params["items"])
+
+                    # ✅ FIX taxes
+                    if isinstance(params.get("taxes"), str):
+                        params["taxes"] = json.loads(params["taxes"])
+
+                    items = params.get("items", [])
+
+                    # 🔥 NOW CREATE BATCH
+                    for item in items:
+                        batch_no = item.get("batch_no")
+                        item_code = item.get("item_code")
+
+                        if batch_no and item_code:
+                            if not frappe.db.exists("Batch", batch_no):
+                                frappe.get_doc({
+                                    "doctype": "Batch",
+                                    "batch_id": batch_no,
+                                    "item": item_code
+                                }).insert(ignore_permissions=True)
+
+            # 🔥 UPDATE BACK
+            req_params["payload"] = json.dumps(payload_json)
+            frappe.log_error(req_params.get("payload"), "FINAL PAYLOAD")
+
         response = requests.post(
             url,
             headers=send_headers,
@@ -2035,21 +2071,230 @@ def create_sheeting_transfer(data):
     }
 
 
-# ═══════════════════════════════════════════════════════════════
-# purchase receipt APIs
-# ═══════════════════════════════════════════════════════════════
+
+import frappe
+from frappe import _
+from typing import List, Dict
+
+
+# ═══════════════════════════════════════════════════════
+# GET PURCHASE ORDERS (Console Open PO)
+# ═══════════════════════════════════════════════════════
+
 @frappe.whitelist()
-def get_suppliers(search_text=""):
-    suppliers = frappe.get_all(
-        "Supplier List",
-        filters={
-            "name": ["like", f"%{search_text}%"]
-        },
-        fields=["name", "supplier_name"],
-        limit=10
+def get_purchase_orders(search_text=None, po_number=None):
+
+    # 🔹 SEARCH MODE
+    if search_text:
+        po_list = frappe.get_all(
+            "Console Open Purchase Order",
+            filters={"purchase_order": ["like", f"%{search_text}%"]},
+            fields=["purchase_order as name"],
+            limit=10
+        )
+
+        return {
+            "status": "Success",
+            "data": po_list
+        }
+
+    # 🔹 AUTOFILL MODE
+    if po_number:
+        doc = frappe.get_doc(
+            "Console Open Purchase Order",
+            {"purchase_order": po_number}
+        )
+
+        return {
+            "status": "Success",
+            "data": {
+                "purchase_order": doc.purchase_order,
+                "supplier": doc.supplier,
+                "items": [
+                    {
+                        "item_code": d.item_code,
+                        "item_name": d.item_name,
+                        "qty": d.qty,
+                        "rate": d.rate
+                    }
+                    for d in doc.items
+                ],
+                # 🔥 ADD THIS (CRITICAL)
+            "taxes": [
+                {
+                    "charge_type": t.charge_type,
+                    "tax_rate": t.tax_rate,
+                    "tax_amount": t.tax_amount
+                }
+                for t in doc.taxes
+            ],
+
+            # OPTIONAL
+            "tax_category": doc.tax_category
+            }
+        }
+
+
+# ═══════════════════════════════════════════════════════
+# VALIDATION CORE (REUSABLE)
+# ═══════════════════════════════════════════════════════
+
+def validate_purchase_receipt(data: Dict):
+
+    if not data.get("supplier"):
+        frappe.throw(_("Supplier is required"))
+
+    if not data.get("items"):
+        frappe.throw(_("At least one item required"))
+
+    batch_set = set()
+
+    for item in data["items"]:
+
+        if not item.get("item_code"):
+            frappe.throw(_("Item code missing"))
+
+        if float(item.get("qty", 0)) <= 0:
+            frappe.throw(_("Accepted Qty must be > 0"))
+
+        if float(item.get("rate", 0)) <= 0:
+            frappe.throw(_("Rate must be > 0"))
+
+        batch = item.get("batch_no")
+
+        if not batch:
+            frappe.throw(_("Batch No is required"))
+
+        if batch in batch_set:
+            frappe.throw(_("Duplicate batch not allowed"))
+
+        batch_set.add(batch)
+
+
+# ═══════════════════════════════════════════════════════
+# VALIDATE AGAINST CONSOLE PO
+# ═══════════════════════════════════════════════════════
+
+def validate_console_po(po_name: str, items: List[Dict]):
+
+    if not po_name:
+        return
+
+    po_items = frappe.get_all(
+        "Console Open Purchase Order Item",
+        filters={"parent": po_name},
+        fields=["item_code", "pending_qty"]
     )
 
+    po_map = {i.item_code: i.pending_qty for i in po_items}
+
+    for item in items:
+
+        item_code = item.get("item_code")
+        qty = float(item.get("qty", 0))
+
+        if item_code not in po_map:
+            frappe.throw(_(f"{item_code} not found in selected PO"))
+
+        if qty > po_map[item_code]:
+            frappe.throw(
+                _(f"Over receipt for {item_code}. Allowed: {po_map[item_code]}")
+            )
+
+
+# ═══════════════════════════════════════════════════════
+# VALIDATE BATCHES
+# ═══════════════════════════════════════════════════════
+
+def validate_batches(items: List[Dict]):
+
+    for item in items:
+        batch = item.get("batch_no")
+
+        if not frappe.db.exists("Batch", batch):
+            frappe.throw(_(f"Batch {batch} does not exist"))
+
+        batch_doc = frappe.get_doc("Batch", batch)
+
+        if batch_doc.disabled:
+            frappe.throw(_(f"Batch {batch} is disabled"))
+
+
+# ═══════════════════════════════════════════════════════
+# FILE UPLOAD (QUALITY DOCUMENT)
+# ═══════════════════════════════════════════════════════
+
+@frappe.whitelist()
+def upload_quality_file():
+    file = frappe.request.files.get("file")
+
+    if not file:
+        frappe.throw(_("No file uploaded"))
+
+    allowed_types = ["application/pdf", "image/jpeg", "image/png"]
+
+    if file.content_type not in allowed_types:
+        frappe.throw(_("Only PDF / JPG / PNG allowed"))
+
+    doc = frappe.get_doc({
+        "doctype": "File",
+        "file_name": file.filename,
+        "content": file.stream.read(),
+        "is_private": 1
+    })
+
+    doc.save(ignore_permissions=True)
+
+    return success({
+        "file_url": doc.file_url
+    })
+
+
+# ═══════════════════════════════════════════════════════
+# MAIN ENTRY POINT (OPTIONAL IF YOU USE PIPELINE)
+# ═══════════════════════════════════════════════════════
+
+@frappe.whitelist()
+def create_purchase_receipt(payload: Dict):
+    """
+    Optional: If you want single API instead of pipeline
+    """
+
+    try:
+        data = payload.get("context", {}).get("document_data")
+
+        # 🔥 VALIDATIONS
+        validate_purchase_receipt(data)
+        validate_console_po(data.get("purchase_order"), data.get("items"))
+        validate_batches(data.get("items"))
+
+        # 🔥 CREATE DOC
+        pr = frappe.get_doc(data)
+        pr.insert(ignore_permissions=True)
+        pr.submit()
+
+        return success({
+            "name": pr.name
+        })
+
+    except Exception as e:
+        frappe.log_error(frappe.get_traceback(), "create_purchase_receipt")
+        return error(str(e))
+
+
+# ═══════════════════════════════════════════════════════
+# STANDARD RESPONSE FORMAT
+# ═══════════════════════════════════════════════════════
+
+def success(data=None):
     return {
         "status": "Success",
-        "data": suppliers
+        "data": data or {}
+    }
+
+
+def error(message="Error"):
+    return {
+        "status": "Error",
+        "message": message
     }

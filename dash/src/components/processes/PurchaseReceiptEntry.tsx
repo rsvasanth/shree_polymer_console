@@ -11,278 +11,495 @@ import { Calendar, FlaskConical } from 'lucide-react'
 import { format } from 'date-fns'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 
-
 export function PurchaseReceiptEntry({ processCode }: ProcessComponentProps) {
 
   const postingDate = format(new Date(), 'yyyy-MM-dd')
 
-  // ── State ─────────────────────────────────────────
- const [supplierQuery, setSupplierQuery] = useState('')
- const [showDropdown, setShowDropdown] = useState(false)
+  // ───────────────── STATE ─────────────────
+  const [hasPO, setHasPO] = useState(false)
+  const [purchaseOrder, setPurchaseOrder] = useState('')
+  const [poList, setPOList] = useState<any[]>([])
+  const [showPODropdown, setShowPODropdown] = useState(false)
+
   const [supplier, setSupplier] = useState('')
+  const [supplierQuery, setSupplierQuery] = useState('')
+  const [supplierList, setSupplierList] = useState<any[]>([])
+  const [showSupplierDropdown, setShowSupplierDropdown] = useState(false)
+
   const [deliveryNote, setDeliveryNote] = useState('')
   const [invoiceNo, setInvoiceNo] = useState('')
   const [invoiceDate, setInvoiceDate] = useState('')
- 
-    const [supplierList, setSupplierList] = useState<any[]>([])
+
   const [items, setItems] = useState([
-    { item_code: '', accepted_qty: '', rejected_qty: '', rate: '', batch_no: '' }
+    { item_code: '', item_name: '', accepted_qty: '', rejected_qty: '', rate: '', batch_no: '',amount: '',t_warehouse: '' }
   ])
 
+  const [itemList, setItemList] = useState<any[]>([])
+  const [itemDropdownIndex, setItemDropdownIndex] = useState<number | null>(null)
+  const [taxes, setTaxes] = useState<any[]>([])
   const [taxCategory, setTaxCategory] = useState('')
+  const [taxCategoryQuery, setTaxCategoryQuery] = useState('')
+  const [taxCategoryList, setTaxCategoryList] = useState<any[]>([])
+  const [showTaxDropdown, setShowTaxDropdown] = useState(false)
+
+  const [qualityFile, setQualityFile] = useState<File | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // ── API ───────────────────────────────────────────
-  const { call: createPR } = useFrappePostCall('frappe.client.insert')
-
-  // ── Handlers ──────────────────────────────────────
+  // ───────────────── API ─────────────────
+  const { call: fetchPO } = useFrappePostCall(
+    'shree_polymer_console.shree_polymer_console.api.get_purchase_orders'
+  )
 
   const { call: fetchSuppliers } = useFrappePostCall(
-  'shree_polymer_console.shree_polymer_console.api.get_suppliers'
-)
+    'shree_polymer_console.shree_polymer_console.api.get_suppliers'
+  )
+
+  const { call: fetchItems } = useFrappePostCall(
+    'shree_polymer_console.shree_polymer_console.api.get_items'
+  )
+
+  const { call: fetchTaxCategories } = useFrappePostCall(
+    'shree_polymer_console.shree_polymer_console.api.get_tax_categories'
+  )
+
+  const { call: initializeSubmission } = useFrappePostCall(
+    "shree_polymer_console.shree_polymer_console.api.initialize_submission"
+  )
+
+  const { call: executeSubmissionStep } = useFrappePostCall(
+    "shree_polymer_console.shree_polymer_console.api.execute_submission_step"
+  )
+
+  const { call: uploadQualityFile } = useFrappePostCall(
+    "shree_polymer_console.shree_polymer_console.api.upload_quality_file"
+  )
+
+  // ───────────────── HANDLERS ─────────────────
 
   const handleItemChange = (index: number, field: string, value: string) => {
     const updated = [...items]
     updated[index][field as keyof typeof updated[0]] = value
+    // 🔥 AUTO CALCULATE AMOUNT
+  const qty = Number(updated[index].accepted_qty || 0)
+  const rate = Number(updated[index].rate || 0)
+
+  updated[index].amount = (qty * rate).toFixed(2)
     setItems(updated)
   }
 
   const addRow = () => {
-    setItems([...items, { item_code: '', accepted_qty: '', rejected_qty: '', rate: '', batch_no: '' }])
+    setItems([...items, { item_code: '', item_name: '', accepted_qty: '', rejected_qty: '', rate: '', batch_no: '' ,amount:'',t_warehouse: ''}])
   }
 
-  const buildPayload = () => {
-    return {
-      doctype: "Purchase Receipt",
-      supplier,
-      supplier_delivery_note: deliveryNote,
-      supplier_invoice_no: invoiceNo,
-      supplier_invoice_date: invoiceDate,
-      tax_category: taxCategory,
+  // 🔥 PO SEARCH
+  const handlePOSearch = async (value: string) => {
+    setPurchaseOrder(value)
 
-      items: items.map(i => ({
-        item_code: i.item_code,
-        qty: Number(i.accepted_qty),
-        rejected_qty: Number(i.rejected_qty || 0),
-        rate: Number(i.rate),
-        batch_no: i.batch_no
-      }))
+    const res = await fetchPO({ search_text: value })
+    const result = res?.message
+
+    if (result?.status === "Success") {
+      setPOList(result.data)
+      setShowPODropdown(true)
     }
   }
 
-  const handleSubmit = async () => {
-    if (!supplier) return toast.error("Supplier is required")
-    if (!invoiceNo) return toast.error("Invoice No is required")
-    if (!invoiceDate) return toast.error("Invoice Date is required")
+ const selectPO = async (po: any) => {
 
-    const payload = buildPayload()
+  setPurchaseOrder(po.name)
+  setShowPODropdown(false)
+
+  // 🔥 FETCH FULL PO DATA
+  const res = await fetchPO({
+    po_number: po.name
+  })
+
+  const result = res?.message
+
+  if (result?.status === "Success") {
+
+    const data = result.data
+    console.log("FULL DATA:", data)        
+    console.log("TAXES:", data.taxes)
+
+    // ✅ SUPPLIER
+    setSupplier(data.supplier)
+    setSupplierQuery(data.supplier)
+
+    // ✅ ITEMS (AUTO FILL + AMOUNT)
+    const mappedItems = data.items.map((i: any) => {
+
+      const qty = Number(i.pending_qty || i.qty || 0)
+      const rate = Number(i.rate || 0)
+
+      return {
+        item_code: i.item_code,
+        item_name: i.item_name,
+        accepted_qty: qty.toString(),   // 🔥 AUTO FILL
+        rejected_qty: "0",
+        rate: rate.toString(),
+        batch_no: "",
+        t_warehouse: "Incoming Store - SPP INDIA",
+        amount: (qty * rate).toFixed(2)  // 🔥 AUTO CALCULATE
+      }
+    })
+
+    setItems(mappedItems)
+
+    // ✅ TAX CATEGORY
+    if (data.tax_category) {
+      setTaxCategory(data.tax_category)
+      setTaxCategoryQuery(data.tax_category)
+    }
+
+    // ✅ TAXES (ADD THIS STATE FIRST!)
+    const mappedTaxes = (data.taxes || []).map((t: any) => ({
+  charge_type: t.charge_type,
+  tax_rate: t.tax_rate,
+  tax_amount: t.tax_amount
+}))
+console.log("MAPPED TAXES:", mappedTaxes)
+setTaxes(mappedTaxes)
+  
+}
+}
+
+  // 🔥 SUPPLIER SEARCH
+  const handleSupplierSearch = async (value: string) => {
+    if (hasPO) return
+    setSupplierQuery(value)
+    setSupplier(value)
+
+    const res = await fetchSuppliers({ search_text: value })
+    const result = res?.message
+
+    if (result?.status === "Success") {
+      setSupplierList(result.data)
+      setShowSupplierDropdown(true)
+    }
+  }
+
+  // 🔥 ITEM SEARCH
+  const handleItemSearch = async (value: string, index: number) => {
+    handleItemChange(index, 'item_code', value)
+
+    const res = await fetchItems({ search_text: value })
+    const result = res?.message
+
+    if (result?.status === "Success") {
+      setItemList(result.data)
+      setItemDropdownIndex(index)
+    }
+  }
+
+  // 🔥 TAX SEARCH
+  const handleTaxSearch = async (value: string) => {
+    setTaxCategoryQuery(value)
+    setTaxCategory(value)
+
+    const res = await fetchTaxCategories({ search_text: value })
+    const result = res?.message
+
+    if (result?.status === "Success") {
+      setTaxCategoryList(result.data)
+      setShowTaxDropdown(true)
+    }
+  }
+
+  // 🔥 VALIDATION
+  const validate = () => {
+
+    if (!supplier) return "Supplier required"
+    if (!invoiceNo) return "Invoice No required"
+    if (!invoiceDate) return "Invoice Date required"
+    if (!taxCategory) return "Tax Category required"
+
+    if (!items.length) return "Add at least one item"
+
+    const batchSet = new Set()
+
+    for (const i of items) {
+      if (!i.item_code) return "Item code required"
+      if (!i.accepted_qty || Number(i.accepted_qty) <= 0)
+        return "Accepted Qty must be > 0"
+      if (!i.rate || Number(i.rate) <= 0)
+        return "Rate must be > 0"
+      if (!i.batch_no) return "Batch No required"
+
+      if (batchSet.has(i.batch_no))
+        return "Duplicate batch not allowed"
+
+      batchSet.add(i.batch_no)
+    }
+
+    return null
+  }
+
+  // 🔥 SUBMIT
+  const handleSubmit = async () => {
+
+    const error = validate()
+    if (error) return toast.error(error)
 
     setIsSubmitting(true)
+
     try {
-      await createPR({ doc: payload })
-      toast.success("Purchase Receipt Created Successfully")
+
+      let fileUrl = ""
+      if (qualityFile) {
+        const res = await uploadQualityFile({ file: qualityFile })
+        fileUrl = res?.message?.file_url
+      }
+
+      const payload = {
+  reference_id: Date.now().toString(),
+
+  metadata: {
+    process_code: processCode,
+    process_type: "PURCHASE_RECEIPT"
+  },
+
+  // 🔥 MOVE HERE (TOP LEVEL)
+  document_data: {
+    doctype: "Purchase Receipt",
+    purchase_order: hasPO ? purchaseOrder : null,
+    supplier,
+    supplier_delivery_note: deliveryNote,
+    supplier_invoice_no: invoiceNo,
+    supplier_invoice_date: invoiceDate,
+    tax_category: taxCategory,
+    posting_date: postingDate,
+    quality_document: fileUrl,
+
+    items: items.map(i => ({
+      item_code: i.item_code,
+      qty: Number(i.accepted_qty),
+      rejected_qty: Number(i.rejected_qty || 0),
+      rate: Number(i.rate),
+      batch_no: i.batch_no
+    })),
+
+    taxes: taxes.map(t => ({
+      charge_type: t.charge_type,
+      rate: t.tax_rate,
+      tax_amount: t.tax_amount
+    }))
+  }
+}
+
+      
+
+     
+      const init = await initializeSubmission({ payload })
+      const logs = init?.message?.target_logs
+
+      await Promise.all(
+        logs.map((l: any) =>
+          executeSubmissionStep({
+            log_name: l.log_name,
+            target_info: l
+          })
+        )
+      )
+
+      toast.success("Purchase Receipt Created 🚀")
+
     } catch (e: any) {
       toast.error(e.message)
     } finally {
       setIsSubmitting(false)
     }
+     
   }
+  const totalAmount = items.reduce(
+  (sum, i) => sum + Number(i.amount || 0),
+  0
+)
+const taxTotal = taxes.reduce(
+  (sum, t) => sum + Number(t.tax_amount || 0),
+  0
+)
 
-  const handleSupplierSearch = async (value: string) => {
-  setSupplierQuery(value)
-
-  if (!value) {
-    setSupplierList([])
-    setShowDropdown(false)
-    return
-  }
-
-  try {
-    const res = await fetchSuppliers({ search_text: value })
-
-    console.log("FULL RESPONSE:", res)
-    console.log("MESSAGE:", res?.message)
-
-    const result = res?.message
-
-    if (result?.status === "Success" && result?.data?.length > 0) {
-      setSupplierList(result.data)
-      setShowDropdown(true)
-    } else {
-      setSupplierList([])
-      setShowDropdown(false)
-    }
-
-  } catch (e) {
-    console.error(e)
-    setShowDropdown(false)
-  }
-}
-
-  // ── UI ────────────────────────────────────────────
+const grandTotal = totalAmount + taxTotal
+  // ───────────────── UI ─────────────────
   return (
-    <div className="h-full flex flex-col p-4 gap-4 bg-background">
+    
+    <div className="p-4 space-y-4">
 
-      {/* ── HEADER ───────────────────────────────── */}
-      <header className="p-4 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-3">
+      {/* HEADER */}
+      <div className="p-4 bg-primary rounded-xl text-white space-y-3">
 
-        {/* Title */}
-        <div className="grid grid-cols-12 gap-4 items-end">
-          <div className="col-span-8">
-            <div className="flex items-center gap-2">
-              <FlaskConical className="h-5 w-5 text-white" />
-              <span className="text-lg font-black text-white">
-                PURCHASE RECEIPT
-              </span>
-            </div>
-            <div className="text-xs text-white/60">STORE ENTRY</div>
+        <div className="flex justify-between">
+          <div className="flex gap-2 items-center">
+            <FlaskConical /> PURCHASE RECEIPT
           </div>
-
-          <div className="col-span-4 flex flex-col items-end">
-            <Label className="text-white text-sm flex items-center gap-1">
-              <Calendar className="h-3 w-3" /> Posting Date
-            </Label>
-            <Badge className="bg-white text-primary font-bold">
-              {postingDate}
-            </Badge>
-          </div>
+          <Badge>{postingDate}</Badge>
         </div>
 
-        <Separator className="bg-white/20" />
+        <Separator />
 
-        {/* Inputs */}
-        <div className="grid grid-cols-12 gap-4">
+        <div className="grid grid-cols-12 gap-3">
 
-                        <div className="col-span-3 relative space-y-1.5 overflow-visible">
+          {/* PO CHECK */}
+          <div className="col-span-3 flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={hasPO}
+              onChange={(e) => setHasPO(e.target.checked)}
+            />
+            Has PO
+          </div>
 
-                <Label className="text-white text-sm font-bold">
-                    Supplier
-                </Label>
-
-                <Input
-                  placeholder="Search supplier..."
-                  value={supplierQuery}
-                  onChange={(e) => handleSupplierSearch(e.target.value)}
-                  onFocus={() => {
-                    if (supplierList.length > 0) setShowDropdown(true)
-                  }}
-                  onBlur={() => {
-                    setTimeout(() => setShowDropdown(false), 150)
-                  }}
-                  className="h-12 font-bold bg-white text-black placeholder:text-gray-400 border-2 border-primary/40"
-                />
-
-                {/* Dropdown */}
-                {showDropdown && supplierList?.length > 0 && (
-                  <div className="absolute top-full left-0 z-50 bg-white w-full border shadow-lg max-h-60 overflow-auto rounded-md">
-
-                    {supplierList.map((sup: any) => (
-                      <div
-                        key={sup.name}
-                        className="p-2 hover:bg-gray-100 cursor-pointer text-sm"
-                        onClick={() => {
-                          setSupplier(sup.name)
-                          setSupplierQuery(sup.supplier_name || sup.name)
-                          setShowDropdown(false)
-                        }}
-                      >
-                        {sup.supplier_name || sup.name}
-                      </div>
-                    ))}
-
-                  </div>
-                )}
-
-                </div>
-
-                <Input
-                  className="col-span-3 h-12 font-bold bg-white !text-black placeholder:!text-gray-400 border-2 border-primary/40"
-                  placeholder="Delivery Note"
-                  value={deliveryNote}
-                  onChange={(e) => setDeliveryNote(e.target.value.toUpperCase())}
-                />
-
+          {/* PO */}
+          {hasPO && (
+            <div className="col-span-3 relative">
               <Input
-                className="col-span-3 h-12 font-bold !bg-white !text-black placeholder:!text-gray-400 border-2 border-primary/40"
-                placeholder="Invoice No"
-                value={invoiceNo}
-                onChange={(e) => {
-                  const value = e.target.value
-                    .toUpperCase()
-                    .replace(/[^A-Z0-9/-]/g, '')
-                  setInvoiceNo(value)
-                }}
+                placeholder="Search PO"
+                value={purchaseOrder}
+                onChange={(e) => handlePOSearch(e.target.value)}
               />
+              {showPODropdown && (
+                <div className="absolute bg-white text-black w-full border">
+                  {poList.map((po) => (
+                    <div key={po.name} onMouseDown={() => selectPO(po)}>
+                      {po.name}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
-          <Input className="col-span-3 h-12 font-bold bg-white border-2 border-primary/40"
-            type="date"
+          {/* SUPPLIER */}
+          <Input
+            className="col-span-3 bg-white text-black border border-gray-300"
+            placeholder="Supplier"
+            value={supplierQuery}
+            disabled={hasPO}
+            onChange={(e) => handleSupplierSearch(e.target.value)}
+          />
+
+          <Input className="col-span-3 bg-white text-black border border-gray-300" placeholder="Delivery Note"
+            value={deliveryNote}
+            onChange={(e) => setDeliveryNote(e.target.value)}
+          />
+
+          <Input className="col-span-3 bg-white text-black border border-gray-300" placeholder="Invoice No"
+            value={invoiceNo}
+            onChange={(e) => setInvoiceNo(e.target.value)}
+          />
+
+          <input type="date" className="col-span-3 bg-white text-black border border-gray-300"
             value={invoiceDate}
             onChange={(e) => setInvoiceDate(e.target.value)}
           />
 
         </div>
-      </header>
+      </div>
 
-      {/* ── ITEMS ───────────────────────────────── */}
+      {/* ITEMS */}
       <Card>
-        <CardHeader>
-          <CardTitle>Items</CardTitle>
-        </CardHeader>
+        <CardHeader><CardTitle>Items</CardTitle></CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-12 gap-2 mb-2 text-sm font-semibold text-gray-700">
 
-        <CardContent className="space-y-3">
+  <div className="col-span-3">Item</div>
+  <div className="col-span-1 text-center">Accepted</div>
+  <div className="col-span-1 text-center">Rejected</div>
+  <div className="col-span-2 text-center">Rate</div>
+  <div className="col-span-2 text-center">Amount</div>
+  <div className="col-span-3">Batch</div>
 
-          {items.map((item, index) => (
-            <div key={index} className="grid grid-cols-12 gap-2">
+</div>
 
-              <Input className="col-span-3"
-                placeholder="Item Code"
+          {items.map((item, i) => (
+            <div key={i} className="grid grid-cols-12 gap-2 mb-2">
+
+              <Input className="col-span-3 bg-white text-black border border-gray-300"
+                disabled={hasPO}
                 value={item.item_code}
-                onChange={(e) => handleItemChange(index, 'item_code', e.target.value)}
+                onChange={(e) => handleItemSearch(e.target.value, i)}
               />
 
-              <Input className="col-span-2"
-                placeholder="Accepted Qty"
-                type="number"
+              <Input className="col-span-1   bg-white text-black border border-gray-300" type="number"
+                placeholder="Accepted"
                 value={item.accepted_qty}
-                onChange={(e) => handleItemChange(index, 'accepted_qty', e.target.value)}
+                onChange={(e) => handleItemChange(i, 'accepted_qty', e.target.value)}
               />
 
-              <Input className="col-span-2"
-                placeholder="Rejected Qty"
-                type="number"
+              <Input className="col-span-1 bg-white text-black border border-gray-300" type="number"
+                placeholder="Rejected"
                 value={item.rejected_qty}
-                onChange={(e) => handleItemChange(index, 'rejected_qty', e.target.value)}
+                onChange={(e) => handleItemChange(i, 'rejected_qty', e.target.value)}
               />
 
-              <Input className="col-span-2"
+              <Input className="col-span-2 bg-white text-black border border-gray-300" type="number"
+                disabled={hasPO}
                 placeholder="Rate"
-                type="number"
                 value={item.rate}
-                onChange={(e) => handleItemChange(index, 'rate', e.target.value)}
+                onChange={(e) => handleItemChange(i, 'rate', e.target.value)}
               />
 
-              <Input className="col-span-3"
-                placeholder="Batch No"
-                value={item.batch_no}
-                onChange={(e) => handleItemChange(index, 'batch_no', e.target.value)}
+              <Input
+                className="col-span-2 bg-white text-black border border-gray-300"
+                placeholder="Amount"
+                value={item.amount}
+                disabled
               />
+
+              <Input className="col-span-3 bg-white text-black border border-gray-300"
+                placeholder="Batch"
+                value={item.batch_no}
+                onChange={(e) => handleItemChange(i, 'batch_no', e.target.value)}
+              />
+              
 
             </div>
           ))}
 
-          <Button onClick={addRow} variant="outline">
-            + Add Item
-          </Button>
-
+          <Button onClick={addRow}>+ Add Item</Button>
+          <div className="mt-4 text-right font-semibold">
+  Total: ₹ {totalAmount.toFixed(2)}
+</div>
         </CardContent>
       </Card>
+      {/* ✅ TAXES SECTION */}
+{taxes.length > 0 && (
+  <Card>
+    <CardHeader><CardTitle>Taxes</CardTitle></CardHeader>
+    <CardContent>
+      {taxes.map((t, i) => (
+        <div key={i} className="flex justify-between text-sm mb-1">
+          <span>{t.charge_type} ({t.tax_rate}%)</span>
+          <span>₹ {t.tax_amount}</span>
+        </div>
+      ))}
+    </CardContent>
+  </Card>
+)}
 
-      {/* ── SUBMIT ───────────────────────────────── */}
-      <Button
-        onClick={handleSubmit}
-        className="h-12 bg-primary text-white font-bold"
-        disabled={isSubmitting}
-      >
+      {/* TAX */}
+      <Input
+        placeholder="Tax Category bg-white text-black border border-gray-300"
+        value={taxCategoryQuery}
+        disabled={hasPO}
+        onChange={(e) => handleTaxSearch(e.target.value)}
+      />
+
+      {/* FILE */}
+      <Input
+        type="file bg-white text-black border border-gray-300"
+        onChange={(e) => setQualityFile(e.target.files?.[0] || null)}
+      />
+    <div className="mt-2 text-right font-semibold">
+  GST: ₹ {taxTotal.toFixed(2)}
+</div>
+
+<div className="text-right font-bold text-lg">
+  Grand Total: ₹ {grandTotal.toFixed(2)}
+</div>
+      {/* SUBMIT */}
+      <Button onClick={handleSubmit} disabled={isSubmitting}>
         {isSubmitting ? "Submitting..." : "SAVE & SUBMIT"}
       </Button>
 
