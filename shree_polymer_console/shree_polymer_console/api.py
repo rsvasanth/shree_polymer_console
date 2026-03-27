@@ -629,13 +629,15 @@ def build_transaction_payload(payload: dict) -> dict:
     if not target_warehouse:
         target_warehouse = "Compound Inspection - SPP INDIA"
         
+    workstation = payload.get("work_order_data", {}).get("workstation") or payload.get("job_card_data", {}).get("workstation") or ""
+
     # Get config from template fields
     config = {
         "source_warehouse": template.source_warehouse,
         "target_warehouse": target_warehouse,
         "wip_warehouse": template.wip_warehouse,
-        "operation": template.operation,
-        "workstation": template.workstation,
+        "operation": operation or template.operation,
+        "workstation": workstation or template.workstation,
         "company": template.company,
         "naming_series_prefix": template.naming_series_prefix
     }
