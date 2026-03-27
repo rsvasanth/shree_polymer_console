@@ -29,6 +29,8 @@ interface ProcessTemplate {
     output_doctypes?: string;
     is_active: number;
     steps?: ProcessStep[];
+    master_batch_target_warehouse?: string;
+    final_batch_target_warehouse?: string;
 }
 
 export function useProcessTemplate(processCode: string) {

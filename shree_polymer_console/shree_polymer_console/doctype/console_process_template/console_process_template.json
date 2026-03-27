@@ -15,6 +15,8 @@
         "config_section",
         "source_warehouse",
         "target_warehouse",
+        "master_batch_target_warehouse",
+        "final_batch_target_warehouse",
         "wip_warehouse",
         "operation",
         "workstation",
@@ -74,6 +76,16 @@
             "fieldname": "target_warehouse",
             "fieldtype": "Data",
             "label": "Default Target Warehouse"
+        },
+        {
+            "fieldname": "master_batch_target_warehouse",
+            "fieldtype": "Data",
+            "label": "Master Batch Target Warehouse"
+        },
+        {
+            "fieldname": "final_batch_target_warehouse",
+            "fieldtype": "Data",
+            "label": "Final Batch Target Warehouse"
         },
         {
             "fieldname": "wip_warehouse",

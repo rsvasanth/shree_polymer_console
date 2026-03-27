@@ -114,6 +114,16 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         (gb: any) => gb.item_code === producedItem
     )?.mix_barcode || mixBarcode
 
+    // Dynamic target warehouse based on process type
+    const itemsListForGroup = Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message
+    const selectedItemData = Array.isArray(itemsListForGroup) ? itemsListForGroup.find((i: any) => i.name === producedItem) : null
+    const producedItemGroup = selectedItemData?.item_group || ''
+    
+    const isMasterBatch = operation === 'Master Batch Mixing' || producedItemGroup === 'Master Batch'
+    const targetWarehouse = (isMasterBatch 
+        ? template?.master_batch_target_warehouse 
+        : template?.final_batch_target_warehouse) || template?.target_warehouse || 'Compound Inspection - SPP INDIA'
+
     // Validate operator role
     const { data: availableEmployees } = useFrappeGetCall<any[]>(
         'shree_polymer_console.shree_polymer_console.api.get_available_employees',
@@ -477,7 +487,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     {
                         item_code: producedItem,
                         qty: parseFloat(producedQty),
-                        t_warehouse: 'Compound Inspection - SPP INDIA',
+                        t_warehouse: targetWarehouse,
                         is_finished_item: 1,
                         // Console-generated compound barcode — same barcode sent to Legacy via bridge_mix_barcode
                         spp_batch_number: activeMixBarcode || (primaryItem ? primaryItem.spp_batch_no : undefined),
@@ -576,7 +586,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             item_name: bomInfo?.bom.item_name,
             qty: parseFloat(producedQty),
             uom: bomInfo?.bom.uom || 'Kg',
-            warehouse: 'Compound Inspection - SPP INDIA',
+            warehouse: targetWarehouse,
             expiry_date: endDate,
             operator: operator,
             mix_formula: bomInfo?.bom.name,
