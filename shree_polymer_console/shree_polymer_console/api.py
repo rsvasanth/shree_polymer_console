@@ -608,23 +608,37 @@ def build_transaction_payload(payload: dict) -> dict:
     if not template.is_active:
         raise ValueError(f"Process template {process_code} is inactive")
         
+    # Determine item group first for dynamic warehouse logic
+    item_group = metadata.get("item_group", "")
+    if not item_group and metadata.get("produced_item"):
+        # Fallback: look up item_group from Console Item cache
+        item_group = frappe.db.get_value("Console Item", metadata["produced_item"], "item_group") or ""
+    is_compound = item_group == "Compound"
+
+    # Dynamic target warehouse logic (Master Batch vs Final Batch)
+    operation = payload.get("work_order_data", {}).get("operation") or payload.get("job_card_data", {}).get("operation") or ""
+    is_master_batch = operation == "Master Batch Mixing" or item_group == "Master Batch"
+    
+    # Try getting the specific target warehouse based on type, fallback to template's general target_warehouse, then hardcoded value
+    target_warehouse = template.target_warehouse
+    if is_master_batch and getattr(template, "master_batch_target_warehouse", None):
+        target_warehouse = template.master_batch_target_warehouse
+    elif getattr(template, "final_batch_target_warehouse", None):
+        target_warehouse = template.final_batch_target_warehouse
+        
+    if not target_warehouse:
+        target_warehouse = "Compound Inspection - SPP INDIA"
+        
     # Get config from template fields
     config = {
         "source_warehouse": template.source_warehouse,
-        "target_warehouse": template.target_warehouse,
+        "target_warehouse": target_warehouse,
         "wip_warehouse": template.wip_warehouse,
         "operation": template.operation,
         "workstation": template.workstation,
         "company": template.company,
         "naming_series_prefix": template.naming_series_prefix
     }
-    
-    # Determine if produced item is a Compound (Stock Entry should stay Draft for QC inspection)
-    item_group = metadata.get("item_group", "")
-    if not item_group and metadata.get("produced_item"):
-        # Fallback: look up item_group from Console Item cache
-        item_group = frappe.db.get_value("Console Item", metadata["produced_item"], "item_group") or ""
-    is_compound = item_group == "Compound"
 
     # Build sequence from actions
     sequence = []
