@@ -30,6 +30,7 @@ interface ProcessTemplate {
     is_active: number;
     steps?: ProcessStep[];
     ops_default_source_warehouse?: string;
+    ops_wip_warehouse?: string;
     master_batch_target_warehouse?: string;
     final_batch_target_warehouse?: string;
 }

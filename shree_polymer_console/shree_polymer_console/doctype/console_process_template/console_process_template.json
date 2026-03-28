@@ -19,6 +19,7 @@
         "master_batch_target_warehouse",
         "final_batch_target_warehouse",
         "wip_warehouse",
+        "ops_wip_warehouse",
         "operation",
         "workstation",
         "column_break_config",
@@ -81,22 +82,27 @@
         {
             "fieldname": "target_warehouse",
             "fieldtype": "Data",
-            "label": "Default Target Warehouse"
+            "label": "Legacy Target Warehouse"
         },
         {
             "fieldname": "master_batch_target_warehouse",
             "fieldtype": "Data",
-            "label": "Master Batch Target Warehouse"
+            "label": "Ops Master Batch Target Warehouse"
         },
         {
             "fieldname": "final_batch_target_warehouse",
             "fieldtype": "Data",
-            "label": "Final Batch Target Warehouse"
+            "label": "Ops Final Batch Target Warehouse"
         },
         {
             "fieldname": "wip_warehouse",
             "fieldtype": "Data",
-            "label": "WIP Warehouse"
+            "label": "Legacy WIP Warehouse"
+        },
+        {
+            "fieldname": "ops_wip_warehouse",
+            "fieldtype": "Data",
+            "label": "Ops WIP Warehouse"
         },
         {
             "fieldname": "operation",

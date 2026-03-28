@@ -127,10 +127,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
         : template?.final_batch_target_warehouse) || template?.target_warehouse || 'Compound Inspection - SPP INDIA'
     
     const opsSourceWarehouse = template?.ops_default_source_warehouse || template?.source_warehouse || ""
+    const opsWipWarehouse = template?.ops_wip_warehouse || template?.wip_warehouse || ""
 
     // Legacy Warehouses (Defaults from template)
-    const legacyTargetWarehouse = template?.target_warehouse || 'Compound Inspection - SPP INDIA'
+    const legacyTargetWarehouse = template?.target_warehouse || 'U3-Store - SPP INDIA'
     const legacySourceWarehouse = template?.source_warehouse || ""
+    const legacyWipWarehouse = template?.wip_warehouse || ""
 
 
     // Validate operator role
@@ -446,8 +448,10 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             config: {
                 source_warehouse: opsSourceWarehouse,
                 target_warehouse: opsTargetWarehouse,
+                wip_warehouse: opsWipWarehouse,
                 legacy_source_warehouse: legacySourceWarehouse,
                 legacy_target_warehouse: legacyTargetWarehouse,
+                legacy_wip_warehouse: legacyWipWarehouse,
                 operation: operation,
                 scan_barcode: primaryItem?.mix_barcode || referenceID,
             },
