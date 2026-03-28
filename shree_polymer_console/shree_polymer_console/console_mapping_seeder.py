@@ -70,6 +70,8 @@ def seed_mixing_process_mapping():
         # Derive inward_material_type from operation (Master Batch Mixing → Master Batch, Final Batch Mixing → Compound)
         {"console_field": "config.operation", "legacy_field": "inward_material_type",
          "value_map": inward_material_map, "default_value": "Compound"},
+        {"console_field": "config.legacy_source_warehouse", "legacy_field": "source_warehouse"},
+        {"console_field": "config.legacy_target_warehouse", "legacy_field": "target_warehouse"},
 
         # --- Child table: dc_items ---
         {"is_child_table": 1, "child_table_fieldname": "dc_items",

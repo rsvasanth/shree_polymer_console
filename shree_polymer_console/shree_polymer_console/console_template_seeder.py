@@ -33,7 +33,7 @@ def run():
             "action_id": "create_work_order",
             "action_type": "create_doc",
             "target_doctype": "Work Order",
-            "payload_template": "{\"doctype\": \"Work Order\", \"company\": \"{{config.company}}\", \"naming_series\": \"WO-MIX-.YYYY.-\", \"production_item\": \"{{work_order_data.item_to_manufacture}}\", \"qty\": \"{{work_order_data.qty_to_manufacture}}\", \"bom_no\": \"{{work_order_data.bom_no}}\", \"planned_start_date\": \"{{work_order_data.planned_start_date}}\", \"referenceid\": \"{{work_order_data.referenceid}}\", \"source_warehouse\": \"{{config.source_warehouse}}\", \"wip_warehouse\": \"{{config.wip_warehouse}}\", \"fg_warehouse\": \"{{config.target_warehouse}}\", \"use_multi_level_bom\": 0, \"__run_methods\": [\"set_work_order_operations\"], \"__submit\": true}",
+            "payload_template": "{\"doctype\": \"Work Order\", \"company\": \"{{config.company}}\", \"naming_series\": \"WO-MIX-.YYYY.-\", \"production_item\": \"{{work_order_data.item_to_manufacture}}\", \"qty\": \"{{work_order_data.qty_to_manufacture}}\", \"bom_no\": \"{{work_order_data.bom_no}}\", \"planned_start_date\": \"{{work_order_data.planned_start_date}}\", \"referenceid\": \"{{work_order_data.referenceid}}\", \"source_warehouse\": \"{{config.ops_source_warehouse}}\", \"wip_warehouse\": \"{{config.wip_warehouse}}\", \"fg_warehouse\": \"{{config.ops_target_warehouse}}\", \"use_multi_level_bom\": 0, \"__run_methods\": [\"set_work_order_operations\"], \"__submit\": true}",
             "error_handling": "Halt"
           },
           {

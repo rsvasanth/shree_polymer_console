@@ -120,9 +120,18 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     const producedItemGroup = selectedItemData?.item_group || ''
     
     const isMasterBatch = operation === 'Master Batch Mixing' || producedItemGroup === 'Master Batch'
-    const targetWarehouse = (isMasterBatch 
+    
+    // Ops Warehouses
+    const opsTargetWarehouse = (isMasterBatch 
         ? template?.master_batch_target_warehouse 
         : template?.final_batch_target_warehouse) || template?.target_warehouse || 'Compound Inspection - SPP INDIA'
+    
+    const opsSourceWarehouse = template?.ops_default_source_warehouse || template?.source_warehouse || ""
+
+    // Legacy Warehouses (Defaults from template)
+    const legacyTargetWarehouse = template?.target_warehouse || 'Compound Inspection - SPP INDIA'
+    const legacySourceWarehouse = template?.source_warehouse || ""
+
 
     // Validate operator role
     const { data: availableEmployees } = useFrappeGetCall<any[]>(
@@ -435,7 +444,10 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 item_group: itemGroup,
             },
             config: {
-                source_warehouse: scannedItems[0]?.warehouse || "",
+                source_warehouse: opsSourceWarehouse,
+                target_warehouse: opsTargetWarehouse,
+                legacy_source_warehouse: legacySourceWarehouse,
+                legacy_target_warehouse: legacyTargetWarehouse,
                 operation: operation,
                 scan_barcode: primaryItem?.mix_barcode || referenceID,
             },
@@ -487,7 +499,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                     {
                         item_code: producedItem,
                         qty: parseFloat(producedQty),
-                        t_warehouse: targetWarehouse,
+                        t_warehouse: opsTargetWarehouse,
                         is_finished_item: 1,
                         // Console-generated compound barcode — same barcode sent to Legacy via bridge_mix_barcode
                         spp_batch_number: activeMixBarcode || (primaryItem ? primaryItem.spp_batch_no : undefined),
@@ -586,7 +598,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             item_name: bomInfo?.bom.item_name,
             qty: parseFloat(producedQty),
             uom: bomInfo?.bom.uom || 'Kg',
-            warehouse: targetWarehouse,
+            warehouse: opsTargetWarehouse,
             expiry_date: endDate,
             operator: operator,
             mix_formula: bomInfo?.bom.name,

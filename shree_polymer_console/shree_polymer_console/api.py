@@ -633,8 +633,12 @@ def build_transaction_payload(payload: dict) -> dict:
 
     # Get config from template fields
     config = {
-        "source_warehouse": template.source_warehouse,
-        "target_warehouse": target_warehouse,
+        "legacy_source_warehouse": template.source_warehouse,
+        "legacy_target_warehouse": template.target_warehouse,
+        "ops_source_warehouse": template.ops_default_source_warehouse or template.source_warehouse,
+        "ops_target_warehouse": target_warehouse,
+        "source_warehouse": template.ops_default_source_warehouse or template.source_warehouse, # Fallback for old templates
+        "target_warehouse": target_warehouse, # Fallback
         "wip_warehouse": template.wip_warehouse,
         "operation": operation or template.operation,
         "workstation": workstation or template.workstation,

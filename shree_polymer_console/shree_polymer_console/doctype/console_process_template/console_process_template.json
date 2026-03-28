@@ -14,6 +14,7 @@
         "is_active",
         "config_section",
         "source_warehouse",
+        "ops_default_source_warehouse",
         "target_warehouse",
         "master_batch_target_warehouse",
         "final_batch_target_warehouse",
@@ -70,7 +71,12 @@
         {
             "fieldname": "source_warehouse",
             "fieldtype": "Data",
-            "label": "Default Source Warehouse"
+            "label": "Legacy Source Warehouse"
+        },
+        {
+            "fieldname": "ops_default_source_warehouse",
+            "fieldtype": "Data",
+            "label": "Ops Default Source Warehouse"
         },
         {
             "fieldname": "target_warehouse",
