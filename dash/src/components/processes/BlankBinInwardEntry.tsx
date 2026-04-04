@@ -79,7 +79,7 @@ const handleSubmit = () => {
           <Label className="text-sm text-white font-bold">Operator</Label>
           <Input
             placeholder="Scan employee ID..."
-            className="h-12 bg-white text-black mt-2"
+            className="h-12 bg-white text-black mt-2  w-80"
           />
         </div>
       </header>
