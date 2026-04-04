@@ -1910,3 +1910,64 @@ def get_compound_inspection_history(limit: int = 20) -> list:
     )
 
 
+######bulk clip release ###
+@frappe.whitelist()
+def validate_bulk_clip(clip_code: str) -> dict:
+    """
+    Validate clip for Bulk Clip Release
+    """
+
+    try:
+        if not clip_code:
+            return {
+                "status": "Failed",
+                "message": "Clip code is required"
+            }
+
+        # 🔹 Fetch clip data
+        clip = frappe.db.get_value(
+            "Console Clip",   
+            {"clip_code": clip_code},
+            [
+                "name",
+                "clip_code",
+                "clip_name",
+                "compound",
+                "spp_batch_number",
+                "is_released"
+            ],
+            as_dict=True
+        )
+
+        # Check exists
+        if not clip:
+            return {
+                "status": "Failed",
+                "message": f"Clip {clip_code} not found"
+            }
+
+        # Check already released
+        if clip.get("is_released"):
+            return {
+                "status": "Failed",
+                "message": f"Clip {clip_code} already released"
+            }
+
+       
+
+        return {
+            "status": "Success",
+            "data": {
+                "clip_code": clip.get("clip_code"),
+                "clip_name": clip.get("clip_name"),
+                "compound": clip.get("compound"),
+                "spp_batch_number": clip.get("spp_batch_number")
+            }
+        }
+
+    except Exception as e:
+        frappe.log_error(frappe.get_traceback(), "Bulk Clip Validation Error")
+        return {
+            "status": "Failed",
+            "message": str(e)
+        }
