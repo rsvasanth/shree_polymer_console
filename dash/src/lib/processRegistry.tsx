@@ -12,6 +12,7 @@ import { CutbitTransferEntry } from '@/components/processes/CutbitTransferEntry'
 import { PurchaseReceiptEntry } from '@/components/processes/PurchaseReceiptEntry';
 import {QualityInspectionEntry} from '@/components/processes/QualityInspectionEntry';
 import { BlankingDcEntry } from '@/components/processes/BlankingDcEntry';
+import { BlankBinInwardEntry } from '@/components/processes/BlankBinInwardEntry';
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -45,6 +46,8 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'PurchaseReceiptEntry':PurchaseReceiptEntry,
     'QualityInspectionEntry':QualityInspectionEntry,
     'BlankingDcEntry':BlankingDcEntry,
+    'BlankingBinInwardEntry':BlankBinInwardEntry,
+
     
 
     // Process code mappings (as fallback if component_name lookup fails)
@@ -56,7 +59,8 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'CUTBIT_TRANSFER' : CutbitTransferEntry,
     'PURCHASE_RECEIPT':PurchaseReceiptEntry,
     'Quality_INSPECTION':QualityInspectionEntry,
-    'BLANKING_DC_ENTRY':BlankingDcEntry
+    'BLANKING_DC_ENTRY':BlankingDcEntry,
+    'BLANKING_BIN_INWARD_ENTRY':BlankBinInwardEntry,
 };
 
 /**

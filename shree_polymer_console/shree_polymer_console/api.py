@@ -2231,7 +2231,7 @@ def get_purchase_orders(search_text=None, po_number=None):
                     }
                     for d in doc.items
                 ],
-                # 🔥 ADD THIS (CRITICAL)
+                
             "taxes": [
                 {
                     "charge_type": t.charge_type,
@@ -2247,9 +2247,9 @@ def get_purchase_orders(search_text=None, po_number=None):
         }
 
 
-# ═══════════════════════════════════════════════════════
-# VALIDATION CORE (REUSABLE)
-# ═══════════════════════════════════════════════════════
+#
+# VALIDATION CORE 
+#
 
 def validate_purchase_receipt(data: Dict):
 
@@ -2363,7 +2363,7 @@ def upload_quality_file():
 
 
 # ═══════════════════════════════════════════════════════
-# MAIN ENTRY POINT (OPTIONAL IF YOU USE PIPELINE)
+# MAIN ENTRY POINT 
 # ═══════════════════════════════════════════════════════
 
 @frappe.whitelist()
@@ -2410,7 +2410,7 @@ def create_blanking_entry(payload: dict):
                 "produced_item": payload.get("mat")
             },
 
-            # 👇 IMPORTANT: THIS IS USED IN TEMPLATE
+        
             "stock_entry_data": {
                 "items": []
             }
@@ -2461,6 +2461,68 @@ def create_blanking_entry(payload: dict):
         )
         return {"status": "Failed", "message": "Blanking entry failed"}
 
+# ═══════════════════════════════════════════════════════
+# Blanking Bin Inward Entry
+# ═══════════════════════════════════════════════════════
+@frappe.whitelist()
+def validate_blank_bin(bin_code: str) -> dict:
+    """
+    Validate and fetch bin details for Blank Bin Inward Entry
+    """
+
+    try:
+        if not bin_code:
+            return {
+                "status": "Failed",
+                "message": "Bin code is required"
+            }
+
+        # 🔹 1. Check if bin exists
+        bin_doc = frappe.db.get_value(
+            "Console Item Bin Mapping",   
+            {"bin_code": bin_code},
+            [
+                "name",
+                
+            ],
+            as_dict=True
+        )
+
+        if not bin_doc:
+            return {
+                "status": "Failed",
+                "message": f"Bin {bin_code} not found"
+            }
+
+        # 🔹 2. Validation: Bin not released
+        if bin_doc.get("is_retired"):
+            return {
+                "status": "Failed",
+                "message": f"Bin {bin_code} is already released"
+            }
+
+        # 🔹 3. Validation: Quantity > 0
+        if not bin_doc.get("available_qty") or float(bin_doc.get("available_qty")) <= 0:
+            return {
+                "status": "Failed",
+                "message": "No available quantity in this bin"
+            }
+
+        # 🔹 4. Return required fields
+        return {
+            "status": "Success",
+            
+        }
+
+    except Exception as e:
+        frappe.log_error(
+            title="validate_blank_bin",
+            message=frappe.get_traceback()
+        )
+        return {
+            "status": "Failed",
+            "message": str(e)
+        }
 # ═══════════════════════════════════════════════════════
 # STANDARD RESPONSE FORMAT
 # ═══════════════════════════════════════════════════════

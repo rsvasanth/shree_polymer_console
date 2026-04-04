@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 
 import { FlaskConical, Search, CheckCircle2 } from "lucide-react"
+import type { ProcessComponentProps } from '@/lib/processRegistry'
 
-export function BlankingDcEntry({ processCode, onComplete }) {
+export function BlankingDcEntry({ processCode, onComplete }: ProcessComponentProps){
   const postingDate = format(new Date(), "yyyy-MM-dd")
   const { currentUser } = useFrappeAuth()
 

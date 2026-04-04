@@ -65,7 +65,7 @@ export function QualityInspectionEntry({ processCode, onComplete }) {
       return
     }
 
-    // 🔥 AUTO FETCH TEMPLATE
+    // AUTO FETCH TEMPLATE
     const t = await fetchTemplate({ item_code: item })
     setTemplate(t?.message?.template || "")
   }
