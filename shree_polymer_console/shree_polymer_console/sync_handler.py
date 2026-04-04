@@ -265,7 +265,7 @@ def handle_test_connection(url=None, api_key=None, api_secret=None):
             frappe.throw("Ops Site URL is required to test connection.")
         
         url = f"{url}/api/method/shree_polymer_ops.sync_api.get_console_bootstrap_data"
-        
+        #url = f"{url}/api/method/shree_polymer_ops.sync_api.ping"
         headers = {}
         if target_key and target_secret:
             headers["Authorization"] = f"token {target_key}:{target_secret}"
@@ -360,7 +360,7 @@ def sync_master_data(is_background=False, force=False):
 		}
 		
 		_log_progress(f"📡 [SYNC] Fetching updates from {settings.ops_site_url} (Since: {min_last_sync or 'Beginning - FULL SYNC'})...", "info")
-		response = make_get_request(url, headers=headers, data=payload)
+		response = make_get_request(url, headers=headers, params=payload)
 		data = response
                 
 	except Exception as e:
@@ -402,7 +402,13 @@ def sync_master_data(is_background=False, force=False):
 			"Quality Parameter": _sync_quality_config_params,
 			"Quality Inspection Template": _sync_quality_config_templates,
 			"Quality Template Parameter": _sync_quality_config_template_params,
-			"Batch": _sync_batches
+			"Batch": _sync_batches,
+			"Mould Specification": lambda d: _sync_mould_specifications(
+			d, data.get("blank_specifications", [])
+			),
+			"Item Bin Mapping": lambda data: _sync_item_bin_mapping(data),
+			"Asset": lambda data: _sync_assets(data),
+			"Blanking Bin": lambda data: _sync_blanking_bins(data),
 		}
 		
 		for config in sync_configs:
@@ -704,7 +710,20 @@ def _sync_quality_config_templates(templates):
 			"template_name": t["name"],
 			"ops_name": t["name"]
 		})
+def _sync_item_bin_mapping(records):
+    print(f"- Item Bin Mapping ({len(records)})")
 
+    for r in records:
+        _upsert_doc("Console Item Bin Mapping", r.get("name"), {
+            "ops_name": r.get("name"),
+            "compound": r.get("compound"),
+            "mat": r.get("mat"),
+            "blanking_bin": r.get("blanking_bin"),
+            "is_retired": r.get("is_retired"),
+            "spp_batch_number": r.get("spp_batch_number"),
+            "qty": r.get("qty"),
+            "job_card": r.get("job_card"),
+        })
 def _sync_quality_config_template_params(template_params):
 	print(f"- Quality Template Parameters ({len(template_params)})")
 	t_map = {}
@@ -751,7 +770,112 @@ def _sync_quality_config_template_params(template_params):
 			frappe.log_error(title="QI Template Parameters Sync Error", message=f"Template: {template_name}\nError: {str(e)}")
 
 # Removed _update_config_timestamps as it is now integrated into sync_master_data to prevent conflicts
+def _sync_mould_specifications(records, child_records):
+    print(f"- Mould Specifications ({len(records)})")
 
+    for r in records:
+        _upsert_doc("Console Mould Specification", r["name"], {
+            "ops_name": r["name"],
+            "mould_ref": r.get("mould_ref"),
+            "compound_code": r.get("compound_code"),
+            "no_of_cavity_per_blank": r.get("no_of_cavity_per_blank"),
+            "avg_blank_wtproduct_gms": r.get("avg_blank_wtproduct_gms"),
+            "part_no": r.get("part_no"),
+            "blank_length": r.get("blank_length"),
+            "blank_width": r.get("blank_width"),
+            "blank_thickness": r.get("blank_thickness")
+        })
+
+        # ✅ FIXED DELETE LOGIC
+        parent_doc = frappe.db.get_value(
+            "Console Mould Specification",
+            {"ops_name": r["name"]},
+            "name"
+        )
+
+        if parent_doc:
+            frappe.db.delete("Console Blank Specification", {"parent": parent_doc})
+
+    # ✅ INSERT CHILD
+    for c in child_records:
+        parent_doc = frappe.db.get_value(
+            "Console Mould Specification",
+            {"ops_name": c.get("parent")},
+            "name"
+        )
+
+        if not parent_doc:
+            continue
+
+        frappe.get_doc({
+            "doctype": "Console Blank Specification",
+            "parent": parent_doc,
+            "parenttype": "Console Mould Specification",
+            "parentfield": "blank_specifications",
+            "idx": c.get("idx"),
+
+            "blank_type": c.get("blank_type"),
+            "blank_width_mm": c.get("blank_width_mm"),
+            "blank_thickness_mm": c.get("blank_thickness_mm"),
+            "blank_length_mm": c.get("blank_length_mm"),
+            "no_of_piece": c.get("no_of_piece"),
+            "wtpiece_min_gms": c.get("wtpiece_min_gms"),
+            "wtlift_min_gms": c.get("wtlift_min_gms"),
+            "wtpiece_max_gms": c.get("wtpiece_max_gms"),
+            "wtlift_max_gms": c.get("wtlift_max_gms"),
+            "wtpiece_avg_gms": c.get("wtpiece_avg_gms"),
+            "wtlift_avg_gms": c.get("wtlift_avg_gms")
+        }).insert(ignore_permissions=True)
+def _sync_item_bin_mappings(records):
+    print(f"- Item Bin Mapping ({len(records)})")
+
+    for r in records:
+        _upsert_doc("Console Item Bin Mapping", r["name"], {
+            "ops_name": r["name"],
+            "compound": r.get("compound"),
+            "mat": r.get("mat"),
+            "blanking_bin": r.get("blanking_bin"),
+            "is_retired": r.get("is_retired"),
+            "spp_batch_number": r.get("spp_batch_number"),
+            "qty": r.get("qty"),
+            "job_card": r.get("job_card")
+        })
+def _sync_assets(records):
+    print(f"- Assets ({len(records)})")
+
+    for r in records:
+        name = r.get("name")  # 🔥 OPS NAME
+
+        if frappe.db.exists("Console Asset", name):
+            doc = frappe.get_doc("Console Asset", name)
+        else:
+            doc = frappe.new_doc("Console Asset")
+            doc.name = name  # 🔥 THIS MUST WORK NOW
+
+        doc.asset_name = r.get("asset_name")
+        doc.item_code = r.get("item_code")
+        doc.location = r.get("location")
+        doc.ops_name = name
+
+        doc.save(ignore_permissions=True)
+def _sync_blanking_bins(records):
+    print(f"- Blanking Bins ({len(records)})")
+
+    for r in records:
+        name = r.get("bin_code") or r.get("name")
+
+        if frappe.db.exists("Console Blanking Bin", name):
+            doc = frappe.get_doc("Console Blanking Bin", name)
+        else:
+            doc = frappe.new_doc("Console Blanking Bin")
+            doc.name = name
+
+        doc.bin_code = r.get("bin_code")
+        doc.bin_weight = r.get("bin_weight")
+        doc.barcode_text = r.get("barcode_text")
+        doc.ops_name = r.get("name")
+
+        doc.save(ignore_permissions=True)
 def _upsert_doc(doctype, name, values):
     sync_hash = _calculate_hash(values)
     values["sync_hash"] = sync_hash

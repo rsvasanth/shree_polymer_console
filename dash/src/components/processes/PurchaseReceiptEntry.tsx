@@ -213,7 +213,7 @@ setTaxes(mappedTaxes)
     if (!invoiceNo) return "Invoice No required"
     if (!invoiceDate) return "Invoice Date required"
     if (!taxCategory) return "Tax Category required"
-
+    if (!qualityFile) return "Quality document is required"
     if (!items.length) return "Add at least one item"
 
     const batchSet = new Set()
@@ -235,35 +235,22 @@ setTaxes(mappedTaxes)
     return null
   }
 
-  // 🔥 SUBMIT
-  const handleSubmit = async () => {
+  const buildPayload = (fileUrl: string) => {
+  return {
+    reference_id: Date.now().toString(),
 
-    const error = validate()
-    if (error) return toast.error(error)
+    metadata: {
+      process_code: processCode,
+      process_type: "PURCHASE_RECEIPT"
+    },
 
-    setIsSubmitting(true)
+    config: {
+      operation: "Purchase Receipt"
+    },
 
-    try {
-
-      let fileUrl = ""
-      if (qualityFile) {
-        const res = await uploadQualityFile({ file: qualityFile })
-        fileUrl = res?.message?.file_url
-      }
-
-      const payload = {
-  reference_id: Date.now().toString(),
-
-  metadata: {
-    process_code: processCode,
-    process_type: "PURCHASE_RECEIPT"
-  },
-
-  // 🔥 MOVE HERE (TOP LEVEL)
-  document_data: {
-    doctype: "Purchase Receipt",
-    purchase_order: hasPO ? purchaseOrder : null,
+    // 🔥 FLATTEN EVERYTHING (IMPORTANT)
     supplier,
+    purchase_order: hasPO ? purchaseOrder : null,
     supplier_delivery_note: deliveryNote,
     supplier_invoice_no: invoiceNo,
     supplier_invoice_date: invoiceDate,
@@ -287,21 +274,45 @@ setTaxes(mappedTaxes)
   }
 }
 
-      
+  // 🔥 SUBMIT
+  const handleSubmit = async () => {
 
-     
+    const error = validate()
+    if (error) return toast.error(error)
+
+    setIsSubmitting(true)
+
+    try {
+
+      let fileUrl = ""
+
+if (qualityFile) {
+  const formData = new FormData()
+  formData.append("file", qualityFile)
+
+  const res = await uploadQualityFile(formData)
+  if (!res?.message?.file_url) {
+  throw new Error("File upload failed")
+}
+  fileUrl = res.message.file_url
+}
+
+      const payload = buildPayload(fileUrl)
       const init = await initializeSubmission({ payload })
+      console.log("INIT RESPONSE FULL:", init)
       const logs = init?.message?.target_logs
-
-      await Promise.all(
-        logs.map((l: any) =>
-          executeSubmissionStep({
-            log_name: l.log_name,
-            target_info: l
-          })
-        )
-      )
-
+      if (!logs || !Array.isArray(logs)) {
+      console.error("INIT FAILED:", init)
+      throw new Error(init?.message?.message || "Initialization failed")
+    }
+    await Promise.all(
+    logs.map((l: any) =>
+    executeSubmissionStep({
+      log_name: l.log_name,
+      target_info: l
+    })
+  )
+)
       toast.success("Purchase Receipt Created 🚀")
 
     } catch (e: any) {
@@ -309,7 +320,7 @@ setTaxes(mappedTaxes)
     } finally {
       setIsSubmitting(false)
     }
-     
+  
   }
   const totalAmount = items.reduce(
   (sum, i) => sum + Number(i.amount || 0),
@@ -457,7 +468,7 @@ const grandTotal = totalAmount + taxTotal
             </div>
           ))}
 
-          <Button onClick={addRow}>+ Add Item</Button>
+          {/*<Button onClick={addRow}>+ Add Item</Button>*/}
           <div className="mt-4 text-right font-semibold">
   Total: ₹ {totalAmount.toFixed(2)}
 </div>
@@ -480,17 +491,29 @@ const grandTotal = totalAmount + taxTotal
 
       {/* TAX */}
       <Input
-        placeholder="Tax Category bg-white text-black border border-gray-300"
+        placeholder="Tax Category"
         value={taxCategoryQuery}
         disabled={hasPO}
         onChange={(e) => handleTaxSearch(e.target.value)}
       />
 
       {/* FILE */}
-      <Input
-        type="file bg-white text-black border border-gray-300"
-        onChange={(e) => setQualityFile(e.target.files?.[0] || null)}
-      />
+      <div className="space-y-1">
+  <Label>Quality Document *</Label>
+
+  <Input
+    type="file"
+    accept=".pdf,.jpg,.jpeg,.png"
+    className="bg-white text-black border border-gray-300"
+    onChange={(e) => setQualityFile(e.target.files?.[0] || null)}
+  />
+
+  {qualityFile && (
+    <p className="text-xs text-green-600">
+      Selected: {qualityFile.name}
+    </p>
+  )}
+</div>
     <div className="mt-2 text-right font-semibold">
   GST: ₹ {taxTotal.toFixed(2)}
 </div>

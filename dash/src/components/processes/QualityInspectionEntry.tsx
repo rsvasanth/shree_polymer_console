@@ -1,396 +1,245 @@
-import { useState } from "react"
-import { useFrappePostCall } from "frappe-react-sdk"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
+import { useState, useRef } from "react"
+import { useFrappePostCall, useFrappeAuth } from "frappe-react-sdk"
+import { format } from "date-fns"
+import { toast } from "sonner"
+
 import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
-import { Separator } from "@/components/ui/separator"
+import { FlaskConical } from "lucide-react"
 
-// ✅ Type definition (VERY IMPORTANT)
-type QualityInspectionForm = {
-  report_date: string
-  status: string
-  item_code: string
-  item_serial_no: string
-  batch_no: string
-  sample_size: number
-  inspection_type: string
-  reference_type: string
-  reference_name: string
-  description: string
-  spp_batch_no: string
-  quality_document: File | null
-  quality_inspection_template: string
-  inspected_by: string
-  verified_by: string
-  remarks: string
-}
+export function QualityInspectionEntry({ processCode, onComplete }) {
 
-export default function QualityInspectionEntry() {
-  const { call, loading } = useFrappePostCall("frappe.client.insert")
+  const postingDate = format(new Date(), "yyyy-MM-dd")
+  const { currentUser } = useFrappeAuth()
 
-  const [formData, setFormData] = useState<QualityInspectionForm>({
-    report_date: new Date().toISOString().split("T")[0],
-    status: "",
-    item_code: "",
-    item_serial_no: "",
-    batch_no: "",
-    sample_size: 0,
-    inspection_type: "",
-    reference_type: "",
-    reference_name: "",
-    description: "",
-    spp_batch_no: "",
-    quality_document: null,
-    quality_inspection_template: "",
-    inspected_by: "",
-    verified_by: "",
-    remarks: ""
-  })
-  // 🔽 Item Dropdown State
-const [itemList, setItemList] = useState<any[]>([])
-const [showItemDropdown, setShowItemDropdown] = useState(false)
+  // ───────── STATE ─────────
+  const [status, setStatus] = useState("")
+  const [item, setItem] = useState("")
+  const [batch, setBatch] = useState("")
+  const [sampleSize, setSampleSize] = useState("")
+  const [inspectionType, setInspectionType] = useState("")
+  const [referenceName, setReferenceName] = useState("")
+  const [description, setDescription] = useState("")
+  const [template, setTemplate] = useState("")
+  const [inspectedBy, setInspectedBy] = useState("")
+  const [verifiedBy, setVerifiedBy] = useState("")
+  const [remarks, setRemarks] = useState("")
+  const [file, setFile] = useState<File | null>(null)
 
-const { call: fetchItems } = useFrappePostCall("frappe.client.get_list")
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-let itemSearchTimeout: any
+  // ───────── API ─────────
+  const { call: validateItem } = useFrappePostCall(
+    "shree_polymer_console.api.validate_item"
+  )
 
-const handleItemSearch = (value: string) => {
-  handleChange("item_code", value)
+  const { call: validateBatch } = useFrappePostCall(
+    "shree_polymer_console.api.validate_batch"
+  )
 
-  clearTimeout(itemSearchTimeout)
+  const { call: fetchTemplate } = useFrappePostCall(
+    "shree_polymer_console.api.get_quality_template"
+  )
 
-  itemSearchTimeout = setTimeout(async () => {
-    if (!value) {
-      setItemList([])
+  const { call: uploadFile } = useFrappePostCall(
+    "shree_polymer_console.api.upload_quality_file"
+  )
+
+  const { call: createInspection } = useFrappePostCall(
+    "shree_polymer_console.api.create_quality_inspection"
+  )
+
+  // ───────── HANDLERS ─────────
+
+  const handleItemEnter = async () => {
+    if (!item) return
+
+    const res = await validateItem({ item_code: item })
+    const result = res?.message
+
+    if (result?.status !== "Success") {
+      toast.error("Invalid Item")
+      setItem("")
       return
     }
 
-    try {
-      const res = await fetchItems({
-        doctype: "Console Item",
-        fields: ["name"],
-        filters: [["name", "like", `${value}%`]],
-        limit_page_length: 10
-      })
-
-      setItemList(res.message || [])
-      setShowItemDropdown(true)
-    } catch (err) {
-      console.error(err)
-    }
-  }, 300)
-}
-
-  const handleChange = (field: keyof QualityInspectionForm, value: any) => {
-    setFormData((prev) => ({ ...prev, [field]: value }))
+    // 🔥 AUTO FETCH TEMPLATE
+    const t = await fetchTemplate({ item_code: item })
+    setTemplate(t?.message?.template || "")
   }
 
+  const handleBatchEnter = async () => {
+    if (!batch) return
+
+    const res = await validateBatch({ batch_no: batch })
+    if (res?.message?.status !== "Success") {
+      toast.error("Invalid Batch")
+      setBatch("")
+    }
+  }
+
+  // ───────── SUBMIT ─────────
   const handleSubmit = async () => {
-    // ✅ Validations
-    if (!formData.report_date || !formData.status || !formData.item_code) {
-      alert("Please fill mandatory fields")
-      return
+
+    if (!status) return toast.error("Status required")
+    if (!item) return toast.error("Item required")
+    if (!sampleSize || Number(sampleSize) <= 0)
+      return toast.error("Sample size > 0 required")
+    if (!referenceName) return toast.error("Reference required")
+    if (!verifiedBy) return toast.error("Verified by required")
+
+    let fileUrl = ""
+
+    if (file) {
+      const allowed = ["application/pdf", "image/jpeg", "image/png"]
+
+      if (!allowed.includes(file.type)) {
+        return toast.error("Only PDF/JPG/PNG allowed")
+      }
+
+      const fd = new FormData()
+      fd.append("file", file)
+
+      const res = await uploadFile(fd)
+
+      if (!res?.message?.file_url) {
+        return toast.error("File upload failed")
+      }
+
+      fileUrl = res.message.file_url
     }
 
-    if (formData.sample_size <= 0) {
-      alert("Sample size must be greater than 0")
-      return
-    }
+    const payload = {
+      reference_id: Date.now().toString(),
 
-    if (!formData.reference_type || !formData.reference_name) {
-      alert("Reference details are required")
-      return
-    }
+      metadata: {
+        process_code: processCode,
+        process_type: "QUALITY_INSPECTION"
+      },
 
-    if (!formData.verified_by) {
-      alert("Verified By is required")
-      return
+      config: {
+        operation: "Quality Inspection"
+      },
+
+      report_date: postingDate,
+      status,
+      item_code: item,
+      batch_no: batch,
+      sample_size: Number(sampleSize),
+      inspection_type: inspectionType,
+      reference_type: "Purchase Receipt",
+      reference_name: referenceName,
+      description,
+      quality_document: fileUrl,
+      quality_inspection_template: template,
+      inspected_by: inspectedBy,
+      verified_by: verifiedBy,
+      remarks,
+      run_as: currentUser
     }
 
     try {
-      await call({
-        doctype: "Quality Inspection",
-        report_date: formData.report_date,
-        status: formData.status,
-        item_code: formData.item_code,
-        item_serial_no: formData.item_serial_no,
-        batch_no: formData.batch_no,
-        sample_size: formData.sample_size,
-        inspection_type: formData.inspection_type,
-        reference_type: formData.reference_type,
-        reference_name: formData.reference_name,
-        description: formData.description,
-        spp_batch_no: formData.spp_batch_no,
-        quality_inspection_template:
-          formData.quality_inspection_template,
-        inspected_by: formData.inspected_by,
-        verified_by: formData.verified_by,
-        remarks: formData.remarks
-      })
+      setIsSubmitting(true)
 
-      alert("✅ Quality Inspection Created Successfully")
-    } catch (err) {
-      console.error(err)
-      alert("❌ Error creating Quality Inspection")
+      await createInspection({ payload })
+
+      toast.success("Quality Inspection Created ✅")
+
+      // RESET
+      setItem("")
+      setBatch("")
+      setSampleSize("")
+      setReferenceName("")
+      setTemplate("")
+      setFile(null)
+
+      onComplete?.()
+
+    } catch {
+      toast.error("Submission Failed")
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
+  // ───────── UI ─────────
   return (
-    <div className="p-6 space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            Quality Inspection <Badge>New</Badge>
-          </CardTitle>
-        </CardHeader>
+    <div className="p-4 space-y-4">
 
-        {/* ================= MAIN SECTION ================= */}
-        <CardContent className="grid grid-cols-2 gap-6">
-
-          {/* LEFT */}
-          <div className="space-y-4">
-
-            <div>
-              <Label>Report Date *</Label>
-              <Input
-                type="date"
-                value={formData.report_date}
-                onChange={(e) =>
-                  handleChange("report_date", e.target.value)
-                }
-              />
-            </div>
-
-            <div>
-              <Label>Status *</Label>
-              <select
-                className="w-full border rounded p-2"
-                value={formData.status}
-                onChange={(e) =>
-                  handleChange("status", e.target.value)
-                }
-              >
-                <option value="">Select</option>
-                <option value="Accepted">Accepted</option>
-                <option value="Rejected">Rejected</option>
-              </select>
-            </div>
-
-            <div>
-              <Label>Item Code *</Label>
-              <Input
-  placeholder="Search Item"
-  value={formData.item_code}
-  onChange={(e) =>
-    handleChange("item_code", e.target.value)
-  }
-/>
-            </div>
-
-            <div>
-              <Label>Item Serial No</Label>
-              <Input
-                value={formData.item_serial_no}
-                onChange={(e) =>
-                  handleChange("item_serial_no", e.target.value)
-                }
-              />
-            </div>
-
-            <div>
-              <Label>Batch No</Label>
-              <Input
-                value={formData.batch_no}
-                onChange={(e) =>
-                  handleChange("batch_no", e.target.value)
-                }
-              />
-            </div>
-
-            <div>
-              <Label>Sample Size *</Label>
-              <Input
-                type="number"
-                value={formData.sample_size}
-                onChange={(e) =>
-                  handleChange(
-                    "sample_size",
-                    Number(e.target.value) || 0
-                  )
-                }
-              />
-            </div>
-
-          </div>
-
-          {/* RIGHT */}
-          <div className="space-y-4">
-
-            <div>
-              <Label>Inspection Type *</Label>
-              <select
-                className="w-full border rounded p-2"
-                value={formData.inspection_type}
-                onChange={(e) =>
-                  handleChange("inspection_type", e.target.value)
-                }
-              >
-                <option value="">Select</option>
-                <option value="Incoming">Incoming</option>
-                <option value="In Process">In Process</option>
-                <option value="Outgoing">Outgoing</option>
-              </select>
-            </div>
-
-            <div>
-              <Label>Reference Type *</Label>
-              <select
-                className="w-full border rounded p-2"
-                value={formData.reference_type}
-                onChange={(e) =>
-                  handleChange("reference_type", e.target.value)
-                }
-              >
-                <option value="">Select</option>
-                <option value="Purchase Receipt">Purchase Receipt</option>
-                <option value="Stock Entry">Stock Entry</option>
-              </select>
-            </div>
-
-            <div>
-              <Label>Reference Name *</Label>
-              <Input className="col-span-2 !bg-white !text-black"
-                placeholder="Enter Document ID"
-                value={formData.reference_name}
-                onChange={(e) =>
-                  handleChange("reference_name", e.target.value)
-                }
-              />
-            </div>
-
-            <div>
-              <Label>Description</Label>
-              <Input className="col-span-2 !bg-white !text-black"
-                value={formData.description}
-                onChange={(e) =>
-                  handleChange("description", e.target.value)
-                }
-              />
-            </div>
-
-            <div>
-              <Label>SPP Batch No</Label>
-              <Input className="col-span-2 !bg-white !text-black"
-                value={formData.spp_batch_no}
-                onChange={(e) =>
-                  handleChange("spp_batch_no", e.target.value)
-                }
-              />
-            </div>
-
-            <div>
-              <Label>Quality Document</Label>
-              <Input className="col-span-2 !bg-white !text-black"
-                type="file"
-                onChange={(e) =>
-                  handleChange(
-                    "quality_document",
-                    e.target.files?.[0] || null
-                  )
-                }
-              />
-            </div>
-
-          </div>
-        </CardContent>
-
-        <Separator />
-
-        <div className="relative">
-  <input
-    className="w-full border rounded p-2 col-span-2 !bg-white !text-black"
-    placeholder="Search Item"
-    value={formData.item_code}
-    onChange={(e) => handleItemSearch(e.target.value)}
-    onFocus={() => formData.item_code && setShowItemDropdown(true)}
-  />
-
-  {showItemDropdown && itemList.length > 0 && (
-    <div className="absolute z-10 w-full bg-white border rounded shadow max-h-40 overflow-y-auto">
-      {itemList.map((item) => (
-        <div
-          key={item.name}
-          className="p-2 hover:bg-gray-100 cursor-pointer"
-          onClick={() => {
-            handleChange("item_code", item.name)
-            setShowItemDropdown(false)
-          }}
-        >
-          {item.name}
+      {/* HEADER */}
+      <div className="p-4 bg-primary text-white rounded-xl flex justify-between">
+        <div className="flex gap-2 items-center">
+          <FlaskConical /> QUALITY INSPECTION
         </div>
-      ))}
-    </div>
-  )}
-</div>
+        <div>{postingDate}</div>
+      </div>
 
-        {/* ================= EXTRA SECTION ================= */}
-        <CardContent className="grid grid-cols-2 gap-6">
+      <div className="grid grid-cols-3 gap-4">
 
-          <div>
-            <Label>Quality Inspection Template</Label>
-            <Input className="col-span-2 !bg-white !text-black"
-              value={formData.quality_inspection_template}
-              onChange={(e) =>
-                handleChange(
-                  "quality_inspection_template",
-                  e.target.value
-                )
-              }
-            />
-          </div>
+        <Input className="bg-white text-black border border-gray-300" placeholder="Status"
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+        />
 
-          <div>
-            <Label>Inspected By</Label>
-            <Input className="col-span-2 !bg-white !text-black"
-              value={formData.inspected_by}
-              onChange={(e) =>
-                handleChange("inspected_by", e.target.value)
-              }
-            />
-          </div>
+        <Input className="bg-white text-black border border-gray-300" placeholder="Item"
+          value={item}
+          onChange={(e) => setItem(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleItemEnter()}
+        />
 
-          <div>
-            <Label>Verified By *</Label>
-            <Input className="col-span-2 !bg-white !text-black"
-              value={formData.verified_by}
-              onChange={(e) =>
-                handleChange("verified_by", e.target.value)
-              }
-            />
-          </div>
+        <Input className="bg-white text-black border border-gray-300" placeholder="Batch"
+          value={batch}
+          onChange={(e) => setBatch(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleBatchEnter()}
+        />
 
-          <div>
-            <Label>Remarks</Label>
-            <Input className="col-span-2 !bg-white !text-black"
-              value={formData.remarks}
-              onChange={(e) =>
-                handleChange("remarks", e.target.value)
-              }
-            />
-          </div>
+        <Input className="bg-white text-black border border-gray-300" placeholder="Sample Size"
+          value={sampleSize}
+          onChange={(e) => setSampleSize(e.target.value)}
+        />
 
-        </CardContent>
+        <Input className="bg-white text-black border border-gray-300" placeholder="Inspection Type"
+          value={inspectionType}
+          onChange={(e) => setInspectionType(e.target.value)}
+        />
 
-        <CardContent>
-          <Button onClick={handleSubmit} disabled={loading}>
-            {loading ? "Saving..." : "Submit"}
-          </Button>
-        </CardContent>
+        <Input className="bg-white text-black border border-gray-300" placeholder="Reference Name"
+          value={referenceName}
+          onChange={(e) => setReferenceName(e.target.value)}
+        />
 
-      </Card>
+        <Input className="bg-white text-black border border-gray-300" placeholder="Template"
+          value={template}
+          readOnly
+        />
+
+        <Input className="bg-white text-black border border-gray-300" placeholder="Inspected By"
+          value={inspectedBy}
+          onChange={(e) => setInspectedBy(e.target.value)}
+        />
+
+        <Input className="bg-white text-black border border-gray-300" placeholder="Verified By"
+          value={verifiedBy}
+          onChange={(e) => setVerifiedBy(e.target.value)}
+        />
+
+        <Input className="bg-white text-black border border-gray-300" placeholder="Remarks"
+          value={remarks}
+          onChange={(e) => setRemarks(e.target.value)}
+        />
+
+        <Input className="bg-white text-black border border-gray-300" type="file"
+          onChange={(e) => setFile(e.target.files?.[0] || null)}
+        />
+
+      </div>
+
+      <Button onClick={handleSubmit} disabled={isSubmitting}>
+        {isSubmitting ? "Submitting..." : "SAVE & SUBMIT"}
+      </Button>
+
     </div>
   )
 }

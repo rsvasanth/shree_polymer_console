@@ -1,0 +1,119 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-04-01 15:31:11.875061",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "blank_type",
+  "blank_length_mm",
+  "blank_width_mm",
+  "blank_thickness_mm",
+  "no_of_piece",
+  "wtpiece_min_gms",
+  "wtlift_min_gms",
+  "wtpiece_max_gms",
+  "wtlift_max_gms",
+  "wtpiece_avg_gms",
+  "wtlift_avg_gms",
+  "sync_hash",
+  "is_active",
+  "last_synced"
+ ],
+ "fields": [
+  {
+   "fieldname": "blank_type",
+   "fieldtype": "Data",
+   "label": "Blank Type"
+  },
+  {
+   "fieldname": "blank_length_mm",
+   "fieldtype": "Float",
+   "label": "Blank Length"
+  },
+  {
+   "fieldname": "blank_width_mm",
+   "fieldtype": "Float",
+   "label": "Blank Width"
+  },
+  {
+   "fieldname": "blank_thickness_mm",
+   "fieldtype": "Float",
+   "label": "Blank Thickness"
+  },
+  {
+   "fieldname": "no_of_piece",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "No of Piece"
+  },
+  {
+   "fieldname": "wtpiece_min_gms",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Wt/Piece (Min) (Gms)"
+  },
+  {
+   "fieldname": "wtlift_min_gms",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Wt/lift (Min) (Gms)"
+  },
+  {
+   "fieldname": "wtpiece_max_gms",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Wt/Piece (Max) (Gms)"
+  },
+  {
+   "fieldname": "wtlift_max_gms",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Wt/lift (Max) (Gms)"
+  },
+  {
+   "fieldname": "wtpiece_avg_gms",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Wt/Piece (Avg) (Gms)"
+  },
+  {
+   "fieldname": "wtlift_avg_gms",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Wt/Lift (Avg) (Gms)"
+  },
+  {
+   "fieldname": "sync_hash",
+   "fieldtype": "Data",
+   "label": "Sync Hash"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Is Active"
+  },
+  {
+   "fieldname": "last_synced",
+   "fieldtype": "Datetime",
+   "label": "Last Synced"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-04-01 18:12:13.030590",
+ "modified_by": "subha@alphaworkz.com",
+ "module": "Shree Polymer Console",
+ "name": "Console Blank Specification",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -10,7 +10,8 @@ import { CompoundDeviationEntry } from '@/components/processes/CompoundDeviation
 import { SheetingProcessEntry } from '@/components/processes/SheetingProcessEntry';
 import { CutbitTransferEntry } from '@/components/processes/CutbitTransferEntry';
 import { PurchaseReceiptEntry } from '@/components/processes/PurchaseReceiptEntry';
-import QualityInspectionEntry from '@/components/processes/QualityInspectionEntry';
+import {QualityInspectionEntry} from '@/components/processes/QualityInspectionEntry';
+import { BlankingDcEntry } from '@/components/processes/BlankingDcEntry';
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -43,6 +44,7 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'CutbitTransferEntry': CutbitTransferEntry,
     'PurchaseReceiptEntry':PurchaseReceiptEntry,
     'QualityInspectionEntry':QualityInspectionEntry,
+    'BlankingDcEntry':BlankingDcEntry,
     
 
     // Process code mappings (as fallback if component_name lookup fails)
@@ -53,7 +55,8 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'SHEETING_PROCESS': SheetingProcessEntry,
     'CUTBIT_TRANSFER' : CutbitTransferEntry,
     'PURCHASE_RECEIPT':PurchaseReceiptEntry,
-    'Quality_INSPECTION':QualityInspectionEntry
+    'Quality_INSPECTION':QualityInspectionEntry,
+    'BLANKING_DC_ENTRY':BlankingDcEntry
 };
 
 /**

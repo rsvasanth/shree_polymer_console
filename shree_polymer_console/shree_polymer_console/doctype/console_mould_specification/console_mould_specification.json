@@ -1,0 +1,160 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-04-02 10:18:25.066478",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "mould_ref",
+  "compound_code",
+  "no_of_cavity_per_blank",
+  "avg_blank_wtproduct_gms",
+  "part_no",
+  "mould_status",
+  "spp_ref",
+  "no_of_piece",
+  "noof_cavities",
+  "shell_weight",
+  "wtpiece_avg_gms",
+  "blank_width",
+  "blank_specifications",
+  "ops_name",
+  "sync_hash",
+  "last_synced",
+  "is_active"
+ ],
+ "fields": [
+  {
+   "fieldname": "mould_ref",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Mould Ref",
+   "options": "Console Asset"
+  },
+  {
+   "fieldname": "compound_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Compound Code",
+   "options": "Console Item"
+  },
+  {
+   "fieldname": "no_of_cavity_per_blank",
+   "fieldtype": "Float",
+   "label": "No of Cavity per Blank"
+  },
+  {
+   "fieldname": "avg_blank_wtproduct_gms",
+   "fieldtype": "Data",
+   "label": "Avg Blank wt/Product(Gms)"
+  },
+  {
+   "fieldname": "part_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Part No"
+  },
+  {
+   "fieldname": "mould_status",
+   "fieldtype": "Select",
+   "label": "Mould Status",
+   "options": "SPARE\nACTIVE\nINACTIVE\nDEV"
+  },
+  {
+   "fieldname": "spp_ref",
+   "fieldtype": "Link",
+   "label": "SPP Ref",
+   "options": "Console Item"
+  },
+  {
+   "fieldname": "noof_cavities",
+   "fieldtype": "Data",
+   "label": "No. Of Cavities"
+  },
+  {
+   "fieldname": "shell_weight",
+   "fieldtype": "Float",
+   "label": "Shell Weight"
+  },
+  {
+   "fieldname": "wtpiece_avg_gms",
+   "fieldtype": "Data",
+   "label": "Wt/Piece (Avg)(Gms)"
+  },
+  {
+   "fieldname": "blank_width",
+   "fieldtype": "Data",
+   "label": "Blank Width"
+  },
+  {
+   "fieldname": "blank_specifications",
+   "fieldtype": "Table",
+   "label": "Blank Specifications",
+   "options": "Console Blank Specification"
+  },
+  {
+   "fieldname": "ops_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Ops Name",
+   "unique": 1
+  },
+  {
+   "fieldname": "sync_hash",
+   "fieldtype": "Data",
+   "label": "Sync Hash",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_synced",
+   "fieldtype": "Datetime",
+   "label": "Last Synced",
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Is Active"
+  },
+  {
+   "fieldname": "no_of_piece",
+   "fieldtype": "Data",
+   "label": "No of Piece"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-04-02 15:18:19.694854",
+ "modified_by": "subha@alphaworkz.com",
+ "module": "Shree Polymer Console",
+ "name": "Console Mould Specification",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "Administrator",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

@@ -783,7 +783,7 @@ def initialize_submission(payload: dict) -> dict:
                     "reference_id": reference_id
                 }
             else:
-                req_params = {"payload": json.dumps(transaction_payload, default=str)}
+                req_params = {"payload": json.dumps(transaction_payload)}
 
             log_name = log_transaction(
                 process_type=process_code,
@@ -792,6 +792,8 @@ def initialize_submission(payload: dict) -> dict:
                 status="Pending",
                 site_url=target['url'],
                 remote_method=target['method'],
+                #request_payload=json.dumps(req_params, default=str),
+                #request_payload=req_params,
                 request_payload=req_params if target['type'] == "Legacy" else transaction_payload,
                 submission_mode="Direct",
                 auth_method=legacy_auth_method if target['type'] == "Legacy" else ops_auth_method
@@ -871,7 +873,18 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
         send_headers = {k: v for k, v in headers.items() if k.lower() != 'content-type'}
         # 🔥 CREATE BATCH BEFORE SENDING TO OPS
         payload_data = req_params.get("payload")
+        
+        raise Exception(f"RAW PAYLOAD:\n{payload_data}")
+        # ✅ HANDLE BOTH CASES
+        if isinstance(payload_data, dict):
+            payload_json = payload_data
+        else:
+            payload_json = json.loads(payload_data)
+        
+        frappe.log_error(type(payload_data), "TYPE OF PAYLOAD")
+        frappe.log_error(payload_data, "🔥 RAW PAYLOAD BEFORE JSON LOAD")
         if payload_data:
+            frappe.log_error(payload_data, "RAW PAYLOAD BEFORE LOAD")
             payload_json = json.loads(payload_data)
 
             for step in payload_json.get("sequence", []):
@@ -2070,7 +2083,106 @@ def create_sheeting_transfer(data):
         "stock_entry": se.name
     }
 
+# ═══════════════════════════════════════════════════════
+# Cutbit Transfer
+# ═══════════════════════════════════════════════════════
+@frappe.whitelist()
+def validate_cutbit_clip(clip_barcode: str) -> dict:
+    try:
+        # 1. Get clipping record
+        clipping = frappe.db.get_value(
+            "Console Clipping",
+            {"barcode_text": clip_barcode},
+            ["name"],
+            as_dict=True
+        )
 
+        if not clipping:
+            return {
+                "status": "Failed",
+                "message": f"Barcode {clip_barcode} not found in Clipping"
+            }
+
+        # 2. Get mapping
+        clip = frappe.db.get_value(
+            "Console Item Clip Mapping",
+            {"sheeting_clip": clipping.name, "is_active": 1,"is_retired": 0},
+            [
+                "compound",
+                "sheeting_clip",
+                "spp_batch_number",
+                "qty",
+                #"warehouse"
+            ],
+            as_dict=True
+        )
+
+        if not clip:
+            return {
+                "status": "Failed",
+                "message": f"No mapping found for clip {clipping.name}"
+            }
+
+        # 3. Get UOM
+        #uom = frappe.db.get_value("Item", clip.compound, "stock_uom")
+
+        return {
+            "status": "Success",
+            "clip": {
+                "item_code": clip.compound,
+                "clip_name": clip.sheeting_clip,
+                "batch_no": clip.spp_batch_number,
+                "spp_batch_no": clip.spp_batch_number,
+                "qty": clip.qty,
+                #"warehouse": clip.warehouse
+                #"qty_uom": uom or "Nos"
+            }
+        }
+
+    except Exception as e:
+        frappe.log_error(frappe.get_traceback(), "validate_cutbit_clip")
+        return {"status": "Failed", "message": str(e)}
+
+@frappe.whitelist()
+def validate_cutbit_qty(clip_barcode: str, qty: float):
+    try:
+        # 1. Get clipping record
+        clipping = frappe.db.get_value(
+            "Console Clipping",
+            {"barcode_text": clip_barcode},
+            ["name"],
+            as_dict=True
+        )
+
+        if not clipping:
+            return {"status": "Failed", "message": "Invalid barcode"}
+
+        # 2. Get mapping
+        clip = frappe.db.get_value(
+            "Console Item Clip Mapping",
+            {
+                "sheeting_clip": clipping.name,
+                "is_active": 1,
+                "is_retired": 0
+            },
+            ["qty"],
+            as_dict=True
+        )
+
+        if not clip:
+            return {"status": "Failed", "message": "Clip mapping not found"}
+
+        if float(qty) > float(clip.qty):
+            return {
+                "status": "Failed",
+                "message": f"Qty cannot exceed {clip.qty}"
+            }
+
+        return {"status": "Success"}
+
+    except Exception as e:
+        return {"status": "Failed", "message": str(e)}
+        
 
 import frappe
 from frappe import _
@@ -2280,7 +2392,74 @@ def create_purchase_receipt(payload: Dict):
     except Exception as e:
         frappe.log_error(frappe.get_traceback(), "create_purchase_receipt")
         return error(str(e))
+@frappe.whitelist()
+def create_blanking_entry(payload: dict):
+    import json
 
+    try:
+        if isinstance(payload, str):
+            payload = json.loads(payload)
+
+        # 🔥 BUILD CONTEXT FOR TEMPLATE ENGINE
+        process_payload = {
+            "reference_id": frappe.generate_hash(length=10),
+
+            "metadata": {
+                "process_code": "BLANKING_DC",   # <-- MUST match your template
+                "process_type": "BLANKING_DC",
+                "produced_item": payload.get("mat")
+            },
+
+            # 👇 IMPORTANT: THIS IS USED IN TEMPLATE
+            "stock_entry_data": {
+                "items": []
+            }
+        }
+
+        # ─────────────────────────────
+        # 🔥 ADD CLIPS (RAW MATERIALS)
+        # ─────────────────────────────
+        for clip in payload.get("clips", []):
+            process_payload["stock_entry_data"]["items"].append({
+                "item_code": payload.get("mat"),
+                "qty": clip.get("qty"),
+                "batch_no": clip.get("spp_batch_number"),
+                "is_finished_item": 0
+            })
+
+        # ─────────────────────────────
+        # 🔥 ADD BINS (FINISHED / TARGET)
+        # ─────────────────────────────
+        for bin in payload.get("bins", []):
+            process_payload["stock_entry_data"]["items"].append({
+                "item_code": payload.get("mat"),
+                "qty": payload.get("net_weight"),
+                "t_warehouse": bin.get("blanking_bin"),
+                "is_finished_item": 1
+            })
+
+        # ─────────────────────────────
+        # 🔥 ADD EXTRA CONTEXT
+        # ─────────────────────────────
+        process_payload.update({
+            "employee": payload.get("employee"),
+            "mould_ref": payload.get("mould_ref"),
+            "gross_weight": payload.get("gross_weight"),
+            "net_weight": payload.get("net_weight"),
+            "is_retired": payload.get("is_retired"),
+            "posting_date": payload.get("posting_date"),
+            "run_as": payload.get("run_as")
+        })
+
+        # 🚀 CALL MAIN ENGINE
+        return submit_process(process_payload)
+
+    except Exception:
+        frappe.log_error(
+            title="create_blanking_entry",
+            message=frappe.get_traceback()
+        )
+        return {"status": "Failed", "message": "Blanking entry failed"}
 
 # ═══════════════════════════════════════════════════════
 # STANDARD RESPONSE FORMAT
