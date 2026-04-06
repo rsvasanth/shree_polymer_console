@@ -1,77 +1,125 @@
-import { useState } from "react"
+import { useState,useEffect } from "react"
+import { format } from "date-fns"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { FlaskConical } from "lucide-react"
-import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
-export function BinMovementEntry() {
+import { useFrappePostCall } from "frappe-react-sdk"
+import { toast } from "sonner"
 
+export function BinMovementEntry() {
+  const [dateTime, setDateTime] = useState(
+  format(new Date(), "dd/MM/yyyy HH:mm")
+)
   const [operator, setOperator] = useState("")
   const [binCode, setBinCode] = useState("")
   const [binData, setBinData] = useState<any>(null)
 
-  // 🔹 Handle bin scan (dummy for now)
-  const handleBinScan = (e: any) => {
+  // 🔥 API: GET BIN DETAILS
+  const { call: getBin } = useFrappePostCall(
+    "shree_polymer_console.shree_polymer_console.api.get_bin_details"
+  )
+
+  // 🔥 API: MOVE BIN
+  const { call: moveBin } = useFrappePostCall(
+    "shree_polymer_console.shree_polymer_console.api.move_bin"
+  )
+
+  // 🔹 SCAN BIN
+  const handleBinScan = async (e: any) => {
     if (e.key !== "Enter") return
 
     if (!operator) {
-      console.error("Scan operator first")
+      toast.error("Scan operator first")
       return
     }
 
     if (!binCode) return
 
-    // Dummy data (replace with API later)
-    setBinData({
-      bin_id: binCode,
-      bin_name: "BIN-A1",
-      compound: "C-1001",
-      spp_batch_number: "SPP-001",
-      qty: 25,
-      current_location: "Shop Floor",
-      bin_released: 0
-    })
+    try {
+      const res = await getBin({ bin_code: binCode })
+      const result = res?.message
 
-    setBinCode("")
+      if (result?.status !== "Success") {
+        toast.error(result?.message || "Invalid bin")
+        return
+      }
+
+      const data = result.data
+
+      // 🔴 VALIDATION
+      if (data.bin_released) {
+        toast.error("Bin already released")
+        return
+      }
+
+      setBinData(data)
+      setBinCode("")
+
+    } catch (err) {
+      toast.error("Failed to fetch bin")
+    }
   }
 
-  // 🔹 Submit
-  const handleSubmit = () => {
-    if (!operator) return console.error("Operator required")
-    if (!binData) return console.error("Scan bin first")
+  // 🔹 SUBMIT
+  const handleSubmit = async () => {
 
-    const payload = {
-      operator,
-      bin_id: binData.bin_id,
-      move_to: "U3-Store"
+    if (!operator) return toast.error("Operator required")
+    if (!binData) return toast.error("Scan bin first")
+
+    try {
+      const res = await moveBin({
+        operator,
+        bin_id: binData.bin_id,
+        move_to: "U3-Store"
+      })
+
+      const result = res?.message
+
+      if (result?.status === "Success") {
+        toast.success("Bin moved successfully ✅")
+        setBinData(null)
+      } else {
+        toast.error(result?.message || "Move failed")
+      }
+
+    } catch (err) {
+      toast.error("Submission failed")
     }
-
-    console.log("BIN MOVEMENT:", payload)
   }
 
   return (
     <div className="p-4 space-y-4">
 
       {/* HEADER */}
-      <header className="p-4 rounded-xl border bg-primary text-white space-y-3">
+      <header className="p-4 rounded-xl bg-primary text-white space-y-3">
 
-        <div className="flex items-center gap-2">
-          <FlaskConical className="h-5 w-5" />
-          <span className="font-bold text-lg">Bin Movement</span>
-        </div>
+        <div className="flex justify-between items-center">
+    
+    <div className="flex items-center gap-2">
+      <FlaskConical className="h-5 w-5" />
+      <span className="font-bold text-lg">Bin Movement</span>
+    </div>
+
+    {/* ✅ DATE TIME */}
+    <div className="text-sm font-semibold">
+      {dateTime}
+    </div>
+
+  </div>
 
         <Separator className="bg-white/20" />
 
         {/* OPERATOR */}
         <div>
-          <Label className="text-white text-sm font-bold">OPERATOR</Label>
+          <Label className="text-white font-bold">OPERATOR</Label>
           <Input
             placeholder="Scan employee ID..."
             value={operator}
             onChange={(e) => setOperator(e.target.value)}
-            className="h-12 bg-white text-black mt-2"
+            className="h-10 w-[350px] bg-white text-black mt-2 border border-black"
           />
         </div>
 
@@ -87,7 +135,7 @@ export function BinMovementEntry() {
             value={binCode}
             onChange={(e) => setBinCode(e.target.value)}
             onKeyDown={handleBinScan}
-            className="h-12 font-bold mt-2"
+            className="h-10 w-[350px] bg-white text-black mt-2 border border-black"
           />
 
         </CardContent>
@@ -131,9 +179,9 @@ export function BinMovementEntry() {
       <div className="flex justify-center mt-4">
         <Button
           onClick={handleSubmit}
-          className="h-16 px-12 text-xl font-black"
+          className="h-14 px-10 text-lg font-bold"
         >
-          SAVE & SUBMIT
+          MOVE TO U3 STORE
         </Button>
       </div>
 

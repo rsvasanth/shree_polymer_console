@@ -1909,4 +1909,79 @@ def get_compound_inspection_history(limit: int = 20) -> list:
         limit=limit
     )
 
+@frappe.whitelist()
+def get_bin_details(bin_code):
 
+    doc = frappe.get_all(
+        "Console Item Bin Mapping",
+        filters={"bin_barcode": bin_code},   # ✅ FIXED
+        fields=[
+            "name",
+            "bin_id",
+            "bin_barcode",
+            "bin_name",
+            "compound",
+            "spp_batch_number",
+            "qty",
+            "current_location",
+            "bin_released",
+            "job_card"
+        ],
+        limit=1
+    )
+
+    if not doc:
+        return {"status": "Failed", "message": "Invalid Bin"}
+
+    bin_data = doc[0]
+
+    # 🔴 VALIDATION
+    if bin_data.get("bin_released"):
+        return {"status": "Failed", "message": "Bin already released"}
+
+    return {
+        "status": "Success",
+        "data": bin_data
+    }
+@frappe.whitelist()
+def move_bin(operator, bin_id, move_to):
+
+    # 🔹 GET BIN USING bin_id
+    doc_name = frappe.db.get_value(
+        "Console Blanking Bin",
+        {"bin_id": bin_id},
+        "name"
+    )
+
+    if not doc_name:
+        return {"status": "Failed", "message": "Bin not found"}
+
+    bin_doc = frappe.get_doc("Console Blanking Bin", doc_name)
+
+    # 🔴 VALIDATION
+    if bin_doc.bin_released:
+        return {"status": "Failed", "message": "Already released"}
+
+    # 🔹 UPDATE LOCATION
+    old_location = bin_doc.current_location
+    bin_doc.current_location = move_to
+    bin_doc.save()
+
+    # 🔹 CREATE MOVEMENT ENTRY
+    movement = frappe.get_doc({
+        "doctype": "Console Bin Movement",
+        "operator": operator,
+        "bin_id": bin_doc.bin_id,
+        "bin_barcode": bin_doc.bin_barcode,
+        "bin_name": bin_doc.bin_name,
+        "compound": bin_doc.compound,
+        "spp_batch_number": bin_doc.spp_batch_number,
+        "qty": bin_doc.qty,
+        "from_location": old_location,
+        "to_location": move_to,
+        "job_card": bin_doc.job_card
+    })
+
+    movement.insert()
+
+    return {"status": "Success"}
