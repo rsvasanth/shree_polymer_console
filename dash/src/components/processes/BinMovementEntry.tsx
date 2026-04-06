@@ -13,14 +13,17 @@ export function BinMovementEntry() {
   const [dateTime, setDateTime] = useState(
   format(new Date(), "dd/MM/yyyy HH:mm")
 )
-  const [operator, setOperator] = useState("")
+  const [operatorId, setOperatorId] = useState("")
+const [operatorName, setOperatorName] = useState("")
+const [error, setError] = useState("")
   const [binCode, setBinCode] = useState("")
   const [binData, setBinData] = useState<any>(null)
 
   // 🔥 API: GET BIN DETAILS
+
   const { call: validateOperator } = useFrappePostCall(
-        'shree_polymer_console.shree_polymer_console.api.validate_operator_role'
-    )
+  "shree_polymer_console.shree_polymer_console.api.validate_operator_role"
+)
   const { call: getBin } = useFrappePostCall(
     "shree_polymer_console.shree_polymer_console.api.get_bin_details"
   )
@@ -30,11 +33,36 @@ export function BinMovementEntry() {
     "shree_polymer_console.shree_polymer_console.api.move_bin"
   )
 
+  const handleOperatorScan = async () => {
+  if (!operatorId.trim()) return
+
+  setError("")
+
+  try {
+    const res = await validateOperator({
+      employee_id: operatorId,
+      required_role: "Blanker"   // or your role
+    })
+
+    const result = res?.message || res
+
+    if (result?.status === "Success") {
+      setOperatorName(result.employee_name || operatorId)
+    } else {
+      setOperatorName("")
+      setError(result?.message || "Operator not authorized")
+    }
+
+  } catch (e: any) {
+    setError(e.message || String(e))
+  }
+}
+
   // 🔹 SCAN BIN
   const handleBinScan = async (e: any) => {
     if (e.key !== "Enter") return
 
-    if (!operator) {
+    if (!operatorName){
       toast.error("Scan operator first")
       return
     }
@@ -69,12 +97,12 @@ export function BinMovementEntry() {
   // 🔹 SUBMIT
   const handleSubmit = async () => {
 
-    if (!operator) return toast.error("Operator required")
+    if (!operatorId) return toast.error("Operator required")
     if (!binData) return toast.error("Scan bin first")
 
     try {
       const res = await moveBin({
-        operator,
+        operator: operatorId,
         bin_id: binData.bin_id,
         move_to: "U3-Store"
       })
@@ -119,11 +147,25 @@ export function BinMovementEntry() {
         <div>
           <Label className="text-white font-bold">OPERATOR</Label>
           <Input
-            placeholder="Scan employee ID..."
-            value={operator}
-            onChange={(e) => setOperator(e.target.value)}
-            className="h-10 w-[350px] bg-white text-black mt-2 border border-black"
-          />
+  placeholder="SCAN EMPLOYEE ID..."
+  value={operatorId}
+  onChange={(e) => setOperatorId(e.target.value)}
+  onKeyDown={(e) => {
+    if (e.key === "Enter") {
+      e.preventDefault()
+      handleOperatorScan()
+    }
+  }}
+  disabled={!!operatorName}
+  
+  className="h-10 w-[300px] bg-white text-black"
+  
+/>
+{operatorName && (
+    <div className="text-green-300 font-bold mt-1">
+      ✓ {operatorName}
+    </div>
+  )}
         </div>
 
       </header>
