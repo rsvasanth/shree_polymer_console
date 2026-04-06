@@ -1489,7 +1489,7 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         # 2. Look up compound stock — MUST be in "Compound Inspection" warehouse specifically (G1 fix)
         #    The warehouse filter is critical: a batch that has already been transferred
         #    out of Compound Inspection must NOT be selectable for re-inspection.
-        COMPOUND_INSPECTION_WH = "Compound Inspection - SPP INDIA"
+        COMPOUND_INSPECTION_WH = "Compound Inspection - SPP"
         stock_details = frappe.db.get_all(
             "Console Stock Cache",
             filters={
