@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState,useEffect } from "react"
 import { useFrappePostCall, useFrappeAuth } from "frappe-react-sdk"
 import { format } from "date-fns"
 
@@ -20,16 +20,11 @@ type Row = {
   mould: string
 }
 
-export function AddonWorkPlan({
-  processCode,
-  onComplete
-}: ProcessComponentProps) {
-
+export function AddonWorkPlan({ processCode, onComplete }: ProcessComponentProps) {
+  const [currentTime, setCurrentTime] = useState(new Date())
   const { currentUser } = useFrappeAuth()
 
-  const today = new Date()
-  const [selectedDate, setSelectedDate] = useState(today)
-
+  const [selectedDate, setSelectedDate] = useState(new Date())
   const [shift, setShift] = useState("")
   const [supervisorId, setSupervisorId] = useState("")
   const [supervisorName, setSupervisorName] = useState("")
@@ -52,10 +47,16 @@ export function AddonWorkPlan({
   const { call: executeSubmissionStep } = useFrappePostCall(
     "shree_polymer_console.shree_polymer_console.api.execute_submission_step"
   )
+useEffect(() => {
+  const timer = setInterval(() => {
+    setCurrentTime(new Date())
+  }, 1000)
 
-  // ── Supervisor Scan ─────────────────
+  return () => clearInterval(timer)
+}, [])
+  // ✅ Supervisor scan (same as sheeting)
   const handleSupervisorScan = async () => {
-    if (!supervisorId) return
+    if (!supervisorId.trim()) return
 
     try {
       const res = await validateOperator({
@@ -76,7 +77,7 @@ export function AddonWorkPlan({
     }
   }
 
-  // ── Row Handling ───────────────────
+  // ✅ Rows
   const addRow = () => {
     setRows(prev => [...prev, { item: "", press: "", mould: "" }])
   }
@@ -85,11 +86,7 @@ export function AddonWorkPlan({
     setRows(prev => prev.filter((_, i) => i !== index))
   }
 
-  const updateRow = (
-    index: number,
-    field: "item" | "press" | "mould",
-    value: string
-  ) => {
+  const updateRow = (index: number, field: keyof Row, value: string) => {
     const updated = [...rows]
     updated[index][field] = value
 
@@ -100,7 +97,7 @@ export function AddonWorkPlan({
     setRows(updated)
   }
 
-  // ── VALIDATION ─────────────────────
+  // ✅ Validation
   const validateRows = () => {
     const seen = new Set()
 
@@ -113,7 +110,7 @@ export function AddonWorkPlan({
       const key = `${row.item}-${row.mould}`
 
       if (seen.has(key)) {
-        toast.error("Duplicate mould for same item not allowed")
+        toast.error("Duplicate mould not allowed")
         return false
       }
 
@@ -123,17 +120,19 @@ export function AddonWorkPlan({
     return true
   }
 
-  // ── Payload ───────────────────────
-  const buildPayload = () => {
-    return {
-      reference_id: Date.now().toString(),
+  const handleSubmit = async () => {
 
+    if (!shift) return toast.error("Shift is mandatory")
+    if (!supervisorName) return toast.error("Scan valid supervisor")
+    if (!validateRows()) return
+
+    const payload = {
+      reference_id: Date.now().toString(),
       metadata: {
         process_type: "ADD_ON_WORK_PLANNING",
         process_code: processCode,
         entry_role: "Line Inspector"
       },
-
       context_data: {
         date: format(selectedDate, "yyyy-MM-dd"),
         shift_type: shift,
@@ -141,25 +140,9 @@ export function AddonWorkPlan({
         supervisor_name: supervisorName,
         items: rows
       },
-
       run_as: currentUser
     }
-  }
 
-  // ── Submit ────────────────────────
-  const handleSubmit = async () => {
-
-    // Date validation (only today)
-    if (format(selectedDate, "yyyy-MM-dd") !== format(new Date(), "yyyy-MM-dd")) {
-      return toast.error("Only current date allowed")
-    }
-
-    if (!shift) return toast.error("Shift is mandatory")
-    if (!supervisorName) return toast.error("Scan valid supervisor")
-
-    if (!validateRows()) return
-
-    const payload = buildPayload()
     setIsSubmitting(true)
 
     try {
@@ -192,25 +175,24 @@ export function AddonWorkPlan({
     <div className="p-4 space-y-4">
 
       {/* HEADER */}
-      <div className="p-4 rounded-xl bg-primary text-white">
+      <div className="p-4 rounded-xl bg-primary text-white space-y-3">
 
-        <div className="flex justify-between items-center">
-          <h2 className="font-bold">ADD-ON WORK PLANNING</h2>
-
+        <div className="flex justify-between">
+          <h2 className="font-bold text-lg">ADD-ON WORK PLANNING</h2>
           <Badge className="bg-white text-primary">
-            {format(new Date(), "dd/MM/yyyy HH:mm")}
-          </Badge>
+  {format(currentTime, "dd/MM/yyyy HH:mm:ss")}
+</Badge>
         </div>
 
-        <div className="mt-4 flex gap-3">
+        {/* Supervisor FIRST */}
+        <div className="flex gap-3 items-center">
 
-          {/* Supervisor */}
           <Input
             placeholder="SCAN SUPERVISOR ID..."
-            value={supervisorId}
+            value={supervisorId || ""}
             onChange={(e) => setSupervisorId(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSupervisorScan()}
-            className="w-[250px] bg-white border border-black"
+            className="w-[220px] h-10 bg-white border border-black text-black caret-black"
           />
 
           <Button onClick={handleSupervisorScan}>
@@ -223,12 +205,16 @@ export function AddonWorkPlan({
             </Badge>
           )}
 
-          {/* Date */}
+          {/* DATE */}
           <Input
             type="date"
             value={format(selectedDate, "yyyy-MM-dd")}
-            onChange={(e) => setSelectedDate(new Date(e.target.value))}
-            className="w-[180px] bg-white border border-black"
+            onChange={(e) => {
+              if (e.target.value) {
+                setSelectedDate(new Date(e.target.value))
+              }
+            }}
+            className="w-[200px] h-10 bg-white border border-black text-black caret-black"
           />
 
         </div>
@@ -244,20 +230,21 @@ export function AddonWorkPlan({
 
           {/* SHIFT */}
           <Input
-            placeholder="Shift"
-            value={shift}
+            placeholder="SHIFT (A / B / C)"
+            value={shift || ""}
             onChange={(e) => setShift(e.target.value)}
-            className="w-[200px] bg-white border border-black"
+            className="w-[200px] h-10 bg-white border border-black text-black caret-black"
           />
 
           {/* TABLE */}
           <table className="w-full border border-gray-300">
+
             <thead className="bg-gray-200 text-xs uppercase">
               <tr>
-                <th className="p-3">Item</th>
-                <th className="p-3">Workstation</th>
-                <th className="p-3">Mould</th>
-                <th className="p-3 w-[50px]"></th>
+                <th className="p-3 text-left">Item</th>
+                <th className="p-3 text-left">Workstation</th>
+                <th className="p-3 text-left">Mould</th>
+                <th className="w-[50px]"></th>
               </tr>
             </thead>
 
@@ -267,25 +254,31 @@ export function AddonWorkPlan({
 
                   <td className="p-3">
                     <Input
-                      value={row.item}
-                      className="w-[200px] bg-white border border-black"
-                      onChange={(e) => updateRow(index, "item", e.target.value)}
+                      value={row.item || ""}
+                      onChange={(e) =>
+                        updateRow(index, "item", e.target.value)
+                      }
+                      className="h-10 bg-white border border-black text-black caret-black"
                     />
                   </td>
 
                   <td className="p-3">
                     <Input
-                      value={row.press}
-                      className="w-[200px] bg-white border border-black"
-                      onChange={(e) => updateRow(index, "press", e.target.value)}
+                      value={row.press || ""}
+                      onChange={(e) =>
+                        updateRow(index, "press", e.target.value)
+                      }
+                      className="h-10 bg-white border border-black text-black caret-black"
                     />
                   </td>
 
                   <td className="p-3">
                     <Input
-                      value={row.mould}
-                      className="w-[200px] bg-white border border-black"
-                      onChange={(e) => updateRow(index, "mould", e.target.value)}
+                      value={row.mould || ""}
+                      onChange={(e) =>
+                        updateRow(index, "mould", e.target.value)
+                      }
+                      className="h-10 bg-white border border-black text-black caret-black"
                     />
                   </td>
 
@@ -303,6 +296,7 @@ export function AddonWorkPlan({
             </tbody>
           </table>
 
+          {/* ADD BUTTON */}
           <Button
             onClick={addRow}
             className="bg-green-600 text-white"
@@ -310,6 +304,7 @@ export function AddonWorkPlan({
             + ADD ITEM
           </Button>
 
+          {/* SAVE BUTTON */}
           <div className="flex justify-center">
             <Button
               onClick={handleSubmit}
