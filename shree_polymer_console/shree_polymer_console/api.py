@@ -2192,6 +2192,46 @@ from typing import List, Dict
 # ═══════════════════════════════════════════════════════
 # GET PURCHASE ORDERS (Console Open PO)
 # ═══════════════════════════════════════════════════════
+@frappe.whitelist()
+def search_purchase_data(search_text: str):
+    try:
+        if not search_text:
+            return {"status": "Success", "data": {"po": []}}
+
+        # 🔹 Search by PO
+        po_list = frappe.get_all(
+            "Console Open Purchase Order",
+            filters={
+                "purchase_order": ["like", f"%{search_text}%"]
+            },
+            fields=["purchase_order as name", "supplier"],
+            limit=20
+        )
+
+        # 🔹 Search by Supplier
+        supplier_list = frappe.get_all(
+            "Console Open Purchase Order",
+            filters={
+                "supplier": ["like", f"%{search_text}%"]
+            },
+            fields=["purchase_order as name", "supplier"],
+            limit=20
+        )
+
+        # 🔥 Merge + remove duplicates
+        combined = {p["name"]: p for p in (po_list + supplier_list)}
+
+        return {
+            "status": "Success",
+            "data": {
+                "po": list(combined.values()),
+                "supplier": []
+            }
+        }
+
+    except Exception as e:
+        frappe.log_error(frappe.get_traceback(), "search_purchase_data")
+        return {"status": "Failed", "message": str(e)}
 
 @frappe.whitelist()
 def get_purchase_orders(search_text=None, po_number=None):
@@ -2212,9 +2252,24 @@ def get_purchase_orders(search_text=None, po_number=None):
 
     # 🔹 AUTOFILL MODE
     if po_number:
+
+        # 🔥 STEP 1: GET REAL DOC NAME
+        doc_name = frappe.db.get_value(
+            "Console Open Purchase Order",
+            {"purchase_order": po_number},
+            "name"
+        )
+
+        if not doc_name:
+            return {
+                "status": "Failed",
+                "message": "PO not found"
+            }
+
+        # 🔥 STEP 2: FETCH DOC
         doc = frappe.get_doc(
             "Console Open Purchase Order",
-            {"purchase_order": po_number}
+            doc_name
         )
 
         return {
@@ -2222,6 +2277,7 @@ def get_purchase_orders(search_text=None, po_number=None):
             "data": {
                 "purchase_order": doc.purchase_order,
                 "supplier": doc.supplier,
+
                 "items": [
                     {
                         "item_code": d.item_code,
@@ -2231,24 +2287,21 @@ def get_purchase_orders(search_text=None, po_number=None):
                     }
                     for d in doc.items
                 ],
-                # 🔥 ADD THIS (CRITICAL)
-            "taxes": [
-                {
-                    "charge_type": t.charge_type,
-                    "tax_rate": t.tax_rate,
-                    "tax_amount": t.tax_amount
-                }
-                for t in doc.taxes
-            ],
 
-            # OPTIONAL
-            "tax_category": doc.tax_category
+                "taxes": [
+                    {
+                        "charge_type": t.charge_type,
+                        "tax_rate": t.tax_rate,
+                        "tax_amount": t.tax_amount
+                    }
+                    for t in doc.taxes
+                ],
+
+                "tax_category": doc.tax_category
             }
         }
-
-
 # ═══════════════════════════════════════════════════════
-# VALIDATION CORE (REUSABLE)
+# VALIDATION CORE
 # ═══════════════════════════════════════════════════════
 
 def validate_purchase_receipt(data: Dict):
