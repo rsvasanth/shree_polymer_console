@@ -1911,3 +1911,77 @@ def get_compound_inspection_history(limit: int = 20) -> list:
     )
 
 
+#WORK PLAN
+
+@frappe.whitelist()
+def get_workplan_items(search: str = None):
+    try:
+        filters = {"is_active": 1}
+
+        if search:
+            filters["item_name"] = ["like", f"%{search}%"]
+
+        items = frappe.get_all(
+            "Console Item List",
+            filters=filters,
+            fields=["name", "item_code", "item_name"]
+        )
+
+        return {
+            "status": "Success",
+            "items": items
+        }
+
+    except Exception as e:
+        frappe.log_error("get_workplan_items", str(e))
+        return {"status": "Failed", "message": str(e)}
+
+@frappe.whitelist()
+def get_workstations(search: str = None):
+    try:
+        filters = {"is_active": 1}
+
+        if search:
+            filters["workstation_name"] = ["like", f"%{search}%"]
+
+        data = frappe.get_all(
+            "Console Workstation List",
+            filters=filters,
+            fields=["name", "workstation_name"]
+        )
+
+        return {
+            "status": "Success",
+            "workstations": data
+        }
+
+    except Exception as e:
+        frappe.log_error("get_workstations", str(e))
+        return {"status": "Failed", "message": str(e)}
+
+@frappe.whitelist()
+def get_moulds(item_code: str = None, search: str = None):
+    try:
+        filters = {"is_active": 1}
+
+    
+        if item_code:
+            filters["item_code"] = item_code
+
+        if search:
+            filters["mould_name"] = ["like", f"%{search}%"]
+
+        moulds = frappe.get_all(
+            "Console Mould Specification List",
+            filters=filters,
+            fields=["name", "mould_name", "item_code"]
+        )
+
+        return {
+            "status": "Success",
+            "moulds": moulds
+        }
+
+    except Exception as e:
+        frappe.log_error("get_moulds", str(e))
+        return {"status": "Failed", "message": str(e)}

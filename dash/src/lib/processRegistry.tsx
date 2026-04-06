@@ -7,6 +7,7 @@ import type { ComponentType } from 'react';
 import { MixingProcessEntry } from '@/components/processes/MixingProcessEntry';
 import { CompoundInspectionEntry } from '@/components/processes/CompoundInspectionEntry';
 import { CompoundDeviationEntry } from '@/components/processes/CompoundDeviationEntry';
+import { WorkPlanEntry } from '@/components/processes/WorkPlanEntry';
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -35,11 +36,13 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'MixingProcessEntry': MixingProcessEntry,
     'CompoundInspectionEntry': CompoundInspectionEntry,
     'CompoundDeviationEntry': CompoundDeviationEntry,
+    'WorkPlanEntry': WorkPlanEntry,
 
     // Process code mappings (as fallback if component_name lookup fails)
     'MIXING_PROCESS': MixingProcessEntry,
     'COMPOUND_INSPECTION': CompoundInspectionEntry,
     'COMPOUND_DEVIATION': CompoundDeviationEntry,
+    'WORK_PLAN_ENTRY' : WorkPlanEntry,
 };
 
 /**
