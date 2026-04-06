@@ -18,6 +18,9 @@ export function BinMovementEntry() {
   const [binData, setBinData] = useState<any>(null)
 
   // 🔥 API: GET BIN DETAILS
+  const { call: validateOperator } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.validate_operator_role'
+    )
   const { call: getBin } = useFrappePostCall(
     "shree_polymer_console.shree_polymer_console.api.get_bin_details"
   )
