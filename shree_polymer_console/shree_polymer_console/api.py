@@ -1910,4 +1910,60 @@ def get_compound_inspection_history(limit: int = 20) -> list:
         limit=limit
     )
 
+#Bin Issue###############
+@frappe.whitelist()
+def validate_job_card(job_card: str):
+    try:
+        doc = frappe.get_doc("Console Job Card", job_card)
+
+        if doc.docstatus == 2:
+            return {"status": "Failed", "message": "Job card is cancelled"}
+
+        if doc.status == "Completed":
+            return {"status": "Failed", "message": "Job already completed"}
+
+        return {
+            "status": "Success",
+            "data": {
+                "job_card": doc.name,
+                "production_item": doc.production_item,
+                "qty_to_manufacture": doc.qty_to_manufacture,
+                "press": doc.press,
+                "mould": doc.mould,
+                "spp_batch_number": doc.spp_batch_number
+            }
+        }
+
+    except Exception as e:
+        return {"status": "Failed", "message": str(e)}
+
+@frappe.whitelist()
+def validate_bin(bin: str, item: str):
+    try:
+        doc = frappe.get_doc("Console Blanking DC Entry", bin)
+
+        if not doc:
+            return {"status": "Failed", "message": "Bin not found"}
+
+        # 🔹 Validate item mapping
+        if doc.production_item != item:
+            return {
+                "status": "Failed",
+                "message": "Bin not mapped to this item"
+            }
+
+        return {
+            "status": "Success",
+            "data": {
+                "bin": doc.name,
+                "bin_name": doc.bin_name,
+                "bin_weight": doc.bin_weight,
+                "compound": doc.compound,
+                "qty": doc.qty
+            }
+        }
+
+    except Exception as e:
+        return {"status": "Failed", "message": str(e)}
+
 
