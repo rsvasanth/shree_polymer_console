@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react"
 import { useFrappePostCall } from "frappe-react-sdk"
 import { Input } from "@/components/ui/input"
@@ -11,29 +10,24 @@ import { toast } from "sonner"
 
 export default function DeflashDespatchEntry() {
 
-  // ─── STATE ───────────────────────────────────────────
+  // ─── STATE ─────────────────────────────────────────
   const [operatorId, setOperatorId] = useState("")
   const [operatorName, setOperatorName] = useState("")
   const [postingDate, setPostingDate] = useState(new Date())
-
   const [currentTime, setCurrentTime] = useState(new Date())
 
   const [lotNumber, setLotNumber] = useState("")
   const [vendor, setVendor] = useState("")
 
-  const [lotData, setLotData] = useState<any>(null)
-  const [vendorData, setVendorData] = useState<any>(null)
-
-  // ─── AUTO TIME UPDATE ────────────────────────────────
+  // ─── AUTO TIME ─────────────────────────────────────
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentTime(new Date())
     }, 1000)
-
     return () => clearInterval(timer)
   }, [])
 
-  // ─── API CALLS ───────────────────────────────────────
+  // ─── API ───────────────────────────────────────────
   const { call: validateOperator } = useFrappePostCall(
     "shree_polymer_console.shree_polymer_console.api.validate_operator_role"
   )
@@ -46,10 +40,9 @@ export default function DeflashDespatchEntry() {
     "shree_polymer_console.shree_polymer_console.api.validate_vendor"
   )
 
-  // ─── HANDLERS ────────────────────────────────────────
-
+  // ─── HANDLERS ──────────────────────────────────────
   const handleOperatorScan = async () => {
-    if (!operatorId) return
+    if (!operatorId.trim()) return
 
     const res = await validateOperator({
       employee_id: operatorId,
@@ -73,7 +66,6 @@ export default function DeflashDespatchEntry() {
     const result = res?.message || res
 
     if (result.status === "Success") {
-      setLotData(result.data)
       setLotNumber("")
     } else {
       toast.error(result.message)
@@ -87,97 +79,121 @@ export default function DeflashDespatchEntry() {
     const result = res?.message || res
 
     if (result.status === "Success") {
-      setVendorData(result.data)
       setVendor("")
     } else {
       toast.error(result.message)
     }
   }
 
-  // ─── UI ──────────────────────────────────────────────
+  // ─── UI ────────────────────────────────────────────
   return (
-    <div className="p-4 space-y-4">
+    <div className="p-4 space-y-4 bg-background">
 
-      {/* HEADER */}
-      <div className="bg-blue-700 p-4 rounded-xl text-white">
+      {/* 🔷 HEADER (SAME AS SHEETING) */}
+      <header className="p-4 rounded-xl border-2 bg-primary shadow-xl space-y-3">
 
+        {/* Title + Time */}
         <div className="flex justify-between items-center">
           <div>
-            <h2 className="font-bold text-lg">DEFLASH DESPATCH ENTRY</h2>
+            <h2 className="text-lg font-black text-white uppercase">
+              Deflash Despatch Entry
+            </h2>
+            <p className="text-xs text-white/60 uppercase">
+              PRESS OPERATOR ENTRY
+            </p>
           </div>
 
-          <Badge className="bg-white text-black font-bold">
+          <Badge className="bg-white text-black font-bold px-3 py-1">
             {format(currentTime, "dd/MM/yyyy HH:mm:ss")}
           </Badge>
         </div>
 
-        {/* INPUT ROW */}
-        <div className="flex gap-3 mt-4 items-end">
+        {/* Divider */}
+        <div className="border-t border-white/20" />
+
+        {/* Operator + Date */}
+        <div className="flex gap-4 items-end">
 
           {/* Operator */}
           <div>
-            <Label className="text-white text-xs">OPERATOR</Label>
+            <Label className="text-white text-xs font-bold">
+              OPERATOR
+            </Label>
+
             <div className="flex gap-2">
               <Input
                 value={operatorId}
                 onChange={(e) => setOperatorId(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleOperatorScan()}
-                className="w-[180px] bg-white text-black border border-black"
+                placeholder="SCAN ID"
+                className="w-[180px] h-10 bg-white text-black border-2 border-primary/40"
               />
-              <Button onClick={handleOperatorScan}>
-                <Search size={16} />
+
+              <Button
+                onClick={handleOperatorScan}
+                className="h-10 bg-white/20 text-white"
+              >
+                {operatorName ? <CheckCircle2 size={16} /> : <Search size={16} />}
               </Button>
             </div>
           </div>
 
           {/* Date */}
           <div>
-            <Label className="text-white text-xs">DATE</Label>
+            <Label className="text-white text-xs font-bold">
+              DATE
+            </Label>
+
             <Input
               type="date"
               value={format(postingDate, "yyyy-MM-dd")}
               onChange={(e) => setPostingDate(new Date(e.target.value))}
-              className="w-[140px] bg-white text-black border border-black"
+              className="w-[140px] h-10 bg-white text-black border-2 border-primary/40"
             />
           </div>
 
         </div>
 
+        {/* Operator Name */}
         {operatorName && (
-          <div className="mt-2 text-green-300 text-sm font-bold">
+          <div className="text-green-400 font-bold text-sm mt-1">
             ✓ {operatorName}
           </div>
         )}
-      </div>
+      </header>
 
-      {/* BODY */}
-      <div className="border p-4 rounded-xl space-y-4">
+      {/* 🔷 BODY */}
+      <div className="border rounded-xl p-6 space-y-6">
 
-        {/* LOT SCAN */}
-        <div>
-          <Label>Scan Lot Number</Label>
+        {/* LOT */}
+        <div className="space-y-1">
+          <Label className="text-xs font-bold uppercase">
+            Scan Lot Number
+          </Label>
           <Input
             value={lotNumber}
             onChange={(e) => setLotNumber(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleLotScan()}
-            className="w-[300px] bg-white border border-black"
+            className="w-[280px] h-10 bg-white text-black border border-black"
           />
         </div>
 
         {/* VENDOR */}
-        <div>
-          <Label>Scan Vendor</Label>
+        <div className="space-y-1">
+          <Label className="text-xs font-bold uppercase">
+            Scan Vendor
+          </Label>
           <Input
             value={vendor}
             onChange={(e) => setVendor(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleVendorScan()}
-            className="w-[300px] bg-white border border-black"
+            className="w-[280px] h-10 bg-white text-black border border-black"
           />
         </div>
 
-        {/* SAVE BUTTON */}
-        <div className="flex justify-center">
-          <Button className="bg-green-600 px-8 py-2 text-white font-bold">
+        {/* SAVE */}
+        <div className="flex justify-center pt-4">
+          <Button className="bg-green-600 px-10 py-2 text-white font-bold text-md">
             SAVE
           </Button>
         </div>
