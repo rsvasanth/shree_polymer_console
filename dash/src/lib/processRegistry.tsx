@@ -17,6 +17,7 @@ import { PurchaseReceiptEntry } from '@/components/processes/PurchaseReceiptEntr
 import {QualityInspectionEntry} from '@/components/processes/QualityInspectionEntry';
 import { BlankingDcEntry } from '@/components/processes/BlankingDcEntry';
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 import { WorkPlanEntry } from '@/components/processes/WorkPlanEntry';
 >>>>>>> work-plan
@@ -32,6 +33,9 @@ import { BinMovementEntry } from '@/components/processes/BinMovementEntry';
 =======
 import { BlankBinIssueEntry } from '@/components/processes/BlankBinIssueEntry';
 >>>>>>> blank-bin-issue
+=======
+import { BlankBinInwardEntry } from '@/components/processes/BlankBinInwardEntry';
+>>>>>>> feature/blank-bin-inward-entry-ui
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -69,7 +73,12 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'PurchaseReceiptEntry':PurchaseReceiptEntry,
     'QualityInspectionEntry':QualityInspectionEntry,
     'BlankingDcEntry':BlankingDcEntry,
+<<<<<<< HEAD
     'AddonWorkPlan' : AddonWorkPlan,
+=======
+    'BlankingBinInwardEntry':BlankBinInwardEntry,
+
+>>>>>>> feature/blank-bin-inward-entry-ui
     
 =======
     'WorkPlanEntry': WorkPlanEntry,
@@ -98,6 +107,7 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'PURCHASE_RECEIPT':PurchaseReceiptEntry,
     'Quality_INSPECTION':QualityInspectionEntry,
 <<<<<<< HEAD
+<<<<<<< HEAD
     'BLANKING_DC_ENTRY':BlankingDcEntry
 =======
     'WORK_PLAN_ENTRY' : WorkPlanEntry,
@@ -115,6 +125,10 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
 =======
     'BLANK_BIN_ISSUE' : BlankBinIssueEntry,
 >>>>>>> blank-bin-issue
+=======
+    'BLANKING_DC_ENTRY':BlankingDcEntry,
+    'BLANKING_BIN_INWARD_ENTRY':BlankBinInwardEntry,
+>>>>>>> feature/blank-bin-inward-entry-ui
 };
 
 /**

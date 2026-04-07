@@ -8,8 +8,13 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { FlaskConical, Search, CheckCircle2 } from "lucide-react"
+import type { ProcessComponentProps } from '@/lib/processRegistry'
 
+<<<<<<< HEAD
 export function BlankingDcEntry({ processCode }: ProcessComponentProps) {
+=======
+export function BlankingDcEntry({ processCode, onComplete }: ProcessComponentProps){
+>>>>>>> feature/blank-bin-inward-entry-ui
   const postingDate = format(new Date(), "yyyy-MM-dd")
   const { currentUser } = useFrappeAuth()
 
