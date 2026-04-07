@@ -17,6 +17,7 @@ import {
     AlertCircle, Search, Package, Database, AlertTriangle, ArrowRight, XCircle, ShieldCheck, UserCheck
 } from 'lucide-react'
 import { format } from 'date-fns'
+import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -38,6 +39,12 @@ type DeviationStatus = 'Accepted' | 'Rejected'
 export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
 
     const postingDate = format(new Date(), 'yyyy-MM-dd')
+    const { data: template } = useProcessTemplate(processCode)
+
+    // Dynamic Warehouses for Ops
+    const opsSourceWarehouse = template?.ops_default_source_warehouse || template?.source_warehouse || ""
+    const opsTargetWarehouse = template?.final_batch_target_warehouse || template?.target_warehouse || ""
+    const opsScrapWarehouse = "F1 - Scrap - SPP" // Hardcoded as provided
 
     // ── State ─────────────────────────────────────────────────────────────────
     const [operatorId, setOperatorId] = useState('')
@@ -123,7 +130,10 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 entry_role: 'Lab Assistant',
             },
             config: {
-                source_warehouse: compoundInfo.warehouse,
+                source_warehouse: opsSourceWarehouse,
+                target_warehouse: opsTargetWarehouse,
+                legacy_source_warehouse: template?.source_warehouse || "",
+                legacy_target_warehouse: template?.target_warehouse || "",
                 operation: 'Compound Deviation',
             },
             compound_deviation_data: {
@@ -141,8 +151,13 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 approver_id: approverId,
                 approver_name: approverName,
                 status: status,
-                destination_warehouse: status === 'Accepted' ? 'U3-Store - SPP INDIA' : 'U3-Scrap - SPP INDIA',
+                destination_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
+                allow_zero_valuation_rate: 1,
             },
+            // For stock entries triggered by TransactionEngine
+            from_warehouse: opsSourceWarehouse,
+            to_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
+            allow_zero_valuation_rate: 1,
         }
     }
 
@@ -265,7 +280,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                 <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Evaluation</Label>
                                 <div className="font-black mt-1 flex items-center gap-2">
                                     <Badge className={`${submittedStatus === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}`}>{submittedStatus}</Badge>
-                                    <span className="text-xs text-muted-foreground">→ {submittedStatus === 'Accepted' ? 'U3-Store' : 'Scrap'}</span>
+                                    <span className="text-xs text-muted-foreground truncate italic">→ {submittedStatus === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse}</span>
                                 </div>
                             </div>
                         </div>
@@ -530,18 +545,18 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                     <Button
                                         onClick={() => handleSubmit('Accepted')}
                                         disabled={isSubmitting || !compoundInfo || !operatorName || !approverName || !reason}
-                                        className="w-full h-14 text-sm font-black uppercase tracking-widest bg-green-600 hover:bg-green-700 text-white shadow-xl flex gap-2"
+                                        className="w-full h-14 text-xs font-black uppercase tracking-widest bg-green-600 hover:bg-green-700 text-white shadow-xl flex gap-2"
                                     >
                                         <CheckCircle2 className="h-5 w-5" />
-                                        Accept & Move to U3-Store
+                                        Accept & Move to {opsTargetWarehouse || 'Store'}
                                     </Button>
                                     <Button
                                         onClick={() => handleSubmit('Rejected')}
                                         disabled={isSubmitting || !compoundInfo || !operatorName || !approverName || !reason}
-                                        className="w-full h-14 text-sm font-black uppercase tracking-widest bg-red-600 hover:bg-red-700 text-white shadow-xl flex gap-2"
+                                        className="w-full h-14 text-xs font-black uppercase tracking-widest bg-red-600 hover:bg-red-700 text-white shadow-xl flex gap-2"
                                     >
                                         <XCircle className="h-5 w-5" />
-                                        Reject & Move to Scrap
+                                        Reject & Move to {opsScrapWarehouse || 'Scrap'}
                                     </Button>
 
                                     <div className="pt-4 mt-4 border-t border-border/50">

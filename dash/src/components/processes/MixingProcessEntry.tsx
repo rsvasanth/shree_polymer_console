@@ -497,7 +497,8 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         spp_batch_number: item.spp_batch_no, // Custom batch tracking
                         mix_barcode: item.mix_barcode,
                         s_warehouse: item.warehouse,
-                        is_finished_item: 0
+                        is_finished_item: 0,
+                        allow_zero_valuation_rate: 1
                     })),
                     // Finished Good Item (Produced)
                     {
@@ -510,6 +511,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         mix_barcode: activeMixBarcode || (primaryItem ? primaryItem.mix_barcode : undefined),
                         barcode_attach: activeMixBarcode || (primaryItem ? primaryItem.mix_barcode : undefined),
                         barcode_text: activeMixBarcode,
+                        allow_zero_valuation_rate: 1
                     }
                 ]
             },

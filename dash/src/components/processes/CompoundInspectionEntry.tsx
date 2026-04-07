@@ -147,6 +147,12 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     const anyOOR = readings.some(r => isOOR(r.observed, r.min_value, r.max_value))
     const needsQualityApprover = anyOOR
 
+    // Dynamic Warehouses based on template
+    const opsSourceWarehouse = template?.ops_default_source_warehouse || template?.source_warehouse || ""
+    const opsTargetWarehouse = template?.final_batch_target_warehouse || template?.target_warehouse || ""
+    const legacySourceWarehouse = template?.source_warehouse || ""
+    const legacyTargetWarehouse = template?.target_warehouse || ""
+
     const status: 'Accepted' | 'Rejected' | '' = readings.length > 0 && readings.every(r => r.observed !== '')
         ? (anyOOR && !qualityApproverName ? '' : anyOOR ? 'Rejected' : 'Accepted')
         : ''
@@ -265,7 +271,10 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 entry_role: 'Quality Exective',
             },
             config: {
-                source_warehouse: compoundInfo.warehouse,
+                source_warehouse: opsSourceWarehouse,
+                target_warehouse: opsTargetWarehouse,
+                legacy_source_warehouse: legacySourceWarehouse,
+                legacy_target_warehouse: legacyTargetWarehouse,
                 operation: 'Compound Testing',
             },
             // ── Flat context keys for Ops TransactionEngine {{placeholder}} resolution ──
@@ -274,8 +283,9 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             batch_no: compoundInfo.batch_no,
             sample_weight: parseFloat(sampleWeight) || 0,
             transfer_qty: transferQty,
-            from_warehouse: compoundInfo.warehouse,
-            to_warehouse: 'U3-Store - SPP INDIA',
+            from_warehouse: opsSourceWarehouse,
+            to_warehouse: opsTargetWarehouse,
+            allow_zero_valuation_rate: 1,
             status,
             run_as: currentUser as string,                      // ERP user — TransactionEngine run_as
             inspected_by: currentUser as string,                // QI inspected_by field
@@ -295,6 +305,9 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 qc_template: compoundInfo.qc_template,
                 operator_id: operatorId,
                 operator_name: operatorName,
+                source_warehouse: legacySourceWarehouse,
+                from_warehouse: legacySourceWarehouse,
+                to_warehouse: legacyTargetWarehouse,
                 no_enough_aging: noEnoughAging ? 1 : 0,
                 approver_id: noEnoughAging ? approverId : '',
                 approver_name: noEnoughAging ? approverName : '',
@@ -323,12 +336,13 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             stock_entry_data: status === 'Accepted' ? {
                 posting_date: postingDate,
                 purpose: 'Material Transfer',
+                allow_zero_valuation_rate: 1,
                 items: [{
                     item_code: compoundInfo.item_code,
                     qty: transferQty,
                     batch_no: compoundInfo.batch_no,
-                    s_warehouse: compoundInfo.warehouse,
-                    t_warehouse: 'U3-Store - SPP INDIA',
+                    s_warehouse: opsSourceWarehouse,
+                    t_warehouse: opsTargetWarehouse,
                 }],
             } : null,
         }
@@ -579,7 +593,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                             <div className="p-4 rounded-xl bg-muted/30 border">
                                 <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Result</Label>
                                 <Badge className={`text-sm font-black ${status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}`}>{status || '–'}</Badge>
-                                {status === 'Accepted' && <div className="text-[10px] text-muted-foreground mt-1">→ U3-Store</div>}
+                                {status === 'Accepted' && <div className="text-[10px] text-muted-foreground mt-1">→ {opsTargetWarehouse}</div>}
                             </div>
                         </div>
 

@@ -591,6 +591,7 @@ def build_transaction_payload(payload: dict) -> dict:
     # Normalize items in stock_entry_data (Raw Materials use scanned batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
+            item["allow_zero_valuation_rate"] = 1
             if item.get("is_finished_item"):
                 # Clear batch_no for finished items so ERPNext can generate it
                 if "batch_no" in item:
@@ -1488,7 +1489,7 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         # 2. Look up compound stock — MUST be in "Compound Inspection" warehouse specifically (G1 fix)
         #    The warehouse filter is critical: a batch that has already been transferred
         #    out of Compound Inspection must NOT be selectable for re-inspection.
-        COMPOUND_INSPECTION_WH = "Compound Inspection - SPP INDIA"
+        COMPOUND_INSPECTION_WH = "Compound Inspection - SPP"
         stock_details = frappe.db.get_all(
             "Console Stock Cache",
             filters={
