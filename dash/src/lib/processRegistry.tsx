@@ -7,11 +7,15 @@ import type { ComponentType } from 'react';
 import { MixingProcessEntry } from '@/components/processes/MixingProcessEntry';
 import { CompoundInspectionEntry } from '@/components/processes/CompoundInspectionEntry';
 import { CompoundDeviationEntry } from '@/components/processes/CompoundDeviationEntry';
+<<<<<<< HEAD
 import { SheetingProcessEntry } from '@/components/processes/SheetingProcessEntry';
 import { CutbitTransferEntry } from '@/components/processes/CutbitTransferEntry';
 import { PurchaseReceiptEntry } from '@/components/processes/PurchaseReceiptEntry';
 import {QualityInspectionEntry} from '@/components/processes/QualityInspectionEntry';
 import { BlankingDcEntry } from '@/components/processes/BlankingDcEntry';
+=======
+import { WorkPlanEntry } from '@/components/processes/WorkPlanEntry';
+>>>>>>> work-plan
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -40,23 +44,31 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'MixingProcessEntry': MixingProcessEntry,
     'CompoundInspectionEntry': CompoundInspectionEntry,
     'CompoundDeviationEntry': CompoundDeviationEntry,
+<<<<<<< HEAD
     'SheetingProcessEntry': SheetingProcessEntry,
     'CutbitTransferEntry': CutbitTransferEntry,
     'PurchaseReceiptEntry':PurchaseReceiptEntry,
     'QualityInspectionEntry':QualityInspectionEntry,
     'BlankingDcEntry':BlankingDcEntry,
     
+=======
+    'WorkPlanEntry': WorkPlanEntry,
+>>>>>>> work-plan
 
     // Process code mappings (as fallback if component_name lookup fails)
     'MIXING_PROCESS': MixingProcessEntry,
     'COMPOUND_INSPECTION': CompoundInspectionEntry,
     'COMPOUND_DEVIATION': CompoundDeviationEntry,
+<<<<<<< HEAD
 
     'SHEETING_PROCESS': SheetingProcessEntry,
     'CUTBIT_TRANSFER' : CutbitTransferEntry,
     'PURCHASE_RECEIPT':PurchaseReceiptEntry,
     'Quality_INSPECTION':QualityInspectionEntry,
     'BLANKING_DC_ENTRY':BlankingDcEntry
+=======
+    'WORK_PLAN_ENTRY' : WorkPlanEntry,
+>>>>>>> work-plan
 };
 
 /**

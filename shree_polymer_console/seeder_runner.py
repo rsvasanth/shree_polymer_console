@@ -28,6 +28,7 @@ def run_compound_inspection_seed():
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
             "depends_on": None,
+            "condition": "status == 'Accepted'",
             "payload_template": json.dumps({
                 "doctype": "Stock Entry",
                 "company": "{{config.company}}",
@@ -48,6 +49,7 @@ def run_compound_inspection_seed():
             "action_type": "create_doc",
             "target_doctype": "Quality Inspection",
             "depends_on": None,
+            "condition": None,
             "payload_template": json.dumps({
                 "doctype": "Quality Inspection",
                 "inspection_type": "In Process",
@@ -76,6 +78,7 @@ def run_compound_inspection_seed():
                 "action_type": tpl["action_type"],
                 "target_doctype": tpl["target_doctype"],
                 "depends_on": tpl["depends_on"],
+                "condition": tpl.get("condition"),
                 "payload_template": tpl["payload_template"],
             })
             print(f"  ✅ Updated: {action_id} (idx={tpl['idx']})")

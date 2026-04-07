@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { BOMPanel } from '@/components/shared/BOMPanel'
-import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, AlertTriangle, Search, Circle, Database, Printer } from 'lucide-react'
+import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, AlertTriangle, Search, Circle, Database, Printer, Factory, FileText, Settings2 } from 'lucide-react'
 import { format } from 'date-fns'
 import {
     Dialog,
@@ -113,6 +113,27 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
     const finalMixBarcode = submissionResult?.generated_barcodes?.find(
         (gb: any) => gb.item_code === producedItem
     )?.mix_barcode || mixBarcode
+
+    // Dynamic target warehouse based on process type
+    const itemsListForGroup = Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message
+    const selectedItemData = Array.isArray(itemsListForGroup) ? itemsListForGroup.find((i: any) => i.name === producedItem) : null
+    const producedItemGroup = selectedItemData?.item_group || ''
+    
+    const isMasterBatch = operation === 'Master Batch Mixing' || producedItemGroup === 'Master Batch'
+    
+    // Ops Warehouses
+    const opsTargetWarehouse = (isMasterBatch 
+        ? template?.master_batch_target_warehouse 
+        : template?.final_batch_target_warehouse) || template?.target_warehouse || 'Compound Inspection - SPP INDIA'
+    
+    const opsSourceWarehouse = template?.ops_default_source_warehouse || template?.source_warehouse || ""
+    const opsWipWarehouse = template?.ops_wip_warehouse || template?.wip_warehouse || ""
+
+    // Legacy Warehouses (Defaults from template)
+    const legacyTargetWarehouse = template?.target_warehouse || 'U3-Store - SPP INDIA'
+    const legacySourceWarehouse = template?.source_warehouse || ""
+    const legacyWipWarehouse = template?.wip_warehouse || ""
+
 
     // Validate operator role
     const { data: availableEmployees } = useFrappeGetCall<any[]>(
@@ -425,7 +446,12 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 item_group: itemGroup,
             },
             config: {
-                source_warehouse: scannedItems[0]?.warehouse || "",
+                source_warehouse: opsSourceWarehouse,
+                target_warehouse: opsTargetWarehouse,
+                wip_warehouse: opsWipWarehouse,
+                legacy_source_warehouse: legacySourceWarehouse,
+                legacy_target_warehouse: legacyTargetWarehouse,
+                legacy_wip_warehouse: legacyWipWarehouse,
                 operation: operation,
                 scan_barcode: primaryItem?.mix_barcode || referenceID,
             },
@@ -471,19 +497,21 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                         spp_batch_number: item.spp_batch_no, // Custom batch tracking
                         mix_barcode: item.mix_barcode,
                         s_warehouse: item.warehouse,
-                        is_finished_item: 0
+                        is_finished_item: 0,
+                        allow_zero_valuation_rate: 1
                     })),
                     // Finished Good Item (Produced)
                     {
                         item_code: producedItem,
                         qty: parseFloat(producedQty),
-                        t_warehouse: 'Compound Inspection - SPP INDIA',
+                        t_warehouse: opsTargetWarehouse,
                         is_finished_item: 1,
                         // Console-generated compound barcode — same barcode sent to Legacy via bridge_mix_barcode
                         spp_batch_number: activeMixBarcode || (primaryItem ? primaryItem.spp_batch_no : undefined),
                         mix_barcode: activeMixBarcode || (primaryItem ? primaryItem.mix_barcode : undefined),
                         barcode_attach: activeMixBarcode || (primaryItem ? primaryItem.mix_barcode : undefined),
                         barcode_text: activeMixBarcode,
+                        allow_zero_valuation_rate: 1
                     }
                 ]
             },
@@ -576,7 +604,7 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             item_name: bomInfo?.bom.item_name,
             qty: parseFloat(producedQty),
             uom: bomInfo?.bom.uom || 'Kg',
-            warehouse: 'Compound Inspection - SPP INDIA',
+            warehouse: opsTargetWarehouse,
             expiry_date: endDate,
             operator: operator,
             mix_formula: bomInfo?.bom.name,
@@ -964,37 +992,48 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                 </div>
             )}
 
-            {/* Industrial Header - Brand Blue */}
-            <header className="p-3 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-3 text-white">
+            <header className="p-6 rounded-2xl bg-[#2b81b7] shadow-xl border-b-4 border-blue-900/30 space-y-6">
                 {/* Row 1: Title + Info */}
-                <div className="flex items-center justify-between border-b border-white/20 pb-2">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2 bg-white/10 rounded-lg">
-                            <Clock className="h-5 w-5 text-industrial-yellow" />
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                        <div className="flex items-center gap-3">
+                             <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20">
+                                <Clock className="h-6 w-6 text-white" />
+                            </div>
+                            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Mixing Process</h2>
                         </div>
-                        <div>
-                            <h1 className="text-xl font-black uppercase tracking-tighter">Mixing Process</h1>
-                            <p className="text-[10px] text-white/60 font-bold uppercase tracking-widest">Compound Prep — Factory Floor</p>
+                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">
+                            Compound Prep — Factory Floor
                         </div>
                     </div>
                     
-                    <div className="flex items-center gap-4">
-                        <div className="text-right">
-                            <div className="text-[10px] uppercase font-black text-white/50 tracking-widest">Production Date</div>
-                            <div className="text-sm font-black">{format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}</div>
+                    <div className="flex items-center gap-3">
+                        <div className="flex flex-col items-end gap-1">
+                            <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                                <Calendar className="h-3 w-3" /> Production Date
+                            </Label>
+                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
+                                {format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}
+                            </Badge>
                         </div>
-                        <Separator orientation="vertical" className="h-8 bg-white/20" />
-                        <div className="text-right">
-                            <div className="text-[10px] uppercase font-black text-white/50 tracking-widest">Shift Time</div>
-                            <div className="text-sm font-black">{format(new Date(`${startDate}T${startTime}`), 'HH:mm')}</div>
+                        <div className="flex flex-col items-end gap-1">
+                            <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                                <Clock className="h-3 w-3" /> Shift Time
+                            </Label>
+                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
+                                {format(new Date(`${startDate}T${startTime}`), 'HH:mm')}
+                            </Badge>
                         </div>
                     </div>
                 </div>
 
-                {/* Row 2: Primaries (Operator & Item) */}
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1">
-                        <Label className="text-[10px] uppercase font-black text-white/70 tracking-widest px-1">Operator</Label>
+                <Separator className="bg-slate-800" />
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                            <User className="h-3 w-3" /> Operator
+                        </Label>
                         <SearchableSelect
                             placeholder="SELECT OPERATOR..."
                             options={employeesList.map((emp: any) => ({
@@ -1004,11 +1043,13 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={operator}
                             onChange={handleOperatorSelect}
                             disabled={currentStep !== 'initial'}
-                            className="h-11 bg-white text-slate-900 font-bold border-2 border-blue-400 text-base"
+                            className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500"
                         />
                     </div>
-                    <div className="space-y-1">
-                        <Label className="text-[10px] uppercase font-black text-white/70 tracking-widest px-1">Produced Item</Label>
+                    <div className="space-y-2">
+                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                            <Package className="h-3 w-3" /> Produced Item
+                        </Label>
                         <SearchableSelect
                             id="produced-item-select"
                             placeholder="SELECT PRODUCED ITEM..."
@@ -1019,33 +1060,37 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             value={producedItem}
                             onChange={handleProducedItemSelect}
                             disabled={currentStep !== 'initial'}
-                            className="h-11 bg-white text-slate-900 font-bold border-2 border-emerald-400 text-base"
+                            className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500"
                         />
                     </div>
                 </div>
 
                 {/* Row 3: Config & BOM */}
-                <div className="grid grid-cols-12 gap-3 items-end bg-black/20 p-2 rounded-lg border border-white/10">
-                    <div className="col-span-4 space-y-1">
-                        <Label className="text-[10px] uppercase font-black text-white/50 tracking-widest">Workstation</Label>
+                <div className="grid grid-cols-12 gap-3 items-end bg-slate-800/50 p-3 rounded-xl border border-slate-700">
+                    <div className="col-span-4 space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                            <Factory className="h-3 w-3" /> Workstation
+                        </Label>
                         <Input
                             value={workstation}
                             onChange={(e) => setWorkstation(e.target.value)}
-                            className="h-8 bg-white/10 border-white/20 text-white placeholder:text-white/30 text-xs font-bold"
+                            className="h-9 bg-slate-800 border-slate-700 text-white placeholder:text-slate-500 text-xs font-bold rounded-lg focus:border-blue-500 transition-all"
                         />
                     </div>
-                    <div className="col-span-4 space-y-1">
-                        <Label className="text-[10px] uppercase font-black text-white/50 tracking-widest">Operation</Label>
+                    <div className="col-span-4 space-y-1.5">
+                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                            <Settings2 className="h-3 w-3" /> Operation
+                        </Label>
                         <Input
                             value={operation}
                             onChange={(e) => setOperation(e.target.value)}
-                            className="h-8 bg-white/10 border-white/20 text-white placeholder:text-white/30 text-xs font-bold"
+                            className="h-9 bg-slate-800 border-slate-700 text-white placeholder:text-slate-500 text-xs font-bold rounded-lg focus:border-blue-500 transition-all"
                         />
                     </div>
-                    <div className="col-span-4 flex justify-end">
+                    <div className="col-span-4 flex justify-end pb-0.5">
                         {bomInfo && (
-                            <Badge className="h-8 bg-industrial-yellow text-black font-black border-0 ring-2 ring-black/20 shadow-lg px-4 uppercase text-[10px]">
-                                BOM: {bomInfo.bom.name}
+                            <Badge className="h-9 bg-blue-600 text-white font-black border-0 shadow-lg shadow-blue-100 px-4 uppercase text-[10px] rounded-lg flex items-center gap-2">
+                                <FileText className="h-3.5 w-3.5" /> BOM: {bomInfo.bom.name}
                             </Badge>
                         )}
                     </div>

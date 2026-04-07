@@ -591,6 +591,7 @@ def build_transaction_payload(payload: dict) -> dict:
     # Normalize items in stock_entry_data (Raw Materials use scanned batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
+            item["allow_zero_valuation_rate"] = 1
             if item.get("is_finished_item"):
                 # Clear batch_no for finished items so ERPNext can generate it
                 if "batch_no" in item:
@@ -608,27 +609,67 @@ def build_transaction_payload(payload: dict) -> dict:
     if not template.is_active:
         raise ValueError(f"Process template {process_code} is inactive")
         
-    # Get config from template fields
-    config = {
-        "source_warehouse": template.source_warehouse,
-        "target_warehouse": template.target_warehouse,
-        "wip_warehouse": template.wip_warehouse,
-        "operation": template.operation,
-        "workstation": template.workstation,
-        "company": template.company,
-        "naming_series_prefix": template.naming_series_prefix
-    }
-    
-    # Determine if produced item is a Compound (Stock Entry should stay Draft for QC inspection)
+    # Determine item group first for dynamic warehouse logic
     item_group = metadata.get("item_group", "")
     if not item_group and metadata.get("produced_item"):
         # Fallback: look up item_group from Console Item cache
         item_group = frappe.db.get_value("Console Item", metadata["produced_item"], "item_group") or ""
     is_compound = item_group == "Compound"
 
+    # Dynamic target warehouse logic (Master Batch vs Final Batch)
+    operation = payload.get("work_order_data", {}).get("operation") or payload.get("job_card_data", {}).get("operation") or ""
+    is_master_batch = operation == "Master Batch Mixing" or item_group == "Master Batch"
+    
+    # Try getting the specific target warehouse based on type, fallback to template's general target_warehouse, then hardcoded value
+    target_warehouse = template.target_warehouse
+    if is_master_batch and getattr(template, "master_batch_target_warehouse", None):
+        target_warehouse = template.master_batch_target_warehouse
+    elif getattr(template, "final_batch_target_warehouse", None):
+        target_warehouse = template.final_batch_target_warehouse
+        
+    if not target_warehouse:
+        target_warehouse = "Compound Inspection - SPP INDIA"
+        
+    workstation = payload.get("work_order_data", {}).get("workstation") or payload.get("job_card_data", {}).get("workstation") or ""
+
+    # Get config from template fields
+    config = {
+        "legacy_source_warehouse": template.source_warehouse,
+        "legacy_target_warehouse": template.target_warehouse or "U3-Store - SPP INDIA",
+        "legacy_wip_warehouse": template.wip_warehouse,
+        "ops_source_warehouse": template.ops_default_source_warehouse or template.source_warehouse,
+        "ops_target_warehouse": target_warehouse,
+        "ops_wip_warehouse": template.ops_wip_warehouse or template.wip_warehouse,
+        # Direct context fields (Legacy fallbacks for old mapping/logic)
+        "source_warehouse": template.source_warehouse, 
+        "target_warehouse": template.target_warehouse or "U3-Store - SPP INDIA",
+        "wip_warehouse": template.ops_wip_warehouse or template.wip_warehouse,
+        "operation": operation or template.operation,
+        "workstation": workstation or template.workstation,
+        "company": template.company,
+        "naming_series_prefix": template.naming_series_prefix
+    }
+
     # Build sequence from actions
     sequence = []
     for action in template.actions:
+        # Check if condition is met
+        if action.condition:
+            try:
+                from frappe.utils.safe_exec import safe_eval
+                # Evaluate condition against the payload context; skip step if False
+                if not safe_eval(action.condition, None, payload):
+                    continue
+            except Exception as cond_err:
+                # Fail SAFE: if condition cannot be evaluated, SKIP the step.
+                # This prevents a broken expression from executing restricted actions
+                # (e.g. transfer_to_store firing for a Rejected inspection).
+                frappe.log_error(
+                    title="build_transaction_payload: condition eval failed — step SKIPPED",
+                    message=f"action={action.action_id}, condition={action.condition!r}, error={cond_err}"
+                )
+                continue
+
         # Parse payload template
         action_payload = json.loads(action.payload_template) if action.payload_template else {}
         
@@ -1542,12 +1583,14 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
             "status": "Success",
             "compound": {
                 "scan_compound": barcode,
+                "item_code": compound_ref,                      # Required by Deviation component
                 "compound_ref": compound_ref,
                 "item_name": compound.item_name,
                 "spp_batch_no": barcode,                         # SPP scan barcode
                 "batch_no": native_batch_no,                    # Native ERPNext batch (for QI / SE)
                 "qty": float(batch_info.get("qty") or compound.actual_qty or 0),
-                "dc_receipt_id": "",
+                "stock_id": compound.mix_barcode or barcode,     # Required by Deviation component
+                "dc_receipt_id": compound.get("dc_receipt_id") or "",
                 "warehouse": compound.warehouse,
                 "item_aging": float(item_aging),
                 # Legacy QC ranges (backward compat for current frontend)
@@ -1919,7 +1962,6 @@ def get_compound_inspection_history(limit: int = 20) -> list:
         limit=limit
     )
 
-
 def validate_sheeting_barcode(barcode: str) -> dict:
     """
     Validate a compound barcode for Sheeting process.
@@ -2218,7 +2260,7 @@ def search_purchase_data(search_text: str):
             limit=20
         )
 
-        # 🔥 Merge + remove duplicates
+        
         combined = {p["name"]: p for p in (po_list + supplier_list)}
 
         return {
@@ -2504,7 +2546,7 @@ def create_blanking_entry(payload: dict):
             "run_as": payload.get("run_as")
         })
 
-        # 🚀 CALL MAIN ENGINE
+        
         return submit_process(process_payload)
 
     except Exception:
@@ -2530,3 +2572,77 @@ def error(message="Error"):
         "status": "Error",
         "message": message
     }
+#WORK PLAN
+
+@frappe.whitelist()
+def get_workplan_items(search: str = None):
+    try:
+        filters = {"is_active": 1}
+
+        if search:
+            filters["item_name"] = ["like", f"%{search}%"]
+
+        items = frappe.get_all(
+            "Console Item List",
+            filters=filters,
+            fields=["name", "item_code", "item_name"]
+        )
+
+        return {
+            "status": "Success",
+            "items": items
+        }
+
+    except Exception as e:
+        frappe.log_error("get_workplan_items", str(e))
+        return {"status": "Failed", "message": str(e)}
+
+@frappe.whitelist()
+def get_workstations(search: str = None):
+    try:
+        filters = {"is_active": 1}
+
+        if search:
+            filters["workstation_name"] = ["like", f"%{search}%"]
+
+        data = frappe.get_all(
+            "Console Workstation List",
+            filters=filters,
+            fields=["name", "workstation_name"]
+        )
+
+        return {
+            "status": "Success",
+            "workstations": data
+        }
+
+    except Exception as e:
+        frappe.log_error("get_workstations", str(e))
+        return {"status": "Failed", "message": str(e)}
+
+@frappe.whitelist()
+def get_moulds(item_code: str = None, search: str = None):
+    try:
+        filters = {"is_active": 1}
+
+    
+        if item_code:
+            filters["item_code"] = item_code
+
+        if search:
+            filters["mould_name"] = ["like", f"%{search}%"]
+
+        moulds = frappe.get_all(
+            "Console Mould Specification List",
+            filters=filters,
+            fields=["name", "mould_name", "item_code"]
+        )
+
+        return {
+            "status": "Success",
+            "moulds": moulds
+        }
+
+    except Exception as e:
+        frappe.log_error("get_moulds", str(e))
+        return {"status": "Failed", "message": str(e)}

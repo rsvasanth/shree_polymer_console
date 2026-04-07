@@ -14,9 +14,10 @@ import {
 } from '@/components/ui/dialog'
 import {
     Calendar, User, FlaskConical, CheckCircle2,
-    AlertCircle, Search, Package, Database, AlertTriangle, ArrowRight, XCircle
+    AlertCircle, Search, Package, Database, AlertTriangle, ArrowRight, XCircle, ShieldCheck, UserCheck
 } from 'lucide-react'
 import { format } from 'date-fns'
+import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -38,6 +39,12 @@ type DeviationStatus = 'Accepted' | 'Rejected'
 export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
 
     const postingDate = format(new Date(), 'yyyy-MM-dd')
+    const { data: template } = useProcessTemplate(processCode)
+
+    // Dynamic Warehouses for Ops
+    const opsSourceWarehouse = template?.ops_default_source_warehouse || template?.source_warehouse || ""
+    const opsTargetWarehouse = template?.final_batch_target_warehouse || template?.target_warehouse || ""
+    const opsScrapWarehouse = "F1 - Scrap - SPP" // Hardcoded as provided
 
     // ── State ─────────────────────────────────────────────────────────────────
     const [operatorId, setOperatorId] = useState('')
@@ -123,7 +130,10 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 entry_role: 'Lab Assistant',
             },
             config: {
-                source_warehouse: compoundInfo.warehouse,
+                source_warehouse: opsSourceWarehouse,
+                target_warehouse: opsTargetWarehouse,
+                legacy_source_warehouse: template?.source_warehouse || "",
+                legacy_target_warehouse: template?.target_warehouse || "",
                 operation: 'Compound Deviation',
             },
             compound_deviation_data: {
@@ -141,8 +151,13 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 approver_id: approverId,
                 approver_name: approverName,
                 status: status,
-                destination_warehouse: status === 'Accepted' ? 'U3-Store - SPP INDIA' : 'U3-Scrap - SPP INDIA',
+                destination_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
+                allow_zero_valuation_rate: 1,
             },
+            // For stock entries triggered by TransactionEngine
+            from_warehouse: opsSourceWarehouse,
+            to_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
+            allow_zero_valuation_rate: 1,
         }
     }
 
@@ -265,7 +280,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                 <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Evaluation</Label>
                                 <div className="font-black mt-1 flex items-center gap-2">
                                     <Badge className={`${submittedStatus === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}`}>{submittedStatus}</Badge>
-                                    <span className="text-xs text-muted-foreground">→ {submittedStatus === 'Accepted' ? 'U3-Store' : 'Scrap'}</span>
+                                    <span className="text-xs text-muted-foreground truncate italic">→ {submittedStatus === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse}</span>
                                 </div>
                             </div>
                         </div>
@@ -318,75 +333,96 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             )}
 
             {/* ── Industrial Header ── */}
-            <header className="p-4 rounded-xl border-2 border-secondary bg-primary shadow-xl space-y-3">
-                <div className="grid grid-cols-12 gap-4 items-end">
-                    <div className="col-span-8 space-y-1">
-                        <div className="flex items-center gap-2">
-                            <AlertTriangle className="h-5 w-5 text-white" />
-                            <span className="text-lg font-black uppercase tracking-tighter text-white">Compound Deviation</span>
+            <header className="p-6 rounded-2xl bg-[#2b81b7] shadow-xl border-b-4 border-blue-900/30 space-y-6">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                        <div className="flex items-center gap-3">
+                            <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20">
+                                <AlertTriangle className="h-6 w-6 text-white" />
+                            </div>
+                            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Compound Deviation</h2>
                         </div>
-                        <div className="text-xs text-white/60 font-medium uppercase tracking-widest">
+                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">
                             Reason Entry &amp; Quality Manager Verification
                         </div>
                     </div>
-                    <div className="col-span-4 flex flex-col items-end space-y-1.5">
-                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
+                    <div className="flex flex-col items-end gap-1">
+                        <Label className="text-[10px] uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
                             <Calendar className="h-3 w-3" /> Posting Date
                         </Label>
-                        <Badge className="h-9 px-4 text-sm font-black bg-white text-primary shadow-xl border-0 rounded-lg">
-                            {postingDate}
-                        </Badge>
+                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
+                                {postingDate}
+                            </Badge>
                     </div>
                 </div>
 
-                <Separator className="bg-white/20" />
+                <Separator className="bg-slate-800" />
 
                 {/* Header row 2: Operator + Barcode */}
-                <div className="grid grid-cols-12 gap-4 items-end">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     {/* Operator */}
-                    <div className="col-span-5 space-y-1.5">
-                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
+                    <div className="space-y-2">
+                        <Label className="text-[10px] uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
                             <User className="h-3 w-3" /> Operator
                         </Label>
-                        <div className="flex gap-2">
-                            <Input
-                                id="operator-input"
-                                placeholder="Scan Employee ID..."
-                                value={operatorId}
-                                onChange={e => setOperatorId(e.target.value)}
-                                onKeyDown={e => e.key === 'Enter' && handleOperatorScan()}
-                                disabled={!!operatorName}
-                                className="h-10 font-bold bg-white border-2 border-primary/40 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none"
-                            />
-                            <Button onClick={handleOperatorScan} disabled={!!operatorName}
-                                className="h-10 px-4 bg-white/20 hover:bg-white/30 text-white border-0 rounded-lg">
-                                {operatorName ? <CheckCircle2 className="h-5 w-5" /> : <Search className="h-5 w-5" />}
-                            </Button>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                            <div className="flex-1 flex gap-2">
+                                <Input
+                                    id="operator-input"
+                                    placeholder="Scan Employee ID..."
+                                    value={operatorId}
+                                    onChange={e => setOperatorId(e.target.value)}
+                                    onKeyDown={e => e.key === 'Enter' && handleOperatorScan()}
+                                    disabled={!!operatorName}
+                                    className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-xl shadow-none transition-all"
+                                />
+                                <Button 
+                                    onClick={handleOperatorScan} 
+                                    disabled={!!operatorName}
+                                    className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-xl transition-all"
+                                >
+                                    {operatorName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
+                                </Button>
+                            </div>
+                            {operatorName && (
+                                <Badge className="h-12 px-4 text-sm font-bold bg-green-500 text-white border-0 rounded-xl flex items-center gap-2 shadow-green-100 shadow-lg shrink-0 max-w-[240px]">
+                                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                                    <span className="truncate">{operatorName}</span>
+                                </Badge>
+                            )}
                         </div>
                     </div>
-                    <div className="col-span-2 flex items-end pb-0.5">
-                        {operatorName && <Badge className="h-9 px-3 text-sm font-bold bg-green-500 text-white border-0">✓ {operatorName}</Badge>}
-                    </div>
 
-                    {/* Compound barcode */}
-                    <div className="col-span-5 space-y-1.5">
-                        <Label className="text-sm uppercase tracking-widest text-white font-bold flex items-center gap-1">
+                    {/* Compound Barcode */}
+                    <div className="space-y-2">
+                        <Label className="text-[10px] uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
                             <FlaskConical className="h-3 w-3" /> Compound Barcode
                         </Label>
-                        <div className="flex gap-2">
-                            <Input
-                                id="barcode-input"
-                                placeholder="Scan barcode..."
-                                value={barcodeInput}
-                                onChange={e => setBarcodeInput(e.target.value)}
-                                onKeyDown={e => e.key === 'Enter' && handleBarcodeScan()}
-                                disabled={!!compoundInfo || !operatorName}
-                                className="h-10 font-bold bg-white border-2 border-primary/40 text-slate-900 placeholder:text-gray-400 rounded-none shadow-none"
-                            />
-                            <Button onClick={handleBarcodeScan} disabled={!!compoundInfo || !operatorName}
-                                className="h-10 px-4 bg-white/20 hover:bg-white/30 text-white border-0 rounded-lg">
-                                {compoundInfo ? <CheckCircle2 className="h-5 w-5" /> : <Search className="h-5 w-5" />}
-                            </Button>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                            <div className="flex-1 flex gap-2">
+                                <Input
+                                    id="barcode-input"
+                                    placeholder="Scan barcode..."
+                                    value={barcodeInput}
+                                    onChange={e => setBarcodeInput(e.target.value)}
+                                    onKeyDown={e => e.key === 'Enter' && handleBarcodeScan()}
+                                    disabled={!!compoundInfo || !operatorName}
+                                    className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-xl shadow-none transition-all"
+                                />
+                                <Button 
+                                    onClick={handleBarcodeScan} 
+                                    disabled={!!compoundInfo || !operatorName}
+                                    className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-xl transition-all"
+                                >
+                                    {compoundInfo ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
+                                </Button>
+                            </div>
+                            {compoundInfo && (
+                                <Badge className="h-12 px-4 text-sm font-bold bg-blue-600 text-white border-0 rounded-xl flex items-center gap-2 shadow-blue-100 shadow-lg shrink-0 max-w-[240px]">
+                                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                                    <span className="truncate">{compoundInfo.batch_no}</span>
+                                </Badge>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -459,56 +495,68 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
                     {/* ── Right col: Quality Manager Verification + Actions ── */}
                     <div className="lg:col-span-5 space-y-4">
-                        <Card className="border-primary/20 bg-primary/5 h-full flex flex-col">
-                            <CardHeader className="pb-3 bg-white/50 border-b">
-                                <CardTitle className="text-sm font-black uppercase tracking-widest text-primary flex items-center gap-2">
-                                    <User className="h-4 w-4" />
+                        <Card className="border-2 border-slate-200 bg-white/50 backdrop-blur-sm shadow-sm h-full flex flex-col rounded-xl overflow-hidden">
+                            <CardHeader className="pb-3 bg-slate-50 border-b-2 border-slate-200">
+                                <CardTitle className="text-sm font-black uppercase tracking-widest text-slate-900 flex items-center gap-2">
+                                    <ShieldCheck className="h-4 w-4 text-blue-600" />
                                     Quality Manager Verification
                                 </CardTitle>
                             </CardHeader>
-                            <CardContent className="pt-4 flex-1 flex flex-col">
-                                <p className="text-sm text-foreground/80 font-medium mb-4">
-                                    A Quality Manager must review the reason and either accept or reject this deviation.
-                                </p>
+                            <CardContent className="pt-6 flex-1 flex flex-col space-y-6">
+                                <div className="p-3 bg-blue-50 border-l-4 border-blue-600 rounded-r-lg">
+                                    <p className="text-xs text-blue-800 font-bold leading-relaxed">
+                                        A Quality Manager must review the reason and either accept or reject this deviation request.
+                                    </p>
+                                </div>
 
-                                <div className="space-y-2 mb-6">
-                                    <Label className="text-xs uppercase tracking-widest font-bold">Scan Quality Manager ID <span className="text-red-500">*</span></Label>
-                                    <div className="flex gap-2">
-                                        <Input
-                                            id="approver-input"
-                                            placeholder="Scan QM ID..."
-                                            value={approverId}
-                                            onChange={e => setApproverId(e.target.value)}
-                                            onKeyDown={e => e.key === 'Enter' && handleApproverScan()}
-                                            disabled={!!approverName}
-                                            className="h-12 font-bold text-lg border-2 bg-white"
-                                        />
-                                        <Button onClick={handleApproverScan} disabled={!!approverName}
-                                            variant="outline" className="h-12 w-12 shrink-0 p-0 border-2 bg-white">
-                                            {approverName ? <CheckCircle2 className="h-6 w-6 text-green-600" /> : <Search className="h-5 w-5" />}
-                                        </Button>
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
+                                        <UserCheck className="h-3 w-3" /> Scan Quality Manager ID
+                                    </Label>
+                                    <div className="flex flex-col gap-2">
+                                        <div className="flex gap-2">
+                                            <Input
+                                                id="approver-input"
+                                                placeholder="Scan QM ID..."
+                                                value={approverId}
+                                                onChange={e => setApproverId(e.target.value)}
+                                                onKeyDown={e => e.key === 'Enter' && handleApproverScan()}
+                                                disabled={!!approverName}
+                                                className="h-12 font-bold bg-white border-2 border-slate-200 focus:border-blue-500 text-slate-900 placeholder:text-slate-300 rounded-xl shadow-none transition-all"
+                                            />
+                                            <Button 
+                                                onClick={handleApproverScan} 
+                                                disabled={!!approverName}
+                                                className="h-12 w-12 bg-white hover:bg-slate-50 text-slate-400 border-2 border-slate-200 rounded-xl transition-all"
+                                            >
+                                                {approverName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
+                                            </Button>
+                                        </div>
+                                        {approverName && (
+                                            <Badge className="h-12 px-4 text-sm font-bold bg-green-500 text-white border-0 rounded-xl flex items-center gap-2 shadow-green-100 shadow-lg shrink-0 w-full overflow-hidden">
+                                                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                                                <span className="truncate">{approverName}</span>
+                                            </Badge>
+                                        )}
                                     </div>
-                                    {approverName && (
-                                        <Badge className="mt-1 bg-green-600 text-white font-bold text-sm py-1 px-3">✓ {approverName}</Badge>
-                                    )}
                                 </div>
 
                                 <div className="mt-auto space-y-3">
                                     <Button
                                         onClick={() => handleSubmit('Accepted')}
                                         disabled={isSubmitting || !compoundInfo || !operatorName || !approverName || !reason}
-                                        className="w-full h-14 text-sm font-black uppercase tracking-widest bg-green-600 hover:bg-green-700 text-white shadow-xl flex gap-2"
+                                        className="w-full h-14 text-xs font-black uppercase tracking-widest bg-green-600 hover:bg-green-700 text-white shadow-xl flex gap-2"
                                     >
                                         <CheckCircle2 className="h-5 w-5" />
-                                        Accept & Move to U3-Store
+                                        Accept & Move to {opsTargetWarehouse || 'Store'}
                                     </Button>
                                     <Button
                                         onClick={() => handleSubmit('Rejected')}
                                         disabled={isSubmitting || !compoundInfo || !operatorName || !approverName || !reason}
-                                        className="w-full h-14 text-sm font-black uppercase tracking-widest bg-red-600 hover:bg-red-700 text-white shadow-xl flex gap-2"
+                                        className="w-full h-14 text-xs font-black uppercase tracking-widest bg-red-600 hover:bg-red-700 text-white shadow-xl flex gap-2"
                                     >
                                         <XCircle className="h-5 w-5" />
-                                        Reject & Move to Scrap
+                                        Reject & Move to {opsScrapWarehouse || 'Scrap'}
                                     </Button>
 
                                     <div className="pt-4 mt-4 border-t border-border/50">

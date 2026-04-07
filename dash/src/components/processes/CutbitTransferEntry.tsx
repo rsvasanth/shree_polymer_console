@@ -6,10 +6,10 @@ import { Loader2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-
+import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { FlaskConical, Search, CheckCircle2 } from 'lucide-react'
 
-export function CutbitTransferEntry({ processCode, onComplete }) {
+export function CutbitTransferEntry({ processCode,onComplete }: ProcessComponentProps) {
 
     const postingDate = format(new Date(), 'yyyy-MM-dd')
     const { currentUser } = useFrappeAuth()
@@ -234,7 +234,7 @@ if (entered > available) {
             const { target_logs } = init.message
 
             await Promise.all(
-                target_logs.map(log =>
+                target_logs.map((log:any) =>
                     executeSubmissionStep({
                         log_name: log.log_name,
                         target_info: log
@@ -243,7 +243,7 @@ if (entered > available) {
             )
 
             toast.success("Cutbit Transfer Done")
-            onComplete?.()
+            onComplete?.(payload)
 
         } catch {
             toast.error("Submission Failed")

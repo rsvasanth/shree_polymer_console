@@ -8,8 +8,11 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { FlaskConical } from "lucide-react"
+import type { ProcessComponentProps } from '@/lib/processRegistry'
 
-export function QualityInspectionEntry({ processCode, onComplete }) {
+export function QualityInspectionEntry({ processCode,
+  onComplete,
+  onCancel, }: ProcessComponentProps) {
 
   const postingDate = format(new Date(), "yyyy-MM-dd")
   const { currentUser } = useFrappeAuth()
@@ -155,7 +158,7 @@ export function QualityInspectionEntry({ processCode, onComplete }) {
       setTemplate("")
       setFile(null)
 
-      onComplete?.()
+      onComplete?.(payload)
 
     } catch {
       toast.error("Submission Failed")

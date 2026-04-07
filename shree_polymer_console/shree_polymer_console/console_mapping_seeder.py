@@ -70,6 +70,9 @@ def seed_mixing_process_mapping():
         # Derive inward_material_type from operation (Master Batch Mixing → Master Batch, Final Batch Mixing → Compound)
         {"console_field": "config.operation", "legacy_field": "inward_material_type",
          "value_map": inward_material_map, "default_value": "Compound"},
+        {"console_field": "config.legacy_source_warehouse", "legacy_field": "source_warehouse"},
+        {"console_field": "config.legacy_target_warehouse", "legacy_field": "target_warehouse"},
+        {"console_field": "config.legacy_wip_warehouse", "legacy_field": "wip_warehouse"},
 
         # --- Child table: dc_items ---
         {"is_child_table": 1, "child_table_fieldname": "dc_items",
@@ -154,6 +157,7 @@ def seed_ops_action_templates():
     templates = [
         {
             "action_id": "transfer_to_store",
+            "condition": "status == 'Accepted'",
             "payload_template": json.dumps({
                 "doctype": "Stock Entry",
                 "company": "{{config.company}}",
@@ -172,6 +176,7 @@ def seed_ops_action_templates():
         },
         {
             "action_id": "create_quality_inspection",
+            "condition": None,
             "payload_template": json.dumps({
                 "doctype": "Quality Inspection",
                 "inspection_type": "In Process",
@@ -193,9 +198,15 @@ def seed_ops_action_templates():
             pluck="name"
         )
         if rows:
+            values = {
+                "payload_template": tpl["payload_template"]
+            }
+            if "condition" in tpl:
+                values["condition"] = tpl["condition"]
+                
             frappe.db.set_value(
                 "Console Payload Action", rows[0],
-                "payload_template", tpl["payload_template"],
+                values,
                 update_modified=False
             )
             print(f"  ✅ Updated action template: {tpl['action_id']}")

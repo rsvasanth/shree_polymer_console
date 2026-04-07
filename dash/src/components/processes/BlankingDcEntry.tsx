@@ -6,10 +6,10 @@ import { toast } from "sonner"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-
+import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { FlaskConical, Search, CheckCircle2 } from "lucide-react"
 
-export function BlankingDcEntry({ processCode, onComplete }) {
+export function BlankingDcEntry({ processCode }: ProcessComponentProps) {
   const postingDate = format(new Date(), "yyyy-MM-dd")
   const { currentUser } = useFrappeAuth()
 
