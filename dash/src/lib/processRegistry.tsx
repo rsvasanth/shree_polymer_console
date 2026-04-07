@@ -8,6 +8,7 @@ import { MixingProcessEntry } from '@/components/processes/MixingProcessEntry';
 import { CompoundInspectionEntry } from '@/components/processes/CompoundInspectionEntry';
 import { CompoundDeviationEntry } from '@/components/processes/CompoundDeviationEntry';
 <<<<<<< HEAD
+<<<<<<< HEAD
 import { SheetingProcessEntry } from '@/components/processes/SheetingProcessEntry';
 import { CutbitTransferEntry } from '@/components/processes/CutbitTransferEntry';
 import { PurchaseReceiptEntry } from '@/components/processes/PurchaseReceiptEntry';
@@ -16,6 +17,9 @@ import { BlankingDcEntry } from '@/components/processes/BlankingDcEntry';
 =======
 import { WorkPlanEntry } from '@/components/processes/WorkPlanEntry';
 >>>>>>> work-plan
+=======
+import { BulkClipReleaseEntry } from '@/components/processes/BulkClipReleaseEntry';
+>>>>>>> bulk-clip-release
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -45,6 +49,7 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'CompoundInspectionEntry': CompoundInspectionEntry,
     'CompoundDeviationEntry': CompoundDeviationEntry,
 <<<<<<< HEAD
+<<<<<<< HEAD
     'SheetingProcessEntry': SheetingProcessEntry,
     'CutbitTransferEntry': CutbitTransferEntry,
     'PurchaseReceiptEntry':PurchaseReceiptEntry,
@@ -54,11 +59,15 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
 =======
     'WorkPlanEntry': WorkPlanEntry,
 >>>>>>> work-plan
+=======
+    'BulkClipReleaseEntry' : BulkClipReleaseEntry,
+>>>>>>> bulk-clip-release
 
     // Process code mappings (as fallback if component_name lookup fails)
     'MIXING_PROCESS': MixingProcessEntry,
     'COMPOUND_INSPECTION': CompoundInspectionEntry,
     'COMPOUND_DEVIATION': CompoundDeviationEntry,
+<<<<<<< HEAD
 <<<<<<< HEAD
 
     'SHEETING_PROCESS': SheetingProcessEntry,
@@ -69,6 +78,9 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
 =======
     'WORK_PLAN_ENTRY' : WorkPlanEntry,
 >>>>>>> work-plan
+=======
+    'BULK_CLIP_RELEASE_ENTRY' : BulkClipReleaseEntry
+>>>>>>> bulk-clip-release
 };
 
 /**
