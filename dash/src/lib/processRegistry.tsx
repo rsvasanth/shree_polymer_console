@@ -14,12 +14,16 @@ import { CutbitTransferEntry } from '@/components/processes/CutbitTransferEntry'
 import { PurchaseReceiptEntry } from '@/components/processes/PurchaseReceiptEntry';
 import {QualityInspectionEntry} from '@/components/processes/QualityInspectionEntry';
 import { BlankingDcEntry } from '@/components/processes/BlankingDcEntry';
+<<<<<<< HEAD
 =======
 import { WorkPlanEntry } from '@/components/processes/WorkPlanEntry';
 >>>>>>> work-plan
 =======
 import { BulkClipReleaseEntry } from '@/components/processes/BulkClipReleaseEntry';
 >>>>>>> bulk-clip-release
+=======
+import { AddonWorkPlan } from '@/components/processes/AddonWorkPlan';
+>>>>>>> addon-workplan
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -55,6 +59,7 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'PurchaseReceiptEntry':PurchaseReceiptEntry,
     'QualityInspectionEntry':QualityInspectionEntry,
     'BlankingDcEntry':BlankingDcEntry,
+    'AddonWorkPlan' : AddonWorkPlan,
     
 =======
     'WorkPlanEntry': WorkPlanEntry,
@@ -74,6 +79,7 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'CUTBIT_TRANSFER' : CutbitTransferEntry,
     'PURCHASE_RECEIPT':PurchaseReceiptEntry,
     'Quality_INSPECTION':QualityInspectionEntry,
+<<<<<<< HEAD
     'BLANKING_DC_ENTRY':BlankingDcEntry
 =======
     'WORK_PLAN_ENTRY' : WorkPlanEntry,
@@ -81,6 +87,10 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
 =======
     'BULK_CLIP_RELEASE_ENTRY' : BulkClipReleaseEntry
 >>>>>>> bulk-clip-release
+=======
+    'BLANKING_DC_ENTRY':BlankingDcEntry,
+    'ADDON_WORKPLAN' : AddonWorkPlan,
+>>>>>>> addon-workplan
 };
 
 /**
