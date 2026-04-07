@@ -1,0 +1,110 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-04-02 11:47:57.781653",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "compound",
+  "mat",
+  "blanking_bin",
+  "is_retired",
+  "spp_batch_number",
+  "qty",
+  "job_card",
+  "ops_name",
+  "sync_hash",
+  "last_synced"
+ ],
+ "fields": [
+  {
+   "fieldname": "compound",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Compound",
+   "options": "Console Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "mat",
+   "fieldtype": "Link",
+   "label": "Mat",
+   "options": "Console Item"
+  },
+  {
+   "fieldname": "blanking_bin",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Blanking Bin",
+   "options": "Console Asset"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_retired",
+   "fieldtype": "Check",
+   "label": "Is Retired"
+  },
+  {
+   "fieldname": "spp_batch_number",
+   "fieldtype": "Data",
+   "label": "SPP Batch Number"
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Qty"
+  },
+  {
+   "fieldname": "job_card",
+   "fieldtype": "Data",
+   "label": "Job Card"
+  },
+  {
+   "fieldname": "ops_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Ops Name",
+   "unique": 1
+  },
+  {
+   "fieldname": "sync_hash",
+   "fieldtype": "Data",
+   "label": "Sync Hash"
+  },
+  {
+   "fieldname": "last_synced",
+   "fieldtype": "Datetime",
+   "label": "Last Synced"
+  }
+ ],
+ "links": [],
+ "modified": "2026-04-02 15:19:39.452824",
+ "modified_by": "subha@alphaworkz.com",
+ "module": "Shree Polymer Console",
+ "name": "Console Item Bin Mapping",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "Administrator",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

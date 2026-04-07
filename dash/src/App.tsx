@@ -23,6 +23,7 @@ import { DashboardStats } from "@/components/dashboard/DashboardStats"
 import { UserBadge } from "@/components/shared/UserBadge"
 import { useEffect, useState } from 'react'
 import { useFrappeGetCall } from 'frappe-react-sdk'
+import { Toaster } from "sonner"
 
 type Page = 'dashboard' | 'process' | 'settings' | 'history'
 
@@ -61,8 +62,14 @@ function ProcessComponentLoader({ processCode, onComplete, onCancel }: ProcessCo
   }
 
   // Get the component to render
+  /*const componentName = data?.message?.component_name
+  const ProcessComponent = getProcessComponent(componentName)*/
   const componentName = data?.message?.component_name
-  const ProcessComponent = getProcessComponent(componentName)
+
+const ProcessComponent = getProcessComponent(
+  componentName,
+  processCode
+)
 
   return (
     <ProcessComponent
@@ -208,6 +215,8 @@ function App() {
     <SidebarProvider>
       <AppSidebar onNavigate={handleNavigate} />
       <SidebarInset>
+        <Toaster richColors position="top-center" />
+
         {appState.activePage === 'dashboard' && (
           <DashboardContent onNavigate={handleNavigate} />
         )}

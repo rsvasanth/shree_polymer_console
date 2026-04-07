@@ -1,0 +1,44 @@
+{
+ "doctype": "DocType",
+ "name": "Console Supplier",
+ "module": "Shree Polymer Console",
+ "custom": 1,
+ "istable": 0,
+ "autoname": "field:supplier_name",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "supplier_name",
+   "label": "Supplier Name",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "supplier_type",
+   "label": "Supplier Type",
+   "fieldtype": "Select",
+   "options": "Company\nIndividual\nPartnership"
+  },
+  {
+   "fieldname": "mobile_no",
+   "label": "Mobile No",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "email_id",
+   "label": "Email Id",
+   "fieldtype": "Data"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ]
+}

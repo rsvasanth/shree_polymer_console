@@ -4,7 +4,9 @@ app_publisher = "Shree Polymer"
 app_description = "Console application for Shree Polymer"
 app_email = "rsvasanth@gmail.com"
 app_license = "mit"
-
+after_migrate = [
+    "shree_polymer_console.shree_polymer_console.fix_open_po_doctype.ensure_open_po_doctype"
+]
 # Apps
 # ------------------
 

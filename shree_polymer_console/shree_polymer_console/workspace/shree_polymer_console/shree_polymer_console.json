@@ -1,256 +1,371 @@
 {
-    "charts": [],
-    "content": "[{\"id\": \"h_op\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Console Operations</b></span>\", \"col\": 12}}, {\"id\": \"c_master_data\", \"type\": \"card\", \"data\": {\"card_name\": \"Master Data\", \"col\": 4}}, {\"id\": \"c_process_management\", \"type\": \"card\", \"data\": {\"card_name\": \"Process Management\", \"col\": 4}}, {\"id\": \"c_sync_&_logs\", \"type\": \"card\", \"data\": {\"card_name\": \"Sync & Logs\", \"col\": 4}}, {\"id\": \"c_configuration\", \"type\": \"card\", \"data\": {\"card_name\": \"Configuration\", \"col\": 4}}, {\"id\": \"c_pages\", \"type\": \"card\", \"data\": {\"card_name\": \"Pages\", \"col\": 4}}]",
-    "doctype": "Workspace",
-    "icon": "terminal",
-    "indicator_color": "green",
-    "label": "Shree Polymer Console",
-    "links": [
-        {
-            "label": "Master Data",
-            "type": "Card Break"
-        },
-        {
-            "label": "Console Item",
-            "link_to": "Console Item",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Bom",
-            "link_to": "Console Bom",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Bom Item",
-            "link_to": "Console Bom Item",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Warehouse",
-            "link_to": "Console Warehouse",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Warehouse Mapping",
-            "link_to": "Console Warehouse Mapping",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Workstation",
-            "link_to": "Console Workstation",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Workstation Mapping",
-            "link_to": "Console Workstation Mapping",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Operation",
-            "link_to": "Console Operation",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Item Group",
-            "link_to": "Console Item Group",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Uom",
-            "link_to": "Console Uom",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Employee",
-            "link_to": "Console Employee",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console User",
-            "link_to": "Console User",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console User Token",
-            "link_to": "Console User Token",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Default Value",
-            "link_to": "Console Default Value",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Quality Inspection Template",
-            "link_to": "Console Quality Inspection Template",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Quality Parameter",
-            "link_to": "Console Quality Parameter",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Quality Inspection Template Parameter",
-            "link_to": "Console Quality Inspection Template Parameter",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Process Management",
-            "type": "Card Break"
-        },
-        {
-            "label": "Console Process Template",
-            "link_to": "Console Process Template",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Process Step",
-            "link_to": "Console Process Step",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Process Instance",
-            "link_to": "Console Process Instance",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Payload Action",
-            "link_to": "Console Payload Action",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Mixing Label",
-            "link_to": "Console Mixing Label",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Serial And Batch Bundle",
-            "link_to": "Console Serial And Batch Bundle",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Serial And Batch Entry",
-            "link_to": "Console Serial And Batch Entry",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Sync & Logs",
-            "type": "Card Break"
-        },
-        {
-            "label": "Console Sync Configuration",
-            "link_to": "Console Sync Configuration",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Sync Log",
-            "link_to": "Console Sync Log",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Transaction Log",
-            "link_to": "Console Transaction Log",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Stock Cache",
-            "link_to": "Console Stock Cache",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Stock Sync Log",
-            "link_to": "Stock Sync Log",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Legacy Sync Mapping",
-            "link_to": "Legacy Sync Mapping",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Legacy Sync Mapping Field",
-            "link_to": "Legacy Sync Mapping Field",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Configuration",
-            "type": "Card Break"
-        },
-        {
-            "label": "Console Process Config",
-            "link_to": "Console Process Config",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Device Settings",
-            "link_to": "Console Device Settings",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Stock Settings",
-            "link_to": "Console Stock Settings",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Console Instance Data",
-            "link_to": "Console Instance Data",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
-            "label": "Pages",
-            "type": "Card Break"
-        },
-        {
-            "label": "Stock Sync Operation",
-            "link_to": "Stock Sync Operation",
-            "link_type": "Page",
-            "type": "Link"
-        },
-        {
-            "label": "System Setup Operati",
-            "link_to": "System Setup Operati",
-            "link_type": "Page",
-            "type": "Link"
-        }
-    ],
-    "module": "Shree Polymer Console",
-    "name": "Shree Polymer Console",
-    "public": 1,
-    "title": "Shree Polymer Console"
+ "charts": [],
+ "content": "[{\"id\":\"h_op\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Console Operations</b></span>\",\"col\":12}},{\"id\":\"c_master_data\",\"type\":\"card\",\"data\":{\"card_name\":\"Master Data\",\"col\":4}},{\"id\":\"c_process_management\",\"type\":\"card\",\"data\":{\"card_name\":\"Process Management\",\"col\":4}},{\"id\":\"c_sync_&_logs\",\"type\":\"card\",\"data\":{\"card_name\":\"Sync & Logs\",\"col\":4}},{\"id\":\"c_configuration\",\"type\":\"card\",\"data\":{\"card_name\":\"Configuration\",\"col\":4}}]",
+ "creation": "2026-04-02 10:24:44.386313",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "hide_custom": 0,
+ "icon": "terminal",
+ "idx": 0,
+ "indicator_color": "green",
+ "is_hidden": 0,
+ "label": "Shree Polymer Console",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Process Management",
+   "link_count": 0,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Process Template",
+   "link_count": 0,
+   "link_to": "Console Process Template",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Process Step",
+   "link_count": 0,
+   "link_to": "Console Process Step",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Process Instance",
+   "link_count": 0,
+   "link_to": "Console Process Instance",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Payload Action",
+   "link_count": 0,
+   "link_to": "Console Payload Action",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Mixing Label",
+   "link_count": 0,
+   "link_to": "Console Mixing Label",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Serial And Batch Bundle",
+   "link_count": 0,
+   "link_to": "Console Serial and Batch Bundle",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Serial And Batch Entry",
+   "link_count": 0,
+   "link_to": "Console Serial and Batch Entry",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Sync & Logs",
+   "link_count": 0,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Sync Configuration",
+   "link_count": 0,
+   "link_to": "Console Sync Configuration",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Sync Log",
+   "link_count": 0,
+   "link_to": "Console Sync Log",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Transaction Log",
+   "link_count": 0,
+   "link_to": "Console Transaction Log",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Stock Cache",
+   "link_count": 0,
+   "link_to": "Console Stock Cache",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Stock Sync Log",
+   "link_count": 0,
+   "link_to": "Stock Sync Log",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Legacy Sync Mapping",
+   "link_count": 0,
+   "link_to": "Legacy Sync Mapping",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Legacy Sync Mapping Field",
+   "link_count": 0,
+   "link_to": "Legacy Sync Mapping Field",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Configuration",
+   "link_count": 0,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Process Config",
+   "link_count": 0,
+   "link_to": "Console Process Config",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Device Settings",
+   "link_count": 0,
+   "link_to": "Console Device Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Stock Settings",
+   "link_count": 0,
+   "link_to": "Console Stock Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Instance Data",
+   "link_count": 0,
+   "link_to": "Console Instance Data",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Master Data",
+   "link_count": 13,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Item",
+   "link_count": 0,
+   "link_to": "Console Item",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Bom",
+   "link_count": 0,
+   "link_to": "Console BOM",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Warehouse",
+   "link_count": 0,
+   "link_to": "Console Warehouse",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Workstation",
+   "link_count": 0,
+   "link_to": "Console Workstation",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Operation",
+   "link_count": 0,
+   "link_to": "Console Operation",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Item Group",
+   "link_count": 0,
+   "link_to": "Console Item Group",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Uom",
+   "link_count": 0,
+   "link_to": "Console UOM",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Employee",
+   "link_count": 0,
+   "link_to": "Console Employee",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console User",
+   "link_count": 0,
+   "link_to": "Console User",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console User Token",
+   "link_count": 0,
+   "link_to": "Console User Token",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Quality Inspection Template",
+   "link_count": 0,
+   "link_to": "Console Quality Inspection Template",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Quality Parameter",
+   "link_count": 0,
+   "link_to": "Console Quality Parameter",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Console Mould Specification",
+   "link_count": 0,
+   "link_to": "Console Mould Specification",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-04-02 10:50:57.386289",
+ "modified_by": "subha@alphaworkz.com",
+ "module": "Shree Polymer Console",
+ "name": "Shree Polymer Console",
+ "number_cards": [],
+ "owner": "Administrator",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 0.0,
+ "shortcuts": [],
+ "title": "Shree Polymer Console"
 }
