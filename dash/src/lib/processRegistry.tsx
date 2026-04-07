@@ -10,6 +10,7 @@ import { CompoundDeviationEntry } from '@/components/processes/CompoundDeviation
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 import { SheetingProcessEntry } from '@/components/processes/SheetingProcessEntry';
 import { CutbitTransferEntry } from '@/components/processes/CutbitTransferEntry';
 import { PurchaseReceiptEntry } from '@/components/processes/PurchaseReceiptEntry';
@@ -28,6 +29,9 @@ import { AddonWorkPlan } from '@/components/processes/AddonWorkPlan';
 =======
 import { BinMovementEntry } from '@/components/processes/BinMovementEntry';
 >>>>>>> bin-movement
+=======
+import { BlankBinIssueEntry } from '@/components/processes/BlankBinIssueEntry';
+>>>>>>> blank-bin-issue
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -59,6 +63,7 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     'SheetingProcessEntry': SheetingProcessEntry,
     'CutbitTransferEntry': CutbitTransferEntry,
     'PurchaseReceiptEntry':PurchaseReceiptEntry,
@@ -75,11 +80,15 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
 =======
     'BinMovementEntry' : BinMovementEntry,
 >>>>>>> bin-movement
+=======
+    'BlankBinIssueEntry': BlankBinIssueEntry,
+>>>>>>> blank-bin-issue
 
     // Process code mappings (as fallback if component_name lookup fails)
     'MIXING_PROCESS': MixingProcessEntry,
     'COMPOUND_INSPECTION': CompoundInspectionEntry,
     'COMPOUND_DEVIATION': CompoundDeviationEntry,
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
@@ -103,6 +112,9 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
 =======
     'BIN_MOVEMENT_ENTRY': BinMovementEntry,
 >>>>>>> bin-movement
+=======
+    'BLANK_BIN_ISSUE' : BlankBinIssueEntry,
+>>>>>>> blank-bin-issue
 };
 
 /**

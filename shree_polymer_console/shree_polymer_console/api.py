@@ -1538,7 +1538,7 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         # 2. Look up compound stock — MUST be in "Compound Inspection" warehouse specifically (G1 fix)
         #    The warehouse filter is critical: a batch that has already been transferred
         #    out of Compound Inspection must NOT be selectable for re-inspection.
-        COMPOUND_INSPECTION_WH = "Compound Inspection - SPP INDIA"
+        COMPOUND_INSPECTION_WH = "Compound Inspection - SPP"
         stock_details = frappe.db.get_all(
             "Console Stock Cache",
             filters={
@@ -1962,6 +1962,7 @@ def get_compound_inspection_history(limit: int = 20) -> list:
         limit=limit
     )
 
+<<<<<<< HEAD
 def validate_sheeting_barcode(barcode: str) -> dict:
     """
     Validate a compound barcode for Sheeting process.
@@ -2301,10 +2302,24 @@ def search_purchase_data(search_text: str):
             }
 
        
+=======
+#Bin Issue###############
+@frappe.whitelist()
+def validate_job_card(job_card: str):
+    try:
+        doc = frappe.get_doc("Console Job Card", job_card)
+
+        if doc.docstatus == 2:
+            return {"status": "Failed", "message": "Job card is cancelled"}
+
+        if doc.status == "Completed":
+            return {"status": "Failed", "message": "Job already completed"}
+>>>>>>> blank-bin-issue
 
         return {
             "status": "Success",
             "data": {
+<<<<<<< HEAD
 
                 "po": list(combined.values()),
                 "supplier": []
@@ -2313,10 +2328,19 @@ def search_purchase_data(search_text: str):
                 "clip_name": clip.get("clip_name"),
                 "compound": clip.get("compound"),
                 "spp_batch_number": clip.get("spp_batch_number")
+=======
+                "job_card": doc.name,
+                "production_item": doc.production_item,
+                "qty_to_manufacture": doc.qty_to_manufacture,
+                "press": doc.press,
+                "mould": doc.mould,
+                "spp_batch_number": doc.spp_batch_number
+>>>>>>> blank-bin-issue
             }
         }
 
     except Exception as e:
+<<<<<<< HEAD
         frappe.log_error(frappe.get_traceback(), "search_purchase_data")
         return {"status": "Failed", "message": str(e)}
 
@@ -2773,4 +2797,37 @@ def move_bin(operator, bin_id, move_to):
     movement.insert()
 
     return {"status": "Success"}
+
+        return {"status": "Failed", "message": str(e)}
+######blank bin issue
+@frappe.whitelist()
+def validate_bin(bin: str, item: str):
+    try:
+        doc = frappe.get_doc("Console Blanking DC Entry", bin)
+
+        if not doc:
+            return {"status": "Failed", "message": "Bin not found"}
+
+        #Validate item mapping
+        if doc.production_item != item:
+            return {
+                "status": "Failed",
+                "message": "Bin not mapped to this item"
+            }
+
+        return {
+            "status": "Success",
+            "data": {
+                "bin": doc.name,
+                "bin_name": doc.bin_name,
+                "bin_weight": doc.bin_weight,
+                "compound": doc.compound,
+                "qty": doc.qty
+            }
+        }
+
+    except Exception as e:
+        return {"status": "Failed", "message": str(e)}
+
+
 
