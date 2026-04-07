@@ -1979,7 +1979,7 @@ def validate_sheeting_barcode(barcode: str) -> dict:
         if not barcode:
             return {"status": "Failed", "message": "Barcode is required"}
 
-        # 1️⃣ Prevent duplicate Sheeting processing
+        # 1Prevent duplicate Sheeting processing
         existing = frappe.db.get_value(
             "Console Transaction Log",
             {
@@ -1996,7 +1996,7 @@ def validate_sheeting_barcode(barcode: str) -> dict:
                 "message": f"Batch <b>{barcode}</b> already processed for Sheeting."
             }
 
-        # 2️⃣ Check stock in U3 Store
+        # Check stock in U3 Store
         SOURCE_WH = "U3-Store - SPP INDIA"
 
         stock_details = frappe.db.get_all(
@@ -2026,7 +2026,7 @@ def validate_sheeting_barcode(barcode: str) -> dict:
         batch = stock_details[0]
         item_code = batch.item_code
 
-        # 3️⃣ Resolve native ERP batch
+        #Resolve native ERP batch
         from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
 
         batch_info = call_ops_api(
@@ -2042,7 +2042,7 @@ def validate_sheeting_barcode(barcode: str) -> dict:
             or barcode
         )
 
-        # 4️⃣ Build response
+        # Build response
         return {
             "status": "Success",
             "compound": {
@@ -2066,7 +2066,7 @@ def validate_sheeting_clip(clip_barcode: str):
     if not clip_barcode:
         return {"status": "Failed", "message": "Clip barcode required"}
 
-    # 1️⃣ Find clip
+    #Find clip
     clip = frappe.db.get_value(
         "Console Clipping",
         {"barcode_text": clip_barcode},
@@ -2080,7 +2080,7 @@ def validate_sheeting_clip(clip_barcode: str):
             "message": f"Clip barcode <b>{clip_barcode}</b> not found"
         }
 
-    # 2️⃣ Check if ANY mapping has is_retired = 0 (not released)
+    #Check if ANY mapping has is_retired = 0 (not released)
     not_released = frappe.db.exists(
         "Console Item Clip Mapping",
         {
@@ -2264,7 +2264,7 @@ def search_purchase_data(search_text: str):
         if not search_text:
             return {"status": "Success", "data": {"po": []}}
 
-        # 🔹 Search by PO
+        #Search by PO
         po_list = frappe.get_all(
             "Console Open Purchase Order",
             filters={
@@ -2274,7 +2274,7 @@ def search_purchase_data(search_text: str):
             limit=20
         )
 
-        # 🔹 Search by Supplier
+        #Search by Supplier
         supplier_list = frappe.get_all(
             "Console Open Purchase Order",
             filters={
@@ -2323,7 +2323,7 @@ def search_purchase_data(search_text: str):
 @frappe.whitelist()
 def get_purchase_orders(search_text=None, po_number=None):
 
-    # 🔹 SEARCH MODE
+    #SEARCH MODE
     if search_text:
         po_list = frappe.get_all(
             "Console Open Purchase Order",
@@ -2337,10 +2337,10 @@ def get_purchase_orders(search_text=None, po_number=None):
             "data": po_list
         }
 
-    # 🔹 AUTOFILL MODE
+    #AUTOFILL MODE
     if po_number:
 
-        # 🔥 STEP 1: GET REAL DOC NAME
+        #STEP 1: GET REAL DOC NAME
         doc_name = frappe.db.get_value(
             "Console Open Purchase Order",
             {"purchase_order": po_number},
@@ -2353,7 +2353,7 @@ def get_purchase_orders(search_text=None, po_number=None):
                 "message": "PO not found"
             }
 
-        # 🔥 STEP 2: FETCH DOC
+        #STEP 2: FETCH DOC
         doc = frappe.get_doc(
             "Console Open Purchase Order",
             doc_name
@@ -2503,7 +2503,7 @@ def upload_quality_file():
 
 
 # ═══════════════════════════════════════════════════════
-# MAIN ENTRY POINT (OPTIONAL IF YOU USE PIPELINE)
+# MAIN ENTRY POIN
 # ═══════════════════════════════════════════════════════
 
 @frappe.whitelist()
@@ -2515,12 +2515,12 @@ def create_purchase_receipt(payload: Dict):
     try:
         data = payload.get("context", {}).get("document_data")
 
-        # 🔥 VALIDATIONS
+        #VALIDATIONS
         validate_purchase_receipt(data)
         validate_console_po(data.get("purchase_order"), data.get("items"))
         validate_batches(data.get("items"))
 
-        # 🔥 CREATE DOC
+        #CREATE DOC
         pr = frappe.get_doc(data)
         pr.insert(ignore_permissions=True)
         pr.submit()
@@ -2540,7 +2540,7 @@ def create_blanking_entry(payload: dict):
         if isinstance(payload, str):
             payload = json.loads(payload)
 
-        # 🔥 BUILD CONTEXT FOR TEMPLATE ENGINE
+        # BUILD CONTEXT FOR TEMPLATE ENGINE
         process_payload = {
             "reference_id": frappe.generate_hash(length=10),
 
@@ -2550,14 +2550,14 @@ def create_blanking_entry(payload: dict):
                 "produced_item": payload.get("mat")
             },
 
-            # 👇 IMPORTANT: THIS IS USED IN TEMPLATE
+            #IMPORTANT: THIS IS USED IN TEMPLATE
             "stock_entry_data": {
                 "items": []
             }
         }
 
         # ─────────────────────────────
-        # 🔥 ADD CLIPS (RAW MATERIALS)
+        # ADD CLIPS (RAW MATERIALS)
         # ─────────────────────────────
         for clip in payload.get("clips", []):
             process_payload["stock_entry_data"]["items"].append({
@@ -2568,7 +2568,7 @@ def create_blanking_entry(payload: dict):
             })
 
         # ─────────────────────────────
-        # 🔥 ADD BINS (FINISHED / TARGET)
+        # ADD BINS (FINISHED / TARGET)
         # ─────────────────────────────
         for bin in payload.get("bins", []):
             process_payload["stock_entry_data"]["items"].append({
@@ -2579,7 +2579,7 @@ def create_blanking_entry(payload: dict):
             })
 
         # ─────────────────────────────
-        # 🔥 ADD EXTRA CONTEXT
+        # ADD EXTRA CONTEXT
         # ─────────────────────────────
         process_payload.update({
             "employee": payload.get("employee"),
@@ -2617,7 +2617,7 @@ def error(message="Error"):
         "status": "Error",
         "message": message
     }
-#WORK PLAN
+#####WORK PLAN
 
 @frappe.whitelist()
 def get_workplan_items(search: str = None):
@@ -2696,3 +2696,81 @@ def get_moulds(item_code: str = None, search: str = None):
             "status": "Failed",
             "message": str(e)
         }
+###########bin movement        
+@frappe.whitelist()
+def get_bin_details(bin_code):
+
+    doc = frappe.get_all(
+        "Console Item Bin Mapping",
+        filters={"bin_barcode": bin_code}, 
+        fields=[
+            "name",
+            "bin_id",
+            "bin_barcode",
+            "bin_name",
+            "compound",
+            "spp_batch_number",
+            "qty",
+            "current_location",
+            "bin_released",
+            "job_card"
+        ],
+        limit=1
+    )
+
+    if not doc:
+        return {"status": "Failed", "message": "Invalid Bin"}
+
+    bin_data = doc[0]
+
+    #VALIDATION
+    if bin_data.get("bin_released"):
+        return {"status": "Failed", "message": "Bin already released"}
+
+    return {
+        "status": "Success",
+        "data": bin_data
+    }
+@frappe.whitelist()
+def move_bin(operator, bin_id, move_to):
+
+    # 🔹 GET BIN USING bin_id
+    doc_name = frappe.db.get_value(
+        "Console Blanking Bin",
+        {"bin_id": bin_id},
+        "name"
+    )
+
+    if not doc_name:
+        return {"status": "Failed", "message": "Bin not found"}
+
+    bin_doc = frappe.get_doc("Console Blanking Bin", doc_name)
+
+    # VALIDATION
+    if bin_doc.bin_released:
+        return {"status": "Failed", "message": "Already released"}
+
+    # UPDATE LOCATION
+    old_location = bin_doc.current_location
+    bin_doc.current_location = move_to
+    bin_doc.save()
+
+    # CREATE MOVEMENT ENTRY
+    movement = frappe.get_doc({
+        "doctype": "Console Bin Movement",
+        "operator": operator,
+        "bin_id": bin_doc.bin_id,
+        "bin_barcode": bin_doc.bin_barcode,
+        "bin_name": bin_doc.bin_name,
+        "compound": bin_doc.compound,
+        "spp_batch_number": bin_doc.spp_batch_number,
+        "qty": bin_doc.qty,
+        "from_location": old_location,
+        "to_location": move_to,
+        "job_card": bin_doc.job_card
+    })
+
+    movement.insert()
+
+    return {"status": "Success"}
+

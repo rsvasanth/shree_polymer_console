@@ -9,6 +9,7 @@ import { CompoundInspectionEntry } from '@/components/processes/CompoundInspecti
 import { CompoundDeviationEntry } from '@/components/processes/CompoundDeviationEntry';
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 import { SheetingProcessEntry } from '@/components/processes/SheetingProcessEntry';
 import { CutbitTransferEntry } from '@/components/processes/CutbitTransferEntry';
 import { PurchaseReceiptEntry } from '@/components/processes/PurchaseReceiptEntry';
@@ -24,6 +25,9 @@ import { BulkClipReleaseEntry } from '@/components/processes/BulkClipReleaseEntr
 =======
 import { AddonWorkPlan } from '@/components/processes/AddonWorkPlan';
 >>>>>>> addon-workplan
+=======
+import { BinMovementEntry } from '@/components/processes/BinMovementEntry';
+>>>>>>> bin-movement
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -54,6 +58,7 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'CompoundDeviationEntry': CompoundDeviationEntry,
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     'SheetingProcessEntry': SheetingProcessEntry,
     'CutbitTransferEntry': CutbitTransferEntry,
     'PurchaseReceiptEntry':PurchaseReceiptEntry,
@@ -67,11 +72,15 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
 =======
     'BulkClipReleaseEntry' : BulkClipReleaseEntry,
 >>>>>>> bulk-clip-release
+=======
+    'BinMovementEntry' : BinMovementEntry,
+>>>>>>> bin-movement
 
     // Process code mappings (as fallback if component_name lookup fails)
     'MIXING_PROCESS': MixingProcessEntry,
     'COMPOUND_INSPECTION': CompoundInspectionEntry,
     'COMPOUND_DEVIATION': CompoundDeviationEntry,
+<<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
 
@@ -91,6 +100,9 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'BLANKING_DC_ENTRY':BlankingDcEntry,
     'ADDON_WORKPLAN' : AddonWorkPlan,
 >>>>>>> addon-workplan
+=======
+    'BIN_MOVEMENT_ENTRY': BinMovementEntry,
+>>>>>>> bin-movement
 };
 
 /**
