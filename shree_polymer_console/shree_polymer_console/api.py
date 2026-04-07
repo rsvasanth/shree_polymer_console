@@ -1911,3 +1911,28 @@ def get_compound_inspection_history(limit: int = 20) -> list:
     )
 
 
+###Deflashing despatch entry#######################
+@frappe.whitelist()
+def validate_lot_number(lot_number):
+    doc = frappe.get_doc("Console Job Card", lot_number)
+
+    return {
+        "status": "Success",
+        "data": {
+            "item_code": doc.item_code,
+            "batch_no": doc.batch_no,
+            "transfer_qty": doc.qty,
+            "s_warehouse": doc.source_warehouse
+        }
+    }
+@frappe.whitelist()
+def validate_vendor(vendor):
+    if not frappe.db.exists("Console Supplier", vendor):
+        return {"status": "Failed", "message": "Vendor not found"}
+
+    return {
+        "status": "Success",
+        "data": {
+            "t_warehouse": "Deflashing Warehouse - SPP"
+        }
+    }
