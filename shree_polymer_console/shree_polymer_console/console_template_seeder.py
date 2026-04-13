@@ -339,6 +339,78 @@ def run():
           {"idx": 6, "label": "Sheeting Weight", "output_mapping": "target_qty", "settings": "{\"input_type\": \"number\", \"unit\": \"Weight\", \"required\": true}"},
           {"idx": 7, "label": "Submit Sheeting", "output_mapping": "-", "settings": "{\"trigger_button\": true}"}
         ]
+      },
+      "BULK_CLIP_RELEASE": {
+        "process_code": "BULK_CLIP_RELEASE",
+        "template_name": "Bulk Clip Release",
+        "description": "Release empty sheeting clips in bulk",
+        "icon": "rotate-ccw",
+        "is_active": 1,
+        "company": "SPP",
+        "component_name": "BulkClipReleaseEntry",
+        "entry_role": "Mill Operator",
+        "sync_strategy": "New ERP Only",
+        "actions": [
+          {
+            "action_id": "bulk_release_clips",
+            "action_type": "call_method",
+            "target_doctype": "Console Sheeting Clip",
+            "payload_template": json.dumps({
+              "barcodes": "{{scanned_barcodes}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Clips", "method": "Multi-scan barcodes", "output_mapping": "scanned_barcodes", "settings": "{\"input_type\": \"barcode_list\"}"},
+          {"idx": 2, "label": "Confirm Release", "method": "Click button", "settings": "{\"trigger\": \"submit\"}"}
+        ]
+      },
+      "CUT_BIT_TRANSFER": {
+        "process_code": "CUT_BIT_TRANSFER",
+        "template_name": "Cutbit transfer",
+        "description": "Transfer remnant material to cut bit warehouse",
+        "icon": "scissors",
+        "is_active": 1,
+        "company": "SPP",
+        "component_name": "CutBitTransferEntry",
+        "entry_role": "Blanker",
+        "output_doctypes": "Stock Entry",
+        "sync_strategy": "New ERP Only",
+        "actions": [
+          {
+            "action_id": "create_manufacture_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "purpose": "Manufacture",
+              "stock_entry_type": "Manufacture",
+              "company": "{{config.company}}",
+              "items": [
+                {
+                  "item_code": "{{item_code}}",
+                  "s_warehouse": "Sheeting Warehouse - SPP INDIA",
+                  "qty": "{{transfer_qty}}",
+                  "batch_no": "{{batch_no}}",
+                  "is_finished_item": 0
+                },
+                {
+                  "item_code": "{{item_code}}",
+                  "t_warehouse": "Cutbit Warehouse - SPP INDIA",
+                  "qty": "{{transfer_qty}}",
+                  "batch_no": "Cutbit_{{item_code}}",
+                  "is_finished_item": 1
+                }
+              ]
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Employee", "method": "Scan Employee code", "output_mapping": "employee", "reference_data": "Employee List", "settings": "{\"input_type\": \"scan\", \"description\": \"Scan Employee ID\"}"},
+          {"idx": 2, "label": "Scan clip", "method": "Scan Clip", "output_mapping": "item_code, batch_no, qty, item_name, spp_batch_no, qty_uom", "reference_data": "Item clip mapping"},
+          {"idx": 3, "label": "Cutbit Qty", "method": "Manual Entry / ETransfer", "output_mapping": "transfer_qty", "validations": "weight < batch weight", "reference_data": "SPP Batch Balance Report", "settings": "{\"input_type\": \"number\"}"},
+          {"idx": 4, "label": "Save and Submit", "method": "Click button", "output_mapping": "t_warehouse = \"Cutbit warehouse\"", "settings": "{\"trigger\": \"submit\"}"}
+        ]
       }
     }
 

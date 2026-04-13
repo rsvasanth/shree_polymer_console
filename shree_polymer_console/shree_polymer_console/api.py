@@ -2120,4 +2120,52 @@ def get_available_clips() -> dict:
         frappe.log_error(title="get_available_clips local error", message=frappe.get_traceback())
         return {"status": "Failed", "message": str(e)}
 
+@frappe.whitelist()
+def validate_clip_for_release(barcode):
+	"""Relays clip validation for release to the Ops site."""
+	from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+	try:
+		return call_ops_api("shree_polymer_ops.api.validate_clip_for_release", barcode=barcode)
+	except Exception as e:
+		return {"status": "Failed", "message": f"Relay error: {str(e)}"}
+
+@frappe.whitelist()
+def bulk_release_clips(barcodes=None):
+	"""Relays bulk release to Ops and updates local cache."""
+	from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+	try:
+		res = call_ops_api("shree_polymer_ops.api.bulk_release_clips", barcodes=barcodes)
+		
+		# If successful, sync local cache for impacted clips
+		if res and res.get("status") == "Success" and res.get("impacted_clips"):
+			apply_clip_updates(res.get("impacted_clips"))
+			
+		return res
+	except Exception as e:
+		return {"status": "Failed", "message": f"Relay error: {str(e)}"}
+
+@frappe.whitelist()
+def validate_cut_bit_clip(barcode):
+	"""Relays Cut Bit validation to the Ops site."""
+	from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+	try:
+		return call_ops_api("shree_polymer_ops.api.validate_cut_bit_clip", barcode=barcode)
+	except Exception as e:
+		return {"status": "Failed", "message": f"Relay error: {str(e)}"}
+
+@frappe.whitelist()
+def submit_cut_bit_transfer(payload):
+	"""Relays Cut Bit transfer submission to Ops and updates local cache."""
+	from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+	try:
+		res = call_ops_api("shree_polymer_ops.api.submit_cut_bit_transfer", payload=payload)
+		
+		# If successful, sync local cache for impacted clips
+		if res and res.get("status") == "Success" and res.get("impacted_clips"):
+			apply_clip_updates(res.get("impacted_clips"))
+			
+		return res
+	except Exception as e:
+		return {"status": "Failed", "message": f"Relay error: {str(e)}"}
+
 

@@ -8,6 +8,8 @@ import { MixingProcessEntry } from '@/components/processes/MixingProcessEntry';
 import { CompoundInspectionEntry } from '@/components/processes/CompoundInspectionEntry';
 import { CompoundDeviationEntry } from '@/components/processes/CompoundDeviationEntry';
 import { SheetingProcessEntry } from '@/components/processes/SheetingProcessEntry';
+import { BulkClipReleaseEntry } from '@/components/processes/BulkClipReleaseEntry';
+import { CutBitTransferEntry } from '@/components/processes/CutBitTransferEntry';
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -43,6 +45,10 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'COMPOUND_INSPECTION': CompoundInspectionEntry,
     'COMPOUND_DEVIATION': CompoundDeviationEntry,
     'SHEETING': SheetingProcessEntry,
+    'BULK_CLIP_RELEASE': BulkClipReleaseEntry,
+    'BulkClipReleaseEntry': BulkClipReleaseEntry,
+    'CUT_BIT_TRANSFER': CutBitTransferEntry,
+    'CutBitTransferEntry': CutBitTransferEntry,
 };
 
 /**
