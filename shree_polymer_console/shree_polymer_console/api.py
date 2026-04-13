@@ -1030,9 +1030,14 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
         frappe.db.commit()
         
         # APPLY TARGETED STOCK UPDATES
-        if status == "Success" and captured_msg.get("impacted_balances"):
-            from shree_polymer_console.shree_polymer_console.stock_sync import update_cache_from_balances
-            update_cache_from_balances(captured_msg.get("impacted_balances"), trigger_type="Real-time", bundles=captured_msg.get("impacted_bundles"))
+        if status == "Success":
+            if captured_msg.get("impacted_balances"):
+                from shree_polymer_console.shree_polymer_console.stock_sync import update_cache_from_balances
+                update_cache_from_balances(captured_msg.get("impacted_balances"), trigger_type="Real-time", bundles=captured_msg.get("impacted_bundles"))
+            
+            # G25: Sync impacted clips locally
+            if captured_msg.get("impacted_clips"):
+                apply_clip_updates(captured_msg.get("impacted_clips"))
 
         return {"status": status, "result": res, "log_name": log_name}
 
@@ -1955,36 +1960,164 @@ def get_compound_inspection_history(limit: int = 20) -> list:
     )
 
 @frappe.whitelist()
+def sync_sheeting_clips() -> dict:
+    """
+    Fetches all physical sheeting clips from the Ops site and updates the local cache.
+    Used during initial setup and periodic background sync.
+    """
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+    try:
+        # Fetch clips from Ops
+        res = call_ops_api("shree_polymer_ops.api.get_available_sheeting_clips") or {}
+        
+        if res.get("status") != "Success":
+            return res
+            
+        timestamp = frappe.utils.now()
+        clips = res.get("clips", [])
+        for c in clips:
+            clip_name = c.get("sheeting_clip")
+            if not clip_name: continue
+            
+            if not frappe.db.exists("Console Sheeting Clip", clip_name):
+                frappe.get_doc({
+                    "doctype": "Console Sheeting Clip",
+                    "clip_name": clip_name,
+                    "barcode_text": c.get("clip_no") or clip_name,
+                    "synced_at": timestamp
+                }).insert(ignore_permissions=True)
+            else:
+                frappe.db.set_value("Console Sheeting Clip", clip_name, {
+                    "barcode_text": c.get("clip_no") or clip_name,
+                    "synced_at": timestamp
+                })
+        
+        frappe.db.commit()
+        return {"status": "Success", "message": f"Synced {len(clips)} clips"}
+    except Exception as e:
+        frappe.log_error(title="sync_sheeting_clips failure", message=frappe.get_traceback())
+        return {"status": "Failed", "message": f"Sync failed: {str(e)}"}
+
+
+def apply_clip_updates(mappings: list):
+    """
+    Instantly updates local clip mappings from the success response of a sheeting entry.
+    """
+    if not mappings: return
+    timestamp = frappe.utils.now()
+    
+    for m in mappings:
+        ops_name = m.get("name") # The name of the record on Ops
+        if not ops_name: continue
+        
+        mapping_data = {
+            "compound": m.get("compound"),
+            "sheeting_clip": m.get("sheeting_clip"),
+            "spp_batch_number": m.get("spp_batch_number"),
+            "qty": m.get("qty"),
+            "is_retired": m.get("is_retired", 0),
+            "ops_reference": ops_name,
+            "synced_at": timestamp
+        }
+        
+        if not frappe.db.exists("Console Item Clip Mapping", ops_name):
+            doc = frappe.get_doc({
+                "doctype": "Console Item Clip Mapping",
+                "name": ops_name,
+                **mapping_data
+            })
+            doc.insert(ignore_permissions=True)
+        else:
+            frappe.db.set_value("Console Item Clip Mapping", ops_name, mapping_data)
+            
+    frappe.db.commit()
+
+
+@frappe.whitelist()
+def validate_sheeting_clip(barcode: str) -> dict:
+    """
+    Local validation for sheeting clips.
+    Rules:
+    1. Clip must exist in Console Sheeting Clip.
+    2. Clip must NOT have an active mapping (is_retired = 0) in Console Item Clip Mapping.
+    """
+    clip = frappe.db.get_value("Console Sheeting Clip", {"barcode_text": barcode}, ["name", "clip_name"], as_dict=True)
+    if not clip:
+        return {"status": "Failed", "message": f"Clip barcode <b>{barcode}</b> not recognized. Please sync master data."}
+    
+    # Check if clip is already in use
+    active_mapping = frappe.db.get_value("Console Item Clip Mapping", {"sheeting_clip": clip.name, "is_retired": 0}, ["compound", "spp_batch_number"], as_dict=True)
+    if active_mapping:
+        return {
+            "status": "Failed", 
+            "message": f"Clip <b>{clip.clip_name}</b> is already attached to batch <b>{active_mapping.spp_batch_number}</b>. Release it first."
+        }
+    
+    return {"status": "Success", "clip": clip}
+
+
+@frappe.whitelist()
+def validate_sheeting_barcode(barcode: str) -> dict:
+    """
+    Validate a mix barcode for the sheeting process.
+    MUST be in 'U3-Store - SPP INDIA' warehouse.
+    """
+    # Use local stock cache
+    stock = frappe.db.get_all("Console Stock Cache", 
+        filters={
+            "mix_barcode": barcode,
+            "warehouse": "U3-Store - SPP INDIA"
+        },
+        fields=["item_code", "item_name", "batch_no", "spp_batch_no", "available_qty", "stock_uom"],
+        limit=1
+    )
+    
+    if not stock:
+        return {"status": "Failed", "message": f"Batch <b>{barcode}</b> not found in <b>U3-Store</b>. Please check stock."}
+    
+    return {"status": "Success", "stock": stock[0]}
+
+
+@frappe.whitelist()
 def get_available_clips() -> dict:
     """
-    Step 5: Get list of physical sheeting clips and their current status.
-    Fetches LIVE from the Ops site to ensure availability is accurate.
+    Get list of physical sheeting clips and their current status from LOCAL CACHE.
+    Falls back to Ops sync if cache is empty.
     """
-    import requests
     try:
-        settings = frappe.get_single("Console Device Settings")
-        ops_url = settings.ops_site_url
-        if not ops_url:
-            return {"status": "Failed", "message": "Ops site URL not configured"}
-
-        # Use Device API Key or User Token
-        from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user
-        headers, _ = build_erp_headers_for_user()
+        # 1. Fetch from local cache
+        all_clips = frappe.get_all("Console Sheeting Clip", fields=["name", "barcode_text"])
         
-        # Call Ops method
-        resp = requests.post(
-            f"{ops_url}/api/method/shree_polymer_ops.shree_polymer_ops.api.get_available_sheeting_clips",
-            headers=headers,
-            timeout=15
+        if not all_clips:
+            # Automatic sync on first run
+            sync_res = sync_sheeting_clips()
+            if sync_res.get("status") == "Success":
+                 all_clips = frappe.get_all("Console Sheeting Clip", fields=["name", "barcode_text"])
+            else:
+                return sync_res
+
+        # 2. Get active mappings locally
+        occupied_clips = frappe.get_all("Console Item Clip Mapping", 
+            filters={"is_retired": 0}, 
+            pluck="sheeting_clip"
         )
         
-        if response_data := resp.json().get("message"):
-            return response_data
-        else:
-            return {"status": "Failed", "message": f"Ops API Error: {resp.status_code}"}
+        results = []
+        for clip in all_clips:
+            is_occupied = clip.name in occupied_clips
+            results.append({
+                "sheeting_clip": clip.name,
+                "clip_no": clip.barcode_text,
+                "status": "Occupied" if is_occupied else "Available",
+                "is_available": not is_occupied
+            })
             
+        return {
+            "status": "Success",
+            "clips": sorted(results, key=lambda x: x['sheeting_clip'])
+        }
     except Exception as e:
-        frappe.log_error(title="get_available_clips error", message=frappe.get_traceback())
+        frappe.log_error(title="get_available_clips local error", message=frappe.get_traceback())
         return {"status": "Failed", "message": str(e)}
 
 
