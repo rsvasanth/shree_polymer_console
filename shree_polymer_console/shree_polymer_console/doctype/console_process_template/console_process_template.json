@@ -25,6 +25,7 @@
         "column_break_config",
         "company",
         "naming_series_prefix",
+        "warehouses",
         "steps",
         "actions",
         "component_name",
@@ -129,6 +130,12 @@
             "fieldtype": "Data",
             "label": "Naming Series Prefix",
             "description": "E.g., MFG-WO- or MAT-STE-"
+        },
+        {
+            "fieldname": "warehouses",
+            "fieldtype": "Table",
+            "label": "Warehouse Configuration",
+            "options": "Console Process Warehouse"
         },
         {
             "fieldname": "steps",

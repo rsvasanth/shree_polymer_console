@@ -562,6 +562,34 @@ def _coerce_types(obj):
                 _coerce_types(v)
 
 
+def resolve_warehouse_config(purpose, template, payload):
+    """
+    Finds the first warehouse mapping in the template's warehouses table 
+    that matches the purpose and satisfies any defined condition.
+    Returns the row (Console Process Warehouse) or None.
+    """
+    if not hasattr(template, "warehouses") or not template.warehouses:
+        return None
+        
+    from frappe.utils.safe_exec import safe_eval
+    
+    # Context for condition evaluation - consistent with action conditions
+    context = (payload or {}).copy()
+    
+    for row in template.warehouses:
+        if row.purpose.lower() == purpose.lower():
+            if not row.condition:
+                return row
+            try:
+                # Evaluate condition against the payload context
+                if safe_eval(row.condition, None, context):
+                    return row
+            except Exception:
+                # Silently skip rows with invalid conditions to avoid halting the process
+                continue
+    return None
+
+
 def build_transaction_payload(payload: dict) -> dict:
     """Helper to build the full sequence-based payload from raw context."""
     import json
@@ -632,18 +660,34 @@ def build_transaction_payload(payload: dict) -> dict:
         
     workstation = payload.get("work_order_data", {}).get("workstation") or payload.get("job_card_data", {}).get("workstation") or ""
 
-    # Get config from template fields
+    # 2. Resolve warehouses via child table or fallback to static fields
+    # We resolve for the three primary roles
+    source_wh_row = resolve_warehouse_config("Source", template, payload)
+    target_wh_row = resolve_warehouse_config("Target", template, payload)
+    wip_wh_row = resolve_warehouse_config("WIP", template, payload)
+
+    # Determine legacy values
+    legacy_source = (source_wh_row.legacy_warehouse if source_wh_row else None) or template.source_warehouse
+    legacy_target = (target_wh_row.legacy_warehouse if target_wh_row else None) or template.target_warehouse or "U3-Store - SPP INDIA"
+    legacy_wip = (wip_wh_row.legacy_warehouse if wip_wh_row else None) or template.wip_warehouse
+
+    # Determine ops values
+    ops_source = (source_wh_row.ops_warehouse if source_wh_row else None) or template.ops_default_source_warehouse or template.source_warehouse
+    ops_target = (target_wh_row.ops_warehouse if target_wh_row else None) or target_warehouse
+    ops_wip = (wip_wh_row.ops_warehouse if wip_wh_row else None) or template.ops_wip_warehouse or template.wip_warehouse
+
+    # Get config from resolved values
     config = {
-        "legacy_source_warehouse": template.source_warehouse,
-        "legacy_target_warehouse": template.target_warehouse or "U3-Store - SPP INDIA",
-        "legacy_wip_warehouse": template.wip_warehouse,
-        "ops_source_warehouse": template.ops_default_source_warehouse or template.source_warehouse,
-        "ops_target_warehouse": target_warehouse,
-        "ops_wip_warehouse": template.ops_wip_warehouse or template.wip_warehouse,
+        "legacy_source_warehouse": legacy_source,
+        "legacy_target_warehouse": legacy_target,
+        "legacy_wip_warehouse": legacy_wip,
+        "ops_source_warehouse": ops_source,
+        "ops_target_warehouse": ops_target,
+        "ops_wip_warehouse": ops_wip,
         # Direct context fields (Legacy fallbacks for old mapping/logic)
-        "source_warehouse": template.source_warehouse, 
-        "target_warehouse": template.target_warehouse or "U3-Store - SPP INDIA",
-        "wip_warehouse": template.ops_wip_warehouse or template.wip_warehouse,
+        "source_warehouse": legacy_source, 
+        "target_warehouse": legacy_target,
+        "wip_warehouse": ops_wip,
         "operation": operation or template.operation,
         "workstation": workstation or template.workstation,
         "company": template.company,
@@ -1909,5 +1953,38 @@ def get_compound_inspection_history(limit: int = 20) -> list:
         order_by="inspected_at desc",
         limit=limit
     )
+
+@frappe.whitelist()
+def get_available_clips() -> dict:
+    """
+    Step 5: Get list of physical sheeting clips and their current status.
+    Fetches LIVE from the Ops site to ensure availability is accurate.
+    """
+    import requests
+    try:
+        settings = frappe.get_single("Console Device Settings")
+        ops_url = settings.ops_site_url
+        if not ops_url:
+            return {"status": "Failed", "message": "Ops site URL not configured"}
+
+        # Use Device API Key or User Token
+        from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user
+        headers, _ = build_erp_headers_for_user()
+        
+        # Call Ops method
+        resp = requests.post(
+            f"{ops_url}/api/method/shree_polymer_ops.shree_polymer_ops.api.get_available_sheeting_clips",
+            headers=headers,
+            timeout=15
+        )
+        
+        if response_data := resp.json().get("message"):
+            return response_data
+        else:
+            return {"status": "Failed", "message": f"Ops API Error: {resp.status_code}"}
+            
+    except Exception as e:
+        frappe.log_error(title="get_available_clips error", message=frappe.get_traceback())
+        return {"status": "Failed", "message": str(e)}
 
 

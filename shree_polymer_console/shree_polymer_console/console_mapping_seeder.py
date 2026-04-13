@@ -22,6 +22,7 @@ def run():
 
     seed_mixing_process_mapping()
     seed_compound_inspection_mapping()
+    seed_sheeting_process_mapping()
     seed_ops_action_templates()
 
     frappe.db.commit()
@@ -138,6 +139,40 @@ def seed_compound_inspection_mapping():
 
     _upsert_mapping("COMPOUND_INSPECTION", "Compound Inspection", field_mappings)
     print("  ✅ COMPOUND_INSPECTION mapping seeded")
+
+
+def seed_sheeting_process_mapping():
+    """SHEETING_PROCESS → Material Transfer (legacy)"""
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "reference_id", "legacy_field": "stock_entry_ref"},
+        {"console_field": "posting_date", "legacy_field": "transfer_date"},
+        {"console_field": "employee_code", "legacy_field": "employee"},
+        {"console_field": "source_item", "legacy_field": "item"},
+        {"console_field": "source_batch", "legacy_field": "scan_spp_batch_number"},
+        {"console_field": "target_qty", "legacy_field": "qty"},
+        {"console_field": "config.legacy_source_warehouse", "legacy_field": "source_warehouse"},
+        {"console_field": "config.legacy_target_warehouse", "legacy_field": "target_warehouse"},
+        {"console_field": "\"Transfer Compound to Sheeting Warehouse\"", "legacy_field": "material_transfer_type"},
+        
+        # --- Child table: batches (Material Transfer Item) ---
+        {"is_child_table": 1, "child_table_fieldname": "batches",
+         "console_field": "items.item_code", "legacy_field": "item_code"},
+        {"is_child_table": 1, "child_table_fieldname": "batches",
+         "console_field": "items.batch_no", "legacy_field": "batch_no"},
+        {"is_child_table": 1, "child_table_fieldname": "batches",
+         "console_field": "items.batch_no", "legacy_field": "scan_barcode"},
+        {"is_child_table": 1, "child_table_fieldname": "batches",
+         "console_field": "items.qty", "legacy_field": "qty"},
+
+        # --- Child table: sheeting_clip ---
+        {"is_child_table": 1, "child_table_fieldname": "sheeting_clip",
+         "console_field": "sheeting_clips", "legacy_field": "sheeting_clip"},
+    ]
+
+    _upsert_mapping("SHEETING_PROCESS", "Material Transfer", field_mappings)
+    print("  ✅ SHEETING_PROCESS mapping seeded")
 
 
 # NOTE: COMPOUND_DEVIATION has sync_strategy = "Ops Only" — no legacy mapping needed.
