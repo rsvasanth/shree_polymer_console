@@ -23,6 +23,7 @@ def run():
     seed_mixing_process_mapping()
     seed_compound_inspection_mapping()
     seed_sheeting_process_mapping()
+    seed_cut_bit_transfer_mapping()
     seed_ops_action_templates()
 
     frappe.db.commit()
@@ -173,6 +174,36 @@ def seed_sheeting_process_mapping():
 
     _upsert_mapping("SHEETING_PROCESS", "Material Transfer", field_mappings)
     print("  ✅ SHEETING_PROCESS mapping seeded")
+
+
+def seed_cut_bit_transfer_mapping():
+    """CUT_BIT_TRANSFER → Cut Bit Transfer (legacy)"""
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "reference_id", "legacy_field": "stock_entry_reference"},
+        {"console_field": "employee", "legacy_field": "employee"},
+        {"console_field": "transfer_from", "legacy_field": "transfer_from"},
+        {"console_field": "source_warehouse", "legacy_field": "source_warehouse"},
+        {"console_field": "target_warehouse", "legacy_field": "target_warehouse"},
+
+        # --- Child table: items (Material Transfer Item) ---
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.item_code", "legacy_field": "item_code"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.batch_no", "legacy_field": "batch_no"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.spp_batch_no", "legacy_field": "spp_batch_no"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.qty", "legacy_field": "qty"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.scan_barcode", "legacy_field": "scan_barcode"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.sheeting_clip", "legacy_field": "sheeting_clip"},
+    ]
+
+    _upsert_mapping("CUT_BIT_TRANSFER", "Cut Bit Transfer", field_mappings)
+    print("  ✅ CUT_BIT_TRANSFER mapping seeded")
 
 
 # NOTE: COMPOUND_DEVIATION has sync_strategy = "Ops Only" — no legacy mapping needed.

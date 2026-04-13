@@ -84,6 +84,40 @@ def call_ops_api(method, **kwargs):
         raise Exception(f"Error calling ops API: {str(e)}")
 
 
+def call_legacy_bridge_api(method, **kwargs):
+    """
+    Call Legacy Bridge API method.
+    """
+    from shree_polymer_console.shree_polymer_console.oauth_client import build_legacy_bridge_headers
+    settings = frappe.get_single("Console Device Settings")
+    
+    if not settings.legacy_bridge_url:
+        raise Exception("Legacy Bridge URL not configured in Console Device Settings")
+    
+    headers, _ = build_legacy_bridge_headers()
+    
+    try:
+        response = requests.post(
+            f"{settings.legacy_bridge_url}/api/method/{method}",
+            headers=headers,
+            json=kwargs,
+            timeout=120
+        )
+        
+        response.raise_for_status()
+        result = response.json()
+        
+        if isinstance(result, dict) and "message" in result:
+            return result["message"]
+        
+        return result
+        
+    except requests.exceptions.HTTPError as e:
+        raise Exception(f"Bridge HTTP error: {e.response.status_code} - {e.response.text[:200]}")
+    except Exception as e:
+        raise Exception(f"Error calling Legacy Bridge: {str(e)}")
+
+
 def _log_progress(msg, status="info", progress=None, total=None):
     print(msg)
     payload = {"message": msg, "status": status}

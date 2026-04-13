@@ -2131,14 +2131,23 @@ def validate_clip_for_release(barcode):
 
 @frappe.whitelist()
 def bulk_release_clips(barcodes=None):
-	"""Relays bulk release to Ops and updates local cache."""
-	from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+	"""Relays bulk clip release to the Ops site and Legacy Bridge."""
+	from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api, call_legacy_bridge_api
 	try:
 		res = call_ops_api("shree_polymer_ops.api.bulk_release_clips", barcodes=barcodes)
 		
 		# If successful, sync local cache for impacted clips
 		if res and res.get("status") == "Success" and res.get("impacted_clips"):
 			apply_clip_updates(res.get("impacted_clips"))
+			
+			# RELAY TO LEGACY: Clear mappings in spp15.local
+			try:
+				call_legacy_bridge_api(
+					"shree_polymer_legacy_bridge.sync_api.bulk_release_clips", 
+					barcodes=barcodes
+				)
+			except Exception as bridge_err:
+				frappe.log_error("Legacy Bridge Release Failed", str(bridge_err))
 			
 		return res
 	except Exception as e:

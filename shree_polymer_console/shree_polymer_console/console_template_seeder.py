@@ -349,7 +349,7 @@ def run():
         "company": "SPP",
         "component_name": "BulkClipReleaseEntry",
         "entry_role": "Mill Operator",
-        "sync_strategy": "New ERP Only",
+        "sync_strategy": "Both (Parallel)",
         "actions": [
           {
             "action_id": "bulk_release_clips",
@@ -375,7 +375,7 @@ def run():
         "component_name": "CutBitTransferEntry",
         "entry_role": "Blanker",
         "output_doctypes": "Stock Entry",
-        "sync_strategy": "New ERP Only",
+        "sync_strategy": "Both (Parallel)",
         "actions": [
           {
             "action_id": "create_manufacture_entry",
