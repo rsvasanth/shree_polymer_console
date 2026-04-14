@@ -315,7 +315,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 quality_approver_id: needsQualityApprover ? qualityApproverId : '',
                 quality_approver_name: needsQualityApprover ? qualityApproverName : '',
                 scan_quality_approver: needsQualityApprover ? qualityApproverId : '',
-                source_warehouse: compoundInfo.warehouse,
                 status,
                 ...readingsMap,
             },
