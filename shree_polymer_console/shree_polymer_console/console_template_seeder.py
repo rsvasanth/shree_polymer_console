@@ -96,9 +96,10 @@ def run():
             "error_handling": "Halt"
           },
           {
-            "action_id": "create_stock_entry",
+            "action_id": "ops_stock_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops'",
             "payload_template": json.dumps({
               "doctype": "Stock Entry",
               "company": "{{config.company}}",
@@ -115,6 +116,16 @@ def run():
             }),
             "depends_on": "update_job_card",
             "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+               "process_type": "MIXING_PROCESS",
+               "reference_id": "{{reference_id}}"
+            })
           }
         ],
         "steps": [
@@ -175,10 +186,10 @@ def run():
             "error_handling": "Halt"
           },
           {
-            "action_id": "transfer_to_store",
+            "action_id": "ops_transfer_to_store",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
-            "condition": "status == 'Accepted'",
+            "condition": "status == 'Accepted' and target_system == 'Ops'",
             "payload_template": json.dumps({
               "doctype": "Stock Entry",
               "company": "{{config.company}}",
@@ -197,6 +208,16 @@ def run():
               ]
             }),
             "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+               "process_type": "COMPOUND_INSPECTION",
+               "reference_id": "{{reference_id}}"
+            })
           }
         ],
         "steps": [
@@ -310,9 +331,10 @@ def run():
         "sync_strategy": "Both (Parallel)",
         "actions": [
           {
-            "action_id": "create_stock_entry",
+            "action_id": "ops_sheeting_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops'",
             "payload_template": json.dumps({
               "doctype": "Stock Entry",
               "company": "{{config.company}}",
@@ -322,10 +344,36 @@ def run():
               "posting_date": "{{stock_entry_data.posting_date}}",
               "posting_time": "{{stock_entry_data.posting_time}}",
               "is_sheeting": 1,
-              "sheeting_clip": "{{stock_entry_data.sheeting_clips}}",
               "items": "{{stock_entry_data.items}}",
               "__set_missing_values": True,
               "__submit": True
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "ops_map_clips",
+            "action_type": "create_bulk_clip_mappings",
+            "target_doctype": "Item Clip Mapping",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "clips": "{{stock_entry_data.tagged_clips}}",
+              "compound": "{{stock_entry_data.item_code}}",
+              "spp_batch_number": "{{ops_sheeting_entry.items[0].spp_batch_number}}"
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_material_transfer",
+            "action_type": "call_method",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "method": "shree_polymer_legacy_bridge.sync_api.material_transfer",
+              "kwargs": {
+                "process_type": "Sheeting",
+                "reference_id": "{{reference_id}}",
+                "payload_data": "{{stock_entry_data.legacy_payload}}"
+              }
             }),
             "error_handling": "Halt"
           }
@@ -378,9 +426,10 @@ def run():
         "sync_strategy": "Both (Parallel)",
         "actions": [
           {
-            "action_id": "create_manufacture_entry",
+            "action_id": "ops_cutbit_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops'",
             "payload_template": json.dumps({
               "doctype": "Stock Entry",
               "purpose": "Manufacture",
@@ -389,19 +438,29 @@ def run():
               "items": [
                 {
                   "item_code": "{{item_code}}",
-                  "s_warehouse": "Sheeting Warehouse - SPP INDIA",
+                  "s_warehouse": "Sheeting - SPP",
                   "qty": "{{transfer_qty}}",
                   "batch_no": "{{batch_no}}",
                   "is_finished_item": 0
                 },
                 {
                   "item_code": "{{item_code}}",
-                  "t_warehouse": "Cutbit Warehouse - SPP INDIA",
+                  "t_warehouse": "Cutbit - SPP",
                   "qty": "{{transfer_qty}}",
                   "batch_no": "Cutbit_{{item_code}}",
                   "is_finished_item": 1
                 }
               ]
+            })
+          },
+          {
+            "action_id": "legacy_cutbit_transfer",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+               "process_type": "CUT_BIT_TRANSFER",
+               "reference_id": "{{reference_id}}"
             })
           }
         ],

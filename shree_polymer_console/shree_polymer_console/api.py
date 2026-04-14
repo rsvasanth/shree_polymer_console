@@ -508,6 +508,12 @@ def submit_mixing_process(payload: dict) -> dict:
 
 
 @frappe.whitelist()
+def submit_sheeting_process(payload: dict) -> dict:
+    """Alias for submit_process to match frontend expectation."""
+    return submit_process(payload)
+
+
+@frappe.whitelist()
 def get_final_payload(payload: dict) -> dict:
     """
     Constructs the full transaction payload (with sequence) without submitting.
