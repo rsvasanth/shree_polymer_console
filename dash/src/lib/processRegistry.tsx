@@ -10,6 +10,11 @@ import { CompoundDeviationEntry } from '@/components/processes/CompoundDeviation
 import { SheetingProcessEntry } from '@/components/processes/SheetingProcessEntry';
 import { BulkClipReleaseEntry } from '@/components/processes/BulkClipReleaseEntry';
 import { CutBitTransferEntry } from '@/components/processes/CutBitTransferEntry';
+import { MouldingProductionEntry } from '@/components/processes/MouldingProductionEntry';
+import { DeflashingEntry } from '@/components/processes/DeflashingEntry';
+import { QualityControlEntry } from '@/components/processes/QualityControlEntry';
+import { PackingEntry } from '@/components/processes/PackingEntry';
+import { DespatchEntry } from '@/components/processes/DespatchEntry';
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -49,6 +54,18 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'BulkClipReleaseEntry': BulkClipReleaseEntry,
     'CUT_BIT_TRANSFER': CutBitTransferEntry,
     'CutBitTransferEntry': CutBitTransferEntry,
+
+    // Newly Provisioned Processes
+    'MOULDING_PRODUCTION': MouldingProductionEntry,
+    'MouldingProductionEntry': MouldingProductionEntry,
+    'DEFLASHING': DeflashingEntry,
+    'DeflashingEntry': DeflashingEntry,
+    'QUALITY_CONTROL': QualityControlEntry,
+    'QualityControlEntry': QualityControlEntry,
+    'PACKING': PackingEntry,
+    'PackingEntry': PackingEntry,
+    'DESPATCH': DespatchEntry,
+    'DespatchEntry': DespatchEntry,
 };
 
 /**

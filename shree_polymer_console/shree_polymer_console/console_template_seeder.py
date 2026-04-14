@@ -470,6 +470,131 @@ def run():
           {"idx": 3, "label": "Cutbit Qty", "method": "Manual Entry / ETransfer", "output_mapping": "transfer_qty", "validations": "weight < batch weight", "reference_data": "SPP Batch Balance Report", "settings": "{\"input_type\": \"number\"}"},
           {"idx": 4, "label": "Save and Submit", "method": "Click button", "output_mapping": "t_warehouse = \"Cutbit warehouse\"", "settings": "{\"trigger\": \"submit\"}"}
         ]
+      },
+      "MOULDING_PRODUCTION": {
+        "process_code": "MOULDING_PRODUCTION",
+        "template_name": "Moulding Production",
+        "description": "Primary press operations and part moulding",
+        "icon": "zap",
+        "is_active": 1,
+        "company": "SPP",
+        "component_name": "MouldingProductionEntry",
+        "entry_role": "Moulding Operator",
+        "output_doctypes": "Work Order, Job Card, Stock Entry",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+            "action_id": "update_job_card",
+            "action_type": "update_doc",
+            "target_doctype": "Job Card",
+            "payload_template": json.dumps({
+               "name": "{{job_card_id}}",
+               "values": {
+                  "completed_qty": "{{qty}}",
+                  "number_of_lifts": "{{lifts}}",
+                  "no_of_running_cavities": "{{cavities}}",
+                  "cure_time": "{{cure_time}}"
+               }
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Job Card", "settings": "{\"input_type\": \"scan\"}"},
+          {"idx": 2, "label": "Press Parameters", "settings": "{\"display_only\": false}"},
+          {"idx": 3, "label": "Compound Scan", "settings": "{\"input_type\": \"barcode_list\"}"}
+        ]
+      },
+      "DEFLASHING": {
+        "process_code": "DEFLASHING",
+        "template_name": "Deflashing Receipt",
+        "description": "Receive deflashed lots from vendors/sections",
+        "icon": "scissors",
+        "is_active": 1,
+        "company": "SPP",
+        "component_name": "DeflashingEntry",
+        "entry_role": "Deflashing Operator",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+            "action_id": "lot_receipt",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "payload_template": json.dumps({
+               "stock_entry_type": "Material Transfer",
+               "items": "{{lots}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Despatch ID", "settings": "{\"input_type\": \"scan\"}"},
+          {"idx": 2, "label": "Lot Verification", "settings": "{\"input_type\": \"multi_select\"}"}
+        ]
+      },
+      "QUALITY_CONTROL": {
+        "process_code": "QUALITY_CONTROL",
+        "template_name": "Final Quality Control",
+        "description": "Visual and dimensional inspection protocols",
+        "icon": "shield-check",
+        "is_active": 1,
+        "company": "SPP",
+        "component_name": "QualityControlEntry",
+        "entry_role": "Quality Inspector",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+             "action_id": "create_inspection",
+             "action_type": "create_doc",
+             "target_doctype": "Quality Inspection"
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Lot", "settings": "{\"input_type\": \"scan\"}"},
+          {"idx": 2, "label": "Defect Matrix", "settings": "{\"input_type\": \"table\"}"}
+        ]
+      },
+      "PACKING": {
+        "process_code": "PACKING",
+        "template_name": "Packing Entry",
+        "description": "Finished goods packing and label generation",
+        "icon": "package",
+        "is_active": 1,
+        "company": "SPP",
+        "component_name": "PackingEntry",
+        "entry_role": "Packing Operator",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+           {
+              "action_id": "box_repack",
+              "action_type": "create_doc",
+              "target_doctype": "Stock Entry"
+           }
+        ],
+        "steps": [
+           {"idx": 1, "label": "Customer Item", "settings": "{\"input_type\": \"select\"}"},
+           {"idx": 2, "label": "Box ID Print", "settings": "{\"trigger\": \"button\"}"}
+        ]
+      },
+      "DESPATCH_TRANSFER": {
+        "process_code": "DESPATCH_TRANSFER",
+        "template_name": "Despatch Transfer",
+        "description": "Inter-unit material transfers (U3 to U1)",
+        "icon": "truck",
+        "is_active": 1,
+        "company": "SPP",
+        "component_name": "DespatchEntry",
+        "entry_role": "Despatch Operator",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+           {
+              "action_id": "unit_transfer",
+              "action_type": "create_doc",
+              "target_doctype": "Stock Entry"
+           }
+        ],
+        "steps": [
+           {"idx": 1, "label": "Vehicle No", "settings": "{\"input_type\": \"text\"}"},
+           {"idx": 2, "label": "Manifest Scan", "settings": "{\"input_type\": \"barcode_list\"}"}
+        ]
       }
     }
 
