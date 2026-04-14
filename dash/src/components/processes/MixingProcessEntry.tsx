@@ -845,34 +845,36 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
 
                         {/* System Status Breakdown */}
                         <div className="space-y-3">
-                            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-2">
+                            <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
                                 <Search className="h-3 w-3" />
-                                Sync Status by Target System
+                                Orchestration Status
                             </Label>
                             <div className="grid grid-cols-1 gap-2">
                                 {(submissionResult?.results || []).map((res: any, idx: number) => (
-                                    <div key={idx} className={`flex items-center justify-between p-3 rounded-xl border-2 ${res.status === 'Success' ? 'bg-green-50 border-green-200' :
-                                        res.status === 'Pending' ? 'bg-blue-50 border-blue-200' : 'bg-red-50 border-red-200'
+                                    <div key={idx} className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' :
+                                        res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' : 
+                                        res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'
                                         }`}>
-                                        <div className="flex items-center gap-3">
-                                            <div className={`h-8 w-8 rounded-full flex items-center justify-center ${res.status === 'Success' ? 'bg-green-500/20' :
-                                                res.status === 'Processing' ? 'bg-orange-500/20' :
-                                                    res.status === 'Pending' ? 'bg-blue-500/20' : 'bg-red-500/20'
+                                        <div className="flex items-center gap-4">
+                                            <div className={`h-10 w-10 rounded-xl flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' :
+                                                res.status === 'Processing' ? 'bg-orange-500/10 border-orange-500/20 text-orange-600' :
+                                                res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'
                                                 }`}>
-                                                {res.target === 'Legacy' ? <Database className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} /> :
-                                                    <Package className={`h-4 w-4 ${res.status === 'Success' ? 'text-green-600' : 'text-red-600'}`} />}
+                                                {res.target === 'Legacy' ? <Database className="h-5 w-5" /> :
+                                                    <Package className="h-5 w-5" />}
                                             </div>
                                             <div>
-                                                <div className="text-xs font-black uppercase tracking-tight">{res.target} System</div>
-                                                <div className="text-[10px] text-muted-foreground font-medium">
-                                                    {res.status === 'Processing' ? 'Syncing now...' :
-                                                        res.status === 'Pending' ? 'Waiting in queue' : res.status}
+                                                <div className="text-xs font-black uppercase tracking-tight italic">{res.target} System</div>
+                                                <div className="text-[10px] text-muted-foreground font-black uppercase tracking-tighter opacity-60">
+                                                    {res.status === 'Processing' ? 'Synchronizing payload...' :
+                                                        res.status === 'Pending' ? 'Queued for delivery' : 
+                                                        res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}
                                                 </div>
                                             </div>
                                         </div>
-                                        <Badge className={`font-bold ${res.status === 'Success' ? 'bg-green-600' :
-                                            res.status === 'Processing' ? 'bg-orange-600 animate-pulse' :
-                                                res.status === 'Pending' ? 'bg-blue-600' : 'bg-red-600'
+                                        <Badge variant="secondary" className={`font-black uppercase tracking-tighter text-[9px] h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' :
+                                            res.status === 'Processing' ? 'bg-orange-500 text-white animate-pulse' :
+                                                res.status === 'Pending' ? 'bg-slate-500 text-white' : 'bg-red-500 text-white'
                                             }`}>
                                             {res.status}
                                         </Badge>

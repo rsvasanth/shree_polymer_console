@@ -1132,6 +1132,32 @@ def apply_stock_updates(impacted_balances: list):
                 break
 
 @frappe.whitelist()
+def submit_cut_bit_transfer(payload):
+    """
+    Standardized entry point for Cut Bit Transfer.
+    Forces 'Both (Parallel)' synchronization strategy.
+    """
+    return submit_process(
+        process_code="CUT_BIT_TRANSFER",
+        payload=payload,
+        strategy="Both (Parallel)"
+    )
+
+@frappe.whitelist()
+def submit_bulk_release_clips(payload):
+    """
+    Standardized entry point for Bulk Clip Release.
+    Forces 'Both (Parallel)' synchronization strategy.
+    """
+    return submit_process(
+        process_code="BULK_CLIP_RELEASE",
+        payload=payload,
+        strategy="Both (Parallel)"
+    )
+
+# --- Legacy Aliases and Compatibility Bridges ---
+
+@frappe.whitelist()
 def submit_process(payload: dict) -> dict:
     """
     Legacy wrapper for submit_process. 

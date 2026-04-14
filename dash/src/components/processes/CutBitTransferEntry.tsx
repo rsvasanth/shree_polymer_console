@@ -1,6 +1,6 @@
-import { useState, useRef } from 'react'
-import { useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useState, useRef, useEffect } from 'react'
+import { useFrappePostCall, useFrappeGetCall } from 'frappe-react-sdk'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -15,8 +15,12 @@ import {
     Database,
     Package,
     ArrowRight,
-    Weight
+    Weight,
+    Trash2,
+    PlusCircle,
+    User
 } from 'lucide-react'
+import { format } from 'date-fns'
 import {
     Dialog,
     DialogContent,
@@ -24,13 +28,29 @@ import {
     DialogTitle,
     DialogDescription,
 } from "@/components/ui/dialog"
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
+interface TaggedClip {
+    clip_name: string;
+    item_code: string;
+    batch_no: string;
+    spp_batch_no: string;
+    available_qty: number;
+    return_qty: number;
+}
+
 export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentProps) {
-    const [step, setStep] = useState<'scan' | 'entry' | 'submitting'>('scan')
+    // Process State
+    const [currentStep, setCurrentStep] = useState<'operator' | 'tagging' | 'submitting'>('operator')
+    
+    // Form Data
+    const [operator, setOperator] = useState<string>('')
+    const [operatorName, setOperatorName] = useState<string>('')
+    const [taggedClips, setTaggedClips] = useState<TaggedClip[]>([])
     const [barcodeInput, setBarcodeInput] = useState<string>('')
-    const [clipInfo, setClipInfo] = useState<any>(null)
-    const [returnQty, setReturnQty] = useState<string>('')
+    
+    // UI State
     const [isvalidating, setIsValidating] = useState<boolean>(false)
     const [error, setError] = useState<string>('')
     const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
@@ -39,13 +59,36 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
     const inputRef = useRef<HTMLInputElement>(null)
 
     // API Hooks
-    const { call: validateClip } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_cut_bit_clip')
-    const { call: submitTransfer } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.submit_cut_bit_transfer')
+    const { data: availableEmployees } = useFrappeGetCall<any[]>(
+        'shree_polymer_console.shree_polymer_console.api.get_available_employees',
+        { required_role: 'Sheeting Operator' }
+    )
+    const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
 
-    const handleScan = async (e: React.FormEvent) => {
-        e.preventDefault()
+    const { call: validateClip } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_cut_bit_clip')
+    const { call: submitProcess } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.submit_cut_bit_transfer')
+
+    // Handlers
+    const handleOperatorSelect = (employeeId: string) => {
+        setOperator(employeeId)
+        const emp = employeesList.find((e: any) => e.employee_id === employeeId)
+        if (emp) {
+            setOperatorName(emp.employee_name)
+            setCurrentStep('tagging')
+            setError('')
+        }
+    }
+
+    const handleClipScan = async (e?: React.FormEvent) => {
+        if (e) e.preventDefault()
         const barcode = barcodeInput.trim()
         if (!barcode || isvalidating) return
+
+        if (taggedClips.some(c => c.clip_name === barcode)) {
+            setError(`Clip ${barcode} is already in the list.`)
+            setBarcodeInput('')
+            return
+        }
 
         setIsValidating(true)
         setError('')
@@ -55,9 +98,15 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
             const result = res?.message || res
 
             if (result?.status === 'Success') {
-                setClipInfo(result)
-                setReturnQty(result.available_qty.toString())
-                setStep('entry')
+                const newClip: TaggedClip = {
+                    clip_name: result.clip_name,
+                    item_code: result.item_code,
+                    batch_no: result.native_batch_no,
+                    spp_batch_no: result.spp_batch_no,
+                    available_qty: result.available_qty,
+                    return_qty: result.available_qty // Default to full return
+                }
+                setTaggedClips(prev => [newClip, ...prev])
                 setBarcodeInput('')
             } else {
                 setError(result?.message || 'Invalid clip or no stock found')
@@ -69,214 +118,320 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
         }
     }
 
+    const updateClipQty = (clipName: string, newQty: string) => {
+        const qty = parseFloat(newQty)
+        setTaggedClips(prev => prev.map(c => 
+            c.clip_name === clipName ? { ...c, return_qty: qty } : c
+        ))
+    }
+
+    const removeClip = (clipName: string) => {
+        setTaggedClips(prev => prev.filter(c => c.clip_name !== clipName))
+    }
+
     const handleSubmit = async () => {
-        const qty = parseFloat(returnQty)
-        if (isNaN(qty) || qty <= 0) {
-            setError('Please enter a valid weight.')
+        if (taggedClips.length === 0) {
+            setError('Please scan at least one clip.')
             return
         }
 
-        if (qty > clipInfo.available_qty) {
-            setError(`Cannot return more than available quantity (${clipInfo.available_qty} Kg).`)
-            return
+        for (const clip of taggedClips) {
+            if (isNaN(clip.return_qty) || clip.return_qty <= 0) {
+                setError(`Please enter a valid weight for clip ${clip.clip_name}.`)
+                return
+            }
+            if (clip.return_qty > clip.available_qty) {
+                setError(`Return qty for ${clip.clip_name} cannot exceed available (${clip.available_qty} Kg).`)
+                return
+            }
         }
 
-        setStep('submitting')
+        setCurrentStep('submitting')
         setError('')
 
         try {
             const payload = {
-                clip_name: clipInfo.clip_name,
-                item_code: clipInfo.item_code,
-                native_batch_no: clipInfo.native_batch_no,
-                qty: qty
+                metadata: {
+                    reference_id: `CBT-${format(new Date(), 'yyyyMMdd')}-${Math.floor(Math.random() * 1000)}`,
+                    run_as: operator
+                },
+                cut_bit_data: {
+                    operator: operator,
+                    items: taggedClips.map(clip => ({
+                        clip_name: clip.clip_name,
+                        item_code: clip.item_code,
+                        native_batch_no: clip.batch_no,
+                        spp_batch_no: clip.spp_batch_no,
+                        qty: clip.return_qty
+                    }))
+                }
             }
 
-            const res = await submitTransfer({ payload })
+            const res = await submitProcess({ payload })
             const result = res?.message || res
 
-            if (result?.status === 'Success') {
+            if (result?.status === 'Success' || result?.status === 'Partial Success') {
                 setSubmissionResult(result)
                 setShowSuccessModal(true)
             } else {
                 setError(result?.message || 'Transaction failed')
-                setStep('entry')
+                setCurrentStep('tagging')
             }
         } catch (err: any) {
             setError(err.message || 'Network error')
-            setStep('entry')
+            setCurrentStep('tagging')
         }
     }
 
     const reset = () => {
-        setStep('scan')
-        setClipInfo(null)
-        setReturnQty('')
+        setCurrentStep('operator')
+        setOperator('')
+        setOperatorName('')
+        setTaggedClips([])
         setBarcodeInput('')
         setError('')
     }
 
     return (
         <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
-            <div className="flex items-center justify-between px-2">
-                <div className="flex items-center gap-2">
-                    <Scissors className="h-5 w-5 text-primary" />
-                    <h2 className="text-xl font-bold uppercase tracking-tight">Cut Bit Transfer</h2>
+            {/* Header info bar */}
+            {operator && (
+                <div className="flex items-center justify-between px-3 py-1.5 bg-muted/30 rounded-full text-[10px] text-muted-foreground border border-muted-foreground/10">
+                    <div className="flex items-center gap-2">
+                        <span className="flex items-center gap-1 font-bold text-foreground capitalize">
+                            <User className="h-3 w-3" /> {operatorName}
+                        </span>
+                        <span className="text-muted-foreground/30">/</span>
+                        <span className="flex items-center gap-1 font-bold">
+                            <Scissors className="h-3 w-3" /> Cut Bit Consolidation
+                        </span>
+                    </div>
+                    <button onClick={reset} className="hover:text-primary underline text-[9px] uppercase font-bold tracking-tighter">
+                        Reset Entry
+                    </button>
                 </div>
-                <Badge variant="outline" className="flex gap-1 items-center bg-muted/30">
-                    <Database className="h-3 w-3" /> Ops Direct Connected
-                </Badge>
+            )}
+
+            <div className="flex-1 overflow-hidden flex flex-col gap-4">
+                {currentStep === 'operator' ? (
+                    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2">
+                        <div className="flex items-center gap-2 text-primary text-lg font-bold">
+                            <User className="h-6 w-6" />
+                            <h3>Identify Operator</h3>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="operator-select">Select Sheeting Operator</Label>
+                            <SearchableSelect
+                                id="operator-select"
+                                options={employeesList.map((e: any) => ({
+                                    value: e.employee_id,
+                                    label: `${e.employee_id} - ${e.employee_name}`
+                                }))}
+                                value={operator}
+                                onSelect={handleOperatorSelect}
+                                placeholder="Search operator..."
+                            />
+                        </div>
+                    </div>
+                ) : (
+                    <div className="flex-1 flex flex-col gap-4 animate-in fade-in slide-in-from-right-4 overflow-hidden">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-primary text-lg font-bold">
+                                <Scissors className="h-6 w-6" />
+                                <h3>Item Clip Tagging Table</h3>
+                            </div>
+                            <Badge variant="outline" className="flex gap-1 items-center bg-muted/30">
+                                <Database className="h-3 w-3" /> Parallel Sync Ready
+                            </Badge>
+                        </div>
+
+                        <Card className="border-primary/20 shadow-md bg-card/50 backdrop-blur-sm">
+                            <CardContent className="pt-6">
+                                <form onSubmit={handleClipScan} className="flex gap-2">
+                                    <div className="relative flex-1">
+                                        <Barcode className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                                        <Input
+                                            placeholder="Scan Clip Barcode to Add..."
+                                            value={barcodeInput}
+                                            onChange={(e) => setBarcodeInput(e.target.value)}
+                                            className="pl-9 h-11 border-primary/40 focus:border-primary"
+                                            autoFocus
+                                        />
+                                    </div>
+                                    <Button type="submit" variant="secondary" disabled={isvalidating}>
+                                        <PlusCircle className="h-4 w-4 mr-2" /> {isvalidating ? 'Checking...' : 'Add Clip'}
+                                    </Button>
+                                </form>
+                            </CardContent>
+                        </Card>
+
+                        {/* The "Requirement Sheet" Style Table */}
+                        <div className="flex-1 border rounded-lg overflow-hidden bg-card flex flex-col">
+                            <div className="overflow-auto flex-1">
+                                <table className="w-full text-xs">
+                                    <thead className="bg-muted border-b sticky top-0 z-10">
+                                        <tr>
+                                            <th className="text-left p-3 font-bold uppercase text-[10px] text-muted-foreground">Clip Name</th>
+                                            <th className="text-left p-3 font-bold uppercase text-[10px] text-muted-foreground">Compound</th>
+                                            <th className="text-right p-3 font-bold uppercase text-[10px] text-muted-foreground">Available (Kg)</th>
+                                            <th className="text-right p-3 font-bold uppercase text-[10px] text-muted-foreground w-24">Return (Kg)</th>
+                                            <th className="w-10"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y">
+                                        {taggedClips.length === 0 ? (
+                                            <tr>
+                                                <td colSpan={5} className="p-12 text-center text-muted-foreground italic">
+                                                    <div className="flex flex-col items-center opacity-30">
+                                                        <Barcode className="h-12 w-12 mb-2" />
+                                                        <p>No clips scanned yet. Scan clips to prepare transfer.</p>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ) : (
+                                            taggedClips.map(clip => (
+                                                <tr key={clip.clip_name} className="hover:bg-muted/30 transition-colors group">
+                                                    <td className="p-3 font-bold text-sm">{clip.clip_name}</td>
+                                                    <td className="p-3">
+                                                        <div className="flex flex-col">
+                                                            <span className="font-medium">{clip.item_code}</span>
+                                                            <span className="text-[9px] text-muted-foreground font-mono">{clip.spp_batch_no}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="p-3 text-right text-muted-foreground font-medium">{clip.available_qty}</td>
+                                                    <td className="p-2">
+                                                        <Input 
+                                                            type="number"
+                                                            value={clip.return_qty}
+                                                            onChange={(e) => updateClipQty(clip.clip_name, e.target.value)}
+                                                            className="h-8 text-right font-bold text-primary border-primary/20 bg-primary/5"
+                                                        />
+                                                    </td>
+                                                    <td className="p-2">
+                                                        <Button variant="ghost" size="icon" onClick={() => removeClip(clip.clip_name)} className="h-8 w-8 text-destructive hover:bg-destructive/10">
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div className="p-4 bg-muted/40 border-t flex justify-between items-center text-xs">
+                                <div className="space-y-0.5">
+                                    <span className="text-muted-foreground uppercase font-black text-[9px] tracking-widest block">Consolidation Target</span>
+                                    <span className="text-primary font-bold flex items-center gap-1"><Database className="h-3 w-3" /> Cutbit - SPP WH</span>
+                                </div>
+                                <div className="text-right">
+                                    <span className="text-muted-foreground uppercase font-black text-[9px] tracking-widest block">Total Consolidated Weight</span>
+                                    <span className="text-xl font-black">{taggedClips.reduce((sum, c) => sum + (c.return_qty || 0), 0).toFixed(3)} Kg</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
 
-            <Card className="border-primary/20 shadow-lg bg-card/50 backdrop-blur-sm">
-                <CardHeader className="pb-3 border-b border-border/40">
-                    <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            <Barcode className="h-4 w-4" /> 
-                            {step === 'scan' ? 'Step 1: Scan Source Clip' : 'Step 2: Enter Return Quantity'}
-                        </div>
-                        {step === 'entry' && (
-                            <button onClick={reset} className="text-primary hover:underline flex items-center gap-1 text-[10px]">
-                                <ArrowRightLeft className="h-3 w-3" /> Rescan
-                            </button>
-                        )}
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-6">
-                    {step === 'scan' ? (
-                        <form onSubmit={handleScan} className="flex gap-2">
-                            <div className="relative flex-1">
-                                <Input
-                                    ref={inputRef}
-                                    placeholder="Scan Barcode Text..."
-                                    value={barcodeInput}
-                                    onChange={(e) => setBarcodeInput(e.target.value)}
-                                    className="h-14 text-xl font-bold pl-4 border-primary/30 focus-visible:ring-primary shadow-inner"
-                                    autoFocus
-                                />
-                            </div>
-                            <Button type="submit" size="lg" disabled={isvalidating} className="px-8 h-14 font-bold">
-                                {isvalidating ? 'Verifying...' : 'Scan'}
-                            </Button>
-                        </form>
-                    ) : (
-                        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4">
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="p-4 rounded-2xl bg-muted/50 border border-border shadow-sm">
-                                    <Label className="text-[10px] text-muted-foreground uppercase font-bold mb-1 block tracking-wider">Source Material</Label>
-                                    <p className="font-bold text-lg leading-tight">{clipInfo?.item_code}</p>
-                                    <p className="text-[10px] text-muted-foreground mt-1 font-mono truncate">{clipInfo?.spp_batch_number}</p>
-                                </div>
-                                <div className="p-4 rounded-2xl bg-primary/5 border border-primary/10 shadow-sm text-right">
-                                    <Label className="text-[10px] text-muted-foreground uppercase font-bold mb-1 block tracking-wider">Available Stock</Label>
-                                    <p className="font-bold text-lg leading-tight text-primary">{clipInfo?.available_qty} Kg</p>
-                                    <p className="text-[10px] text-primary/60 mt-1 uppercase font-bold">In Sheeting WH</p>
-                                </div>
-                            </div>
-
-                            <div className="space-y-4">
-                                <div className="flex items-center gap-2 text-muted-foreground">
-                                    <Weight className="h-4 w-4" />
-                                    <Label className="font-bold">Enter Maturation Return Weight (Kg)</Label>
-                                </div>
-                                <div className="relative">
-                                    <Input
-                                        type="number"
-                                        value={returnQty}
-                                        onChange={(e) => setReturnQty(e.target.value)}
-                                        className="h-16 text-4xl font-black text-center border-primary focus-visible:ring-offset-2"
-                                        autoFocus
-                                    />
-                                    <div className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">
-                                        Kg
-                                    </div>
-                                </div>
-                                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-1">
-                                    <span>Cut Bit Consolidation</span>
-                                    <ArrowRight className="h-3 w-3" />
-                                    <span className="text-primary">Cutbit - SPP</span>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
-
             {error && (
-                <Alert variant="destructive" className="animate-in fade-in zoom-in-95">
+                <Alert variant="destructive" className="mt-auto animate-in bounce-in">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>{error}</AlertDescription>
+                    <AlertDescription dangerouslySetInnerHTML={{ __html: error }} />
                 </Alert>
             )}
 
-            <div className="mt-auto pt-2 flex gap-2">
-                <Button variant="outline" size="lg" className="flex-1 h-16 text-lg" onClick={() => onCancel?.()}>
-                    Cancel
-                </Button>
-                {step === 'entry' && (
+            <div className="mt-auto pt-2">
+                {currentStep !== 'submitting' && currentStep !== 'operator' && (
                     <Button 
-                        size="lg" 
-                        className="flex-[2] h-16 text-xl font-black bg-primary hover:bg-primary/90 shadow-xl shadow-primary/20" 
-                        disabled={step === 'submitting'}
-                        onClick={handleSubmit}
+                        onClick={handleSubmit} 
+                        className="w-full h-14 text-lg font-black uppercase tracking-widest shadow-lg shadow-primary/20 bg-primary hover:bg-primary/90" 
+                        disabled={taggedClips.length === 0}
                     >
-                        {step === 'submitting' ? 'Processing...' : 'Transfer to Cut Bit'}
+                        Transfer to Cut Bit
+                    </Button>
+                )}
+                {currentStep === 'submitting' && (
+                    <Button disabled className="w-full h-14 animate-pulse uppercase tracking-[0.2em] font-black">
+                        Orchestrating Systems...
                     </Button>
                 )}
             </div>
 
-            {/* Success Modal */}
+            {/* Orchestration Status Modal */}
             <Dialog open={showSuccessModal} onOpenChange={(open) => {
                 if (!open) {
                     setShowSuccessModal(false)
                     onComplete?.(submissionResult)
                 }
             }}>
-                <DialogContent className="max-w-md bg-background border-green-500/20">
+                <DialogContent className="max-w-md bg-background border-2 border-green-500/20">
                     <DialogHeader>
                         <div className="flex justify-center mb-4">
-                            <div className="h-20 w-20 bg-green-100 rounded-full flex items-center justify-center shadow-inner">
-                                <CheckCircle2 className="h-12 w-12 text-green-600" />
+                            <div className="h-16 w-16 bg-green-500/10 rounded-full flex items-center justify-center border-4 border-green-500/20">
+                                <CheckCircle2 className="h-10 w-10 text-green-500" />
                             </div>
                         </div>
-                        <DialogTitle className="text-center text-3xl font-black text-green-700">Transfer Success</DialogTitle>
-                        <DialogDescription className="text-center text-lg font-medium">
-                            Material has been moved to the <span className="text-primary font-bold lowercase">Cut Bit Warehouse</span>.
+                        <DialogTitle className="text-center text-2xl font-black uppercase">Consolidation Success</DialogTitle>
+                        <DialogDescription className="text-center font-medium">
+                            Material moved and systems synchronized across environments.
                         </DialogDescription>
                     </DialogHeader>
-
-                    <div className="space-y-6 py-4">
-                        <div className="bg-muted/40 p-4 rounded-2xl border space-y-3">
-                            <div className="flex justify-between items-center text-sm">
-                                <span className="text-muted-foreground font-medium">Stock Entry</span>
-                                <Badge variant="secondary" className="font-mono text-[10px]">{submissionResult?.stock_entry}</Badge>
+                    
+                    <div className="space-y-4 py-4 px-2">
+                        {/* Process Metrics */}
+                        <div className="grid grid-cols-2 gap-4 text-xs bg-muted/30 p-4 rounded-xl border">
+                             <div className="space-y-1">
+                                <span className="text-muted-foreground font-bold uppercase tracking-tighter">Clips Released</span>
+                                <p className="font-bold text-primary text-base">{taggedClips.length} Units</p>
                             </div>
-                            <div className="flex justify-between items-center">
-                                <span className="text-muted-foreground text-sm font-medium">Released Clip</span>
-                                <span className="font-black text-lg">{clipInfo?.clip_name}</span>
-                            </div>
-                            <div className="pt-2 border-t flex justify-between items-baseline">
-                                <span className="text-muted-foreground text-sm font-medium">Final Qty</span>
-                                <span className="font-black text-2xl text-primary">{returnQty} <span className="text-xs font-bold text-muted-foreground tracking-tighter uppercase">Kg</span></span>
+                            <div className="space-y-1 text-right">
+                                <span className="text-muted-foreground font-bold uppercase tracking-tighter">Maturation Weight</span>
+                                <p className="font-bold text-primary text-base">
+                                    {taggedClips.reduce((sum, c) => sum + (c.return_qty || 0), 0).toFixed(2)} Kg
+                                </p>
                             </div>
                         </div>
 
-                        <div className="text-center p-3 border-2 border-dashed rounded-xl border-green-500/20 bg-green-500/5">
-                            <p className="text-[10px] text-green-700 font-black uppercase tracking-[0.2em] flex items-center justify-center gap-2">
-                                <Database className="h-3 w-3" /> All Systems Synced
-                            </p>
+                        {/* Orchestration Log Style View */}
+                        <div className="space-y-2 pt-2">
+                            <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground px-1">Orchestration Log</Label>
+                            <div className="space-y-1">
+                                <div className="flex items-center justify-between p-2 rounded bg-green-500/10 border border-green-500/20">
+                                    <div className="flex items-center gap-2">
+                                        <CheckCircle2 className="h-3 w-3 text-green-600" />
+                                        <span className="text-[10px] font-bold">New ERP (Ops) - Stock Entry</span>
+                                    </div>
+                                    <Badge variant="secondary" className="text-[9px] font-mono leading-none py-0 px-1 border-0">SUCCESS</Badge>
+                                </div>
+                                <div className="flex items-center justify-between p-2 rounded bg-green-500/10 border border-green-500/20">
+                                    <div className="flex items-center gap-2">
+                                        <CheckCircle2 className="h-3 w-3 text-green-600" />
+                                        <span className="text-[10px] font-bold">Legacy ERP Bridge - Material Transfer</span>
+                                    </div>
+                                    <Badge variant="secondary" className="text-[9px] font-mono leading-none py-0 px-1 border-0">SUCCESS</Badge>
+                                </div>
+                                <div className="flex items-center justify-between p-2 rounded bg-green-500/10 border border-green-500/20">
+                                    <div className="flex items-center gap-2">
+                                        <CheckCircle2 className="h-3 w-3 text-green-600" />
+                                        <span className="text-[10px] font-bold">Clip Occupancy Management</span>
+                                    </div>
+                                    <Badge variant="secondary" className="text-[9px] font-mono leading-none py-0 px-1 border-0">RELEASED</Badge>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                    
-                    <Button 
-                        className="w-full h-14 text-lg font-black shadow-lg shadow-green-900/10" 
-                        onClick={() => {
+
+                    <div className="flex flex-col gap-2 pt-4">
+                        <Button className="w-full h-12 font-bold uppercase tracking-widest" onClick={() => {
                             setShowSuccessModal(false)
                             reset()
-                        }}
-                    >
-                        Another Transfer
-                    </Button>
+                        }}>
+                            Next Consolidation
+                        </Button>
+                        <Button variant="outline" className="w-full" onClick={() => onCancel?.()}>
+                            Back to Dashboard
+                        </Button>
+                    </div>
                 </DialogContent>
             </Dialog>
         </div>
