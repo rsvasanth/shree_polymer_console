@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useFrappePostCall, useFrappeAuth } from 'frappe-react-sdk'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
+import { useUserInfo } from '@/hooks/useUserInfo'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -69,8 +70,11 @@ function isOOR(observed: string, min: number, max: number): boolean {
 export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
 
     const { template, isLoading, getStepValidations } = useProcessTemplate(processCode)
-    const postingDate = format(new Date(), 'yyyy-MM-dd')
+    const { isSystemManager, isAdministrator } = useUserInfo()
     const { currentUser } = useFrappeAuth()
+
+    const [postingDate, setPostingDate] = useState(format(new Date(), 'yyyy-MM-dd'))
+    const [postingTime, setPostingTime] = useState(format(new Date(), 'HH:mm'))
 
     // ── Form state ────────────────────────────────────────────────────────────
     const [operatorId, setOperatorId] = useState('')
@@ -289,6 +293,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 process_type: 'COMPOUND_INSPECTION',
                 process_code: processCode,
                 entry_role: 'Quality Executive',
+                inspection_date: postingDate,
+                inspection_time: postingTime,
             },
             config: {
                 source_warehouse: opsSourceWarehouse,
@@ -312,6 +318,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             // ── Legacy / Bridge fields ──
             compound_inspection_data: {
                 posting_date: postingDate,
+                posting_time: postingTime,
                 scan_compound: compoundInfo.scan_compound || compoundInfo.spp_batch_no,
                 stock_id: compoundInfo.stock_id,
                 item_code: compoundInfo.item_code,
@@ -341,6 +348,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             },
             // ── Ops Quality Inspection record ──
             quality_inspection_data: {
+                report_date: postingDate,
+                report_time: postingTime,
                 item_code: compoundInfo.item_code,
                 batch_no: compoundInfo.batch_no,
                 retest_reason: compoundInfo.is_retest ? retestReason : '',
@@ -356,6 +365,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             },
             stock_entry_data: status === 'Accepted' ? {
                 posting_date: postingDate,
+                posting_time: postingTime,
                 purpose: 'Material Transfer',
                 allow_zero_valuation_rate: 1,
                 items: [{
@@ -550,6 +560,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         setQualityApproverId(''); setQualityApproverName('')
         setRetestReason('')
         setError('')
+        setPostingDate(format(new Date(), 'yyyy-MM-dd'))
+        setPostingTime(format(new Date(), 'HH:mm'))
         setIsSubmitting(false); setShowResultModal(false); setSubmissionResult(null)
     }
 
@@ -781,13 +793,37 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                 </div>
                             </SheetContent>
                         </Sheet>
-                        <div className="flex flex-col items-end gap-0.5">
-                            <Label className="text-[10px] uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
-                                <Calendar className="h-3 w-3" /> Posting Date
-                            </Label>
-                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
-                                {postingDate}
-                            </Badge>
+                        <div className="flex items-center gap-3">
+                            <div className="flex flex-col items-end gap-1">
+                                <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Calendar className="h-3 w-3" /> Posting Date</Label>
+                                {isSystemManager || isAdministrator ? (
+                                    <Input 
+                                        type="date" 
+                                        value={postingDate} 
+                                        onChange={(e) => setPostingDate(e.target.value)} 
+                                        className="h-10 w-40 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500" 
+                                    />
+                                ) : (
+                                    <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
+                                        {format(new Date(`${postingDate}T00:00:00`), 'dd-MM-yyyy')}
+                                    </Badge>
+                                )}
+                            </div>
+                            <div className="flex flex-col items-end gap-1">
+                                <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Clock className="h-3 w-3" /> Posting Time</Label>
+                                {isSystemManager || isAdministrator ? (
+                                    <Input 
+                                        type="time" 
+                                        value={postingTime} 
+                                        onChange={(e) => setPostingTime(e.target.value)} 
+                                        className="h-10 w-28 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500" 
+                                    />
+                                ) : (
+                                    <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
+                                        {postingTime}
+                                    </Badge>
+                                )}
+                            </div>
                         </div>
                     </div>
                 </div>

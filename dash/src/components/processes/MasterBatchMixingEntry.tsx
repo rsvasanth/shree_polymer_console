@@ -363,14 +363,20 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
         const isBackDated = start < new Date(now.getTime() - 1000 * 60 * 60)
         
         if (isBackDated && (isSystemManager || isAdministrator)) {
+            // Respect the manually selected start date/time as the posting time too
             setEndDate(startDate)
             setEndTime(startTime)
             setDuration(30)
         } else {
-            setEndDate(format(now, 'yyyy-MM-dd'))
-            setEndTime(format(now, 'HH:mm'))
+            // Normal flow: End time is "now"
+            const completionDate = format(now, 'yyyy-MM-dd')
+            const completionTime = format(now, 'HH:mm')
+            setEndDate(completionDate)
+            setEndTime(completionTime)
+            
+            // Recalculate duration based on actual start vs now
             const durationMins = Math.round((now.getTime() - start.getTime()) / (1000 * 60))
-            setDuration(durationMins)
+            setDuration(durationMins > 0 ? durationMins : 30)
         }
 
         setCurrentStep('complete')
@@ -816,7 +822,18 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                         </div>
                         <div className="flex flex-col items-end gap-1">
                             <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Clock className="h-3 w-3" /> Shift Time</Label>
-                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">{format(new Date(`${startDate}T${startTime}`), 'HH:mm')}</Badge>
+                            {isSystemManager || isAdministrator ? (
+                                <Input 
+                                    type="time" 
+                                    value={startTime} 
+                                    onChange={(e) => setStartTime(e.target.value)} 
+                                    className="h-10 w-28 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500" 
+                                />
+                            ) : (
+                                <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
+                                    {startTime}
+                                </Badge>
+                            )}
                         </div>
                     </div>
                 </div>
