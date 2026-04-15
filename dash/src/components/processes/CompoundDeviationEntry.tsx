@@ -39,15 +39,17 @@ type DeviationStatus = 'Accepted' | 'Rejected'
 export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
 
     const postingDate = format(new Date(), 'yyyy-MM-dd')
-    const { data: template } = useProcessTemplate(processCode)
+    const warehouses = template?.warehouses || []
+    const sourceConfig = warehouses.find((w: any) => w.purpose === 'Source')
+    const targetConfig = warehouses.find((w: any) => w.purpose === 'Target')
+    const scrapConfig = warehouses.find((w: any) => w.purpose === 'Scrap')
 
-    // Dynamic Warehouses for Ops
-    const opsSourceWarehouse = template?.ops_default_source_warehouse || template?.source_warehouse || ""
-    const opsTargetWarehouse = template?.final_batch_target_warehouse || template?.target_warehouse || ""
-    
-    // Find scrap warehouse from template configuration
-    const scrapConfig = template?.warehouses?.find(w => w.purpose === 'Scrap')
+    const opsSourceWarehouse = sourceConfig?.ops_warehouse || template?.ops_default_source_warehouse || template?.source_warehouse || ""
+    const opsTargetWarehouse = targetConfig?.ops_warehouse || template?.final_batch_target_warehouse || template?.target_warehouse || ""
     const opsScrapWarehouse = scrapConfig?.ops_warehouse || "F1 - Scrap - SPP" 
+
+    const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template?.source_warehouse || ""
+    const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template?.target_warehouse || ""
 
     // ── State ─────────────────────────────────────────────────────────────────
     const [operatorId, setOperatorId] = useState('')
@@ -135,8 +137,8 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             config: {
                 source_warehouse: opsSourceWarehouse,
                 target_warehouse: opsTargetWarehouse,
-                legacy_source_warehouse: template?.source_warehouse || "",
-                legacy_target_warehouse: template?.target_warehouse || "",
+                legacy_source_warehouse: legacySourceWarehouse,
+                legacy_target_warehouse: legacyTargetWarehouse,
                 operation: 'Compound Deviation',
             },
             compound_deviation_data: {
@@ -325,6 +327,12 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            
+            {isLoading && (
+                 <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">
+                     <p className="text-muted-foreground animate-pulse font-black uppercase tracking-widest text-[10px]">Loading template...</p>
+                 </div>
+            )}
 
             {/* ── Submitting overlay ── */}
             {isSubmitting && (

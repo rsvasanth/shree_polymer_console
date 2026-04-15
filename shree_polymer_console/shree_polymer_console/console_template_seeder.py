@@ -19,21 +19,36 @@ def run():
         "description": "Create master batch via mixing raw materials",
         "icon": "factory",
         "is_active": 1,
-        "source_warehouse": "U3-Store - SPP INDIA",
-        "target_warehouse": "U3-Store - SPP INDIA",
-        "wip_warehouse": "U3-WIP - SPP INDIA",
-        "ops_default_source_warehouse": "Mixing - SPP",
-        "master_batch_target_warehouse": "Mixing - SPP",
-        "final_batch_target_warehouse": "Mixing - SPP",
-        "ops_wip_warehouse": "Packet - SPP",
-        "operation": "Master Batch Mixing",
-        "workstation": "Two Roll Mixing Mill",
         "company": "SPP",
         "naming_series_prefix": "MFG-WO-",
-        "component_name": "MixingProcessEntry",
+        "component_name": "MasterBatchMixingEntry",
         "entry_role": "Mixing Operator",
         "output_doctypes": "Work Order, Job Card, Stock Entry",
         "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "U3-Store - SPP INDIA",
+            "ops_warehouse": "Mixing - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "is_master_batch",
+            "ops_warehouse": "Mixing - SPP",
+            "legacy_warehouse": "U3-Store - SPP INDIA"
+          },
+          {
+            "purpose": "Target",
+            "condition": "not is_master_batch",
+            "ops_warehouse": "Mixing - SPP",
+            "legacy_warehouse": "U3-Store - SPP INDIA"
+          },
+          {
+            "purpose": "WIP",
+            "legacy_warehouse": "U3-WIP - SPP INDIA",
+            "ops_warehouse": "Packet - SPP"
+          }
+        ],
         "actions": [
           {
             "action_id": "create_work_order",
@@ -148,21 +163,36 @@ def run():
         "description": "Create compound via mixing raw materials",
         "icon": "package-check",
         "is_active": 1,
-        "source_warehouse": "U3-Store - SPP INDIA",
-        "target_warehouse": "U3-Store - SPP INDIA",
-        "wip_warehouse": "U3-WIP - SPP INDIA",
-        "ops_default_source_warehouse": "Mixing - SPP",
-        "master_batch_target_warehouse": "Mixing - SPP",
-        "final_batch_target_warehouse": "Compound Inspection - SPP",
-        "ops_wip_warehouse": "Packet - SPP",
-        "operation": "Final Batch Mixing",
-        "workstation": "Two Roll Mixing Mill",
         "company": "SPP",
         "naming_series_prefix": "MFG-WO-",
-        "component_name": "MixingProcessEntry",
+        "component_name": "FinalBatchMixingEntry",
         "entry_role": "Mixing Operator",
         "output_doctypes": "Work Order, Job Card, Stock Entry",
         "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "U3-Store - SPP INDIA",
+            "ops_warehouse": "Mixing - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "is_master_batch",
+            "ops_warehouse": "Mixing - SPP",
+            "legacy_warehouse": "U3-Store - SPP INDIA"
+          },
+          {
+            "purpose": "Target",
+            "condition": "not is_master_batch",
+            "ops_warehouse": "Compound Inspection - SPP",
+            "legacy_warehouse": "U3-Store - SPP INDIA"
+          },
+          {
+            "purpose": "WIP",
+            "legacy_warehouse": "U3-WIP - SPP INDIA",
+            "ops_warehouse": "Packet - SPP"
+          }
+        ],
         "actions": [
           {
             "action_id": "create_work_order",
@@ -278,21 +308,34 @@ def run():
         "description": "Quality inspection for compound batches",
         "icon": "clipboard-check",
         "is_active": 1,
-        # Legacy warehouse config
-        "source_warehouse": "Compound Inspection - SPP INDIA",
-        "target_warehouse": "U3-Store - SPP INDIA",
-        "wip_warehouse": "U3-WIP - SPP INDIA",
-        # Ops warehouse config
-        "ops_default_source_warehouse": "Compound Inspection - SPP",
-        "master_batch_target_warehouse": "Mixing - SPP",
-        "final_batch_target_warehouse": "Compound - SPP",
-        "ops_wip_warehouse": "Work In Progress - SPP",
-        # Process config
         "company": "SPP",
         "component_name": "CompoundInspectionEntry",
         "output_doctypes": "Stock Entry, Quality Inspection",
         "sync_strategy": "Both (Parallel)",
-        # NOTE: Action order matches live site — QI is created first, SE transfer is conditional second
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Compound Inspection - SPP INDIA",
+            "ops_warehouse": "Compound Inspection - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "status == 'Accepted'",
+            "ops_warehouse": "Compound - SPP",
+            "legacy_warehouse": "U3-Store - SPP INDIA"
+          },
+          {
+            "purpose": "Target",
+            "condition": "status == 'Rejected'",
+            "ops_warehouse": "F1 - Scrap - SPP",
+            "legacy_warehouse": "U3-Scrap - SPP INDIA"
+          },
+          {
+            "purpose": "WIP",
+            "legacy_warehouse": "U3-WIP - SPP INDIA",
+            "ops_warehouse": "Work In Progress - SPP"
+          }
+        ],
         "actions": [
           {
             "action_id": "create_quality_inspection",
@@ -320,16 +363,16 @@ def run():
               "doctype": "Stock Entry",
               "company": "{{config.company}}",
               "stock_entry_type": "Material Transfer",
-              "from_warehouse": "{{from_warehouse}}",
-              "to_warehouse": "{{to_warehouse}}",
+              "from_warehouse": "{{config.ops_source_warehouse}}",
+              "to_warehouse": "{{config.ops_target_warehouse}}",
               "__submit": True,
               "items": [
                 {
                   "item_code": "{{compound_ref}}",
                   "batch_no": "{{batch_no}}",
                   "qty": "{{transfer_qty}}",
-                  "s_warehouse": "{{from_warehouse}}",
-                  "t_warehouse": "{{to_warehouse}}"
+                  "s_warehouse": "{{config.ops_source_warehouse}}",
+                  "t_warehouse": "{{config.ops_target_warehouse}}"
                 }
               ]
             }),
@@ -365,54 +408,67 @@ def run():
         "template_name": "Compound Deviation",
         "description": "Handle rejected compound batches - transfer to scrap or accept",
         "is_active": 1,
-        # Ops warehouse config (no legacy equivalent)
-        "ops_default_source_warehouse": "Compound Inspection - SPP",
-        "final_batch_target_warehouse": "Compound - SPP",
-        "ops_wip_warehouse": "Work In Progress - SPP",
-        # Process config
         "company": "SPP",
         "component_name": "CompoundDeviationEntry",
         "sync_strategy": "New ERP Only",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "ops_warehouse": "Compound Inspection - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "status == 'Accepted'",
+            "ops_warehouse": "Compound - SPP",
+            "legacy_warehouse": "U3-Store - SPP INDIA"
+          },
+          {
+            "purpose": "Target",
+            "condition": "status == 'Rejected'",
+            "ops_warehouse": "F1 - Scrap - SPP",
+            "legacy_warehouse": "U3-Scrap - SPP INDIA"
+          },
+          {
+            "purpose": "WIP",
+            "ops_warehouse": "Work In Progress - SPP"
+          }
+        ],
         "actions": [
           {
-            "action_id": "transfer_to_u3",
+            "action_id": "create_quality_inspection",
             "action_type": "create_doc",
-            "target_doctype": "Stock Entry",
-            "condition": "status == 'Accepted'",
+            "target_doctype": "Quality Inspection",
             "payload_template": json.dumps({
-              "doctype": "Stock Entry",
-              "company": "{{config.company}}",
-              "stock_entry_type": "Material Transfer",
-              "from_warehouse": "{{source_warehouse}}",
-              "to_warehouse": "U3-Store - SPP INDIA",
-              "items": [
-                {
-                  "item_code": "{{compound_ref}}",
-                  "qty": "{{qty}}",
-                  "from_warehouse": "{{source_warehouse}}",
-                  "to_warehouse": "U3-Store - SPP INDIA"
-                }
-              ]
+              "doctype": "Quality Inspection",
+              "inspection_type": "In Process",
+              "item_code": "{{compound_ref}}",
+              "batch_no": "{{batch_no}}",
+              "sample_size": "{{qty}}",
+              "inspected_by": "{{operator_id}}",
+              "status": "{{status}}",
+              "deviation_reason": "{{deviation_reason}}",
+              "__submit": True
             }),
             "error_handling": "Halt"
           },
           {
-            "action_id": "transfer_to_scrap",
+            "action_id": "deviation_material_transfer",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
-            "condition": "status == 'Rejected'",
             "payload_template": json.dumps({
               "doctype": "Stock Entry",
               "company": "{{config.company}}",
               "stock_entry_type": "Material Transfer",
-              "from_warehouse": "{{source_warehouse}}",
-              "to_warehouse": "U3-Scrap - SPP INDIA",
+              "from_warehouse": "{{config.ops_source_warehouse}}",
+              "to_warehouse": "{{config.ops_target_warehouse}}",
+              "__submit": True,
               "items": [
                 {
                   "item_code": "{{compound_ref}}",
+                  "batch_no": "{{batch_no}}",
                   "qty": "{{qty}}",
-                  "from_warehouse": "{{source_warehouse}}",
-                  "to_warehouse": "U3-Scrap - SPP INDIA"
+                  "s_warehouse": "{{config.ops_source_warehouse}}",
+                  "t_warehouse": "{{config.ops_target_warehouse}}"
                 }
               ]
             }),
@@ -434,9 +490,11 @@ def run():
         "description": "Transfer compound to sheeting warehouse with clipping",
         "icon": "layers",
         "is_active": 1,
-        # Ops warehouse config
-        "ops_default_source_warehouse": "Compound - SPP",
-        "final_batch_target_warehouse": "Sheeting - SPP",
+        "company": "SPP",
+        "component_name": "SheetingProcessEntry",
+        "entry_role": "Mill Operator",
+        "output_doctypes": "Stock Entry",
+        "sync_strategy": "Both (Parallel)",
         "warehouses": [
           {
             "purpose": "Source",
@@ -449,12 +507,6 @@ def run():
             "ops_warehouse": "Sheeting - SPP"
           }
         ],
-        # Process config
-        "company": "SPP",
-        "component_name": "SheetingProcessEntry",
-        "entry_role": "Mill Operator",
-        "output_doctypes": "Stock Entry",
-        "sync_strategy": "Both (Parallel)",
         "actions": [
           {
             "action_id": "ops_sheeting_entry",

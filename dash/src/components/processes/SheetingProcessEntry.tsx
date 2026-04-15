@@ -44,7 +44,10 @@ interface TaggedClip {
     qty: number;
 }
 
-export function SheetingProcessEntry({ onComplete, onCancel }: ProcessComponentProps) {
+import { useProcessTemplate } from '@/hooks/useProcessTemplate'
+
+export function SheetingProcessEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
+    const { template, isLoading } = useProcessTemplate(processCode)
     const [currentStep, setCurrentStep] = useState<'operator' | 'mix_batch' | 'clip_tagging' | 'submitting'>('operator')
     const [operator, setOperator] = useState<string>('')
     const [operatorName, setOperatorName] = useState<string>('')
@@ -142,6 +145,15 @@ export function SheetingProcessEntry({ onComplete, onCancel }: ProcessComponentP
         else if (currentStep === 'clip_tagging') handleClipScan(code)
     }
 
+    const warehouses = template?.warehouses || []
+    const sourceConfig = warehouses.find((w: any) => w.purpose === 'Source')
+    const targetConfig = warehouses.find((w: any) => w.purpose === 'Target')
+
+    const opsSourceWarehouse = sourceConfig?.ops_warehouse || template?.ops_default_source_warehouse || template?.source_warehouse || ""
+    const opsTargetWarehouse = targetConfig?.ops_warehouse || template?.final_batch_target_warehouse || template?.target_warehouse || ""
+    const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template?.source_warehouse || ""
+    const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template?.target_warehouse || ""
+
     const handleSubmit = async () => {
         if (!operator || !mixBatchBarcode || taggedClips.length === 0 || !totalQty) {
             setError('Please complete all fields and tag at least one clip.')
@@ -155,13 +167,20 @@ export function SheetingProcessEntry({ onComplete, onCancel }: ProcessComponentP
                     reference_id: `SHT-${format(new Date(), 'yyyyMMdd')}-${mixBatchBarcode.slice(-4)}`,
                     run_as: operator
                 },
+                config: {
+                    source_warehouse: opsSourceWarehouse,
+                    target_warehouse: opsTargetWarehouse,
+                    legacy_source_warehouse: legacySourceWarehouse,
+                    legacy_target_warehouse: legacyTargetWarehouse,
+                },
                 stock_entry_data: {
                     posting_date: format(new Date(), 'yyyy-MM-dd'),
                     posting_time: format(new Date(), 'HH:mm:ss'),
                     item_code: mixBatchInfo.item_code,
                     qty: parseFloat(totalQty),
                     batch_no: mixBatchBarcode,
-                    from_warehouse: mixBatchInfo.warehouse
+                    from_warehouse: opsSourceWarehouse,
+                    to_warehouse: opsTargetWarehouse,
                 },
                 tagged_clips: taggedClips,
                 legacy_payload: {
@@ -184,6 +203,14 @@ export function SheetingProcessEntry({ onComplete, onCancel }: ProcessComponentP
             setError(err.message || 'Network error')
             setCurrentStep('clip_tagging')
         }
+    }
+
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center h-full">
+                <p className="text-muted-foreground animate-pulse font-black uppercase tracking-widest text-[10px]">Loading template...</p>
+            </div>
+        )
     }
 
     const reset = () => {

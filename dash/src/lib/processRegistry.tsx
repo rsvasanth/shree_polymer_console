@@ -4,7 +4,8 @@
  */
 
 import type { ComponentType } from 'react';
-import { MixingProcessEntry } from '@/components/processes/MixingProcessEntry';
+import { MasterBatchMixingEntry } from '@/components/processes/MasterBatchMixingEntry';
+import { FinalBatchMixingEntry } from '@/components/processes/FinalBatchMixingEntry';
 import { CompoundInspectionEntry } from '@/components/processes/CompoundInspectionEntry';
 import { CompoundDeviationEntry } from '@/components/processes/CompoundDeviationEntry';
 import { SheetingProcessEntry } from '@/components/processes/SheetingProcessEntry';
@@ -40,15 +41,16 @@ const FallbackComponent = ({ processCode }: ProcessComponentProps) => {
 // Registry of specialized process components
 const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> = {
     // Specialized process components
-    'MixingProcessEntry': MixingProcessEntry,
+    'MasterBatchMixingEntry': MasterBatchMixingEntry,
+    'FinalBatchMixingEntry': FinalBatchMixingEntry,
     'CompoundInspectionEntry': CompoundInspectionEntry,
     'CompoundDeviationEntry': CompoundDeviationEntry,
     'SheetingProcessEntry': SheetingProcessEntry,
 
     // Process code mappings (as fallback if component_name lookup fails)
-    'MIXING_PROCESS': MixingProcessEntry,
-    'MASTER_BATCH_MIXING': MixingProcessEntry,
-    'FINAL_BATCH_MIXING': MixingProcessEntry,
+    'MASTER_BATCH_MIXING': MasterBatchMixingEntry,
+    'FINAL_BATCH_MIXING': FinalBatchMixingEntry,
+    'MIXING_PROCESS': FinalBatchMixingEntry, // Fallback for legacy generic code
     'COMPOUND_INSPECTION': CompoundInspectionEntry,
     'COMPOUND_DEVIATION': CompoundDeviationEntry,
     'SHEETING': SheetingProcessEntry,

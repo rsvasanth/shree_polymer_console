@@ -152,11 +152,26 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     const anyOOR = readings.some(r => isOOR(r.observed, r.min_value, r.max_value))
     const needsQualityApprover = anyOOR
 
-    // Dynamic Warehouses based on template
-    const opsSourceWarehouse = template?.ops_default_source_warehouse || template?.source_warehouse || ""
-    const opsTargetWarehouse = template?.final_batch_target_warehouse || template?.target_warehouse || ""
-    const legacySourceWarehouse = template?.source_warehouse || ""
-    const legacyTargetWarehouse = template?.target_warehouse || ""
+    const warehouses = template?.warehouses || []
+    const sourceConfig = warehouses.find((w: any) => w.purpose === 'Source')
+    const wipConfig = warehouses.find((w: any) => w.purpose === 'WIP')
+    const targetConfig = warehouses.find((w: any) => {
+        if (w.purpose !== 'Target') return false
+        if (!w.condition) return true 
+        if (w.condition === 'status == \'Accepted\'' && status === 'Accepted') return true
+        if (w.condition === 'status == \'Rejected\'' && status === 'Rejected') return true
+        return false
+    }) || warehouses.find((w: any) => w.purpose === 'Target')
+
+    // Ops Warehouses
+    const opsSourceWarehouse = sourceConfig?.ops_warehouse || template?.ops_default_source_warehouse || template?.source_warehouse || ""
+    const opsTargetWarehouse = targetConfig?.ops_warehouse || template?.final_batch_target_warehouse || template?.target_warehouse || ""
+    const opsWipWarehouse = wipConfig?.ops_warehouse || template?.ops_wip_warehouse || template?.wip_warehouse || ""
+
+    // Legacy Warehouses
+    const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template?.source_warehouse || ""
+    const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template?.target_warehouse || ""
+    const legacyWipWarehouse = wipConfig?.legacy_warehouse || template?.wip_warehouse || ""
 
     const status: 'Accepted' | 'Rejected' | '' = readings.length > 0 && readings.every(r => r.observed !== '')
         ? (anyOOR && !qualityApproverName ? '' : anyOOR ? 'Rejected' : 'Accepted')
