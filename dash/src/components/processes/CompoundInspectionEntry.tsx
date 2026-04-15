@@ -51,6 +51,9 @@ interface CompoundInfo {
     ts2_min: number; ts2_max: number
     tc_90_min: number; tc_90_max: number
     parameters: Array<{ specification: string; min_value: number; max_value: number; unit: string }>
+    is_retest?: boolean
+    previous_rejection_date?: string
+    previous_rejection_name?: string
 }
 
 // ─── QC Out-of-range helper ───────────────────────────────────────────────────
@@ -90,6 +93,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
     const [qualityApproverId, setQualityApproverId] = useState('')
     const [qualityApproverName, setQualityApproverName] = useState('')
+
+    const [retestReason, setRetestReason] = useState('')
 
     // UI state
     const [error, setError] = useState('')
@@ -315,6 +320,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 quality_approver_id: needsQualityApprover ? qualityApproverId : '',
                 quality_approver_name: needsQualityApprover ? qualityApproverName : '',
                 scan_quality_approver: needsQualityApprover ? qualityApproverId : '',
+                retest_reason: compoundInfo.is_retest ? retestReason : '',
                 status,
                 ...readingsMap,
             },
@@ -322,6 +328,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             quality_inspection_data: {
                 item_code: compoundInfo.item_code,
                 batch_no: compoundInfo.batch_no,
+                retest_reason: compoundInfo.is_retest ? retestReason : '',
                 status,
                 readings: readings.map(r => ({
                     specification: r.specification,
@@ -360,6 +367,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         if (noEnoughAging && !approverName) return setError('Maturation approver scan required (aging insufficient)')
         if (readings.some(r => r.observed === '')) return setError('All QC readings must be entered')
         if (needsQualityApprover && !qualityApproverName) return setError('Quality approver scan required (readings out of range)')
+        if (compoundInfo.is_retest && !retestReason.trim()) return setError('Retest reason is mandatory for previously rejected batches')
 
         const payload = buildPayload()
         if (!payload) return setError('Failed to build payload — please check all fields')
@@ -525,6 +533,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         setApproverId(''); setApproverName('')
         setReadings([])
         setQualityApproverId(''); setQualityApproverName('')
+        setRetestReason('')
         setError('')
         setIsSubmitting(false); setShowResultModal(false); setSubmissionResult(null)
     }
@@ -1000,6 +1009,31 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
                     {/* ── Right column: QC Readings + Actions ── */}
                     <div className="lg:col-span-5 space-y-4">
+                        {/* ── Retest Reason Section ── */}
+                        {compoundInfo.is_retest && (
+                            <Card className="border-2 border-dashed border-orange-200 bg-orange-50/30 overflow-hidden shadow-sm">
+                                <CardHeader className="pb-2 bg-orange-100/50 border-b border-orange-200">
+                                    <CardTitle className="text-[10px] uppercase tracking-widest text-orange-700 font-black flex items-center gap-2">
+                                        <AlertTriangle className="h-4 w-4" />
+                                        Mandatory Retest Reason
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-3 pt-3">
+                                    <div className="text-[11px] text-orange-900 font-bold leading-relaxed p-2 bg-white/50 rounded-lg">
+                                        Previously REJECTED on {format(new Date(compoundInfo.previous_rejection_date!), 'dd MMM, HH:mm')}.
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-[9px] uppercase tracking-widest text-orange-700 font-black ml-1">Rationale</Label>
+                                        <Input
+                                            placeholder="Why is this being re-tested?"
+                                            value={retestReason}
+                                            onChange={e => setRetestReason(e.target.value)}
+                                            className="bg-white border-orange-200 focus:border-orange-500 font-bold h-10 shadow-none text-slate-900"
+                                        />
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        )}
 
                         {/* QC Readings */}
                         <Card>
@@ -1099,7 +1133,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                             <Button
                                 id="submit-button"
                                 onClick={handleSubmit}
-                                disabled={isSubmitting || !compoundInfo || !operatorName}
+                                disabled={isSubmitting || !compoundInfo || !operatorName || (compoundInfo.is_retest && !retestReason)}
                                 className="w-full h-12 text-base font-black uppercase tracking-wide bg-primary hover:bg-primary/90"
                             >
                                 {isSubmitting ? 'Submitting...' : 'Submit Inspection'}

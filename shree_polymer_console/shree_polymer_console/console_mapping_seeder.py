@@ -251,6 +251,7 @@ def seed_ops_action_templates():
                 "sample_size": "{{sample_weight}}",
                 "inspected_by": "{{inspected_by}}",
                 "status": "{{status}}",
+                "retest_reason": "{{quality_inspection_data.retest_reason}}",
                 "__submit": True,
                 "readings": "{{quality_inspection_data.readings}}"
             })

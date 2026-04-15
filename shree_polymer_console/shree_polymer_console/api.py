@@ -1614,13 +1614,20 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         ) or {}
         native_batch_no = batch_info.get("native_batch_no") or compound.batch_no or compound.spp_batch_no or barcode
 
-        # 4. QC template parameters
+        # 4. Check for previous rejection in Ops
+        retest_info = call_ops_api(
+            "shree_polymer_ops.sync_api.check_previous_rejection",
+            item_code=compound_ref,
+            batch_no=native_batch_no
+        ) or {}
+
+        # 5. QC template parameters
         qc_params = _get_qc_parameters(compound_ref)
 
-        # 5. Item aging
+        # 6. Item aging
         item_aging = frappe.db.get_value("Console Item", compound_ref, "item_aging") or 0
 
-        # 6. Build response
+        # 7. Build response
         return {
             "status": "Success",
             "compound": {
@@ -1635,6 +1642,9 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
                 "dc_receipt_id": compound.get("dc_receipt_id") or "",
                 "warehouse": compound.warehouse,
                 "item_aging": float(item_aging),
+                "is_retest": retest_info.get("is_retest", False),
+                "previous_rejection_date": retest_info.get("previous_rejection_date"),
+                "previous_rejection_name": retest_info.get("previous_rejection_name"),
                 # Legacy QC ranges (backward compat for current frontend)
                 "min_hardness": qc_params.get("min_hardness", 0),
                 "max_hardness": qc_params.get("max_hardness", 0),
