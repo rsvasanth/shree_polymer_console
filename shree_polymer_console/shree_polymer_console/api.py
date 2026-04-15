@@ -39,6 +39,16 @@ def get_active_processes() -> dict:
 
 
 @frappe.whitelist()
+def get_user_info():
+    """Returns the current user's roles and basic info for the console app."""
+    return {
+        "roles": frappe.get_roles(),
+        "user": frappe.session.user,
+        "full_name": frappe.utils.get_fullname(frappe.session.user)
+    }
+
+
+@frappe.whitelist()
 def get_bom_for_produced_item(item_code: str) -> dict:
     """
     Step 1: Get BOM details for a produced item (BOM-first approach).

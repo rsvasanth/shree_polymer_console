@@ -208,6 +208,16 @@
             "select": 1,
             "share": 1,
             "write": 1
+        },
+        {
+            "read": 1,
+            "role": "Production User",
+            "select": 1
+        },
+        {
+            "read": 1,
+            "role": "Mixing Operator",
+            "select": 1
         }
     ],
     "row_format": "Dynamic",

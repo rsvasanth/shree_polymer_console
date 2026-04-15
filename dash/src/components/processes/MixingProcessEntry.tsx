@@ -24,6 +24,7 @@ import { SearchableSelect } from '@/components/ui/searchable-select'
 
 import type { MixingProcessEntryProps } from './types'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
+import { useUserInfo } from '@/hooks/useUserInfo'
 
 interface BOMInfo {
     bom: {
@@ -42,6 +43,7 @@ interface BOMInfo {
 
 export function MixingProcessEntry({ processCode, onComplete, onCancel }: MixingProcessEntryProps) {
     const { template, isLoading, getStepSetting, getStepValidations } = useProcessTemplate(processCode)
+    const { isSystemManager, isAdministrator } = useUserInfo()
 
     // Process State
     const [currentStep, setCurrentStep] = useState<'initial' | 'scanning' | 'complete'>('initial')
@@ -1014,9 +1016,18 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
                             <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
                                 <Calendar className="h-3 w-3" /> Production Date
                             </Label>
-                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
-                                {format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}
-                            </Badge>
+                            {isSystemManager || isAdministrator ? (
+                                <Input
+                                    type="date"
+                                    value={startDate}
+                                    onChange={(e) => setStartDate(e.target.value)}
+                                    className="h-10 w-40 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500"
+                                />
+                            ) : (
+                                <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
+                                    {format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}
+                                </Badge>
+                            )}
                         </div>
                         <div className="flex flex-col items-end gap-1">
                             <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
