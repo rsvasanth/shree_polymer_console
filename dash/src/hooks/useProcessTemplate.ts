@@ -20,6 +20,13 @@ interface ProcessStep {
     settings?: string; // JSON string
 }
 
+interface ProcessWarehouse {
+    purpose: 'Source' | 'Target' | 'WIP' | 'Scrap' | 'Maturation' | 'Other';
+    condition?: string;
+    legacy_warehouse?: string;
+    ops_warehouse?: string;
+}
+
 interface ProcessTemplate {
     process_code: string;
     template_name: string;
@@ -29,6 +36,7 @@ interface ProcessTemplate {
     output_doctypes?: string;
     is_active: number;
     steps?: ProcessStep[];
+    warehouses?: ProcessWarehouse[];
     ops_default_source_warehouse?: string;
     ops_wip_warehouse?: string;
     master_batch_target_warehouse?: string;

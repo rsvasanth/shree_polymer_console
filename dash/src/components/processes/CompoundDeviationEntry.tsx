@@ -44,7 +44,10 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     // Dynamic Warehouses for Ops
     const opsSourceWarehouse = template?.ops_default_source_warehouse || template?.source_warehouse || ""
     const opsTargetWarehouse = template?.final_batch_target_warehouse || template?.target_warehouse || ""
-    const opsScrapWarehouse = "F1 - Scrap - SPP" // Hardcoded as provided
+    
+    // Find scrap warehouse from template configuration
+    const scrapConfig = template?.warehouses?.find(w => w.purpose === 'Scrap')
+    const opsScrapWarehouse = scrapConfig?.ops_warehouse || "F1 - Scrap - SPP" 
 
     // ── State ─────────────────────────────────────────────────────────────────
     const [operatorId, setOperatorId] = useState('')
@@ -153,6 +156,13 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 status: status,
                 destination_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
                 allow_zero_valuation_rate: 1,
+            },
+            // ── Ops Quality Inspection record ──
+            quality_inspection_data: {
+                item_code: compoundInfo.item_code,
+                batch_no: compoundInfo.batch_no,
+                deviation_reason: reason,
+                status,
             },
             // For stock entries triggered by TransactionEngine
             from_warehouse: opsSourceWarehouse,

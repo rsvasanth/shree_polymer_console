@@ -25,9 +25,43 @@ def run():
     seed_sheeting_process_mapping()
     seed_cut_bit_transfer_mapping()
     seed_ops_action_templates()
+    seed_process_warehouses()
 
     frappe.db.commit()
-    print("✅ Legacy Sync Mappings and Ops Action Templates seeded!")
+    print("✅ Legacy Sync Mappings, Ops Action Templates, and Warehouses seeded!")
+
+
+def seed_process_warehouses():
+    """Seed/update the Warehouse Configuration child table for processes."""
+    
+    # ── COMPOUND_DEVIATION ──
+    # We need a 'Scrap' warehouse purpose for the Deviation process
+    deviation_warehouses = [
+        {"purpose": "Scrap", "ops_warehouse": "F1 - Scrap - SPP"},
+        {"purpose": "Source", "ops_warehouse": "Mixing Center - SPP"},
+        {"purpose": "Target", "ops_warehouse": "U3-Store - SPP"},
+    ]
+
+    doc = frappe.get_doc("Console Process Template", "COMPOUND_DEVIATION")
+    
+    # Simple upsert logic for warehouses
+    existing_purposes = {w.purpose: w for w in doc.warehouses}
+    
+    modified = False
+    for dev_w in deviation_warehouses:
+        if dev_w["purpose"] in existing_purposes:
+            row = existing_purposes[dev_w["purpose"]]
+            if row.ops_warehouse != dev_w["ops_warehouse"]:
+                row.ops_warehouse = dev_w["ops_warehouse"]
+                modified = True
+        else:
+            doc.append("warehouses", dev_w)
+            modified = True
+    
+    if modified:
+        doc.save(ignore_permissions=True)
+        print("  ✅ COMPOUND_DEVIATION warehouses seeded")
+
 
 
 def _upsert_mapping(process_code, legacy_doctype, field_mappings, is_active=1):
@@ -279,3 +313,59 @@ def seed_ops_action_templates():
             print(f"  ✅ Updated action template: {tpl['action_id']}")
         else:
             print(f"  ⚠️  Action template not found, skipping: {tpl['action_id']}")
+
+    # ── COMPOUND_DEVIATION templates ──
+    deviation_templates = [
+        {
+            "action_id": "create_quality_inspection",
+            "payload_template": json.dumps({
+                "doctype": "Quality Inspection",
+                "inspection_type": "In Process",
+                "item_code": "{{compound_ref}}",
+                "batch_no": "{{batch_no}}",
+                "sample_size": "{{qty}}",
+                "inspected_by": "{{operator_id}}",
+                "status": "{{status}}",
+                "deviation_reason": "{{quality_inspection_data.deviation_reason}}",
+                "__submit": True
+            })
+        },
+        {
+            "action_id": "deviation_material_transfer",
+            "payload_template": json.dumps({
+                "doctype": "Stock Entry",
+                "company": "{{config.company}}",
+                "stock_entry_type": "Material Transfer",
+                "from_warehouse": "{{from_warehouse}}",
+                "to_warehouse": "{{to_warehouse}}",
+                "__submit": True,
+                "items": [{
+                    "item_code": "{{compound_ref}}",
+                    "batch_no": "{{batch_no}}",
+                    "qty": "{{qty}}",
+                    "s_warehouse": "{{from_warehouse}}",
+                    "t_warehouse": "{{to_warehouse}}"
+                }]
+            })
+        }
+    ]
+
+    for tpl in deviation_templates:
+        rows = frappe.db.get_all(
+            "Console Payload Action",
+            filters={"parent": "COMPOUND_DEVIATION", "action_id": tpl["action_id"]},
+            pluck="name"
+        )
+        if rows:
+            frappe.db.set_value("Console Payload Action", rows[0], {"payload_template": tpl["payload_template"]}, update_modified=False)
+            print(f"  ✅ Updated deviation action: {tpl['action_id']}")
+        else:
+            # Create if missing, since deviation had NO actions before
+            doc = frappe.new_doc("Console Payload Action")
+            doc.parent = "COMPOUND_DEVIATION"
+            doc.parenttype = "Console Process Template"
+            doc.parentfield = "actions"
+            doc.action_id = tpl["action_id"]
+            doc.payload_template = tpl["payload_template"]
+            doc.save(ignore_permissions=True)
+            print(f"  🆕 Created deviation action: {tpl['action_id']}")
