@@ -145,14 +145,6 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
         else if (currentStep === 'clip_tagging') handleClipScan(code)
     }
 
-    const warehouses = template?.warehouses || []
-    const sourceConfig = warehouses.find((w: any) => w.purpose === 'Source')
-    const targetConfig = warehouses.find((w: any) => w.purpose === 'Target')
-
-    const opsSourceWarehouse = sourceConfig?.ops_warehouse || template?.ops_default_source_warehouse || template?.source_warehouse || ""
-    const opsTargetWarehouse = targetConfig?.ops_warehouse || template?.final_batch_target_warehouse || template?.target_warehouse || ""
-    const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template?.source_warehouse || ""
-    const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template?.target_warehouse || ""
 
     const handleSubmit = async () => {
         if (!operator || !mixBatchBarcode || taggedClips.length === 0 || !totalQty) {
@@ -212,6 +204,28 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
             </div>
         )
     }
+
+    if (!template) {
+        return (
+            <div className="p-6 text-center">
+                <Alert className="mb-4 bg-red-50 border-red-600 font-bold">
+                    <AlertCircle className="h-5 w-5 text-red-600" />
+                    <AlertDescription>Failed to load process template for {processCode}</AlertDescription>
+                </Alert>
+                <Button onClick={onCancel} variant="outline">Back to Dashboard</Button>
+            </div>
+        )
+    }
+
+    const warehouses = template.warehouses || []
+    const sourceConfig = warehouses.find((w: any) => w.purpose === 'Source')
+    const targetConfig = warehouses.find((w: any) => w.purpose === 'Target')
+
+    const opsSourceWarehouse = sourceConfig?.ops_warehouse || template.ops_default_source_warehouse || template.source_warehouse || ""
+    const opsTargetWarehouse = targetConfig?.ops_warehouse || template.target_warehouse || ""
+
+    const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template.source_warehouse || ""
+    const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template.target_warehouse || ""
 
     const reset = () => {
         setCurrentStep('operator')

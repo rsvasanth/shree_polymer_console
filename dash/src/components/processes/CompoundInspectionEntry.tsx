@@ -156,6 +156,10 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     const anyOOR = readings.some(r => isOOR(r.observed, r.min_value, r.max_value))
     const needsQualityApprover = anyOOR
 
+    const status: 'Accepted' | 'Rejected' | '' = readings.length > 0 && readings.every(r => r.observed !== '')
+        ? (anyOOR && !qualityApproverName ? '' : anyOOR ? 'Rejected' : 'Accepted')
+        : ''
+
     const warehouses = template?.warehouses || []
     const sourceConfig = warehouses.find((w: any) => w.purpose === 'Source')
     const wipConfig = warehouses.find((w: any) => w.purpose === 'WIP')
@@ -176,10 +180,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template?.source_warehouse || ""
     const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template?.target_warehouse || ""
     const legacyWipWarehouse = wipConfig?.legacy_warehouse || template?.wip_warehouse || ""
-
-    const status: 'Accepted' | 'Rejected' | '' = readings.length > 0 && readings.every(r => r.observed !== '')
-        ? (anyOOR && !qualityApproverName ? '' : anyOOR ? 'Rejected' : 'Accepted')
-        : ''
 
     // ── Event handlers ────────────────────────────────────────────────────────
 

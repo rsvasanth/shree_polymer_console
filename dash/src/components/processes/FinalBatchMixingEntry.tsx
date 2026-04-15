@@ -79,18 +79,11 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
     const [mixBarcode, setMixBarcode] = useState<string>('')
     const [barcodeImageUrl, setBarcodeImageUrl] = useState<string>('')
 
-    // Derive primaryItem at component scope so it's accessible in JSX render (e.g. PrintableLabel).
-    // For Final Batch, we usually don't have a single primary step like Master Batch, 
-    // but the template might define one.
-    const primaryStep = template?.steps?.find((s: any) => s.is_primary_input)
-    const primaryItem = primaryStep ? (scannedItems[0] ?? null) : null
-
-    // Fetch available items for selection
-    const allowedItemGroups = getStepValidations('Produced Item')?.item_groups || ['Compound']
-    const { data: availableItems } = useFrappeGetCall<any[]>(
-        'shree_polymer_console.shree_polymer_console.api.get_available_items',
+    // Validate operator role
+    const { data: availableEmployees } = useFrappeGetCall<any[]>(
+        'shree_polymer_console.shree_polymer_console.api.get_available_employees',
         {
-            item_groups: JSON.stringify(allowedItemGroups)
+            required_role: getStepValidations('Operator')?.required_role || 'Mixing Operator'
         },
         undefined,
         {
@@ -98,46 +91,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         }
     )
 
-    // Fetch Process Config for default workstation/operation
-    const { data: processConfig } = useFrappeGetCall<any>(
-        'shree_polymer_console.shree_polymer_console.api.get_process_config',
-        {
-            process_template: processCode
-        }
-    )
-
-    // Derived values for the summary/label after submission
-    const nativeFgBatch = submissionResult?.impacted_balances?.find(
-        (b: any) => b.item_code === producedItem && b.batch_no
-    )?.batch_no || ""
-
-    const finalMixBarcode = submissionResult?.generated_barcodes?.find(
-        (gb: any) => gb.item_code === producedItem
-    )?.mix_barcode || mixBarcode
-
-    // Specialized Logic for Final Batch
-    const isMasterBatch = false
-    
-    const warehouses = template?.warehouses || []
-    const sourceConfig = warehouses.find((w: any) => w.purpose === 'Source')
-    const wipConfig = warehouses.find((w: any) => w.purpose === 'WIP')
-    const targetConfig = warehouses.find((w: any) => {
-        if (w.purpose !== 'Target') return false
-        if (!w.condition) return true 
-        if (w.condition === 'is_master_batch' && isMasterBatch) return true
-        if (w.condition === 'not is_master_batch' && !isMasterBatch) return true
-        return false
-    }) || warehouses.find((w: any) => w.purpose === 'Target')
-
-    // Ops Warehouses
-    const opsTargetWarehouse = targetConfig?.ops_warehouse || template?.target_warehouse || 'Compound Inspection - SPP'
-    const opsSourceWarehouse = sourceConfig?.ops_warehouse || template?.ops_default_source_warehouse || template?.source_warehouse || ""
-    const opsWipWarehouse = wipConfig?.ops_warehouse || template?.ops_wip_warehouse || template?.wip_warehouse || ""
-
-    // Legacy Warehouses (Defaults from template)
-    const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template?.target_warehouse || 'U3-Store - SPP INDIA'
-    const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template?.source_warehouse || ""
-    const legacyWipWarehouse = wipConfig?.legacy_warehouse || template?.wip_warehouse || ""
+    const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
 
 
     // Validate operator role
@@ -713,6 +667,64 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             </div>
         )
     }
+
+    // Fetch available items for selection
+    const allowedItemGroups = getStepValidations('Produced Item')?.item_groups || ['Compound']
+    const { data: availableItems } = useFrappeGetCall<any[]>(
+        'shree_polymer_console.shree_polymer_console.api.get_available_items',
+        {
+            item_groups: JSON.stringify(allowedItemGroups)
+        },
+        undefined,
+        {
+            revalidateOnFocus: false
+        }
+    )
+
+    // Fetch Process Config for default workstation/operation
+    const { data: processConfig } = useFrappeGetCall<any>(
+        'shree_polymer_console.shree_polymer_console.api.get_process_config',
+        {
+            process_template: processCode
+        }
+    )
+
+    // Derive primaryItem at component scope so it's accessible in JSX render (e.g. PrintableLabel).
+    const primaryStep = template.steps?.find((s: any) => s.is_primary_input)
+    const primaryItem = primaryStep ? (scannedItems[0] ?? null) : null
+
+    // Derived values for the summary/label after submission
+    const nativeFgBatch = submissionResult?.impacted_balances?.find(
+        (b: any) => b.item_code === producedItem && b.batch_no
+    )?.batch_no || ""
+
+    const finalMixBarcode = submissionResult?.generated_barcodes?.find(
+        (gb: any) => gb.item_code === producedItem
+    )?.mix_barcode || mixBarcode
+
+    // Specialized Logic for Final Batch
+    const isMasterBatch = false
+    
+    const warehouses = template.warehouses || []
+    const sourceConfig = warehouses.find((w: any) => w.purpose === 'Source')
+    const wipConfig = warehouses.find((w: any) => w.purpose === 'WIP')
+    const targetConfig = warehouses.find((w: any) => {
+        if (w.purpose !== 'Target') return false
+        if (!w.condition) return true 
+        if (w.condition === 'is_master_batch' && isMasterBatch) return true
+        if (w.condition === 'not is_master_batch' && !isMasterBatch) return true
+        return false
+    }) || warehouses.find((w: any) => w.purpose === 'Target')
+
+    // Ops Warehouses
+    const opsTargetWarehouse = targetConfig?.ops_warehouse || template.target_warehouse || 'Compound Inspection - SPP'
+    const opsSourceWarehouse = sourceConfig?.ops_warehouse || template.ops_default_source_warehouse || template.source_warehouse || ""
+    const opsWipWarehouse = wipConfig?.ops_warehouse || template.ops_wip_warehouse || template.wip_warehouse || ""
+
+    // Legacy Warehouses (Defaults from template)
+    const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template.target_warehouse || 'U3-Store - SPP INDIA'
+    const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template.source_warehouse || ""
+    const legacyWipWarehouse = wipConfig?.legacy_warehouse || template.wip_warehouse || ""
 
     return (
         <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">

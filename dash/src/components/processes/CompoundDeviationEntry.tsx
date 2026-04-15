@@ -44,17 +44,6 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     const [postingDate, setPostingDate] = useState(format(new Date(), 'yyyy-MM-dd'))
     const [postingTime, setPostingTime] = useState(format(new Date(), 'HH:mm'))
 
-    const warehouses = template?.warehouses || []
-    const sourceConfig = warehouses.find((w: any) => w.purpose === 'Source')
-    const targetConfig = warehouses.find((w: any) => w.purpose === 'Target')
-    const scrapConfig = warehouses.find((w: any) => w.purpose === 'Scrap')
-
-    const opsSourceWarehouse = sourceConfig?.ops_warehouse || template?.ops_default_source_warehouse || template?.source_warehouse || ""
-    const opsTargetWarehouse = targetConfig?.ops_warehouse || template?.final_batch_target_warehouse || template?.target_warehouse || ""
-    const opsScrapWarehouse = scrapConfig?.ops_warehouse || "F1 - Scrap - SPP" 
-
-    const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template?.source_warehouse || ""
-    const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template?.target_warehouse || ""
 
     // ── State ─────────────────────────────────────────────────────────────────
     const [operatorId, setOperatorId] = useState('')
@@ -270,6 +259,38 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     }
 
     // ─── Render ───────────────────────────────────────────────────────────────
+
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center h-full">
+                <p className="text-muted-foreground animate-pulse">Loading process template...</p>
+            </div>
+        )
+    }
+
+    if (!template) {
+        return (
+            <div className="p-6 text-center">
+                <Alert className="mb-4 bg-red-50 border-red-600 font-bold">
+                    <AlertCircle className="h-5 w-5 text-red-600" />
+                    <AlertDescription>Failed to load process template for {processCode}</AlertDescription>
+                </Alert>
+                <Button onClick={onCancel} variant="outline">Back to Dashboard</Button>
+            </div>
+        )
+    }
+
+    const warehouses = template.warehouses || []
+    const sourceConfig = warehouses.find((w: any) => w.purpose === 'Source')
+    const targetConfig = warehouses.find((w: any) => w.purpose === 'Target')
+    const scrapConfig = warehouses.find((w: any) => w.purpose === 'Scrap')
+
+    const opsSourceWarehouse = sourceConfig?.ops_warehouse || template.ops_default_source_warehouse || template.source_warehouse || ""
+    const opsTargetWarehouse = targetConfig?.ops_warehouse || template.final_batch_target_warehouse || template.target_warehouse || ""
+    const opsScrapWarehouse = scrapConfig?.ops_warehouse || "F1 - Scrap - SPP" 
+
+    const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template.source_warehouse || ""
+    const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template.target_warehouse || ""
 
     return (
         <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
