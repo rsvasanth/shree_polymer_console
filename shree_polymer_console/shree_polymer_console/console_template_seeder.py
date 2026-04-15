@@ -13,22 +13,148 @@ def run():
     seed_roles()
 
     templates_data = {
-      "MIXING_PROCESS": {
-        "process_code": "MIXING_PROCESS",
-        "template_name": "Mixing Process",
-        "description": "Create compound via mixing raw materials",
+      "MASTER_BATCH_MIXING": {
+        "process_code": "MASTER_BATCH_MIXING",
+        "template_name": "Master Batch Mixing",
+        "description": "Create master batch via mixing raw materials",
         "icon": "factory",
         "is_active": 1,
-        # Legacy warehouse config
         "source_warehouse": "U3-Store - SPP INDIA",
         "target_warehouse": "U3-Store - SPP INDIA",
         "wip_warehouse": "U3-WIP - SPP INDIA",
-        # Ops warehouse config
+        "ops_default_source_warehouse": "Mixing - SPP",
+        "master_batch_target_warehouse": "Mixing - SPP",
+        "final_batch_target_warehouse": "Mixing - SPP",
+        "ops_wip_warehouse": "Packet - SPP",
+        "operation": "Master Batch Mixing",
+        "workstation": "Two Roll Mixing Mill",
+        "company": "SPP",
+        "naming_series_prefix": "MFG-WO-",
+        "component_name": "MixingProcessEntry",
+        "entry_role": "Mixing Operator",
+        "output_doctypes": "Work Order, Job Card, Stock Entry",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+            "action_id": "create_work_order",
+            "action_type": "create_doc",
+            "target_doctype": "Work Order",
+            "payload_template": json.dumps({
+              "doctype": "Work Order",
+              "company": "{{config.company}}",
+              "naming_series": "WO-MIX-.YYYY.-",
+              "production_item": "{{work_order_data.item_to_manufacture}}",
+              "qty": "{{work_order_data.qty_to_manufacture}}",
+              "bom_no": "{{work_order_data.bom_no}}",
+              "planned_start_date": "{{work_order_data.planned_start_date}}",
+              "referenceid": "{{work_order_data.referenceid}}",
+              "source_warehouse": "{{config.ops_source_warehouse}}",
+              "wip_warehouse": "{{config.ops_wip_warehouse}}",
+              "fg_warehouse": "{{config.ops_target_warehouse}}",
+              "use_multi_level_bom": 0,
+              "__run_methods": ["set_work_order_operations"],
+              "__submit": True
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "fetch_job_card",
+            "action_type": "get_doc",
+            "target_doctype": "Job Card",
+            "payload_template": json.dumps({
+              "filters": {"work_order": "{{create_work_order.name}}"}
+            }),
+            "depends_on": "create_work_order",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "update_job_card",
+            "action_type": "update_doc",
+            "target_doctype": "Job Card",
+            "payload_template": json.dumps({
+              "name": "{{fetch_job_card.name}}",
+              "values": {
+                "time_logs": [
+                  {
+                    "employee": "{{job_card_data.employee_code}}",
+                    "completed_qty": "{{job_card_data.completed_qty}}",
+                    "from_time": "{{job_card_data.start_time}}",
+                    "to_time": "{{job_card_data.end_time}}"
+                  }
+                ],
+                "employee": [
+                  {"employee": "{{job_card_data.employee_code}}"}
+                ]
+              },
+              "__run_methods": ["validate"],
+              "__submit": True
+            }),
+            "depends_on": "fetch_job_card",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "ops_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "company": "{{config.company}}",
+              "stock_entry_type": "Manufacture",
+              "purpose": "Manufacture",
+              "naming_series": "STE-MIX-.YYYY.-.#####",
+              "work_order": "{{create_work_order.name}}",
+              "fg_completed_qty": "{{stock_entry_data.fg_qty}}",
+              "posting_date": "{{stock_entry_data.posting_date}}",
+              "posting_time": "{{stock_entry_data.posting_time}}",
+              "items": "{{stock_entry_data.items}}",
+              "__set_missing_values": True,
+              "__submit": True
+            }),
+            "depends_on": "update_job_card",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+               "process_type": "MASTER_BATCH_MIXING",
+               "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Date", "method": "get_current_date", "validations": "{\"can_be_past\": true, \"max_days_past\": 1, \"editable\": true}", "output_mapping": "posting_date, start_date", "settings": "{\"default\": \"today\", \"required\": true}"},
+          {"idx": 2, "label": "Time", "method": "get_current_time", "validations": "{\"cannot_be_future\": true, \"editable\": true}", "output_mapping": "posting_time, start_time", "settings": "{\"default\": \"now\", \"required\": true}"},
+          {"idx": 3, "label": "Operator", "method": "validate_operator_role", "validations": "{\"required_role\": \"Mixing Operator\", \"check_active\": true}", "output_mapping": "employee_code", "settings": "{\"input_type\": \"scan_or_enter\", \"field_type\": \"employee_id\"}"},
+          {"idx": 4, "label": "Produced Item", "method": "get_available_items", "validations": "{\"item_groups\": [\"Master Batch\"], \"only_active\": true}", "output_mapping": "produced_item", "settings": "{\"input_type\": \"select\", \"required\": true}"},
+          {"idx": 5, "label": "BOM Lookup", "method": "get_bom_for_produced_item", "validations": "{\"require_active_bom\": true}", "output_mapping": "bom", "settings": "{\"auto_trigger\": true, \"depends_on\": \"produced_item\"}"},
+          {"idx": 6, "label": "Consumption Items Display", "output_mapping": "[bom_items]", "reference_data": "{\"source\": \"Consumption Stock Table\", \"fields\": [\"Batch No\", \"Mix Barcode\", \"Stock Qty\"], \"warehouse\": \"Source Warehouse\"}", "settings": "{\"display_only\": true, \"show_table\": true}"},
+          {"idx": 7, "label": "Scan Consumption Mix Barcode", "method": "validate_rm_barcode", "validations": "{\"check_availability\": true, \"match_bom_requirements\": true, \"warehouse\": \"Consumption Stock Table\"}", "output_mapping": "consumption_items[item_code, batch_no, mixbarcode, qty]", "settings": "{\"input_type\": \"scan_or_enter_barcode\", \"repeat\": true, \"validation_endpoint\": \"validate_rm_barcode\"}"},
+          {"idx": 8, "label": "Produced Qty", "output_mapping": "produced_qty", "settings": "{\"input_type\": \"number\", \"unit\": \"Weight\", \"required\": true}"},
+          {"idx": 9, "label": "Mixing Complete", "output_mapping": "-", "settings": "{\"trigger_button\": true, \"action\": \"proceed_to_end_time\"}"},
+          {"idx": 10, "label": "End Date", "method": "get_current_date", "validations": "{\"can_be_past\": true, \"max_days_past\": 1, \"editable\": true}", "output_mapping": "stop_date", "settings": "{\"default\": \"today\", \"auto_capture\": true}"},
+          {"idx": 11, "label": "End Time", "method": "get_current_time", "validations": "{\"cannot_be_future\": true, \"editable\": true}", "output_mapping": "stop_time", "settings": "{\"default\": \"now\", \"auto_capture\": true}"},
+          {"idx": 12, "label": "Duration Calculation", "output_mapping": "duration", "reference_data": "stop_date/time - start_date/time", "settings": "{\"auto_calculate\": true, \"display_only\": true}"},
+          {"idx": 13, "label": "Workstation", "output_mapping": "Workstation (Operations)", "settings": "{\"config_key\": \"default_mixing_workstation\", \"default\": \"Mixing Station\"}"},
+          {"idx": 14, "label": "Operation", "output_mapping": "Operation (Operations)", "reference_data": "from BOM", "settings": "{\"auto_populate\": true, \"from_bom\": true}"}
+        ]
+      },
+      "FINAL_BATCH_MIXING": {
+        "process_code": "FINAL_BATCH_MIXING",
+        "template_name": "Final Batch Mixing",
+        "description": "Create compound via mixing raw materials",
+        "icon": "package-check",
+        "is_active": 1,
+        "source_warehouse": "U3-Store - SPP INDIA",
+        "target_warehouse": "U3-Store - SPP INDIA",
+        "wip_warehouse": "U3-WIP - SPP INDIA",
         "ops_default_source_warehouse": "Mixing - SPP",
         "master_batch_target_warehouse": "Mixing - SPP",
         "final_batch_target_warehouse": "Compound Inspection - SPP",
         "ops_wip_warehouse": "Packet - SPP",
-        # Process config
         "operation": "Final Batch Mixing",
         "workstation": "Two Roll Mixing Mill",
         "company": "SPP",
@@ -123,7 +249,7 @@ def run():
             "target_doctype": "Legacy Sync Mapping",
             "condition": "target_system == 'Legacy'",
             "payload_template": json.dumps({
-               "process_type": "MIXING_PROCESS",
+               "process_type": "FINAL_BATCH_MIXING",
                "reference_id": "{{reference_id}}"
             })
           }
@@ -132,7 +258,7 @@ def run():
           {"idx": 1, "label": "Date", "method": "get_current_date", "validations": "{\"can_be_past\": true, \"max_days_past\": 1, \"editable\": true}", "output_mapping": "posting_date, start_date", "settings": "{\"default\": \"today\", \"required\": true}"},
           {"idx": 2, "label": "Time", "method": "get_current_time", "validations": "{\"cannot_be_future\": true, \"editable\": true}", "output_mapping": "posting_time, start_time", "settings": "{\"default\": \"now\", \"required\": true}"},
           {"idx": 3, "label": "Operator", "method": "validate_operator_role", "validations": "{\"required_role\": \"Mixing Operator\", \"check_active\": true}", "output_mapping": "employee_code", "settings": "{\"input_type\": \"scan_or_enter\", \"field_type\": \"employee_id\"}"},
-          {"idx": 4, "label": "Produced Item", "method": "get_available_items", "validations": "{\"item_groups\": [\"Master Batch\", \"Compound\"], \"only_active\": true}", "output_mapping": "produced_item", "settings": "{\"input_type\": \"select\", \"required\": true}"},
+          {"idx": 4, "label": "Produced Item", "method": "get_available_items", "validations": "{\"item_groups\": [\"Compound\"], \"only_active\": true}", "output_mapping": "produced_item", "settings": "{\"input_type\": \"select\", \"required\": true}"},
           {"idx": 5, "label": "BOM Lookup", "method": "get_bom_for_produced_item", "validations": "{\"require_active_bom\": true}", "output_mapping": "bom", "settings": "{\"auto_trigger\": true, \"depends_on\": \"produced_item\"}"},
           {"idx": 6, "label": "Consumption Items Display", "output_mapping": "[bom_items]", "reference_data": "{\"source\": \"Consumption Stock Table\", \"fields\": [\"Batch No\", \"Mix Barcode\", \"Stock Qty\"], \"warehouse\": \"Source Warehouse\"}", "settings": "{\"display_only\": true, \"show_table\": true}"},
           {"idx": 7, "label": "Scan Consumption Mix Barcode", "method": "validate_rm_barcode", "validations": "{\"check_availability\": true, \"match_bom_requirements\": true, \"warehouse\": \"Consumption Stock Table\"}", "output_mapping": "consumption_items[item_code, batch_no, mixbarcode, qty]", "settings": "{\"input_type\": \"scan_or_enter_barcode\", \"repeat\": true, \"validation_endpoint\": \"validate_rm_barcode\"}"},

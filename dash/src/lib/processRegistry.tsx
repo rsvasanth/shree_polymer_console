@@ -47,6 +47,8 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
 
     // Process code mappings (as fallback if component_name lookup fails)
     'MIXING_PROCESS': MixingProcessEntry,
+    'MASTER_BATCH_MIXING': MixingProcessEntry,
+    'FINAL_BATCH_MIXING': MixingProcessEntry,
     'COMPOUND_INSPECTION': CompoundInspectionEntry,
     'COMPOUND_DEVIATION': CompoundDeviationEntry,
     'SHEETING': SheetingProcessEntry,

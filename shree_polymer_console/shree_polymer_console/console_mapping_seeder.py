@@ -137,8 +137,9 @@ def seed_mixing_process_mapping():
          "legacy_field": "item_to_manufacture"},
     ]
 
-    _upsert_mapping("MIXING_PROCESS", "Delivery Challan Receipt", field_mappings)
-    print("  ✅ MIXING_PROCESS mapping seeded")
+    _upsert_mapping("MASTER_BATCH_MIXING", "Delivery Challan Receipt", field_mappings)
+    _upsert_mapping("FINAL_BATCH_MIXING", "Delivery Challan Receipt", field_mappings)
+    print("  ✅ MASTER_BATCH_MIXING and FINAL_BATCH_MIXING mappings seeded")
 
 
 def seed_compound_inspection_mapping():
