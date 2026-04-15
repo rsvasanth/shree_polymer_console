@@ -18,7 +18,9 @@ import {
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
+import { useUserInfo } from '@/hooks/useUserInfo'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
+import { Clock } from 'lucide-react'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -34,11 +36,14 @@ interface CompoundInfo {
 
 type DeviationStatus = 'Accepted' | 'Rejected'
 
-// ─── Component ────────────────────────────────────────────────────────────────
-
 export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
 
-    const postingDate = format(new Date(), 'yyyy-MM-dd')
+    const { template, isLoading } = useProcessTemplate(processCode)
+    const { isSystemManager, isAdministrator } = useUserInfo()
+
+    const [postingDate, setPostingDate] = useState(format(new Date(), 'yyyy-MM-dd'))
+    const [postingTime, setPostingTime] = useState(format(new Date(), 'HH:mm'))
+
     const warehouses = template?.warehouses || []
     const sourceConfig = warehouses.find((w: any) => w.purpose === 'Source')
     const targetConfig = warehouses.find((w: any) => w.purpose === 'Target')
@@ -133,10 +138,12 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 process_type: 'COMPOUND_DEVIATION',
                 process_code: processCode,
                 entry_role: 'Lab Assistant',
+                inspection_date: postingDate,
+                inspection_time: postingTime,
             },
             config: {
                 source_warehouse: opsSourceWarehouse,
-                target_warehouse: opsTargetWarehouse,
+                target_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
                 legacy_source_warehouse: legacySourceWarehouse,
                 legacy_target_warehouse: legacyTargetWarehouse,
                 operation: 'Compound Deviation',
@@ -156,11 +163,17 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 approver_id: approverId,
                 approver_name: approverName,
                 status: status,
+                inspection_date: postingDate,
+                inspection_time: postingTime,
+                posting_date: postingDate,
+                posting_time: postingTime,
                 destination_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
                 allow_zero_valuation_rate: 1,
             },
             // ── Ops Quality Inspection record ──
             quality_inspection_data: {
+                report_date: postingDate,
+                report_time: postingTime,
                 item_code: compoundInfo.item_code,
                 batch_no: compoundInfo.batch_no,
                 deviation_reason: reason,
@@ -249,6 +262,8 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
         setBarcodeInput(''); setCompoundInfo(null)
         setReason('')
         setApproverId(''); setApproverName('')
+        setPostingDate(format(new Date(), 'yyyy-MM-dd'))
+        setPostingTime(format(new Date(), 'HH:mm'))
         setError(''); setIsSubmitting(false)
         setShowResultModal(false); setSubmissionResult(null)
         setSubmittedStatus(null)
@@ -361,16 +376,41 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                             <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Compound Deviation</h2>
                         </div>
                         <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">
-                            Reason Entry &amp; Quality Manager Verification
+                            QA Override — Exception Handling Station
                         </div>
                     </div>
-                    <div className="flex flex-col items-end gap-1">
-                        <Label className="text-[10px] uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
-                            <Calendar className="h-3 w-3" /> Posting Date
-                        </Label>
-                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
-                                {postingDate}
-                            </Badge>
+                    
+                    <div className="flex items-center gap-3">
+                        <div className="flex flex-col items-end gap-1">
+                            <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Calendar className="h-3 w-3" /> Posting Date</Label>
+                            {isSystemManager || isAdministrator ? (
+                                <Input 
+                                    type="date" 
+                                    value={postingDate} 
+                                    onChange={(e) => setPostingDate(e.target.value)} 
+                                    className="h-10 w-40 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500" 
+                                />
+                            ) : (
+                                <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
+                                    {format(new Date(`${postingDate}T00:00:00`), 'dd-MM-yyyy')}
+                                </Badge>
+                            )}
+                        </div>
+                        <div className="flex flex-col items-end gap-1">
+                            <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Clock className="h-3 w-3" /> Posting Time</Label>
+                            {isSystemManager || isAdministrator ? (
+                                <Input 
+                                    type="time" 
+                                    value={postingTime} 
+                                    onChange={(e) => setPostingTime(e.target.value)} 
+                                    className="h-10 w-28 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500" 
+                                />
+                            ) : (
+                                <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
+                                    {postingTime}
+                                </Badge>
+                            )}
+                        </div>
                     </div>
                 </div>
 
