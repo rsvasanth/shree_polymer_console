@@ -370,18 +370,28 @@ export function MixingProcessEntry({ processCode, onComplete, onCancel }: Mixing
             return
         }
 
-        if (start < minDate) {
+        if (start < minDate && !isSystemManager && !isAdministrator) {
             setError('Date can be -1 day or today only')
             return
         }
 
-        setEndDate(format(now, 'yyyy-MM-dd'))
-        setEndTime(format(now, 'HH:mm'))
-        setCurrentStep('complete')
+        // For back-dated entries by System Manager, if the date is in the past, 
+        // we should not use 'new Date()' (Now) for the end date/time
+        const isBackDated = start < new Date(now.getTime() - 1000 * 60 * 60) // more than 1 hour ago
+        
+        if (isBackDated && (isSystemManager || isAdministrator)) {
+            // Use the same date as start
+            setEndDate(startDate)
+            setEndTime(startTime)
+            setDuration(30) // Default 30 mins for back-dated entries or custom calculation
+        } else {
+            setEndDate(format(now, 'yyyy-MM-dd'))
+            setEndTime(format(now, 'HH:mm'))
+            const durationMins = Math.round((now.getTime() - start.getTime()) / (1000 * 60))
+            setDuration(durationMins)
+        }
 
-        // Calculate duration in minutes
-        const durationMins = Math.round((now.getTime() - start.getTime()) / (1000 * 60))
-        setDuration(durationMins)
+        setCurrentStep('complete')
     }
 
     const handleReset = () => {
