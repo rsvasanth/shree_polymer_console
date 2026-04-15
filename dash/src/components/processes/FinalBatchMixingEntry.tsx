@@ -93,21 +93,6 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
 
     const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
 
-
-    // Validate operator role
-    const { data: availableEmployees } = useFrappeGetCall<any[]>(
-        'shree_polymer_console.shree_polymer_console.api.get_available_employees',
-        {
-            required_role: getStepValidations('Operator')?.required_role || 'Mixing Operator'
-        },
-        undefined,
-        {
-            revalidateOnFocus: false
-        }
-    )
-
-    const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
-
     // Fetch BOM
     const { call: fetchBOM } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.get_bom_for_produced_item'
