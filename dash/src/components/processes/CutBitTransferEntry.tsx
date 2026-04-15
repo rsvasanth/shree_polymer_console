@@ -58,7 +58,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
     // API Hooks
     const { data: availableEmployees } = useFrappeGetCall<any[]>(
         'shree_polymer_console.shree_polymer_console.api.get_available_employees',
-        { required_role: 'Cut Bit Operator' }
+        { required_role: 'Blanker' }
     )
     const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
 

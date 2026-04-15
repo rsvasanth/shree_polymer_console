@@ -163,7 +163,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         if (!operatorId.trim()) return
         setError('')
         try {
-            const res = await validateOperator({ employee_id: operatorId, required_role: 'Mixing Operator' })
+            const res = await validateOperator({ employee_id: operatorId, required_role: 'Compound Inspector' })
             const result = res?.message || res
             if (result?.status === 'Success') {
                 setOperatorName(result.employee_name || operatorId)
@@ -228,7 +228,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         if (!approverId.trim()) return
         setError('')
         try {
-            const res = await validateOperator({ employee_id: approverId, required_role: 'Quality Exective' })
+            const res = await validateOperator({ employee_id: approverId, required_role: 'Quality Executive' })
             const result = res?.message || res
             if (result?.status === 'Success') setApproverName(result.employee_name || approverId)
             else { setApproverName(''); setError(result?.message || 'Approver not authorized') }
@@ -268,7 +268,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             metadata: {
                 process_type: 'COMPOUND_INSPECTION',
                 process_code: processCode,
-                entry_role: 'Quality Exective',
+                entry_role: 'Quality Executive',
             },
             config: {
                 source_warehouse: opsSourceWarehouse,

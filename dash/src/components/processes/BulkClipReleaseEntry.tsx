@@ -57,7 +57,7 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
     // API Hooks
     const { data: availableEmployees } = useFrappeGetCall<any[]>(
         'shree_polymer_console.shree_polymer_console.api.get_available_employees',
-        { required_role: 'Sheeting Operator' } // Using same role for release
+        { required_role: 'Mill Operator' } // Using same role for release
     )
     const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
 

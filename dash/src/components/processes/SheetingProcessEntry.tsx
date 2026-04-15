@@ -61,7 +61,7 @@ export function SheetingProcessEntry({ onComplete, onCancel }: ProcessComponentP
     // API Hooks
     const { data: availableEmployees } = useFrappeGetCall<any[]>(
         'shree_polymer_console.shree_polymer_console.api.get_available_employees',
-        { required_role: 'Sheeting Operator' }
+        { required_role: 'Mill Operator' }
     )
     const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
 
