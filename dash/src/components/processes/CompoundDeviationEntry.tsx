@@ -98,7 +98,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             const res = await validateCompoundBarcode({ barcode: barcodeInput })
             const result = res?.message || res
             if (result?.status === 'Success') {
-                setCompoundInfo(result)
+                setCompoundInfo(result.compound)
                 setBarcodeInput('')
             } else {
                 setError(result?.message || 'Invalid compound barcode')

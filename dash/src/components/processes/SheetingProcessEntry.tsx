@@ -92,9 +92,9 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
             const res = await validateStock({ barcode })
             const result = res?.message || res
             if (result?.status === 'Success') {
-                setMixBatchInfo(result)
+                setMixBatchInfo(result.stock)
                 setMixBatchBarcode(barcode)
-                setTotalQty(result.qty.toString())
+                setTotalQty(result.stock.available_qty.toString())
                 setCurrentStep('clip_tagging')
                 setBarcodeInput('')
             } else {
