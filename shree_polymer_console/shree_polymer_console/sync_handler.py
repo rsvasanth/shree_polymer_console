@@ -402,7 +402,8 @@ def sync_master_data(is_background=False, force=False):
 			"Quality Parameter": _sync_quality_config_params,
 			"Quality Inspection Template": _sync_quality_config_templates,
 			"Quality Template Parameter": _sync_quality_config_template_params,
-			"Batch": _sync_batches
+			"Batch": _sync_batches,
+			"Console Sheeting Clip": _sync_sheeting_clips
 		}
 		
 		for config in sync_configs:
@@ -687,6 +688,17 @@ def _sync_batches(batches):
 			"spp_batch_no": b.get("spp_batch_no"),
 			"barcode": b.get("barcode")
 		})
+
+def _sync_sheeting_clips(clips):
+    print(f"- Sheeting Clips ({len(clips)})")
+    for c in clips:
+        clip_name = c.get("sheeting_clip")
+        if not clip_name: continue
+        
+        _upsert_doc("Console Sheeting Clip", clip_name, {
+            "clip_name": clip_name,
+            "barcode_text": c.get("clip_no") or clip_name
+        })
 
 def _sync_quality_config_params(params):
 	print(f"- Quality Parameters ({len(params)})")
