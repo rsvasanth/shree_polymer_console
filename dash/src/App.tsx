@@ -60,8 +60,8 @@ function ProcessComponentLoader({ processCode, onComplete, onCancel }: ProcessCo
     return <div className="flex items-center justify-center h-full text-red-500">Error loading process: {error.message}</div>
   }
 
-  // Get the component to render
-  const componentName = data?.message?.component_name
+  // Try component_name first (e.g. "MasterBatchMixingEntry"), fall back to processCode (e.g. "MASTER_BATCH_MIXING")
+  const componentName = data?.message?.component_name || processCode
   const ProcessComponent = getProcessComponent(componentName)
 
   return (
