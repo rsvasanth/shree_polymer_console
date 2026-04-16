@@ -21,6 +21,7 @@ import {
 import { StockCacheTable } from '../shared/StockCacheTable' // For balance comparison
 
 import { SearchableSelect } from '@/components/ui/searchable-select'
+import { PayloadPreview } from '../shared/PayloadPreview'
 
 import type { MasterBatchMixingEntryProps } from './types'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
@@ -803,6 +804,16 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                         <div className="text-center space-y-2"><h3 className="text-lg font-bold tracking-tight">Syncing with ERP</h3><p className="text-sm text-muted-foreground max-w-[200px]">Creating documents and updating inventory...</p></div>
                     </div>
                 </div>
+            )}
+
+            {showPreview && fullPayload && (
+                <PayloadPreview 
+                    payload={fullPayload} 
+                    onClose={() => {
+                        setShowPreview(false)
+                        setFullPayload(null)
+                    }} 
+                />
             )}
 
             <header className="p-6 rounded-2xl bg-[#2b81b7] shadow-xl border-b-4 border-blue-900/30 space-y-6">
