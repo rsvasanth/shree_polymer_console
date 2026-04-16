@@ -25,7 +25,8 @@ import {
     Calendar,
     Settings2,
     ChevronRight,
-    SearchCheck
+    SearchCheck,
+    PlusCircle
 } from 'lucide-react'
 import { format } from 'date-fns'
 import {

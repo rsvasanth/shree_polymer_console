@@ -130,6 +130,11 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 inspection_date: postingDate,
                 inspection_time: postingTime,
             },
+            // Critical for placeholder resolution in templates
+            ...(compoundInfo || {}),
+            operator_id: operatorId,
+            status: status,
+            deviation_reason: reason,
             config: {
                 source_warehouse: opsSourceWarehouse,
                 target_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
