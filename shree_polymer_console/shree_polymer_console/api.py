@@ -1594,13 +1594,13 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         # Also check if there's a local record to prevent duplicate scans
         # (lightweight check — the ERP-side validation is the authoritative one)
         
-        # 2. Look up compound stock — MUST be in "Compound - SPP" warehouse specifically
-        COMPOUND_APPROVED_WH = "Compound - SPP"
+        # 2. Look up compound stock — MUST be in "Compound Inspection - SPP" warehouse
+        COMPOUND_INSPECTION_WH = "Compound Inspection - SPP"
         stock_details = frappe.db.get_all(
             "Console Stock Cache",
             filters={
                 "mix_barcode": barcode,
-                "warehouse": COMPOUND_APPROVED_WH
+                "warehouse": COMPOUND_INSPECTION_WH
             },
             fields=["item_code", "item_name", "item_group", "batch_no", 
                      "actual_qty", "available_qty", "warehouse", "spp_batch_no", "mix_barcode"],

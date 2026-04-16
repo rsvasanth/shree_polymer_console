@@ -322,7 +322,7 @@ def run():
             "purpose": "Target",
             "condition": "status == 'Accepted'",
             "ops_warehouse": "Compound - SPP",
-            "legacy_warehouse": "Compound - SPP"
+            "legacy_warehouse": "U3-Store - SPP INDIA"
           },
           {
             "purpose": "Target",
@@ -420,7 +420,7 @@ def run():
             "purpose": "Target",
             "condition": "status == 'Accepted'",
             "ops_warehouse": "Compound - SPP",
-            "legacy_warehouse": "Compound - SPP"
+            "legacy_warehouse": "U3-Store - SPP INDIA"
           },
           {
             "purpose": "Target",
