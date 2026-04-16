@@ -28,20 +28,20 @@ def run():
         "warehouses": [
           {
             "purpose": "Source",
-            "legacy_warehouse": "U3-Store - SPP INDIA",
+            "legacy_warehouse": "Compound - SPP",
             "ops_warehouse": "Mixing - SPP"
           },
           {
             "purpose": "Target",
             "condition": "is_master_batch",
             "ops_warehouse": "Mixing - SPP",
-            "legacy_warehouse": "U3-Store - SPP INDIA"
+            "legacy_warehouse": "Compound - SPP"
           },
           {
             "purpose": "Target",
             "condition": "not is_master_batch",
             "ops_warehouse": "Mixing - SPP",
-            "legacy_warehouse": "U3-Store - SPP INDIA"
+            "legacy_warehouse": "Compound - SPP"
           },
           {
             "purpose": "WIP",
@@ -172,20 +172,20 @@ def run():
         "warehouses": [
           {
             "purpose": "Source",
-            "legacy_warehouse": "U3-Store - SPP INDIA",
+            "legacy_warehouse": "Compound - SPP",
             "ops_warehouse": "Mixing - SPP"
           },
           {
             "purpose": "Target",
             "condition": "is_master_batch",
             "ops_warehouse": "Mixing - SPP",
-            "legacy_warehouse": "U3-Store - SPP INDIA"
+            "legacy_warehouse": "Compound - SPP"
           },
           {
             "purpose": "Target",
             "condition": "not is_master_batch",
             "ops_warehouse": "Compound Inspection - SPP",
-            "legacy_warehouse": "U3-Store - SPP INDIA"
+            "legacy_warehouse": "Compound - SPP"
           },
           {
             "purpose": "WIP",
@@ -322,7 +322,7 @@ def run():
             "purpose": "Target",
             "condition": "status == 'Accepted'",
             "ops_warehouse": "Compound - SPP",
-            "legacy_warehouse": "U3-Store - SPP INDIA"
+            "legacy_warehouse": "Compound - SPP"
           },
           {
             "purpose": "Target",
@@ -420,7 +420,7 @@ def run():
             "purpose": "Target",
             "condition": "status == 'Accepted'",
             "ops_warehouse": "Compound - SPP",
-            "legacy_warehouse": "U3-Store - SPP INDIA"
+            "legacy_warehouse": "Compound - SPP"
           },
           {
             "purpose": "Target",
@@ -498,7 +498,7 @@ def run():
         "warehouses": [
           {
             "purpose": "Source",
-            "legacy_warehouse": "U3-Store - SPP INDIA",
+            "legacy_warehouse": "Compound - SPP",
             "ops_warehouse": "Compound - SPP"
           },
           {

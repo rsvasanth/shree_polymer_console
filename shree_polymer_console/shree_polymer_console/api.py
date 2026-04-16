@@ -768,7 +768,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "metadata", "compound_inspection_data", "quality_inspection_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "metadata", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -1594,15 +1594,13 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         # Also check if there's a local record to prevent duplicate scans
         # (lightweight check — the ERP-side validation is the authoritative one)
         
-        # 2. Look up compound stock — MUST be in "Compound Inspection" warehouse specifically (G1 fix)
-        #    The warehouse filter is critical: a batch that has already been transferred
-        #    out of Compound Inspection must NOT be selectable for re-inspection.
-        COMPOUND_INSPECTION_WH = "Compound Inspection - SPP"
+        # 2. Look up compound stock — MUST be in "Compound - SPP" warehouse specifically
+        COMPOUND_APPROVED_WH = "Compound - SPP"
         stock_details = frappe.db.get_all(
             "Console Stock Cache",
             filters={
                 "mix_barcode": barcode,
-                "warehouse": COMPOUND_INSPECTION_WH
+                "warehouse": COMPOUND_APPROVED_WH
             },
             fields=["item_code", "item_name", "item_group", "batch_no", 
                      "actual_qty", "available_qty", "warehouse", "spp_batch_no", "mix_barcode"],
@@ -2068,6 +2066,15 @@ def sync_sheeting_clips() -> dict:
         return {"status": "Failed", "message": f"Sync failed: {str(e)}"}
 
 
+@frappe.whitelist()
+def get_available_sheeting_clips() -> list:
+    """
+    Returns available sheeting clips from the local Console Sheeting Clip cache.
+    Used by the Sheeting Process console.
+    """
+    return frappe.get_all("Console Sheeting Clip", fields=["name", "clip_name", "barcode_text"])
+
+
 def apply_clip_updates(mappings: list):
     """
     Instantly updates local clip mappings from the success response of a sheeting entry.
@@ -2126,23 +2133,29 @@ def validate_sheeting_clip(barcode: str) -> dict:
 
 
 @frappe.whitelist()
+def validate_mix_batch_for_sheeting(barcode: str) -> dict:
+    """Whitelisted alias for sheeting barcode validation."""
+    return validate_sheeting_barcode(barcode)
+
+
+@frappe.whitelist()
 def validate_sheeting_barcode(barcode: str) -> dict:
     """
     Validate a mix barcode for the sheeting process.
-    MUST be in 'U3-Store - SPP INDIA' warehouse.
+    MUST be in 'Compound - SPP' warehouse.
     """
     # Use local stock cache
     stock = frappe.db.get_all("Console Stock Cache", 
         filters={
             "mix_barcode": barcode,
-            "warehouse": "U3-Store - SPP INDIA"
+            "warehouse": "Compound - SPP"
         },
         fields=["item_code", "item_name", "batch_no", "spp_batch_no", "available_qty", "stock_uom"],
         limit=1
     )
     
     if not stock:
-        return {"status": "Failed", "message": f"Batch <b>{barcode}</b> not found in <b>U3-Store</b>. Please check stock."}
+        return {"status": "Failed", "message": f"Batch <b>{barcode}</b> not found in <b>Compound - SPP</b>. Please check stock."}
     
     return {"status": "Success", "stock": stock[0]}
 

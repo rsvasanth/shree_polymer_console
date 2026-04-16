@@ -289,7 +289,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                 label: `${emp.employee_name} (${emp.employee_id})`
                             }))}
                             value={operator}
-                            onSelect={handleOperatorSelect}
+                            onChange={handleOperatorSelect}
                             disabled={currentStep !== 'operator'}
                             className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500"
                         />
