@@ -403,7 +403,7 @@ def sync_master_data(is_background=False, force=False):
 			"Quality Inspection Template": _sync_quality_config_templates,
 			"Quality Template Parameter": _sync_quality_config_template_params,
 			"Batch": _sync_batches,
-			"Console Sheeting Clip": _sync_sheeting_clips
+			"Sheeting Clip": _sync_sheeting_clips
 		}
 		
 		for config in sync_configs:
