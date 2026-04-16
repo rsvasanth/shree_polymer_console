@@ -94,7 +94,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
             if (result?.status === 'Success') {
                 setMixBatchInfo(result.stock)
                 setMixBatchBarcode(barcode)
-                setTotalQty(result.stock.available_qty.toString())
+                setTotalQty(Number(result.stock.available_qty || result.stock.actual_qty || 0).toString())
                 setCurrentStep('clip_tagging')
                 setBarcodeInput('')
             } else {
