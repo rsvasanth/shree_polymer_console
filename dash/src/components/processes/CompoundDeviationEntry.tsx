@@ -154,8 +154,6 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 status: status,
                 inspection_date: postingDate,
                 inspection_time: postingTime,
-                posting_date: postingDate,
-                posting_time: postingTime,
                 destination_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
                 allow_zero_valuation_rate: 1,
             },

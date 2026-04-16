@@ -126,6 +126,27 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         'shree_polymer_console.shree_polymer_console.api.save_mixing_label'
     )
 
+    // Fetch available items for selection
+    const allowedItemGroups = getStepValidations('Produced Item')?.item_groups || ['Compound']
+    const { data: availableItems } = useFrappeGetCall<any[]>(
+        'shree_polymer_console.shree_polymer_console.api.get_available_items',
+        {
+            item_groups: JSON.stringify(allowedItemGroups)
+        },
+        undefined,
+        {
+            revalidateOnFocus: false
+        }
+    )
+
+    // Fetch Process Config for default workstation/operation
+    const { data: processConfig } = useFrappeGetCall<any>(
+        'shree_polymer_console.shree_polymer_console.api.get_process_config',
+        {
+            process_template: processCode
+        }
+    )
+
     // Handle operator selection
     const handleOperatorSelect = (employeeId: string) => {
         setOperator(employeeId)
@@ -652,27 +673,6 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             </div>
         )
     }
-
-    // Fetch available items for selection
-    const allowedItemGroups = getStepValidations('Produced Item')?.item_groups || ['Compound']
-    const { data: availableItems } = useFrappeGetCall<any[]>(
-        'shree_polymer_console.shree_polymer_console.api.get_available_items',
-        {
-            item_groups: JSON.stringify(allowedItemGroups)
-        },
-        undefined,
-        {
-            revalidateOnFocus: false
-        }
-    )
-
-    // Fetch Process Config for default workstation/operation
-    const { data: processConfig } = useFrappeGetCall<any>(
-        'shree_polymer_console.shree_polymer_console.api.get_process_config',
-        {
-            process_template: processCode
-        }
-    )
 
     // Derive primaryItem at component scope so it's accessible in JSX render (e.g. PrintableLabel).
     const primaryStep = template.steps?.find((s: any) => s.is_primary_input)
