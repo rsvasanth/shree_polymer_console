@@ -702,12 +702,12 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
     }) || warehouses.find((w: any) => w.purpose === 'Target')
 
     // Ops Warehouses
-    const opsTargetWarehouse = targetConfig?.ops_warehouse || template.target_warehouse || 'Compound Inspection - SPP'
+    const opsTargetWarehouse = targetConfig?.ops_warehouse || template.target_warehouse || ""
     const opsSourceWarehouse = sourceConfig?.ops_warehouse || template.ops_default_source_warehouse || template.source_warehouse || ""
     const opsWipWarehouse = wipConfig?.ops_warehouse || template.ops_wip_warehouse || template.wip_warehouse || ""
 
     // Legacy Warehouses (Defaults from template)
-    const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template.target_warehouse || 'U3-Store - SPP INDIA'
+    const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template.target_warehouse || ""
     const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template.source_warehouse || ""
     const legacyWipWarehouse = wipConfig?.legacy_warehouse || template.wip_warehouse || ""
 

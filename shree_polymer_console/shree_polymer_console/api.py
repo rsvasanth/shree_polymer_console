@@ -690,7 +690,7 @@ def build_transaction_payload(payload: dict) -> dict:
 
     # Determine legacy values
     legacy_source = (source_wh_row.legacy_warehouse if source_wh_row else None) or template.source_warehouse
-    legacy_target = (target_wh_row.legacy_warehouse if target_wh_row else None) or template.target_warehouse or "U3-Store - SPP INDIA"
+    legacy_target = (target_wh_row.legacy_warehouse if target_wh_row else None) or template.target_warehouse or ""
     legacy_wip = (wip_wh_row.legacy_warehouse if wip_wh_row else None) or template.wip_warehouse
 
     # Determine ops values

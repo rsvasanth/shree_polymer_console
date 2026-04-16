@@ -287,7 +287,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
     const opsSourceWarehouse = sourceConfig?.ops_warehouse || template.ops_default_source_warehouse || template.source_warehouse || ""
     const opsTargetWarehouse = targetConfig?.ops_warehouse || template.final_batch_target_warehouse || template.target_warehouse || ""
-    const opsScrapWarehouse = scrapConfig?.ops_warehouse || "F1 - Scrap - SPP" 
+    const opsScrapWarehouse = scrapConfig?.ops_warehouse || ""
 
     const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template.source_warehouse || ""
     const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template.target_warehouse || ""
