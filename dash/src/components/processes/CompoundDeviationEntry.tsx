@@ -48,6 +48,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     // ── State ─────────────────────────────────────────────────────────────────
     const [operatorId, setOperatorId] = useState('')
     const [operatorName, setOperatorName] = useState('')
+    const [operatorEmail, setOperatorEmail] = useState('')
 
     const [barcodeInput, setBarcodeInput] = useState('')
     const [compoundInfo, setCompoundInfo] = useState<CompoundInfo | null>(null)
@@ -56,6 +57,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
     const [approverId, setApproverId] = useState('')
     const [approverName, setApproverName] = useState('')
+    const [approverEmail, setApproverEmail] = useState('')
 
     const [error, setError] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
@@ -86,8 +88,11 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             // R&D Assistant or Lab Assistant
             const res = await validateOperator({ employee_id: operatorId, required_role: 'Lab Assistant' })
             const result = res?.message || res
-            if (result?.status === 'Success') setOperatorName(result.employee_name || operatorId)
-            else { setOperatorName(''); setError(result?.message || 'Operator not authorized') }
+            if (result?.status === 'Success') {
+                setOperatorName(result.employee_name || operatorId)
+                setOperatorEmail(result.user_id || '')
+            }
+            else { setOperatorName(''); setOperatorEmail(''); setError(result?.message || 'Operator not authorized') }
         } catch (e: any) { setError(e.message || String(e)) }
     }
 
@@ -113,8 +118,11 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             // Quality Manager / Quality Inspector
             const res = await validateOperator({ employee_id: approverId, required_role: 'Quality Inspector' })
             const result = res?.message || res
-            if (result?.status === 'Success') setApproverName(result.employee_name || approverId)
-            else { setApproverName(''); setError(result?.message || 'Quality Manager not authorized') }
+            if (result?.status === 'Success') {
+                setApproverName(result.employee_name || approverId)
+                setApproverEmail(result.user_id || '')
+            }
+            else { setApproverName(''); setApproverEmail(''); setError(result?.message || 'Quality Manager not authorized') }
         } catch (e: any) { setError(e.message || String(e)) }
     }
 
@@ -132,7 +140,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             },
             // Critical for placeholder resolution in templates
             ...(compoundInfo || {}),
-            operator_id: operatorId,
+            operator_id: operatorEmail || operatorId,
             status: status,
             deviation_reason: reason,
             config: {
@@ -148,13 +156,15 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 item_code: compoundInfo.item_code,
                 compound_ref: compoundInfo.compound_ref,
                 batch_no: compoundInfo.batch_no,
-                qty: compoundInfo.qty,
+                qty: compoundInfo.available_qty || compoundInfo.qty,
                 stock_id: compoundInfo.stock_id,
-                dc_receipt_id: compoundInfo.dc_receipt_id,
+                dc_receipt_id: compoundInfo.dc_receipt_id || '',
                 operator_id: operatorId,
+                operator_email: operatorEmail,
                 operator_name: operatorName,
                 deviation_reason: reason,
                 approver_id: approverId,
+                approver_email: approverEmail,
                 approver_name: approverName,
                 status: status,
                 inspection_date: postingDate,
