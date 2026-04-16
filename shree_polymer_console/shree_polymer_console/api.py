@@ -671,16 +671,22 @@ def build_transaction_payload(payload: dict) -> dict:
     elif getattr(template, "final_batch_target_warehouse", None):
         target_warehouse = template.final_batch_target_warehouse
         
-    if not target_warehouse:
-        target_warehouse = "Compound Inspection - SPP INDIA"
-        
     workstation = payload.get("work_order_data", {}).get("workstation") or payload.get("job_card_data", {}).get("workstation") or ""
 
     # 2. Resolve warehouses via child table or fallback to static fields
-    # We resolve for the three primary roles
-    source_wh_row = resolve_warehouse_config("Source", template, payload)
-    target_wh_row = resolve_warehouse_config("Target", template, payload)
-    wip_wh_row = resolve_warehouse_config("WIP", template, payload)
+    # Build a context dict that includes the derived flags so that
+    # safe_eval can evaluate conditions like "is_master_batch" or "is_compound"
+    wh_context = dict(payload)
+    wh_context.update({
+        "is_master_batch": is_master_batch,
+        "is_compound": is_compound,
+        "item_group": item_group,
+        "operation": operation,
+    })
+
+    source_wh_row = resolve_warehouse_config("Source", template, wh_context)
+    target_wh_row = resolve_warehouse_config("Target", template, wh_context)
+    wip_wh_row = resolve_warehouse_config("WIP", template, wh_context)
 
     # Determine legacy values
     legacy_source = (source_wh_row.legacy_warehouse if source_wh_row else None) or template.source_warehouse
