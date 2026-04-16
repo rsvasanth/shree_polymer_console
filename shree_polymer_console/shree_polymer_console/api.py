@@ -530,7 +530,7 @@ def get_final_payload(payload: dict) -> dict:
     Used for UI preview.
     """
     try:
-        return build_transaction_payload(payload)
+        return build_transaction_payload(payload, target_system="Ops")
     except Exception as e:
         return {"status": "Error", "message": str(e)}
 
@@ -606,7 +606,7 @@ def resolve_warehouse_config(purpose, template, payload):
     return None
 
 
-def build_transaction_payload(payload: dict) -> dict:
+def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     """Helper to build the full sequence-based payload from raw context."""
     import json
     
@@ -648,10 +648,15 @@ def build_transaction_payload(payload: dict) -> dict:
                     elif item.get("spp_batch_number"):
                         item["batch_no"] = item.get("spp_batch_number")
 
-    # 1. Fetch Template & Build Sequence
+    # 1. Fetch Template
     template = frappe.get_doc("Console Process Template", process_code)
     if not template.is_active:
         raise ValueError(f"Process template {process_code} is inactive")
+
+    # Update evaluation context with target_system if provided
+    eval_context = dict(payload)
+    if target_system:
+        eval_context["target_system"] = target_system
         
     # Determine item group first for dynamic warehouse logic
     item_group = metadata.get("item_group", "")
@@ -724,7 +729,7 @@ def build_transaction_payload(payload: dict) -> dict:
             try:
                 from frappe.utils.safe_exec import safe_eval
                 # Evaluate condition against the payload context; skip step if False
-                if not safe_eval(action.condition, None, payload):
+                if not safe_eval(action.condition, None, eval_context):
                     continue
             except Exception as cond_err:
                 # Fail SAFE: if condition cannot be evaluated, SKIP the step.
@@ -829,7 +834,8 @@ def build_transaction_payload(payload: dict) -> dict:
         },
         "context": {
             **payload,
-            "config": config  # Include config in context for Ops-side resolution fallback
+            "config": config,  # Include config in context for Ops-side resolution fallback
+            "target_system": target_system or payload.get("target_system")
         },
         "sequence": sequence
     }
@@ -846,15 +852,17 @@ def initialize_submission(payload: dict) -> dict:
     """
     import json
     try:
-        transaction_payload = build_transaction_payload(payload)
-        reference_id = transaction_payload["context"].get("reference_id")
-        process_code = transaction_payload["context"].get("metadata", {}).get("process_code")
+        # 1. Prelim payload to get metadata and reference_id
+        prelim_payload = build_transaction_payload(payload)
+        context = prelim_payload.get("context", {})
+        reference_id = context.get("reference_id")
+        process_code = context.get("metadata", {}).get("process_code")
 
         from shree_polymer_console.shree_polymer_console.oauth_client import get_user_erp_token
         erp_token = get_user_erp_token()
         erp_user_identity = erp_token["erp_user"] if erp_token else frappe.session.user
-        transaction_payload["context"]["submitted_by"] = erp_user_identity
-        transaction_payload["context"]["run_as"] = erp_user_identity
+        payload["submitted_by"] = erp_user_identity
+        payload["run_as"] = erp_user_identity
 
         settings = frappe.get_single("Console Device Settings")
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
@@ -882,6 +890,9 @@ def initialize_submission(payload: dict) -> dict:
 
         target_logs = []
         for target in targets:
+            # Build specific payload for this target to correctly evaluate target_system conditions
+            transaction_payload = build_transaction_payload(payload, target_system=target['type'])
+            
             req_params = {}
             if target['type'] == "Legacy":
                 req_params = {
