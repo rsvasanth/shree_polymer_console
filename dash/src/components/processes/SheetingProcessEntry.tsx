@@ -56,6 +56,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     const [mixBatchInfo, setMixBatchInfo] = useState<any>(null)
     const [taggedClips, setTaggedClips] = useState<TaggedClip[]>([])
     const [totalQty, setTotalQty] = useState<string>('')
+    const [availableQty, setAvailableQty] = useState<number>(0)
     const [barcodeInput, setBarcodeInput] = useState<string>('')
     const [isScanning, setIsScanning] = useState<boolean>(false)
     const [error, setError] = useState<string>('')
@@ -95,7 +96,9 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
             if (result?.status === 'Success') {
                 setMixBatchInfo(result.stock)
                 setMixBatchBarcode(barcode)
-                setTotalQty(Number(result.stock.available_qty || result.stock.actual_qty || 0).toString())
+                const stockQty = Number(result.stock.available_qty || result.stock.actual_qty || 0)
+                setAvailableQty(stockQty)
+                setTotalQty(stockQty.toString())
                 setCurrentStep('clip_tagging')
                 setBarcodeInput('')
             } else {
@@ -150,6 +153,15 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     const handleSubmit = async () => {
         if (!operator || !mixBatchBarcode || taggedClips.length === 0 || !totalQty) {
             setError('Please complete all fields and tag at least one clip.')
+            return
+        }
+        const qtyVal = parseFloat(totalQty)
+        if (isNaN(qtyVal) || qtyVal <= 0) {
+            setError('Qty to process must be greater than zero.')
+            return
+        }
+        if (qtyVal > availableQty) {
+            setError(`Qty to process (${qtyVal}) exceeds available stock (${availableQty}).`)
             return
         }
         setCurrentStep('submitting')
@@ -228,6 +240,10 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
     const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template.source_warehouse || ""
     const legacyTargetWarehouse = targetConfig?.legacy_warehouse || template.target_warehouse || ""
+
+    const removeClip = (clipId: string) => {
+        setTaggedClips(prev => prev.filter(c => c.sheeting_clip !== clipId))
+    }
 
     const reset = () => {
         setCurrentStep('operator')
@@ -367,11 +383,19 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                     <p className="text-[10px] text-muted-foreground mt-1 font-mono uppercase font-black">{mixBatchBarcode}</p>
                                 </div>
                                 <div className="p-4 rounded-2xl bg-blue-500/5 border border-blue-500/10 shadow-sm">
-                                    <Label className="text-[10px] text-muted-foreground uppercase font-bold mb-1 block tracking-wider">Available Weight</Label>
-                                    <p className="font-bold text-lg leading-tight text-blue-600">{totalQty} Kg</p>
-                                    <div className="flex items-center gap-1 text-[9px] text-blue-600/60 mt-1 uppercase font-black">
-                                        <ArrowRight className="h-3 w-3" /> U3-Store
+                                    <div className="flex items-center justify-between mb-1">
+                                        <Label className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Qty to Process (Kg)</Label>
+                                        <span className="text-[9px] text-blue-600/60 font-black uppercase">Avail: {availableQty} Kg</span>
                                     </div>
+                                    <Input
+                                        type="number"
+                                        step="0.001"
+                                        min="0.001"
+                                        max={availableQty}
+                                        value={totalQty}
+                                        onChange={(e) => setTotalQty(e.target.value)}
+                                        className="h-10 text-lg font-black text-blue-600 bg-white border-blue-200 focus:border-blue-500 rounded-lg shadow-inner"
+                                    />
                                 </div>
                                 <div className="p-4 rounded-2xl bg-card border-2 border-dashed border-primary/20 flex flex-col justify-center gap-2">
                                     <form onSubmit={(e) => { e.preventDefault(); handleClipScan(barcodeInput) }} className="flex gap-2">
