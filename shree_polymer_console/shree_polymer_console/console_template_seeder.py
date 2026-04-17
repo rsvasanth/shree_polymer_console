@@ -522,7 +522,17 @@ def run():
               "posting_date": "{{stock_entry_data.posting_date}}",
               "posting_time": "{{stock_entry_data.posting_time}}",
               "is_sheeting": 1,
-              "items": "{{stock_entry_data.items}}",
+              "items": [
+                {
+                  "item_code": "{{stock_entry_data.item_code}}",
+                  "qty": "{{stock_entry_data.qty}}",
+                  "s_warehouse": "{{stock_entry_data.from_warehouse}}",
+                  "t_warehouse": "{{stock_entry_data.to_warehouse}}",
+                  "batch_no": "{{stock_entry_data.batch_no}}",
+                  "use_serial_batch_fields": 1
+                }
+              ],
+              "sheeting_clip": "{{tagged_clips}}",
               "__set_missing_values": True,
               "__submit": True
             }),
@@ -534,7 +544,7 @@ def run():
             "target_doctype": "Item Clip Mapping",
             "condition": "target_system == 'Ops'",
             "payload_template": json.dumps({
-              "clips": "{{stock_entry_data.tagged_clips}}",
+              "clips": "{{tagged_clips}}",
               "compound": "{{stock_entry_data.item_code}}",
               "spp_batch_number": "{{ops_sheeting_entry.items[0].spp_batch_number}}"
             }),
