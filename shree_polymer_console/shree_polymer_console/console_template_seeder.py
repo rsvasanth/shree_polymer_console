@@ -649,14 +649,16 @@ def run():
                   "s_warehouse": "Sheeting - SPP",
                   "qty": "{{transfer_qty}}",
                   "batch_no": "{{batch_no}}",
-                  "is_finished_item": 0
+                  "is_finished_item": 0,
+                  "allow_zero_valuation_rate": 1
                 },
                 {
                   "item_code": "{{item_code}}",
                   "t_warehouse": "Cutbit - SPP",
                   "qty": "{{transfer_qty}}",
                   "batch_no": "Cutbit_{{item_code}}",
-                  "is_finished_item": 1
+                  "is_finished_item": 1,
+                  "allow_zero_valuation_rate": 1
                 }
               ]
             })
