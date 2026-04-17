@@ -549,8 +549,8 @@ def run():
               "method": "shree_polymer_legacy_bridge.sync_api.material_transfer",
               "kwargs": {
                 "process_type": "Sheeting",
-                "reference_id": "{{reference_id}}",
-                "payload_data": "{{stock_entry_data.legacy_payload}}"
+                "reference_id": "{{metadata.reference_id}}",
+                "payload_data": "{{legacy_payload}}"
               }
             }),
             "error_handling": "Halt"
