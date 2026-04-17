@@ -527,8 +527,13 @@ def run():
                   "item_code": "{{stock_entry_data.item_code}}",
                   "qty": "{{stock_entry_data.qty}}",
                   "s_warehouse": "{{stock_entry_data.from_warehouse}}",
-                  "t_warehouse": "{{stock_entry_data.to_warehouse}}",
                   "batch_no": "{{stock_entry_data.batch_no}}",
+                  "use_serial_batch_fields": 1
+                },
+                {
+                  "item_code": "{{stock_entry_data.item_code}}",
+                  "qty": "{{stock_entry_data.qty}}",
+                  "t_warehouse": "{{stock_entry_data.to_warehouse}}",
                   "use_serial_batch_fields": 1
                 }
               ],
@@ -546,7 +551,7 @@ def run():
             "payload_template": json.dumps({
               "clips": "{{tagged_clips}}",
               "compound": "{{stock_entry_data.item_code}}",
-              "spp_batch_number": "{{ops_sheeting_entry.items[0].spp_batch_number}}"
+              "spp_batch_number": "{{ops_sheeting_entry.items[1].spp_batch_number}}"
             }),
             "error_handling": "Halt"
           },
@@ -556,11 +561,22 @@ def run():
             "target_doctype": "Stock Entry",
             "condition": "target_system == 'Legacy'",
             "payload_template": json.dumps({
-              "method": "shree_polymer_legacy_bridge.sync_api.material_transfer",
+              "method": "shree_polymer_legacy_bridge.sync_api.sync_process_transaction",
               "kwargs": {
-                "process_type": "Sheeting",
+                "process_type": "SHEETING_PROCESS",
                 "reference_id": "{{metadata.reference_id}}",
-                "payload_data": "{{legacy_payload}}"
+                "payload": {
+                    "operator": "{{legacy_payload.operator}}",
+                    "items": [
+                        {
+                            "mix_barcode": "{{legacy_payload.mix_barcode}}",
+                            "item_code": "{{stock_entry_data.item_code}}",
+                            "qty": "{{legacy_payload.qty}}",
+                            "spp_batch_number": "{{legacy_payload.mix_barcode}}"
+                        }
+                    ],
+                    "sheeting_clip": "{{tagged_clips}}"
+                }
               }
             }),
             "error_handling": "Halt"
