@@ -339,27 +339,18 @@ def sync_master_data(is_background=False, force=False):
 			if key and secret:
 				headers["Authorization"] = f"token {key}:{secret}"
 		
-		# Find the minimum last_sync_time. If any config is None, we need to fetch everything.
-		# If 'force' is True, we ignore all timestamps.
-		min_last_sync = None
-		if not force:
-			all_recent = True
-			for ts in sync_map.values():
-				if ts is None:
-					all_recent = False
-					break
-				if not min_last_sync or ts < min_last_sync:
-					min_last_sync = ts
-			
-			if not all_recent:
-				min_last_sync = None
-				
+		# Build a per-doctype sync map so each DocType is filtered by its own timestamp.
+		# When force=True, all timestamps are cleared (full sync for every doctype).
+		if force:
+			safe_sync_map = {dt: None for dt in sync_map}
+		else:
+			safe_sync_map = {dt: (str(ts) if ts else None) for dt, ts in sync_map.items()}
+		
 		payload = {
-			"doctypes": json.dumps(list(sync_map.keys())),
-			"last_sync_time": min_last_sync
+			"sync_map": json.dumps(safe_sync_map)
 		}
 		
-		_log_progress(f"📡 [SYNC] Fetching updates from {settings.ops_site_url} (Since: {min_last_sync or 'Beginning - FULL SYNC'})...", "info")
+		_log_progress(f"📡 [SYNC] Fetching updates from {settings.ops_site_url}...", "info")
 		response = make_get_request(url, headers=headers, data=payload)
 		data = response
                 
