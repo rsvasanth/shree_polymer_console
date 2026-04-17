@@ -45,6 +45,16 @@ interface TaggedClip {
     qty: number;
 }
 
+interface ScannedItem {
+    barcode: string;
+    item_code: string;
+    batch_no: string;
+    qty: number;
+    available_qty: number;
+    is_cut_bit: boolean;
+    warehouse: string;
+}
+
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 
 export function SheetingProcessEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
@@ -54,6 +64,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     const [operatorName, setOperatorName] = useState<string>('')
     const [mixBatchBarcode, setMixBatchBarcode] = useState<string>('')
     const [mixBatchInfo, setMixBatchInfo] = useState<any>(null)
+    const [scannedItems, setScannedItems] = useState<ScannedItem[]>([])
     const [taggedClips, setTaggedClips] = useState<TaggedClip[]>([])
     const [totalQty, setTotalQty] = useState<string>('')
     const [availableQty, setAvailableQty] = useState<number>(0)
@@ -94,12 +105,57 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
             const res = await validateStock({ barcode })
             const result = res?.message || res
             if (result?.status === 'Success') {
-                setMixBatchInfo(result.stock)
-                setMixBatchBarcode(barcode)
                 const stockQty = Number(result.stock.available_qty || result.stock.actual_qty || 0)
-                setAvailableQty(stockQty)
-                setTotalQty(stockQty.toString())
-                setCurrentStep('clip_tagging')
+                const isCutBit = barcode.toUpperCase().startsWith('CB_')
+                
+                if (isCutBit) {
+                    // Cut bit item: add to scanned items, update total
+                    if (scannedItems.some(i => i.is_cut_bit)) {
+                        setError('A cut bit item has already been scanned.')
+                        setBarcodeInput('')
+                        return
+                    }
+                    if (!mixBatchInfo) {
+                        setError('Please scan the primary compound batch first.')
+                        setBarcodeInput('')
+                        return
+                    }
+                    if (result.stock.item_code !== mixBatchInfo.item_code) {
+                        setError(`Cut bit item (${result.stock.item_code}) must match compound item (${mixBatchInfo.item_code}).`)
+                        setBarcodeInput('')
+                        return
+                    }
+                    const newItem: ScannedItem = {
+                        barcode,
+                        item_code: result.stock.item_code,
+                        batch_no: result.stock.batch_no || barcode,
+                        qty: stockQty,
+                        available_qty: stockQty,
+                        is_cut_bit: true,
+                        warehouse: 'Cutbit - SPP'
+                    }
+                    setScannedItems(prev => [...prev, newItem])
+                    const newTotal = scannedItems.reduce((sum, i) => sum + i.qty, 0) + stockQty
+                    setAvailableQty(newTotal)
+                    setTotalQty(newTotal.toString())
+                } else {
+                    // Primary compound batch
+                    setMixBatchInfo(result.stock)
+                    setMixBatchBarcode(barcode)
+                    const newItem: ScannedItem = {
+                        barcode,
+                        item_code: result.stock.item_code,
+                        batch_no: result.stock.batch_no || barcode,
+                        qty: stockQty,
+                        available_qty: stockQty,
+                        is_cut_bit: false,
+                        warehouse: 'Compound - SPP'
+                    }
+                    setScannedItems([newItem])  // Reset items with primary
+                    setAvailableQty(stockQty)
+                    setTotalQty(stockQty.toString())
+                    setCurrentStep('clip_tagging')
+                }
                 setBarcodeInput('')
             } else {
                 setError(result?.message || 'Stock validation failed')
@@ -113,6 +169,11 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
     const handleClipScan = async (barcode: string) => {
         if (isScanning) return
+        // If barcode starts with CB_, treat as cut bit scan instead of clip
+        if (barcode.toUpperCase().startsWith('CB_')) {
+            await handleMixBatchScan(barcode)
+            return
+        }
         setIsScanning(true)
         setError('')
         try {
@@ -128,7 +189,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                 setTaggedClips(prev => [...prev, {
                     sheeting_clip: clipName,
                     clip_no: result.clip.clip_name,
-                    qty: parseFloat(totalQty) // Total batch qty is associated with these clips
+                    qty: 0  // Clips are tags, qty is shared
                 }])
                 setBarcodeInput('')
             } else {
@@ -141,12 +202,40 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
         }
     }
 
+    const handleItemQtyChange = (barcode: string, newQty: string) => {
+        const val = parseFloat(newQty)
+        setScannedItems(prev => prev.map(i => 
+            i.barcode === barcode ? { ...i, qty: isNaN(val) ? 0 : val } : i
+        ))
+        // Recalculate total
+        const updated = scannedItems.map(i => i.barcode === barcode ? { ...i, qty: isNaN(val) ? 0 : val } : i)
+        const newTotal = updated.reduce((sum, i) => sum + i.qty, 0)
+        setTotalQty(newTotal.toString())
+    }
+
+    const removeItem = (barcode: string) => {
+        setScannedItems(prev => {
+            const updated = prev.filter(i => i.barcode !== barcode)
+            const newTotal = updated.reduce((sum, i) => sum + i.qty, 0)
+            setAvailableQty(newTotal)
+            setTotalQty(newTotal.toString())
+            return updated
+        })
+    }
+
     const handleGlobalScan = (e: React.FormEvent) => {
         e.preventDefault()
         const code = barcodeInput.trim()
         if (!code) return
         if (currentStep === 'mix_batch') handleMixBatchScan(code)
-        else if (currentStep === 'clip_tagging') handleClipScan(code)
+        else if (currentStep === 'clip_tagging') {
+            // In clip_tagging step, CB_ barcodes go to cut bit handler
+            if (code.toUpperCase().startsWith('CB_')) {
+                handleMixBatchScan(code)
+            } else {
+                handleClipScan(code)
+            }
+        }
     }
 
 
@@ -189,12 +278,31 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     from_warehouse: opsSourceWarehouse,
                     to_warehouse: opsTargetWarehouse,
                 },
-                tagged_clips: taggedClips,
+                items: scannedItems.map(i => ({
+                    item_code: i.item_code,
+                    batch_no: i.batch_no,
+                    qty: i.qty,
+                    spp_batch_number: i.barcode,
+                    is_cut_bit_item: i.is_cut_bit ? 1 : 0,
+                    s_warehouse: i.warehouse
+                })),
+                tagged_clips: taggedClips.map(c => ({
+                    sheeting_clip: c.sheeting_clip,
+                    clip_no: c.clip_no,
+                    qty: parseFloat(totalQty)
+                })),
                 legacy_payload: {
                     operator,
                     mix_barcode: mixBatchBarcode,
                     clips: taggedClips.map(c => c.sheeting_clip),
-                    qty: parseFloat(totalQty)
+                    qty: parseFloat(totalQty),
+                    items: scannedItems.map(i => ({
+                        mix_barcode: i.barcode,
+                        item_code: i.item_code,
+                        qty: i.qty,
+                        spp_batch_number: i.barcode,
+                        is_cut_bit_item: i.is_cut_bit ? 1 : 0
+                    }))
                 }
             }
             const res = await submitProcess({ payload })
@@ -252,6 +360,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
         setOperatorName('')
         setMixBatchBarcode('')
         setMixBatchInfo(null)
+        setScannedItems([])
         setTaggedClips([])
         setBarcodeInput('')
         setError('')
@@ -377,31 +486,50 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
                     {(currentStep === 'clip_tagging' || currentStep === 'submitting') && (
                         <div className="flex-1 flex flex-col gap-4 animate-in fade-in slide-in-from-right-4 overflow-hidden">
-                            <div className="grid grid-cols-3 gap-4">
-                                <div className="p-4 rounded-2xl bg-muted/50 border border-border shadow-sm">
-                                    <Label className="text-[10px] text-muted-foreground uppercase font-bold mb-1 block tracking-wider Italix">Produced Compound</Label>
-                                    <p className="font-bold text-lg leading-tight uppercase">{mixBatchInfo?.item_code}</p>
-                                    <p className="text-[10px] text-muted-foreground mt-1 font-mono uppercase font-black">{mixBatchBarcode}</p>
+                            {/* Scanned Items Section */}
+                            <div className="border rounded-2xl overflow-hidden bg-white shadow-sm border-slate-200">
+                                <div className="bg-[#f8fafc] px-4 py-2 border-b border-slate-100 flex items-center justify-between">
+                                    <span className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400">Scanned Items</span>
+                                    <span className="text-[10px] font-black uppercase text-blue-600">Total: {totalQty} Kg</span>
                                 </div>
-                                <div className="p-4 rounded-2xl bg-blue-500/5 border border-blue-500/10 shadow-sm">
-                                    <div className="flex items-center justify-between mb-1">
-                                        <Label className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Qty to Process (Kg)</Label>
-                                        <span className="text-[9px] text-blue-600/60 font-black uppercase">Avail: {availableQty} Kg</span>
-                                    </div>
-                                    <Input
-                                        type="number"
-                                        step="0.001"
-                                        min="0.001"
-                                        max={availableQty}
-                                        value={totalQty}
-                                        onChange={(e) => setTotalQty(e.target.value)}
-                                        className="h-10 text-lg font-black text-blue-600 bg-white border-blue-200 focus:border-blue-500 rounded-lg shadow-inner"
-                                    />
+                                <div className="divide-y divide-slate-50">
+                                    {scannedItems.map(item => (
+                                        <div key={item.barcode} className="flex items-center gap-4 p-3">
+                                            <Badge variant={item.is_cut_bit ? 'secondary' : 'default'} className={`text-[9px] font-black uppercase px-2 py-0.5 ${item.is_cut_bit ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
+                                                {item.is_cut_bit ? 'Cut Bit' : 'Compound'}
+                                            </Badge>
+                                            <div className="flex-1">
+                                                <span className="font-bold text-sm">{item.item_code}</span>
+                                                <span className="text-[10px] text-slate-400 ml-2 font-mono">{item.barcode}</span>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <Input
+                                                    type="number"
+                                                    step="0.001"
+                                                    min="0.001"
+                                                    max={item.available_qty}
+                                                    value={item.qty}
+                                                    onChange={(e) => handleItemQtyChange(item.barcode, e.target.value)}
+                                                    className="w-28 h-8 text-sm font-black text-blue-600 text-right bg-blue-50 border-blue-200 rounded-lg"
+                                                />
+                                                <span className="text-[10px] text-slate-400 font-bold">/ {item.available_qty} Kg</span>
+                                                {item.is_cut_bit && (
+                                                    <Button variant="ghost" size="icon" onClick={() => removeItem(item.barcode)} className="h-7 w-7 text-slate-300 hover:text-red-500">
+                                                        <Trash2 className="h-3.5 w-3.5" />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
-                                <div className="p-4 rounded-2xl bg-card border-2 border-dashed border-primary/20 flex flex-col justify-center gap-2">
-                                    <form onSubmit={(e) => { e.preventDefault(); handleClipScan(barcodeInput) }} className="flex gap-2">
+                            </div>
+
+                            {/* Scan input for clips or cut bit */}
+                            <div className="flex gap-4">
+                                <div className="flex-1 p-3 rounded-2xl bg-card border-2 border-dashed border-primary/20">
+                                    <form onSubmit={handleGlobalScan} className="flex gap-2">
                                         <Input
-                                            placeholder="SCAN CLIP..."
+                                            placeholder="SCAN CLIP OR CUT BIT BARCODE (CB_)..."
                                             value={barcodeInput}
                                             onChange={(e) => setBarcodeInput(e.target.value)}
                                             className="h-10 text-xs font-black border-primary/20 bg-primary/5 focus:border-primary shadow-inner"
@@ -414,6 +542,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                 </div>
                             </div>
 
+                            {/* Clips Table */}
                             <div className="flex-1 border rounded-2xl overflow-hidden bg-white shadow-sm flex flex-col border-slate-200">
                                 <div className="overflow-auto flex-1">
                                     <table className="w-full text-xs">
@@ -421,17 +550,16 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                             <tr>
                                                 <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Clip Name</th>
                                                 <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Parent Batch</th>
-                                                <th className="text-right p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Net Weight (Kg)</th>
                                                 <th className="w-10"></th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-50">
                                             {taggedClips.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={4} className="p-20 text-center text-slate-300 italic">
+                                                    <td colSpan={3} className="p-16 text-center text-slate-300 italic">
                                                         <div className="flex flex-col items-center opacity-40">
-                                                            <SearchCheck className="h-12 w-12 mb-2" />
-                                                            <p className="font-black uppercase text-[10px] tracking-widest">No assets tagged</p>
+                                                            <SearchCheck className="h-10 w-10 mb-2" />
+                                                            <p className="font-black uppercase text-[10px] tracking-widest">Scan clips to tag</p>
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -440,7 +568,6 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                                     <tr key={clip.sheeting_clip} className="hover:bg-blue-50/30 transition-colors group">
                                                         <td className="p-4 font-black text-sm text-slate-900 italic tracking-tight">{clip.clip_no}</td>
                                                         <td className="p-4 font-mono text-slate-400 font-bold">{mixBatchBarcode}</td>
-                                                        <td className="p-4 text-right font-black text-blue-600 text-base">{totalQty}</td>
                                                         <td className="p-4">
                                                             <Button variant="ghost" size="icon" onClick={() => removeClip(clip.sheeting_clip)} className="h-8 w-8 text-slate-300 hover:text-red-500 hover:bg-red-50">
                                                                 <Trash2 className="h-4 w-4" />
