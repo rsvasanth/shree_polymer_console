@@ -681,15 +681,15 @@ def _sync_batches(batches):
 		})
 
 def _sync_sheeting_clips(clips):
-    print(f"- Sheeting Clips ({len(clips)})")
-    for c in clips:
-        clip_name = c.get("sheeting_clip")
-        if not clip_name: continue
-        
-        _upsert_doc("Console Sheeting Clip", clip_name, {
-            "clip_name": clip_name,
-            "barcode_text": c.get("clip_no") or clip_name
-        })
+	print(f"- Sheeting Clips ({len(clips)})")
+	for c in clips:
+		clip_name = c.get("name")
+		if not clip_name: continue
+		
+		_upsert_doc("Console Sheeting Clip", clip_name, {
+			"clip_name": c.get("clip_name") or clip_name,
+			"barcode_text": c.get("barcode_text") or clip_name
+		})
 
 def _sync_quality_config_params(params):
 	print(f"- Quality Parameters ({len(params)})")
