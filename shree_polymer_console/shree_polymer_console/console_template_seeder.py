@@ -521,6 +521,8 @@ def run():
               "naming_series": "STE-SHT-.YYYY.-.#####",
               "posting_date": "{{stock_entry_data.posting_date}}",
               "posting_time": "{{stock_entry_data.posting_time}}",
+              "from_warehouse": "{{stock_entry_data.from_warehouse}}",
+              "to_warehouse": "{{stock_entry_data.to_warehouse}}",
               "is_sheeting": 1,
               "items": [
                 {
