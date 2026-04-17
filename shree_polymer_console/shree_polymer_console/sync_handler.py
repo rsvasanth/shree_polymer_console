@@ -339,16 +339,27 @@ def sync_master_data(is_background=False, force=False):
 			if key and secret:
 				headers["Authorization"] = f"token {key}:{secret}"
 		
-		# Build the sync map
-		sync_map = {}
-		for config in sync_configs:
-			sync_map[config.sync_doctype] = config.last_synced_on if not force else None
-
+		# Find the minimum last_sync_time. If any config is None, we need to fetch everything.
+		# If 'force' is True, we ignore all timestamps.
+		min_last_sync = None
+		if not force:
+			all_recent = True
+			for ts in sync_map.values():
+				if ts is None:
+					all_recent = False
+					break
+				if not min_last_sync or ts < min_last_sync:
+					min_last_sync = ts
+			
+			if not all_recent:
+				min_last_sync = None
+				
 		payload = {
-			"sync_map": frappe.as_json(sync_map)
+			"doctypes": json.dumps(list(sync_map.keys())),
+			"last_sync_time": min_last_sync
 		}
 		
-		_log_progress(f"📡 [SYNC] Fetching updates from {settings.ops_site_url}...", "info")
+		_log_progress(f"📡 [SYNC] Fetching updates from {settings.ops_site_url} (Since: {min_last_sync or 'Beginning - FULL SYNC'})...", "info")
 		response = make_get_request(url, headers=headers, data=payload)
 		data = response
                 
