@@ -345,7 +345,7 @@ def sync_master_data(is_background=False, force=False):
 			sync_map[config.sync_doctype] = config.last_synced_on if not force else None
 
 		payload = {
-			"sync_map": json.dumps(sync_map)
+			"sync_map": frappe.as_json(sync_map)
 		}
 		
 		_log_progress(f"📡 [SYNC] Fetching updates from {settings.ops_site_url}...", "info")
