@@ -157,6 +157,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
         try {
             const payload = {
                 metadata: {
+                    process_code: processCode,
                     reference_id: `SHT-${format(new Date(), 'yyyyMMdd')}-${mixBatchBarcode.slice(-4)}`,
                     run_as: operator
                 },
