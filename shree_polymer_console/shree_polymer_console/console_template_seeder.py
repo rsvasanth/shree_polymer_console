@@ -530,13 +530,15 @@ def run():
                   "qty": "{{stock_entry_data.qty}}",
                   "s_warehouse": "{{stock_entry_data.from_warehouse}}",
                   "batch_no": "{{stock_entry_data.batch_no}}",
-                  "use_serial_batch_fields": 1
+                  "use_serial_batch_fields": 1,
+                  "allow_zero_valuation_rate": 1
                 },
                 {
                   "item_code": "{{stock_entry_data.item_code}}",
                   "qty": "{{stock_entry_data.qty}}",
                   "t_warehouse": "{{stock_entry_data.to_warehouse}}",
-                  "use_serial_batch_fields": 1
+                  "use_serial_batch_fields": 1,
+                  "allow_zero_valuation_rate": 1
                 }
               ],
               "sheeting_clip": "{{tagged_clips}}",
