@@ -754,7 +754,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             For scalars, just do inline string replacement."""
             if isinstance(value, (dict, list)):
                 # Replace `"{{token}}"` (with surrounding JSON quotes) with raw JSON
-                quoted_token = f'"{{{{{{token}}}}}}"'
+                quoted_token = f'"{{{{{token}}}}}"'
                 raw_json = json.dumps(value)
                 if quoted_token in s:
                     s = s.replace(quoted_token, raw_json)
@@ -768,16 +768,15 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "metadata", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
                     action_payload_str = _replace_placeholder(action_payload_str, f"{obj_key}.{key}", value)
 
-        # 3. Resolve direct context scalar fields
+        # 3. Resolve direct context fields
         for key, value in payload.items():
-            if not isinstance(value, (dict, list)):
-                action_payload_str = _replace_placeholder(action_payload_str, key, value)
+            action_payload_str = _replace_placeholder(action_payload_str, key, value)
 
         # Parse and coerce types — scalar placeholder resolution turns numbers into strings
         resolved = json.loads(action_payload_str)
