@@ -39,7 +39,9 @@ interface ScannedClip {
     clip_name: string;
     compound: string;
     spp_batch_number: string;
+    native_batch_no: string;
     qty: number;
+    available_qty: number;
     warehouse: string;
 }
 
@@ -86,10 +88,12 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
             if (result?.status === 'Success') {
                 const newClip: ScannedClip = {
                     clip_name: result.clip_name,
-                    compound: result.material.compound,
-                    spp_batch_number: result.material.spp_batch_no,
-                    qty: result.material.qty,
-                    warehouse: result.material.warehouse
+                    compound: result.item_code,
+                    spp_batch_number: result.spp_batch_number,
+                    native_batch_no: result.native_batch_no,
+                    qty: result.available_qty,
+                    available_qty: result.available_qty,
+                    warehouse: result.warehouse
                 }
                 setScannedClips(prev => [newClip, ...prev])
                 setBarcodeInput('')
@@ -104,13 +108,22 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
         }
     }
 
+    const updateClipQty = (clipName: string, newQty: string) => {
+        const val = parseFloat(newQty)
+        setScannedClips(prev => prev.map(c => 
+            c.clip_name === clipName ? { ...c, qty: isNaN(val) ? 0 : val } : c
+        ))
+    }
+
     const removeClip = (clipName: string) => {
         setScannedClips(prev => prev.filter(c => c.clip_name !== clipName))
     }
 
     const handleSubmit = async () => {
-        if (!operator || scannedClips.length === 0 || isSubmitting) {
-            setError('Please select an operator and scan at least one clip.')
+        // Validate all clops have valid qty
+        const invalidClips = scannedClips.filter(c => c.qty <= 0 || c.qty > c.available_qty)
+        if (invalidClips.length > 0) {
+            setError(`Invalid quantity for clip ${invalidClips[0].clip_name}. Must be between 0 and ${invalidClips[0].available_qty}.`)
             return
         }
 
@@ -123,7 +136,15 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                     reference_id: `CBT-${Date.now()}`,
                     run_as: operator
                 },
-                clips: scannedClips.map(c => c.clip_name)
+                items: scannedClips.map(c => ({
+                    item_code: c.compound,
+                    batch_no: c.native_batch_no,
+                    spp_batch_number: c.spp_batch_number,
+                    qty: c.qty,
+                    clip_name: c.clip_name,
+                    from_warehouse: 'Sheeting - SPP',
+                    to_warehouse: 'Cutbit - SPP'
+                }))
             }
 
             const res = await submitTransfer({ payload })
@@ -253,7 +274,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                                     <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Asset Name</th>
                                     <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Material / Batch</th>
                                     <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Current WH</th>
-                                    <th className="text-right p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Weight</th>
+                                    <th className="text-right p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Transfer Qty (Kg)</th>
                                     <th className="w-10"></th>
                                 </tr>
                             </thead>
@@ -280,7 +301,17 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                                             <td className="p-4">
                                                 <Badge variant="outline" className="text-[9px] h-5 font-black uppercase border-slate-200 text-slate-500 bg-slate-50 px-2">{clip.warehouse}</Badge>
                                             </td>
-                                            <td className="p-4 text-right font-black text-blue-600 text-base">{clip.qty} Kg</td>
+                                            <td className="p-4 text-right">
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <Input
+                                                        type="number"
+                                                        value={clip.qty}
+                                                        onChange={(e) => updateClipQty(clip.clip_name, e.target.value)}
+                                                        className="h-8 w-24 text-right font-black text-blue-600 border-blue-200 bg-blue-50 focus:border-blue-500 rounded-lg"
+                                                    />
+                                                    <span className="text-[10px] text-slate-400 font-bold">/ {clip.available_qty}</span>
+                                                </div>
+                                            </td>
                                             <td className="p-4">
                                                 <Button 
                                                     variant="ghost" 
