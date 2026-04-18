@@ -21,6 +21,7 @@ import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import { useUserInfo } from '@/hooks/useUserInfo'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { Clock } from 'lucide-react'
+import { AttachmentSection } from '@/components/shared/AttachmentSection'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -76,6 +77,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     const [showResultModal, setShowResultModal] = useState(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
     const [submittedStatus, setSubmittedStatus] = useState<DeviationStatus | null>(null)
+    const [attachments, setAttachments] = useState<string[]>([])
 
     // ── API hooks ─────────────────────────────────────────────────────────────
     const { call: validateOperator } = useFrappePostCall(
@@ -202,7 +204,8 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 batch_no: compoundInfo.batch_no,
                 deviation_reason: reason,
                 status,
-                readings: compoundInfo.readings // Added to preserve trace
+                readings: compoundInfo.readings, // Added to preserve trace
+                __attachments: attachments
             },
             from_warehouse: compoundInfo.warehouse,
             to_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
@@ -285,6 +288,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
         setOperatorId(''); setOperatorName('')
         setCompoundInfo(null)
         setReason('')
+        setAttachments([])
         setApproverId(''); setApproverName('')
         setPostingDate(format(new Date(), 'yyyy-MM-dd'))
         setPostingTime(format(new Date(), 'HH:mm'))
@@ -544,6 +548,13 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                         className="font-medium text-base resize-none border-2 focus-visible:ring-primary shadow-inner"
                                     />
                                     <p className="text-[10px] text-muted-foreground mt-1 text-right">{reason.length}/500 chars</p>
+                                    <Separator className="my-3 opacity-50" />
+                                    <AttachmentSection 
+                                        urls={attachments}
+                                        onAdd={(url) => setAttachments(prev => [...prev, url])}
+                                        onRemove={(url) => setAttachments(prev => prev.filter(u => u !== url))}
+                                        disabled={isSubmitting}
+                                    />
                                 </CardContent>
                             </Card>
 

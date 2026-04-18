@@ -350,7 +350,8 @@ def run():
               "inspected_by": "{{inspected_by}}",
               "status": "{{status}}",
               "__submit": True,
-              "readings": "{{quality_inspection_data.readings}}"
+              "readings": "{{quality_inspection_data.readings}}",
+              "__attachments": "{{quality_inspection_data.__attachments}}"
             }),
             "error_handling": "Halt"
           },
@@ -448,7 +449,8 @@ def run():
               "status": "{{status}}",
               "deviation_reason": "{{deviation_reason}}",
               "__submit": True,
-              "readings": "{{quality_inspection_data.readings}}"
+              "readings": "{{quality_inspection_data.readings}}",
+              "__attachments": "{{quality_inspection_data.__attachments}}"
             }),
             "error_handling": "Halt"
           },

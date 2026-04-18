@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/sheet'
 import { format } from 'date-fns'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
+import { AttachmentSection } from '@/components/shared/AttachmentSection'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -99,6 +100,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
     const [qualityApproverId, setQualityApproverId] = useState('')
     const [qualityApproverName, setQualityApproverName] = useState('')
+    const [attachments, setAttachments] = useState<string[]>([])
 
     const [retestReason, setRetestReason] = useState('')
 
@@ -348,6 +350,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 scan_quality_approver: needsQualityApprover ? qualityApproverId : '',
                 retest_reason: compoundInfo.is_retest ? retestReason : '',
                 status,
+                __attachments: attachments,
                 ...readingsMap,
             },
             // ── Ops Quality Inspection record ──
@@ -358,6 +361,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 batch_no: compoundInfo.batch_no,
                 retest_reason: compoundInfo.is_retest ? retestReason : '',
                 status,
+                __attachments: attachments,
                 readings: readings.map(r => ({
                     specification: r.specification,
                     reading_1: r.numeric === 1 ? String(parseFloat(r.observed) || 0) : r.observed,
@@ -558,11 +562,10 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         setOperatorId(''); setOperatorName('')
         setBarcodeInput(''); setCompoundInfo(null)
         setSampleWeight(''); setCavityNo('')
-        setNoEnoughAging(false); setAgingChecked(false)
-        setApproverId(''); setApproverName('')
-        setReadings([])
+        setNoEnoughAging(false); setAgingChecked(false); setApproverId(''); setApproverName('')
         setQualityApproverId(''); setQualityApproverName('')
-        setRetestReason('')
+        setAttachments([])
+        setError(''); setIsSubmitting(false)
         setError('')
         setPostingDate(format(new Date(), 'yyyy-MM-dd'))
         setPostingTime(format(new Date(), 'HH:mm'))
@@ -1144,6 +1147,18 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                         </div>
                                     )
                                 })}
+                            </CardContent>
+                        </Card>
+                        
+                        {/* Attachments Section */}
+                        <Card className="border-2 border-dashed border-muted/50 bg-muted/5 shadow-none hover:border-primary/30 transition-colors duration-300">
+                            <CardContent className="pt-4">
+                                <AttachmentSection 
+                                    urls={attachments}
+                                    onAdd={(url) => setAttachments(prev => [...prev, url])}
+                                    onRemove={(url) => setAttachments(prev => prev.filter(u => u !== url))}
+                                    disabled={isSubmitting}
+                                />
                             </CardContent>
                         </Card>
 
