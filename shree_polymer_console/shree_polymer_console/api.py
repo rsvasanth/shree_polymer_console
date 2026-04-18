@@ -1070,6 +1070,10 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
             # G25: Sync impacted clips locally
             if captured_msg.get("impacted_clips"):
                 apply_clip_updates(captured_msg.get("impacted_clips"))
+            
+            # G26: Sync impacted Quality Inspections locally (Instant Sync)
+            if captured_msg.get("impacted_qi"):
+                apply_qi_updates(captured_msg.get("impacted_qi"))
 
         return {"status": status, "result": res, "log_name": log_name}
 
@@ -1121,7 +1125,7 @@ def apply_stock_updates(impacted_balances: list):
                         "mix_barcode": record.get("mix_barcode") or record.get("barcode"),
                         "stock_uom": record.get("stock_uom"),
                         "has_batch_no": record.get("has_batch_no", 0),
-                        "synced_at": timestamp
+                        "last_synced": timestamp
                     })
                 else:
                     frappe.get_doc({
@@ -1140,8 +1144,8 @@ def apply_stock_updates(impacted_balances: list):
                         "mix_barcode": record.get("mix_barcode") or record.get("barcode"),
                         "stock_uom": record.get("stock_uom"),
                         "has_batch_no": record.get("has_batch_no", 0),
-                        "synced_at": timestamp
-                    }).insert(ignore_permissions=True, ignore_mandatory=True)
+                        "last_synced": timestamp
+                    }).insert(ignore_permissions=True)
                 
                 frappe.db.commit()
                 break # Success
@@ -2274,7 +2278,7 @@ def get_rejected_compound_inspections():
 		# 1. Get all synced rejected QIs
 		qis = frappe.get_all("Console Quality Inspection", 
 			filters={"status": "Rejected", "is_active": 1},
-			fields=["name", "item_code", "batch_no", "qty", "status", "deviation_reason", "creation_date", "qi_name", "ops_name"],
+			fields=["name", "item_code", "batch_no", "mix_barcode", "qty", "status", "deviation_reason", "creation_date", "qi_name", "ops_name"],
 			order_by="creation_date desc"
 		)
 		

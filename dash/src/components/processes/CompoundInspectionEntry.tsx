@@ -948,6 +948,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                     <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Batch Qty</Label><div className="font-black mt-0.5">{compoundInfo.qty} Kg</div></div>
                                     <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Warehouse</Label><div className="font-medium text-xs mt-0.5 truncate">{compoundInfo.warehouse}</div></div>
                                     <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">DC Receipt</Label><div className="font-mono text-xs mt-0.5">{compoundInfo.dc_receipt_id || '—'}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Mix Barcode</Label><div className="font-mono text-[10px] mt-0.5 truncate text-blue-600 font-bold">{compoundInfo.mix_barcode || '—'}</div></div>
+                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">SPP Batch No.</Label><div className="font-mono text-[10px] mt-0.5 truncate text-blue-600 font-bold">{compoundInfo.spp_batch_no || '—'}</div></div>
                                     <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">QC Template</Label><div className="font-mono text-xs mt-0.5">{compoundInfo.qc_template || '—'}</div></div>
                                 </div>
 

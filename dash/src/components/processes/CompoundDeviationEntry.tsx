@@ -58,9 +58,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
 
     // ── State ─────────────────────────────────────────────────────────────────
-    const [operatorId, setOperatorId] = useState('')
-    const [operatorName, setOperatorName] = useState('')
-    const [operatorEmail, setOperatorEmail] = useState('')
+
 
     const [pendingInspections, setPendingInspections] = useState<CompoundInfo[]>([])
     const [compoundInfo, setCompoundInfo] = useState<CompoundInfo | null>(null)
@@ -117,19 +115,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
         fetchPendingInspections()
     }, [])
 
-    const handleOperatorScan = async () => {
-        if (!operatorId.trim()) return
-        setError('')
-        try {
-            const res = await validateOperator({ employee_id: operatorId, required_role: 'Lab Assistant' })
-            const result = res?.message || res
-            if (result?.status === 'Success') {
-                setOperatorName(result.employee_name || operatorId)
-                setOperatorEmail(result.user_id || '')
-            }
-            else { setOperatorName(''); setOperatorEmail(''); setError(result?.message || 'Operator not authorized') }
-        } catch (e: any) { setError(e.message || String(e)) }
-    }
+
 
     const handleApproverScan = async () => {
         if (!approverId.trim()) return
@@ -146,7 +132,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     }
 
     const buildPayload = (status: DeviationStatus) => {
-        if (!compoundInfo || !operatorName || !reason || !approverName) return null
+        if (!compoundInfo || !reason || !approverName) return null
         const referenceId = Date.now().toString()
         
         const warehouses = template?.warehouses || []
@@ -164,7 +150,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 inspection_time: postingTime,
             },
             ...(compoundInfo || {}),
-            operator_id: operatorEmail || operatorId,
+            operator_id: approverEmail || approverId,
             status: status,
             deviation_reason: reason,
             config: {
@@ -184,9 +170,9 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 qty: compoundInfo.qty,
                 stock_id: compoundInfo.stock_id,
                 dc_receipt_id: compoundInfo.dc_receipt_id || '',
-                operator_id: operatorId,
-                operator_email: operatorEmail,
-                operator_name: operatorName,
+                operator_id: approverId,
+                operator_email: approverEmail,
+                operator_name: approverName,
                 deviation_reason: reason,
                 approver_id: approverId,
                 approver_email: approverEmail,
@@ -215,7 +201,6 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
     const handleSubmit = async (status: DeviationStatus) => {
         setError('')
-        if (!operatorName) return setError('Scan a valid operator ID first')
         if (!compoundInfo) return setError('Select a compound deviation first')
         if (!reason.trim()) return setError('Enter a reason for the deviation')
         if (!approverName) return setError('Quality Manager scan required to Accept/Reject')
@@ -285,7 +270,6 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     }
 
     const handleReset = () => {
-        setOperatorId(''); setOperatorName('')
         setCompoundInfo(null)
         setReason('')
         setAttachments([])
@@ -400,38 +384,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                     </div>
                     
                     {/* Date/Time displays */}
-                     {/* Operator Scan Input */}
-                     <div className="space-y-2">
-                        <Label className="text-[10px] uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
-                            <User className="h-3 w-3" /> Operator
-                        </Label>
-                        <div className="flex flex-col sm:flex-row gap-2">
-                            <div className="flex-1 flex gap-2">
-                                <Input
-                                    id="operator-input"
-                                    placeholder="Scan Employee ID..."
-                                    value={operatorId}
-                                    onChange={e => setOperatorId(e.target.value)}
-                                    onKeyDown={e => e.key === 'Enter' && handleOperatorScan()}
-                                    disabled={!!operatorName}
-                                    className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-xl shadow-none transition-all"
-                                />
-                                <Button 
-                                    onClick={handleOperatorScan} 
-                                    disabled={!!operatorName}
-                                    className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-xl transition-all"
-                                >
-                                    {operatorName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
-                                </Button>
-                            </div>
-                            {operatorName && (
-                                <Badge className="h-12 px-4 text-sm font-bold bg-green-500 text-white border-0 rounded-xl flex items-center gap-2 shadow-green-100 shadow-lg shrink-0 max-w-[240px]">
-                                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                                    <span className="truncate">{operatorName}</span>
-                                </Badge>
-                            )}
-                        </div>
-                    </div>
+
                 </div>
             </header>
 
@@ -473,6 +426,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                         <span className="font-black text-sm">{ci.batch_no}</span>
                                         <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-black/10">{ci.qty} kg</span>
                                     </div>
+                                    <div className="text-[10px] font-mono font-bold text-blue-600 truncate">{ci.mix_barcode}</div>
                                     <div className="text-xs opacity-80 font-medium truncate">{ci.item_code}</div>
                                     <div className="text-[10px] opacity-60 mt-1">{ci.creation ? format(new Date(ci.creation), 'dd MMM yyyy, HH:mm') : ci.qi_name}</div>
                                 </button>
@@ -498,11 +452,16 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                             {/* Detailed Readings Grid */}
                             <Card className="shadow-lg border-rose-100">
                                 <CardHeader className="pb-3 bg-rose-50/50">
-                                    <div className="flex justify-between items-center">
+                                    <div className="flex justify-between items-start">
                                         <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2 text-rose-900">
                                             <AlertCircle className="h-4 w-4 text-rose-600" /> Quality Specifications
                                         </CardTitle>
-                                        <Badge variant="outline" className="bg-white border-rose-200 text-rose-700">{compoundInfo.batch_no}</Badge>
+                                        <div className="flex flex-col items-end gap-1">
+                                            <Badge variant="outline" className="bg-white border-rose-200 text-rose-700 font-black">{compoundInfo.batch_no}</Badge>
+                                            <div className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 italic">
+                                                {compoundInfo.mix_barcode}
+                                            </div>
+                                        </div>
                                     </div>
                                 </CardHeader>
                                 <CardContent className="p-0">

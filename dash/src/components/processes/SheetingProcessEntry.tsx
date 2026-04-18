@@ -566,8 +566,8 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                             ) : (
                                                 taggedClips.map(clip => (
                                                     <tr key={clip.sheeting_clip} className="hover:bg-blue-50/30 transition-colors group">
-                                                        <td className="p-4 font-black text-sm text-slate-900 italic tracking-tight">{clip.clip_no}</td>
-                                                        <td className="p-4 font-mono text-slate-400 font-bold">{mixBatchBarcode}</td>
+                                                        <td className="p-4 font-black text-sm text-blue-900 italic tracking-tight">{clip.clip_no}</td>
+                                                        <td className="p-4 font-mono text-slate-500 font-bold">{mixBatchBarcode}</td>
                                                         <td className="p-4">
                                                             <Button variant="ghost" size="icon" onClick={() => removeClip(clip.sheeting_clip)} className="h-8 w-8 text-slate-300 hover:text-red-500 hover:bg-red-50">
                                                                 <Trash2 className="h-4 w-4" />
