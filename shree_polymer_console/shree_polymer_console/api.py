@@ -2259,3 +2259,53 @@ def submit_cut_bit_transfer(payload):
 		return {"status": "Failed", "message": f"Relay error: {str(e)}"}
 
 
+
+
+
+
+@frappe.whitelist()
+def get_rejected_compound_inspections():
+	"""
+	Fetches rejected compound Quality Inspections from the local console cache.
+	Ensures the batch is actually present in the Compound Inspection warehouse
+	by checking the local Console Stock Cache.
+	"""
+	try:
+		# 1. Get all synced rejected QIs
+		qis = frappe.get_all("Console Quality Inspection", 
+			filters={"status": "Rejected", "is_active": 1},
+			fields=["name", "item_code", "batch_no", "qty", "status", "deviation_reason", "creation_date", "qi_name", "ops_name"],
+			order_by="creation_date desc"
+		)
+		
+		valid_qis = []
+		for qi in qis:
+			# 2. Cross-reference with local Stock Cache to ensure batch is in the correct warehouse
+			# Warehouse name according to earlier implementation: "Compound Inspection - SPP"
+			stock_exists = frappe.db.get_value(
+				"Console Stock Cache",
+				{"batch_no": qi.batch_no, "warehouse": "Compound Inspection - SPP", "actual_qty": (">", 0)},
+				"actual_qty"
+			)
+			
+			if not stock_exists:
+				continue
+
+			# 3. Add readings and map fields for frontend compatibility
+			qi["readings"] = frappe.get_all("Console Quality Inspection Reading",
+				filters={"parent": qi.name},
+				fields=["specification", "min_value", "max_value", "reading_1", "status"]
+			)
+			qi["creation"] = qi.creation_date
+			qi["warehouse"] = "Compound Inspection - SPP" 
+			qi["stock_id"] = qi.batch_no
+			qi["compound_ref"] = qi.item_code
+			qi["qty"] = float(stock_exists) # Use actual qty from stock cache
+
+			valid_qis.append(qi)
+
+		return {"status": "Success", "data": valid_qis}
+	except Exception as e:
+		frappe.log_error("get_rejected_compound_inspections (cached) failed", str(e))
+		return {"status": "Failed", "message": f"Local cache query error: {str(e)}"}
+

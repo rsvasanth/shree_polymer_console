@@ -447,7 +447,8 @@ def run():
               "inspected_by": "{{operator_id}}",
               "status": "{{status}}",
               "deviation_reason": "{{deviation_reason}}",
-              "__submit": True
+              "__submit": True,
+              "readings": "{{quality_inspection_data.readings}}"
             }),
             "error_handling": "Halt"
           },
@@ -455,6 +456,7 @@ def run():
             "action_id": "deviation_material_transfer",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
+            "condition": "status != 'Rework'",
             "payload_template": json.dumps({
               "doctype": "Stock Entry",
               "company": "{{config.company}}",

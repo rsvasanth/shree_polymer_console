@@ -394,7 +394,8 @@ def sync_master_data(is_background=False, force=False):
 			"Quality Inspection Template": _sync_quality_config_templates,
 			"Quality Template Parameter": _sync_quality_config_template_params,
 			"Batch": _sync_batches,
-			"Sheeting Clip": _sync_sheeting_clips
+			"Sheeting Clip": _sync_sheeting_clips,
+			"Quality Inspection": lambda d: _sync_quality_inspections(d, data.get("quality_inspection_readings", []))
 		}
 		
 		for config in sync_configs:
@@ -690,6 +691,50 @@ def _sync_sheeting_clips(clips):
 			"clip_name": c.get("clip_name") or clip_name,
 			"barcode_text": c.get("barcode_text") or clip_name
 		})
+
+def _sync_quality_inspections(qis, readings):
+	print(f"- Quality Inspections ({len(qis)})")
+	for qi in qis:
+		_upsert_doc("Console Quality Inspection", qi["name"], {
+			"qi_name": qi["name"],
+			"ops_name": qi["name"],
+			"item_code": qi["item_code"],
+			"batch_no": qi["batch_no"],
+			"qty": qi["sample_size"],
+			"status": qi["status"],
+			"creation_date": qi["creation"],
+			"deviation_reason": qi["deviation_reason"]
+		})
+	
+	print(f"- QI Readings ({len(readings)})")
+	# Group readings by parent
+	qi_map = {}
+	for r in readings:
+		parent = r.get("parent")
+		if parent not in qi_map:
+			qi_map[parent] = []
+		qi_map[parent].append(r)
+	
+	for qi_name, items in qi_map.items():
+		if not frappe.db.exists("Console Quality Inspection", qi_name):
+			continue
+			
+		# Clear existing readings
+		frappe.db.delete("Console Quality Inspection Reading", {"parent": qi_name})
+		
+		for idx, item in enumerate(items):
+			frappe.get_doc({
+				"doctype": "Console Quality Inspection Reading",
+				"parent": qi_name,
+				"parenttype": "Console Quality Inspection",
+				"parentfield": "readings",
+				"idx": idx + 1,
+				"specification": item.get("specification"),
+				"min_value": item.get("min_value"),
+				"max_value": item.get("max_value"),
+				"reading_1": item.get("reading_1"),
+				"status": item.get("status")
+			}).insert(ignore_permissions=True)
 
 def _sync_quality_config_params(params):
 	print(f"- Quality Parameters ({len(params)})")
