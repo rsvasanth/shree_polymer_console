@@ -49,6 +49,10 @@ def scheduled_master_sync():
 	Pulls all master data if sync is enabled.
 	"""
 	settings = frappe.get_single("Console Device Settings")
+	
+	# Failsafe: Ensure Quality Inspection is in the sync configuration
+	_ensure_qi_sync_config(settings)
+	
 	if settings.is_sync_enabled and settings.auto_sync_enabled:
 		print("⏰ Running Scheduled Master Sync...")
 		sync_master_data(is_background=True)
@@ -842,3 +846,16 @@ def _calculate_hash(data_dict):
     clean_data = {k: v for k, v in data_dict.items() if k not in ["last_synced", "sync_hash", "is_active"]}
     data_str = json.dumps(clean_data, sort_keys=True).encode('utf-8')
     return hashlib.md5(data_str).hexdigest()
+
+def _ensure_qi_sync_config(settings):
+	"""Automatically adds Quality Inspection to sync configs if missing."""
+	existing = [c.sync_doctype for c in settings.sync_configurations]
+	if "Quality Inspection" not in existing:
+		settings.append("sync_configurations", {
+			"sync_doctype": "Quality Inspection",
+			"is_enabled": 1,
+			"sync_priority": 0
+		})
+		settings.save(ignore_permissions=True)
+		frappe.db.commit()
+		print("✅ [SYNC] Auto-added 'Quality Inspection' to Device Settings")
