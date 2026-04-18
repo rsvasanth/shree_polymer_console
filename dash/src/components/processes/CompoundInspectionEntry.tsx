@@ -36,6 +36,7 @@ interface QCReading {
     oor_key: string      // e.g. 'no_enough_hardness'
     min_key: string      // e.g. 'min_hardness'
     max_key: string      // e.g. 'max_hardness'
+    numeric: number      // 1 for numeric, 0 for text
 }
 
 interface CompoundInfo {
@@ -59,7 +60,8 @@ interface CompoundInfo {
 
 // ─── QC Out-of-range helper ───────────────────────────────────────────────────
 
-function isOOR(observed: string, min: number, max: number): boolean {
+function isOOR(observed: string, min: number, max: number, numeric: number = 1): boolean {
+    if (numeric === 0) return false
     const v = parseFloat(observed)
     if (isNaN(v) || observed === '') return false
     return v < min || v > max
@@ -153,7 +155,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         ? Math.max(0, compoundInfo.qty - (parseFloat(sampleWeight) || 0) / 1000)
         : 0
 
-    const anyOOR = readings.some(r => isOOR(r.observed, r.min_value, r.max_value))
+    const anyOOR = readings.some(r => isOOR(r.observed, r.min_value, r.max_value, r.numeric))
     const needsQualityApprover = anyOOR
 
     const status: 'Accepted' | 'Rejected' | '' = readings.length > 0 && readings.every(r => r.observed !== '')
@@ -227,6 +229,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         oor_key: mapped.oor_key,
                         min_key: mapped.min_key,
                         max_key: mapped.max_key,
+                        numeric: p.numeric ?? 1,
                     }
                 })
                 setReadings(builtReadings)
@@ -281,8 +284,9 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         const referenceId = Date.now().toString()
         const readingsMap: Record<string, any> = {}
         readings.forEach(r => {
-            readingsMap[r.legacy_key] = parseFloat(r.observed) || 0
-            readingsMap[r.oor_key] = isOOR(r.observed, r.min_value, r.max_value) ? 1 : 0
+            const val = r.numeric === 1 ? (parseFloat(r.observed) || 0) : r.observed
+            readingsMap[r.legacy_key] = val
+            readingsMap[r.oor_key] = isOOR(r.observed, r.min_value, r.max_value, r.numeric) ? 1 : 0
             readingsMap[r.min_key] = r.min_value   // e.g. min_hardness, sg_min ...
             readingsMap[r.max_key] = r.max_value   // e.g. max_hardness, sg_max ...
         })
@@ -356,11 +360,11 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 status,
                 readings: readings.map(r => ({
                     specification: r.specification,
-                    reading_1: String(parseFloat(r.observed) || 0), // ERPNext field
+                    reading_1: r.numeric === 1 ? String(parseFloat(r.observed) || 0) : r.observed,
                     min_value: r.min_value,
                     max_value: r.max_value,
-                    numeric: 1,
-                    status: isOOR(r.observed, r.min_value, r.max_value) ? 'Rejected' : 'Accepted',
+                    numeric: r.numeric,
+                    status: isOOR(r.observed, r.min_value, r.max_value, r.numeric) ? 'Rejected' : 'Accepted',
                 })),
             },
             stock_entry_data: status === 'Accepted' ? {
@@ -1112,20 +1116,27 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                             <div className="flex items-center justify-between mb-2">
                                                 <Label className="text-xs font-black uppercase tracking-tight">{r.specification}</Label>
                                                 <div className="flex items-center gap-2">
-                                                    <span className="text-[10px] text-muted-foreground font-mono">
-                                                        [{r.min_value}–{r.max_value}{r.unit ? ' ' + r.unit : ''}]
-                                                    </span>
+                                                    {r.numeric === 1 && (
+                                                        <span className="text-[10px] text-muted-foreground font-mono">
+                                                            [{r.min_value}–{r.max_value}{r.unit ? ' ' + r.unit : ''}]
+                                                        </span>
+                                                    )}
                                                     {r.observed && (
-                                                        oor
-                                                            ? <Badge className="bg-red-600 text-white text-[9px] px-1.5 py-0">OUT</Badge>
-                                                            : <Badge className="bg-green-600 text-white text-[9px] px-1.5 py-0">OK</Badge>
+                                                        r.numeric === 1 ? (
+                                                            oor
+                                                                ? <Badge className="bg-red-600 text-white text-[9px] px-1.5 py-0">OUT</Badge>
+                                                                : <Badge className="bg-green-600 text-white text-[9px] px-1.5 py-0">OK</Badge>
+                                                        ) : (
+                                                            <Badge className="bg-blue-600 text-white text-[9px] px-1.5 py-0">TEXT</Badge>
+                                                        )
                                                     )}
                                                 </div>
                                             </div>
                                             <Input
                                                 id={`qc-reading-${idx}`}
-                                                type="number" step="0.01"
-                                                placeholder="Enter observed value..."
+                                                type={r.numeric === 1 ? "number" : "text"}
+                                                step={r.numeric === 1 ? "0.01" : undefined}
+                                                placeholder={r.numeric === 1 ? "Enter observed value..." : "Enter text observation..."}
                                                 value={r.observed}
                                                 onChange={e => updateReading(idx, e.target.value)}
                                                 className={`h-9 font-bold ${oor ? 'border-red-400 focus-visible:ring-red-400' : ''}`}

@@ -1719,7 +1719,7 @@ def _get_qc_parameters(compound_ref: str) -> dict:
 		parameters = frappe.get_all(
 			"Console Quality Inspection Template Parameter",
 			filters={"parent": template_name},
-			fields=["specification", "min_value", "max_value", "idx"],
+			fields=["specification", "min_value", "max_value", "numeric", "idx"],
 			order_by="idx asc"
 		)
 		
