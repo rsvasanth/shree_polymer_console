@@ -43,26 +43,29 @@ class TestDeviationAPI(FrappeTestCase):
         frappe.db.commit()
 
     def test_get_rejected_compound_inspections(self):
-        # 1. Create a Rejected QI
+        # 1. Create a Rejected Console QI
+        qi_name = "TEST-QI-001"
         qi = frappe.get_doc({
-            "doctype": "Quality Inspection",
-            "inspection_type": "In Process",
+            "doctype": "Console Quality Inspection",
+            "qi_name": qi_name,
             "item_code": "TEST_CMP_DEV",
             "batch_no": self.batch_name,
-            "sample_size": 10,
+            "mix_barcode": "MIX-B-001",
+            "qty": 10,
             "status": "Rejected",
             "deviation_reason": "Failed Hardness",
+            "ops_name": qi_name,
             "readings": [
                 {
                     "specification": "Hardness",
                     "min_value": "50",
                     "max_value": "60",
-                    "reading_1": "45"
+                    "reading_1": "45",
+                    "status": "Rejected"
                 }
             ]
         })
         qi.insert(ignore_permissions=True)
-        qi.submit()
 
         res = get_rejected_compound_inspections()
         self.assertEqual(res.get("status"), "Success")
@@ -71,8 +74,44 @@ class TestDeviationAPI(FrappeTestCase):
         
         match = [d for d in data if d["batch_no"] == self.batch_name]
         self.assertEqual(len(match), 1)
+        self.assertEqual(match[0]["mix_barcode"], "MIX-B-001")
         self.assertEqual(match[0]["readings"][0]["specification"], "Hardness")
         self.assertEqual(match[0]["readings"][0]["reading_1"], "45")
+
+    def test_apply_qi_updates(self):
+        """Test the real-time sync function apply_qi_updates."""
+        from shree_polymer_console.shree_polymer_console.api import apply_qi_updates
+        
+        qi_payload = [
+            {
+                "name": "OPS-QI-999",
+                "item_code": "TEST_CMP_DEV",
+                "batch_no": "BATCH-999",
+                "mix_barcode": "MIX-999",
+                "sample_size": 5,
+                "status": "Rejected",
+                "deviation_reason": "Indentation Test",
+                "creation": "2026-04-18 12:00:00",
+                "readings": [
+                    {
+                        "specification": "Specific Gravity",
+                        "min_value": "1.1",
+                        "max_value": "1.2",
+                        "reading_1": "1.3",
+                        "status": "Rejected"
+                    }
+                ]
+            }
+        ]
+        
+        apply_qi_updates(qi_payload)
+        
+        # Verify cache
+        self.assertTrue(frappe.db.exists("Console Quality Inspection", "OPS-QI-999"))
+        doc = frappe.get_doc("Console Quality Inspection", "OPS-QI-999")
+        self.assertEqual(doc.mix_barcode, "MIX-999")
+        self.assertEqual(len(doc.readings), 1)
+        self.assertEqual(doc.readings[0].specification, "Specific Gravity")
 
     def tearDown(self):
         frappe.db.rollback()

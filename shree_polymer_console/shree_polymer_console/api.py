@@ -2099,16 +2099,85 @@ def apply_clip_updates(mappings: list):
             "synced_at": timestamp
         }
         
-        if not frappe.db.exists("Console Item Clip Mapping", ops_name):
+        existing = frappe.db.exists("Console Sheeting Clip", {"ops_reference": ops_name})
+        if not existing:
+            frappe.get_doc({
+                "doctype": "Console Sheeting Clip",
+                "clip_name": m.get("sheeting_clip"),
+                "barcode_text": m.get("sheeting_clip"), # Fallback
+                "ops_reference": ops_name,
+                "synced_at": timestamp
+            }).insert(ignore_permissions=True)
+
+        if not frappe.db.exists("Console Item Clip Mapping", ops_reference=ops_name):
             doc = frappe.get_doc({
                 "doctype": "Console Item Clip Mapping",
-                "name": ops_name,
-                **mapping_data
+                "compound": m.get("compound"),
+                "sheeting_clip": m.get("sheeting_clip"),
+                "spp_batch_number": m.get("spp_batch_number"),
+                "qty": m.get("qty"),
+                "is_retired": m.get("is_retired", 0),
+                "ops_reference": ops_name,
+                "synced_at": timestamp
             })
             doc.insert(ignore_permissions=True)
         else:
-            frappe.db.set_value("Console Item Clip Mapping", ops_name, mapping_data)
+            frappe.db.set_value("Console Item Clip Mapping", {"ops_reference": ops_name}, {
+                "compound": m.get("compound"),
+                "sheeting_clip": m.get("sheeting_clip"),
+                "spp_batch_number": m.get("spp_batch_number"),
+                "qty": m.get("qty"),
+                "is_retired": m.get("is_retired", 0),
+                "synced_at": timestamp
+            })
             
+    frappe.db.commit()
+
+
+def apply_qi_updates(qi_list: list):
+    """
+    Instantly updates local Quality Inspection cache from the success response of an Ops transaction.
+    """
+    if not qi_list: return
+    timestamp = frappe.utils.now()
+    
+    for qi in qi_list:
+        ops_name = qi.get("name")
+        if not ops_name: continue
+        
+        qi_data = {
+            "qi_name": ops_name,
+            "item_code": qi.get("item_code"),
+            "batch_no": qi.get("batch_no"),
+            "mix_barcode": qi.get("mix_barcode"),
+            "qty": qi.get("sample_size") or 0,
+            "status": qi.get("status"),
+            "creation_date": qi.get("creation"),
+            "deviation_reason": qi.get("deviation_reason"),
+            "ops_name": ops_name,
+            "last_synced": timestamp,
+            "is_active": 1
+        }
+        
+        if frappe.db.exists("Console Quality Inspection", ops_name):
+            doc = frappe.get_doc("Console Quality Inspection", ops_name)
+            doc.update(qi_data)
+            doc.readings = []
+        else:
+            doc = frappe.new_doc("Console Quality Inspection")
+            doc.update(qi_data)
+            
+        for r in qi.get("readings", []):
+            doc.append("readings", {
+                "specification": r.get("specification"),
+                "min_value": r.get("min_value"),
+                "max_value": r.get("max_value"),
+                "reading_1": r.get("reading_1"),
+                "status": r.get("status")
+            })
+            
+        doc.save(ignore_permissions=True)
+        
     frappe.db.commit()
 
 
