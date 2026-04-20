@@ -967,7 +967,7 @@ interface PrintableLabelProps { data: { batch_no: string; mix_barcode?: string; 
 const PrintableLabel = ({ data }: PrintableLabelProps) => {
     return (
         <div className="w-[75mm] h-[75mm] bg-white text-black p-4 border-2 border-black flex flex-col justify-between overflow-hidden">
-            <div className="border-b-2 border-black pb-1 flex justify-between items-center text-[10px] font-black tracking-tighter"><span>COMPOUND AGGREGATION</span><span>{format(new Date(), 'dd-MM-yyyy')}</span></div>
+            <div className="border-b-2 border-black pb-1 flex justify-between items-center text-[10px] font-black tracking-tighter"><span>COMPOUND AGGREGATION</span><span>EXP: {data.expiry_date ? (data.expiry_date.split(' ')[0].split('-').length === 3 && data.expiry_date.split(' ')[0].split('-')[0].length === 4 ? data.expiry_date.split(' ')[0].split('-').reverse().join('-') : data.expiry_date) : format(new Date(), 'dd-MM-yyyy')}</span></div>
             <div className="flex flex-col items-center justify-center py-2 flex-1">
                 {data.barcode_image ? <img src={data.barcode_image.startsWith('http') ? data.barcode_image : `${window.location.origin}${data.barcode_image}`} alt="Barcode" className="w-full h-auto object-contain max-h-[25mm]" /> : <div className="w-full border-2 border-black p-2 text-center text-xl font-black font-mono">{data.batch_no}</div>}
             </div>
