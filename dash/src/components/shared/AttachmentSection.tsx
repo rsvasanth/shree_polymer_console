@@ -19,9 +19,7 @@ export function AttachmentSection({
     title = "Attachments",
     disabled = false
 }: AttachmentSectionProps) {
-    const [isUploading, setIsUploading] = useState(false)
-    const [uploadProgress, setUploadProgress] = useState(0)
-    const fileInputRef = useRef<HTMLInputElement>(null)
+    const { call: uploadFile } = useFrappePostCall('upload_file')
 
     const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
@@ -35,44 +33,24 @@ export function AttachmentSection({
         formData.append('is_private', '0') // Make public as requested for easier preview
         formData.append('folder', 'Home/Attachments')
 
-        const getCookie = (name: string) => {
-            const value = `; ${document.cookie}`
-            const parts = value.split(`; ${name}=`)
-            if (parts.length === 2) return parts.pop()?.split(';').shift()
-            return null
-        }
-
         try {
-            // We use the relative path if on the same site, 
-            // but for Ops transactions we likely need to upload to the Ops site.
-            // However, the Console usually works by proxying through its own backend 
-            // OR direct upload if CORS is configured.
-            // Using /api/method/upload_file assumes we are on the target site.
+            setUploadProgress(40)
             
-            const csrfToken = (window as any).frappe?.csrf_token || getCookie('frappe_csrftoken') || ''
-            
-            setUploadProgress(30)
-            const response = await fetch('/api/method/upload_file', {
-                method: 'POST',
-                headers: {
-                    'X-Frappe-CSRF-Token': csrfToken,
-                },
-                body: formData
-            })
+            // @ts-ignore - useFrappePostCall handle FormData automatically by setting headers
+            const result = await uploadFile(formData)
 
-            setUploadProgress(70)
-            const result = await response.json()
+            setUploadProgress(80)
             
             if (result.message && result.message.file_url) {
                 onAdd(result.message.file_url)
                 setUploadProgress(100)
             } else {
                 console.error('Upload failed:', result)
-                alert('Upload failed: ' + (result.exc || 'Unknown error'))
+                alert('Upload failed: ' + (result._server_messages ? 'Server Error' : 'Unknown error'))
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error('Error uploading file:', error)
-            alert('Error uploading file. Check console.')
+            alert('Error: ' + (error.message || 'Upload failed'))
         } finally {
             setTimeout(() => {
                 setIsUploading(false)
