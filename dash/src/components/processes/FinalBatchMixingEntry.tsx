@@ -967,7 +967,7 @@ interface PrintableLabelProps { data: { batch_no: string; mix_barcode?: string; 
 const PrintableLabel = ({ data }: PrintableLabelProps) => {
     return (
         <div className="w-[75mm] h-[75mm] bg-white text-black p-4 border-2 border-black flex flex-col justify-between overflow-hidden">
-            <div className="border-b-2 border-black pb-1 flex justify-between items-center text-[10px] font-black tracking-tighter"><span>COMPOUND AGGREGATION</span><span>EXP: {data.expiry_date ? (data.expiry_date.split(' ')[0].split('-').length === 3 && data.expiry_date.split(' ')[0].split('-')[0].length === 4 ? data.expiry_date.split(' ')[0].split('-').reverse().join('-') : data.expiry_date) : format(new Date(), 'dd-MM-yyyy')}</span></div>
+            <div className="border-b-2 border-black pb-1 flex justify-between items-center text-[10px] font-black tracking-tighter"><span>COMPOUND AGGREGATION</span><span>{format(new Date(), 'dd-MM-yyyy')}</span></div>
             <div className="flex flex-col items-center justify-center py-2 flex-1">
                 {data.barcode_image ? <img src={data.barcode_image.startsWith('http') ? data.barcode_image : `${window.location.origin}${data.barcode_image}`} alt="Barcode" className="w-full h-auto object-contain max-h-[25mm]" /> : <div className="w-full border-2 border-black p-2 text-center text-xl font-black font-mono">{data.batch_no}</div>}
             </div>
@@ -976,6 +976,16 @@ const PrintableLabel = ({ data }: PrintableLabelProps) => {
                 <div className="flex items-baseline leading-none"><span className="w-20 font-black text-[9px] uppercase tracking-tight">Mix Center</span><span className="text-[10px] font-bold truncate">: {data.mix_center}</span></div>
                 <div className="flex items-center bg-gray-100 p-1 rounded"><span className="w-20 font-black text-[12px] uppercase tracking-tighter">Cum WT</span><span className="text-[18px] font-black">: {data.qty.toFixed(3)} <span className="text-[10px]">{data.uom}</span></span></div>
                 <div className="flex items-baseline leading-none"><span className="w-20 font-black text-[9px] uppercase tracking-tight">Mix Barcode</span><span className="text-[10px] font-mono font-black">: {data.mix_barcode || data.batch_no}</span></div>
+                <div className="flex justify-between items-end pt-2">
+                    <div className="flex flex-col">
+                        <span className="text-[7px] font-black tracking-widest text-gray-600">EXPIRY DATE</span>
+                        <span className="text-[9px] font-black">{data.expiry_date ? (data.expiry_date.split(' ')[0].split('-').length === 3 && data.expiry_date.split(' ')[0].split('-')[0].length === 4 ? data.expiry_date.split(' ')[0].split('-').reverse().join('-') : data.expiry_date) : format(new Date(), 'dd-MM-yyyy')}</span>
+                    </div>
+                    <div className="flex flex-col text-right">
+                        <span className="text-[7px] font-black tracking-widest text-gray-600">PRINTED AT</span>
+                        <span className="text-[9px] font-black">{format(new Date(), 'HH:mm:ss')}</span>
+                    </div>
+                </div>
             </div>
             <div className="border-t border-black pt-1 text-center font-black text-[10px] uppercase tracking-[0.1em] bg-black text-white py-0.5">SHREE POLYMER PRODUCTS</div>
         </div>
