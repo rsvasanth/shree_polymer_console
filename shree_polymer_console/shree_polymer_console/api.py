@@ -655,8 +655,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
 
     # Update evaluation context with target_system if provided
     eval_context = dict(payload)
-    if target_system:
-        eval_context["target_system"] = target_system
+    eval_context["target_system"] = target_system or "Console"
         
     # Determine item group first for dynamic warehouse logic
     item_group = metadata.get("item_group", "")
@@ -1071,6 +1070,9 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
             if captured_msg.get("impacted_clips"):
                 apply_clip_updates(captured_msg.get("impacted_clips"))
             
+            if captured_msg.get("impacted_bins"):
+                apply_bin_updates(captured_msg.get("impacted_bins"))
+            
             # G26: Sync impacted Quality Inspections locally (Instant Sync)
             if captured_msg.get("impacted_qi"):
                 apply_qi_updates(captured_msg.get("impacted_qi"))
@@ -1161,6 +1163,132 @@ def apply_stock_updates(impacted_balances: list):
                 frappe.log_error(f"Failed to apply targeted stock update: {str(e)}", "apply_stock_updates")
                 break
 
+
+
+def apply_clip_updates(mappings: list):
+    """
+    Instantly updates local clip mappings from the success response of a transaction.
+    """
+    if not mappings: return
+    timestamp = frappe.utils.now()
+    
+    for m in mappings:
+        ops_name = m.get("name") # The name of the record on Ops
+        if not ops_name: continue
+        
+        # Ensure the clip exists locally
+        clip_id = m.get("sheeting_clip")
+        if clip_id and not frappe.db.exists("Console Sheeting Clip", clip_id):
+            frappe.get_doc({
+                "doctype": "Console Sheeting Clip",
+                "clip_name": clip_id,
+                "barcode_text": clip_id,
+                "synced_at": timestamp
+            }).insert(ignore_permissions=True)
+
+        existing = frappe.db.exists("Console Item Clip Mapping", {"ops_reference": ops_name})
+        if not existing:
+            frappe.get_doc({
+                "doctype": "Console Item Clip Mapping",
+                "compound": m.get("compound"),
+                "sheeting_clip": clip_id,
+                "spp_batch_number": m.get("spp_batch_number"),
+                "qty": m.get("qty"),
+                "is_retired": m.get("is_retired", 0),
+                "ops_reference": ops_name,
+                "synced_at": timestamp
+            }).insert(ignore_permissions=True)
+        else:
+            # Update existing status (especially important for retirement)
+            frappe.db.set_value("Console Item Clip Mapping", existing, {
+                "is_retired": m.get("is_retired", 0),
+                "qty": m.get("qty"),
+                "synced_at": timestamp
+            })
+
+    frappe.db.commit()
+
+
+def apply_bin_updates(mappings: list):
+    """
+    Instantly updates local bin mappings from the success response of a transaction.
+    """
+    if not mappings: return
+    timestamp = frappe.utils.now()
+    
+    for m in mappings:
+        ops_name = m.get("name")
+        if not ops_name: continue
+        
+        # Ensure the bin (Asset) exists locally
+        bin_id = m.get("blanking__bin")
+        if bin_id and not frappe.db.exists("Console Asset", bin_id):
+            frappe.get_doc({
+                "doctype": "Console Asset",
+                "asset_name": bin_id,
+                "barcode_text": bin_id,
+                "synced_at": timestamp
+            }).insert(ignore_permissions=True)
+
+        existing = frappe.db.exists("Console Item Bin Mapping", {"ops_reference": ops_name})
+        if not existing:
+            frappe.get_doc({
+                "doctype": "Console Item Bin Mapping",
+                "compound": m.get("compound"),
+                "blanking__bin": bin_id,
+                "spp_batch_number": m.get("spp_batch_number"),
+                "qty": m.get("qty"),
+                "ops_reference": ops_name,
+                "synced_at": timestamp
+            }).insert(ignore_permissions=True)
+        else:
+            frappe.db.set_value("Console Item Bin Mapping", existing, {
+                "qty": m.get("qty"),
+                "synced_at": timestamp
+            })
+
+    frappe.db.commit()
+
+
+def apply_qi_updates(qi_list: list):
+    """
+    Instantly updates local Quality Inspection cache from the success response of an Ops transaction.
+    """
+    if not qi_list: return
+    timestamp = frappe.utils.now()
+    
+    for qi in qi_list:
+        ops_name = qi.get("name")
+        if not ops_name: continue
+        
+        qi_data = {
+            "qi_name": ops_name,
+            "item_code": qi.get("item_code"),
+            "batch_no": qi.get("batch_no"),
+            "mix_barcode": qi.get("mix_barcode"),
+            "qty": qi.get("sample_size") or 0,
+            "status": qi.get("status"),
+            "creation_date": qi.get("creation"),
+            "deviation_reason": qi.get("deviation_reason"),
+            "ops_name": ops_name,
+            "last_synced": timestamp,
+            "is_active": 1
+        }
+        
+        # Check by ops_name
+        local_name = frappe.db.get_value("Console Quality Inspection", {"ops_name": ops_name}, "name")
+        if local_name:
+            frappe.db.set_value("Console Quality Inspection", local_name, qi_data)
+        else:
+            # Create new
+            doc = frappe.get_doc({
+                "doctype": "Console Quality Inspection",
+                **qi_data
+            })
+            doc.insert(ignore_permissions=True)
+            
+    frappe.db.commit()
+
 @frappe.whitelist()
 def submit_cut_bit_transfer(payload):
     """
@@ -1172,6 +1300,15 @@ def submit_cut_bit_transfer(payload):
         payload=payload,
         strategy="Both (Parallel)"
     )
+
+@frappe.whitelist()
+def validate_cut_bit_asset(barcode):
+    """Relays Cut Bit validation to the Ops site."""
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+    try:
+        return call_ops_api("shree_polymer_ops.api.validate_cut_bit_asset", barcode=barcode)
+    except Exception as e:
+        return {"status": "Failed", "message": f"Relay error: {str(e)}"}
 
 @frappe.whitelist()
 def submit_bulk_release_clips(payload):
@@ -1657,6 +1794,7 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
                 "batch_no": native_batch_no,                    # Native ERPNext batch (for QI / SE)
                 "qty": float(batch_info.get("qty") or compound.actual_qty or 0),
                 "stock_id": compound.mix_barcode or barcode,     # Required by Deviation component
+                "stock_entry_ref": batch_info.get("stock_entry") or "",
                 "dc_receipt_id": compound.get("dc_receipt_id") or "",
                 "warehouse": compound.warehouse,
                 "item_aging": float(item_aging),
@@ -2080,7 +2218,7 @@ def get_available_sheeting_clips() -> list:
 
 def apply_clip_updates(mappings: list):
     """
-    Instantly updates local clip mappings from the success response of a sheeting entry.
+    Instantly updates local clip mappings from the success response of a transaction.
     """
     if not mappings: return
     timestamp = frappe.utils.now()
@@ -2089,45 +2227,73 @@ def apply_clip_updates(mappings: list):
         ops_name = m.get("name") # The name of the record on Ops
         if not ops_name: continue
         
-        mapping_data = {
-            "compound": m.get("compound"),
-            "sheeting_clip": m.get("sheeting_clip"),
-            "spp_batch_number": m.get("spp_batch_number"),
-            "qty": m.get("qty"),
-            "is_retired": m.get("is_retired", 0),
-            "ops_reference": ops_name,
-            "synced_at": timestamp
-        }
-        
-        existing = frappe.db.exists("Console Sheeting Clip", {"ops_reference": ops_name})
-        if not existing:
+        # Ensure the clip exists locally
+        clip_id = m.get("sheeting_clip")
+        if clip_id and not frappe.db.exists("Console Sheeting Clip", clip_id):
             frappe.get_doc({
                 "doctype": "Console Sheeting Clip",
-                "clip_name": m.get("sheeting_clip"),
-                "barcode_text": m.get("sheeting_clip"), # Fallback
-                "ops_reference": ops_name,
+                "clip_name": clip_id,
+                "barcode_text": clip_id,
                 "synced_at": timestamp
             }).insert(ignore_permissions=True)
 
-        if not frappe.db.exists("Console Item Clip Mapping", ops_reference=ops_name):
-            doc = frappe.get_doc({
+        existing = frappe.db.exists("Console Item Clip Mapping", {"ops_reference": ops_name})
+        if not existing:
+            frappe.get_doc({
                 "doctype": "Console Item Clip Mapping",
                 "compound": m.get("compound"),
-                "sheeting_clip": m.get("sheeting_clip"),
+                "sheeting_clip": clip_id,
                 "spp_batch_number": m.get("spp_batch_number"),
                 "qty": m.get("qty"),
                 "is_retired": m.get("is_retired", 0),
                 "ops_reference": ops_name,
                 "synced_at": timestamp
-            })
-            doc.insert(ignore_permissions=True)
+            }).insert(ignore_permissions=True)
         else:
-            frappe.db.set_value("Console Item Clip Mapping", {"ops_reference": ops_name}, {
+            # Update existing status (especially important for retirement)
+            frappe.db.set_value("Console Item Clip Mapping", existing, {
+                "is_retired": m.get("is_retired", 0),
+                "qty": m.get("qty"),
+                "synced_at": timestamp
+            })
+
+def apply_bin_updates(mappings: list):
+    """
+    Instantly updates local bin mappings from the success response of a transaction.
+    """
+    if not mappings: return
+    timestamp = frappe.utils.now()
+    
+    for m in mappings:
+        ops_name = m.get("name")
+        if not ops_name: continue
+        
+        # Ensure the bin (Asset) exists locally
+        bin_id = m.get("blanking__bin")
+        if bin_id and not frappe.db.exists("Console Asset", bin_id):
+            frappe.get_doc({
+                "doctype": "Console Asset",
+                "asset_name": bin_id,
+                "barcode_text": bin_id,
+                "synced_at": timestamp
+            }).insert(ignore_permissions=True)
+
+        existing = frappe.db.exists("Console Item Bin Mapping", {"ops_reference": ops_name})
+        if not existing:
+            frappe.get_doc({
+                "doctype": "Console Item Bin Mapping",
                 "compound": m.get("compound"),
-                "sheeting_clip": m.get("sheeting_clip"),
+                "blanking__bin": bin_id,
                 "spp_batch_number": m.get("spp_batch_number"),
                 "qty": m.get("qty"),
                 "is_retired": m.get("is_retired", 0),
+                "ops_reference": ops_name,
+                "synced_at": timestamp
+            }).insert(ignore_permissions=True)
+        else:
+            frappe.db.set_value("Console Item Bin Mapping", existing, {
+                "is_retired": m.get("is_retired", 0),
+                "qty": m.get("qty"),
                 "synced_at": timestamp
             })
             
@@ -2154,6 +2320,8 @@ def apply_qi_updates(qi_list: list):
             "status": qi.get("status"),
             "creation_date": qi.get("creation"),
             "deviation_reason": qi.get("deviation_reason"),
+            "reference_type": qi.get("reference_type"),
+            "reference_name": qi.get("reference_name"),
             "ops_name": ops_name,
             "last_synced": timestamp,
             "is_active": 1
@@ -2307,29 +2475,6 @@ def bulk_release_clips(barcodes=None):
 	except Exception as e:
 		return {"status": "Failed", "message": f"Relay error: {str(e)}"}
 
-@frappe.whitelist()
-def validate_cut_bit_clip(barcode):
-	"""Relays Cut Bit validation to the Ops site."""
-	from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
-	try:
-		return call_ops_api("shree_polymer_ops.api.validate_cut_bit_clip", barcode=barcode)
-	except Exception as e:
-		return {"status": "Failed", "message": f"Relay error: {str(e)}"}
-
-@frappe.whitelist()
-def submit_cut_bit_transfer(payload):
-	"""Relays Cut Bit transfer submission to Ops and updates local cache."""
-	from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
-	try:
-		res = call_ops_api("shree_polymer_ops.api.submit_cut_bit_transfer", payload=payload)
-		
-		# If successful, sync local cache for impacted clips
-		if res and res.get("status") == "Success" and res.get("impacted_clips"):
-			apply_clip_updates(res.get("impacted_clips"))
-			
-		return res
-	except Exception as e:
-		return {"status": "Failed", "message": f"Relay error: {str(e)}"}
 
 
 
@@ -2347,7 +2492,7 @@ def get_rejected_compound_inspections():
 		# 1. Get all synced rejected QIs
 		qis = frappe.get_all("Console Quality Inspection", 
 			filters={"status": "Rejected", "is_active": 1},
-			fields=["name", "item_code", "batch_no", "mix_barcode", "qty", "status", "deviation_reason", "creation_date", "qi_name", "ops_name"],
+			fields=["name", "item_code", "batch_no", "mix_barcode", "qty", "status", "deviation_reason", "creation_date", "qi_name", "ops_name", "reference_type", "reference_name"],
 			order_by="creation_date desc"
 		)
 		

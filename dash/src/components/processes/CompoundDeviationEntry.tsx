@@ -44,6 +44,8 @@ interface CompoundInfo {
     qi_name: string
     creation: string
     readings: CompoundReading[]
+    reference_type?: string
+    reference_name?: string
 }
 
 type DeviationStatus = 'Accepted' | 'Rejected' | 'Rework'
@@ -190,6 +192,8 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 batch_no: compoundInfo.batch_no,
                 deviation_reason: reason,
                 status,
+                reference_type: compoundInfo.reference_type,
+                reference_name: compoundInfo.reference_name,
                 readings: compoundInfo.readings, // Added to preserve trace
                 __attachments: attachments
             },

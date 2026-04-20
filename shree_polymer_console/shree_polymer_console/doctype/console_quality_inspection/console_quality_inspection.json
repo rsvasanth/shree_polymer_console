@@ -13,6 +13,8 @@
   "batch_no",
   "mix_barcode",
   "qty",
+  "reference_type",
+  "reference_name",
   "column_break_1",
   "status",
   "creation_date",
@@ -64,6 +66,16 @@
    "fieldname": "qty",
    "fieldtype": "Float",
    "label": "Quantity"
+  },
+  {
+   "fieldname": "reference_type",
+   "fieldtype": "Data",
+   "label": "Reference Type"
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Data",
+   "label": "Reference Name"
   },
   {
    "fieldname": "column_break_1",

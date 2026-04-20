@@ -707,7 +707,9 @@ def _sync_quality_inspections(qis, readings):
 			"qty": qi["sample_size"],
 			"status": qi["status"],
 			"creation_date": qi["creation"],
-			"deviation_reason": qi["deviation_reason"]
+			"deviation_reason": qi["deviation_reason"],
+			"reference_type": qi.get("reference_type"),
+			"reference_name": qi.get("reference_name")
 		})
 	
 	print(f"- QI Readings ({len(readings)})")

@@ -35,6 +35,13 @@ export function AttachmentSection({
         formData.append('is_private', '0') // Make public as requested for easier preview
         formData.append('folder', 'Home/Attachments')
 
+        const getCookie = (name: string) => {
+            const value = `; ${document.cookie}`
+            const parts = value.split(`; ${name}=`)
+            if (parts.length === 2) return parts.pop()?.split(';').shift()
+            return null
+        }
+
         try {
             // We use the relative path if on the same site, 
             // but for Ops transactions we likely need to upload to the Ops site.
@@ -42,11 +49,13 @@ export function AttachmentSection({
             // OR direct upload if CORS is configured.
             // Using /api/method/upload_file assumes we are on the target site.
             
+            const csrfToken = (window as any).frappe?.csrf_token || getCookie('frappe_csrftoken') || ''
+            
             setUploadProgress(30)
             const response = await fetch('/api/method/upload_file', {
                 method: 'POST',
                 headers: {
-                    'X-Frappe-CSRF-Token': (window as any).frappe?.csrf_token || '',
+                    'X-Frappe-CSRF-Token': csrfToken,
                 },
                 body: formData
             })

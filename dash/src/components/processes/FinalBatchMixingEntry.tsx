@@ -536,6 +536,11 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         }
         printWindow.document.write('<html><head><title>Preparing Label...</title></head><body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;"><h3>Generating Label...</h3></body></html>');
 
+        const opsResult = submissionResult?.results?.find((r: any) => r.target === 'Ops')?.result
+        const targetBalance = opsResult?.impacted_balances?.find(
+            (b: any) => b.item_code === producedItem && b.batch_no === nativeFgBatch
+        )
+
         const labelData = {
             reference_id: submissionResult.reference_id,
             batch_no: nativeFgBatch || primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
@@ -546,7 +551,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             qty: parseFloat(producedQty),
             uom: bomInfo?.bom.uom || 'Kg',
             warehouse: opsTargetWarehouse,
-            expiry_date: endDate,
+            expiry_date: targetBalance?.batch_expiry || endDate,
             operator: operator,
             mix_formula: bomInfo?.bom.name,
             mix_center: workstation,
@@ -680,11 +685,12 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
     const primaryItem = primaryStep ? (scannedItems[0] ?? null) : null
 
     // Derived values for the summary/label after submission
-    const nativeFgBatch = submissionResult?.impacted_balances?.find(
+    const opsResult = submissionResult?.results?.find((r: any) => r.target === 'Ops')?.result
+    const nativeFgBatch = opsResult?.impacted_balances?.find(
         (b: any) => b.item_code === producedItem && b.batch_no
     )?.batch_no || ""
 
-    const finalMixBarcode = submissionResult?.generated_barcodes?.find(
+    const finalMixBarcode = opsResult?.generated_barcodes?.find(
         (gb: any) => gb.item_code === producedItem
     )?.mix_barcode || mixBarcode
 
@@ -941,13 +947,13 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                     <PrintableLabel data={{
                         batch_no: primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
                         mix_barcode: mixBarcode,
-                        fg_item_batch_no: submissionResult?.impacted_balances?.find((b: any) => b.item_code === producedItem && b.batch_no)?.batch_no || "",
+                        fg_item_batch_no: opsResult?.impacted_balances?.find((b: any) => b.item_code === producedItem && b.batch_no)?.batch_no || "",
                         item_code: producedItem,
                         item_name: bomInfo?.bom.item_name || '',
                         qty: parseFloat(producedQty),
                         uom: bomInfo?.bom.uom || 'Kg',
                         mix_center: workstation,
-                        expiry_date: endDate,
+                        expiry_date: opsResult?.impacted_balances?.find((b: any) => b.item_code === producedItem && b.batch_no)?.batch_expiry || endDate,
                         barcode_image: barcodeImageUrl
                     }} />
                 </div>

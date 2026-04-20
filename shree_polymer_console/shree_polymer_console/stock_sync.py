@@ -563,6 +563,8 @@ def sync_stock_deltas(trigger_type="Background"):
                         {
                             "available_qty": event.get("available_qty", 0),
                             "spp_batch_no": event.get("spp_batch_no"),
+                            "batch_expiry": event.get("batch_expiry"),
+                            "batch_manufacturing_date": event.get("batch_manufacturing_date"),
                             "mix_barcode": event.get("mix_barcode") or event.get("barcode") or event.get("batch_no"),
                             "synced_at": now()
                         }
@@ -580,6 +582,8 @@ def sync_stock_deltas(trigger_type="Background"):
                         "available_qty": event.get("available_qty", 0),
                         "actual_qty": event.get("available_qty", 0),
                         "spp_batch_no": event.get("spp_batch_no"),
+                        "batch_expiry": event.get("batch_expiry"),
+                        "batch_manufacturing_date": event.get("batch_manufacturing_date"),
                         "mix_barcode": event.get("mix_barcode") or event.get("barcode") or batch_suffix,
                         "synced_at": now()
                     }).insert(ignore_permissions=True, ignore_mandatory=True)
@@ -768,6 +772,8 @@ def update_cache_from_balances(balances: list, trigger_type="Background", bundle
                 "has_batch_no": record.get("has_batch_no", 0),
                 "mix_barcode": record.get("mix_barcode") or record.get("barcode"),
                 "spp_batch_no": record.get("spp_batch_no"),
+                "batch_expiry": record.get("batch_expiry"),
+                "batch_manufacturing_date": record.get("batch_manufacturing_date"),
                 "synced_at": sync_time
             }
             

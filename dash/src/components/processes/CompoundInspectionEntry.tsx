@@ -47,6 +47,7 @@ interface CompoundInfo {
     qty: number
     stock_id: string
     dc_receipt_id: string
+    stock_entry_ref?: string
     warehouse: string
     qc_template: string
     min_hardness: number; max_hardness: number
@@ -327,6 +328,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 posting_time: postingTime,
                 scan_compound: compoundInfo.scan_compound || compoundInfo.spp_batch_no,
                 stock_id: compoundInfo.stock_id,
+                stock_entry_ref: compoundInfo.stock_entry_ref || '',
                 item_code: compoundInfo.item_code,
                 compound_ref: compoundInfo.compound_ref,
                 batch_no: compoundInfo.batch_no,
@@ -359,6 +361,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 report_time: postingTime,
                 item_code: compoundInfo.item_code,
                 batch_no: compoundInfo.batch_no,
+                stock_entry_ref: compoundInfo.stock_entry_ref || '',
                 retest_reason: compoundInfo.is_retest ? retestReason : '',
                 status,
                 __attachments: attachments,

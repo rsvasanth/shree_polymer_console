@@ -35,18 +35,21 @@ import {
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
-interface ScannedClip {
-    clip_name: string;
-    compound: string;
+interface ScannedAsset {
+    asset_id: string;
+    asset_type: 'Clip' | 'Bin';
+    mapping_name: string;
+    item_code: string;
+    item_name: string;
     spp_batch_number: string;
     native_batch_no: string;
     qty: number;
     available_qty: number;
-    warehouse: string;
+    source_warehouse: string;
 }
 
 export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentProps) {
-    const [scannedClips, setScannedClips] = useState<ScannedClip[]>([])
+    const [scannedAssets, setScannedAssets] = useState<ScannedAsset[]>([])
     const [barcodeInput, setBarcodeInput] = useState<string>('')
     const [operator, setOperator] = useState<string>('')
     const [isvalidating, setIsValidating] = useState<boolean>(false)
@@ -64,7 +67,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
     )
     const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
 
-    const { call: validateClip } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_clip_for_cut_bit')
+    const { call: validateAsset } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_cut_bit_asset')
     const { call: submitTransfer } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.submit_cut_bit_transfer')
 
     const handleScan = async (e?: React.FormEvent) => {
@@ -72,8 +75,8 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
         const barcode = barcodeInput.trim()
         if (!barcode || isvalidating) return
 
-        if (scannedClips.find(c => c.clip_name === barcode)) {
-            setError(`Clip ${barcode} is already in the list.`)
+        if (scannedAssets.find(a => a.asset_id === barcode)) {
+            setError(`Asset ${barcode} is already in the list.`)
             setBarcodeInput('')
             return
         }
@@ -82,24 +85,27 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
         setError('')
 
         try {
-            const res = await validateClip({ barcode })
+            const res = await validateAsset({ barcode })
             const result = res?.message || res
 
             if (result?.status === 'Success') {
-                const newClip: ScannedClip = {
-                    clip_name: result.clip_name,
-                    compound: result.item_code,
+                const newAsset: ScannedAsset = {
+                    asset_id: result.asset_id,
+                    asset_type: result.asset_type,
+                    mapping_name: result.mapping_name,
+                    item_code: result.item_code,
+                    item_name: result.item_name || result.item_code,
                     spp_batch_number: result.spp_batch_number,
                     native_batch_no: result.native_batch_no,
                     qty: result.available_qty,
                     available_qty: result.available_qty,
-                    warehouse: result.warehouse
+                    source_warehouse: result.source_warehouse
                 }
-                setScannedClips(prev => [newClip, ...prev])
+                setScannedAssets(prev => [newAsset, ...prev])
                 setBarcodeInput('')
                 inputRef.current?.focus()
             } else {
-                setError(result?.message || 'Invalid clip or already transferred')
+                setError(result?.message || 'Invalid asset or already transferred')
             }
         } catch (err: any) {
             setError(err.message || 'Validation failed')
@@ -108,22 +114,22 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
         }
     }
 
-    const updateClipQty = (clipName: string, newQty: string) => {
+    const updateAssetQty = (assetId: string, newQty: string) => {
         const val = parseFloat(newQty)
-        setScannedClips(prev => prev.map(c => 
-            c.clip_name === clipName ? { ...c, qty: isNaN(val) ? 0 : val } : c
+        setScannedAssets(prev => prev.map(a => 
+            a.asset_id === assetId ? { ...a, qty: isNaN(val) ? 0 : val } : a
         ))
     }
 
-    const removeClip = (clipName: string) => {
-        setScannedClips(prev => prev.filter(c => c.clip_name !== clipName))
+    const removeAsset = (assetId: string) => {
+        setScannedAssets(prev => prev.filter(a => a.asset_id !== assetId))
     }
 
     const handleSubmit = async () => {
-        // Validate all clops have valid qty
-        const invalidClips = scannedClips.filter(c => c.qty <= 0 || c.qty > c.available_qty)
-        if (invalidClips.length > 0) {
-            setError(`Invalid quantity for clip ${invalidClips[0].clip_name}. Must be between 0 and ${invalidClips[0].available_qty}.`)
+        // Validate all assets have valid qty
+        const invalidAssets = scannedAssets.filter(a => a.qty <= 0 || a.qty > a.available_qty)
+        if (invalidAssets.length > 0) {
+            setError(`Invalid quantity for ${invalidAssets[0].asset_type} ${invalidAssets[0].asset_id}. Must be between 0 and ${invalidAssets[0].available_qty}.`)
             return
         }
 
@@ -136,14 +142,15 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                     reference_id: `CBT-${Date.now()}`,
                     run_as: operator
                 },
-                items: scannedClips.map(c => ({
-                    item_code: c.compound,
-                    batch_no: c.native_batch_no,
-                    spp_batch_number: c.spp_batch_number,
-                    qty: c.qty,
-                    clip_name: c.clip_name,
-                    from_warehouse: 'Sheeting - SPP',
-                    to_warehouse: 'Cutbit - SPP'
+                items: scannedAssets.map(a => ({
+                    item_code: a.item_code,
+                    native_batch_no: a.native_batch_no,
+                    spp_batch_number: a.spp_batch_number,
+                    qty: a.qty,
+                    asset_id: a.asset_id,
+                    asset_type: a.asset_type,
+                    mapping_name: a.mapping_name,
+                    source_warehouse: a.source_warehouse
                 }))
             }
 
@@ -254,11 +261,11 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
             <div className="flex-1 overflow-hidden flex flex-col gap-4">
                 <div className="flex justify-between items-center px-2">
                     <Label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-                        Assets Ready for Transfer ({scannedClips.length})
+                        Assets Ready for Transfer ({scannedAssets.length})
                     </Label>
-                    {scannedClips.length > 0 && (
+                    {scannedAssets.length > 0 && (
                         <button 
-                            onClick={() => setScannedClips([])} 
+                            onClick={() => setScannedAssets([])} 
                             className="text-[10px] text-destructive hover:underline font-black uppercase tracking-tighter"
                         >
                             Clear Entire Batch
@@ -271,15 +278,15 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                         <table className="w-full text-xs">
                             <thead className="bg-[#f8fafc] border-b-2 border-slate-100 sticky top-0 z-10">
                                 <tr>
-                                    <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Asset Name</th>
+                                    <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Asset / Type</th>
                                     <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Material / Batch</th>
-                                    <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Current WH</th>
+                                    <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Source WH</th>
                                     <th className="text-right p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Transfer Qty (Kg)</th>
                                     <th className="w-10"></th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
-                                {scannedClips.length === 0 ? (
+                                {scannedAssets.length === 0 ? (
                                     <tr>
                                         <td colSpan={5} className="p-24 text-center">
                                             <div className="flex flex-col items-center opacity-30">
@@ -289,34 +296,39 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                                         </td>
                                     </tr>
                                 ) : (
-                                    scannedClips.map((clip) => (
-                                        <tr key={clip.clip_name} className="hover:bg-blue-50/30 transition-colors group">
-                                            <td className="p-4 font-black text-sm text-slate-900 italic tracking-tight">{clip.clip_name}</td>
-                                            <td className="p-4">
+                                    scannedAssets.map((asset) => (
+                                        <tr key={asset.asset_id} className="hover:bg-blue-50/30 transition-colors group">
+                                            <td className="p-4 font-black text-sm text-slate-900 italic tracking-tight">
                                                 <div className="flex flex-col">
-                                                    <span className="font-bold text-slate-700">{clip.compound}</span>
-                                                    <span className="text-[9px] font-mono text-slate-400 uppercase font-black">{clip.spp_batch_number}</span>
+                                                    <span>{asset.asset_id}</span>
+                                                    <span className="text-[9px] text-blue-500 font-bold uppercase">{asset.asset_type}</span>
                                                 </div>
                                             </td>
                                             <td className="p-4">
-                                                <Badge variant="outline" className="text-[9px] h-5 font-black uppercase border-slate-200 text-slate-500 bg-slate-50 px-2">{clip.warehouse}</Badge>
+                                                <div className="flex flex-col">
+                                                    <span className="font-bold text-slate-700">{asset.item_name}</span>
+                                                    <span className="text-[9px] font-mono text-slate-400 uppercase font-black">{asset.spp_batch_number}</span>
+                                                </div>
+                                            </td>
+                                            <td className="p-4">
+                                                <Badge variant="outline" className="text-[9px] h-5 font-black uppercase border-slate-200 text-slate-500 bg-slate-50 px-2">{asset.source_warehouse}</Badge>
                                             </td>
                                             <td className="p-4 text-right">
                                                 <div className="flex items-center justify-end gap-2">
                                                     <Input
                                                         type="number"
-                                                        value={clip.qty}
-                                                        onChange={(e) => updateClipQty(clip.clip_name, e.target.value)}
+                                                        value={asset.qty}
+                                                        onChange={(e) => updateAssetQty(asset.asset_id, e.target.value)}
                                                         className="h-8 w-24 text-right font-black text-blue-600 border-blue-200 bg-blue-50 focus:border-blue-500 rounded-lg"
                                                     />
-                                                    <span className="text-[10px] text-slate-400 font-bold">/ {clip.available_qty}</span>
+                                                    <span className="text-[10px] text-slate-400 font-bold">/ {asset.available_qty}</span>
                                                 </div>
                                             </td>
                                             <td className="p-4">
                                                 <Button 
                                                     variant="ghost" 
                                                     size="icon" 
-                                                    onClick={() => removeClip(clip.clip_name)}
+                                                    onClick={() => removeAsset(asset.asset_id)}
                                                     className="h-8 w-8 text-slate-300 hover:text-red-500 hover:bg-red-50 transition-colors"
                                                 >
                                                     <Trash2 className="h-4 w-4" />
@@ -337,7 +349,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                     <Button 
                         size="lg" 
                         className="flex-[2] h-16 text-xl font-black bg-primary hover:bg-primary/90 shadow-2xl shadow-blue-500/20 uppercase tracking-[0.2em]" 
-                        disabled={scannedClips.length === 0 || isSubmitting}
+                        disabled={scannedAssets.length === 0 || isSubmitting}
                         onClick={handleSubmit}
                     >
                         {isSubmitting ? 'ORCHESTRATING...' : 'Consolidate & Transfer'}
@@ -349,7 +361,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
             <Dialog open={showSuccessModal} onOpenChange={(open) => {
                 if (!open) {
                     setShowSuccessModal(false)
-                    setScannedClips([])
+                    setScannedAssets([])
                     onComplete?.(submissionResult)
                 }
             }}>
@@ -371,7 +383,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                         <div className="bg-[#f8fafc] p-6 rounded-2xl border border-slate-100 flex items-center justify-between italic">
                             <div className="space-y-1">
                                 <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1">Transfer Metric</Label>
-                                <p className="font-black text-2xl text-blue-600 leading-none">{scannedClips.length} <span className="text-xs text-slate-400 uppercase tracking-tighter ml-1">Assets Moved</span></p>
+                                <p className="font-black text-2xl text-blue-600 leading-none">{scannedAssets.length} <span className="text-xs text-slate-400 uppercase tracking-tighter ml-1">Assets Moved</span></p>
                             </div>
                             <div className="h-12 w-12 bg-blue-500/10 rounded-xl flex items-center justify-center text-blue-600 border border-blue-500/20">
                                 <Package className="h-6 w-6" />
@@ -417,7 +429,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                         className="w-full h-14 text-lg font-black uppercase tracking-widest shadow-lg bg-slate-900 hover:bg-slate-800" 
                         onClick={() => {
                             setShowSuccessModal(false)
-                            setScannedClips([])
+                            setScannedAssets([])
                             inputRef.current?.focus()
                         }}
                     >

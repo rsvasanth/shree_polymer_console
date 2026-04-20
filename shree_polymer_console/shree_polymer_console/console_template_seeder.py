@@ -349,6 +349,8 @@ def run():
               "sample_size": "{{sample_weight}}",
               "inspected_by": "{{inspected_by}}",
               "status": "{{status}}",
+              "reference_type": "Stock Entry",
+              "reference_name": "{{quality_inspection_data.stock_entry_ref}}",
               "__submit": True,
               "readings": "{{quality_inspection_data.readings}}",
               "__attachments": "{{quality_inspection_data.__attachments}}"
@@ -448,6 +450,8 @@ def run():
               "inspected_by": "{{operator_id}}",
               "status": "{{status}}",
               "deviation_reason": "{{deviation_reason}}",
+              "reference_type": "{{quality_inspection_data.reference_type}}",
+              "reference_name": "{{quality_inspection_data.reference_name}}",
               "__submit": True,
               "readings": "{{quality_inspection_data.readings}}",
               "__attachments": "{{quality_inspection_data.__attachments}}"

@@ -9,7 +9,11 @@
  "field_order": [
   "clip_name",
   "barcode_text",
-  "synced_at"
+  "synced_at",
+  "ops_name",
+  "last_synced",
+  "sync_hash",
+  "is_active"
  ],
  "fields": [
   {
@@ -30,6 +34,31 @@
    "fieldname": "synced_at",
    "fieldtype": "Datetime",
    "label": "Synced At"
+  },
+  {
+   "fieldname": "ops_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Original Name (Ops)",
+   "unique": 1
+  },
+  {
+   "fieldname": "last_synced",
+   "fieldtype": "Datetime",
+   "label": "Last Synced",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sync_hash",
+   "fieldtype": "Data",
+   "label": "Sync Hash",
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Is Active"
   }
  ],
  "index_web_pages_for_search": 1,
