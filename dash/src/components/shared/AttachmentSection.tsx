@@ -19,8 +19,6 @@ export function AttachmentSection({
     title = "Attachments",
     disabled = false
 }: AttachmentSectionProps) {
-    const { call: uploadFile } = useFrappePostCall('upload_file')
-
     const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
         if (!file) return
@@ -28,25 +26,54 @@ export function AttachmentSection({
         setIsUploading(true)
         setUploadProgress(10)
 
+        // 1. Get CSRF Token from multiple possible sources
+        const getCookie = (name: string) => {
+            const value = `; ${document.cookie}`
+            const parts = value.split(`; ${name}=`)
+            if (parts.length === 2) return parts.pop()?.split(';').shift()
+            return null
+        }
+
+        const csrfToken = 
+            (window as any).csrf_token || // Explicitly set in dash.html
+            (window as any).frappe?.csrf_token || 
+            getCookie('frappe_csrftoken') || 
+            ''
+
         const formData = new FormData()
         formData.append('file', file)
-        formData.append('is_private', '0') // Make public as requested for easier preview
+        formData.append('is_private', '0')
         formData.append('folder', 'Home/Attachments')
+        
+        // Include CSRF token in body as a fallback for some proxies
+        if (csrfToken) {
+            formData.append('csrf_token', csrfToken)
+        }
 
         try {
-            setUploadProgress(40)
+            setUploadProgress(30)
             
-            // @ts-ignore - useFrappePostCall handle FormData automatically by setting headers
-            const result = await uploadFile(formData)
+            // Manual fetch to ensure headers are exactly what we want
+            const response = await fetch('/api/method/upload_file', {
+                method: 'POST',
+                headers: {
+                    'X-Frappe-CSRF-Token': csrfToken,
+                },
+                body: formData
+            })
 
-            setUploadProgress(80)
+            setUploadProgress(70)
+            const result = await response.json()
             
             if (result.message && result.message.file_url) {
                 onAdd(result.message.file_url)
                 setUploadProgress(100)
             } else {
                 console.error('Upload failed:', result)
-                alert('Upload failed: ' + (result._server_messages ? 'Server Error' : 'Unknown error'))
+                const errorMsg = result.exc_type === 'CSRFTokenError' 
+                    ? 'Session Security Error (CSRF). Please refresh and try again.'
+                    : (result._server_messages ? 'Server Error' : 'Unknown Error')
+                alert('Upload failed: ' + errorMsg)
             }
         } catch (error: any) {
             console.error('Error uploading file:', error)
