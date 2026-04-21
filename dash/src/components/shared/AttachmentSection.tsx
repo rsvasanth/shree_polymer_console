@@ -19,6 +19,10 @@ export function AttachmentSection({
     title = "Attachments",
     disabled = false
 }: AttachmentSectionProps) {
+    const [isUploading, setIsUploading] = useState(false)
+    const [uploadProgress, setUploadProgress] = useState(0)
+    const fileInputRef = useRef<HTMLInputElement>(null)
+
     const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
         if (!file) return
