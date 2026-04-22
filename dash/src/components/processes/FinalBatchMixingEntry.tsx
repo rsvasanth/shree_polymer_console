@@ -1058,13 +1058,13 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                     <PrintableLabel data={{
                         batch_no: primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
                         mix_barcode: mixBarcode,
-                        fg_item_batch_no: targetBalance?.batch_no || "",
+                        fg_item_batch_no: targetBalanceForBatch?.batch_no || "",
                         item_code: producedItem,
                         item_name: bomInfo?.bom.item_name || '',
                         qty: parseFloat(producedQty),
                         uom: bomInfo?.bom.uom || 'Kg',
                         mix_center: workstation,
-                        expiry_date: targetBalance?.batch_expiry || endDate,
+                        expiry_date: targetBalanceForBatch?.batch_expiry || endDate,
                         barcode_image: barcodeImageUrl
                     }} />
                 </div>
