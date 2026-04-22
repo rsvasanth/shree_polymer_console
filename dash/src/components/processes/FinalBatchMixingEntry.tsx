@@ -603,15 +603,17 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             console.log(`[DEBUG Print Label] Balance[${i}]: item=${b.item_code}, batch_no=${b.batch_no}, batch_expiry=${b.batch_expiry}, isTargetItem=${b.item_code === producedItem}`)
         })
 
-        const targetBalance = rawBalances.find(
-            (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry
-        ) || rawBalances.find(
-            (b: ImpactedBalance) => b.item_code === producedItem && b.batch_expiry
-        ) || rawBalances.find(
-            (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no
-        ) || rawBalances.find(
-            (b: ImpactedBalance) => b.item_code === producedItem
-        )
+        const targetBalance = rawBalances
+            .filter((b: ImpactedBalance) => b.item_code === producedItem)
+            .sort((a, b) => {
+                // Prioritize entries with both batch and expiry
+                if (a.batch_no && a.batch_expiry && (!b.batch_no || !b.batch_expiry)) return -1;
+                if (!a.batch_no || !a.batch_expiry && (b.batch_no && b.batch_expiry)) return 1;
+                // Then entries with at least expiry
+                if (a.batch_expiry && !b.batch_expiry) return -1;
+                if (!a.batch_expiry && b.batch_expiry) return 1;
+                return 0;
+            })[0]
 
         // DEBUG: Log fallback chain for expiry_date
         console.log('[DEBUG Print Label] targetBalance?.batch_expiry:', targetBalance?.batch_expiry)
@@ -788,13 +790,17 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         opsResult?.results?.ops_stock_entry?.impacted_balances ||
         opsResult?.results?.create_work_order?.impacted_balances || []
 
-    const nativeFgBatch = rawBalances.find(
-        (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry
-    )?.batch_no || rawBalances.find(
-        (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no
-    )?.batch_no || rawBalances.find(
-        (b: ImpactedBalance) => b.item_code === producedItem && b.batch_expiry
-    )?.batch_no || ""
+    const targetBalanceForBatch = rawBalances
+        .filter((b: ImpactedBalance) => b.item_code === producedItem)
+        .sort((a, b) => {
+            if (a.batch_no && a.batch_expiry && (!b.batch_no || !b.batch_expiry)) return -1;
+            if (!a.batch_no || !a.batch_expiry && (b.batch_no && b.batch_expiry)) return 1;
+            if (a.batch_no && !b.batch_no) return -1;
+            if (!a.batch_no && b.batch_no) return 1;
+            return 0;
+        })[0]
+
+    const nativeFgBatch = targetBalanceForBatch?.batch_no || ""
 
     const finalMixBarcode = opsResult?.generated_barcodes?.find(
         (gb: any) => gb.item_code === producedItem
@@ -1053,17 +1059,13 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                     <PrintableLabel data={{
                         batch_no: primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
                         mix_barcode: mixBarcode,
-                        fg_item_batch_no: rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry)?.batch_no ||
-                            rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no)?.batch_no || 
-                            rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_expiry)?.batch_no || "",
+                        fg_item_batch_no: targetBalance?.batch_no || "",
                         item_code: producedItem,
                         item_name: bomInfo?.bom.item_name || '',
                         qty: parseFloat(producedQty),
                         uom: bomInfo?.bom.uom || 'Kg',
                         mix_center: workstation,
-                        expiry_date: rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry)?.batch_expiry ||
-                            rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_expiry)?.batch_expiry ||
-                            rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no)?.batch_expiry || endDate,
+                        expiry_date: targetBalance?.batch_expiry || endDate,
                         barcode_image: barcodeImageUrl
                     }} />
                 </div>
