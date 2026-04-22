@@ -163,6 +163,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 ops_target_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
                 operation: 'Compound Deviation',
             },
+            attachments,
             compound_deviation_data: {
                 posting_date: postingDate,
                 scan_compound: compoundInfo.stock_id,

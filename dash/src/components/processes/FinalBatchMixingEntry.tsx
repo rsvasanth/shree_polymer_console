@@ -606,13 +606,9 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         const targetBalance = rawBalances
             .filter((b: ImpactedBalance) => b.item_code === producedItem)
             .sort((a, b) => {
-                // Prioritize entries with both batch and expiry
-                if (a.batch_no && a.batch_expiry && (!b.batch_no || !b.batch_expiry)) return -1;
-                if (!a.batch_no || !a.batch_expiry && (b.batch_no && b.batch_expiry)) return 1;
-                // Then entries with at least expiry
-                if (a.batch_expiry && !b.batch_expiry) return -1;
-                if (!a.batch_expiry && b.batch_expiry) return 1;
-                return 0;
+                const scoreA = (a.batch_no ? 2 : 0) + (a.batch_expiry ? 5 : 0) + (a.actual_qty > 0 ? 1 : 0);
+                const scoreB = (b.batch_no ? 2 : 0) + (b.batch_expiry ? 5 : 0) + (b.actual_qty > 0 ? 1 : 0);
+                return scoreB - scoreA;
             })[0]
 
         // DEBUG: Log fallback chain for expiry_date
@@ -793,11 +789,9 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
     const targetBalanceForBatch = rawBalances
         .filter((b: ImpactedBalance) => b.item_code === producedItem)
         .sort((a, b) => {
-            if (a.batch_no && a.batch_expiry && (!b.batch_no || !b.batch_expiry)) return -1;
-            if (!a.batch_no || !a.batch_expiry && (b.batch_no && b.batch_expiry)) return 1;
-            if (a.batch_no && !b.batch_no) return -1;
-            if (!a.batch_no && b.batch_no) return 1;
-            return 0;
+            const scoreA = (a.batch_no ? 2 : 0) + (a.batch_expiry ? 5 : 0) + (a.actual_qty > 0 ? 1 : 0);
+            const scoreB = (b.batch_no ? 2 : 0) + (b.batch_expiry ? 5 : 0) + (b.actual_qty > 0 ? 1 : 0);
+            return scoreB - scoreA;
         })[0]
 
     const nativeFgBatch = targetBalanceForBatch?.batch_no || ""
@@ -1024,7 +1018,6 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                                             ))}</tbody>
                                         </table>
                                     ) : <div className="flex flex-col items-center justify-center p-12 text-muted-foreground/40"><Circle className="h-12 w-12 mb-2 opacity-20" /><p className="text-sm font-medium">No items scanned yet</p></div>}
-                                </div>
                             </CardContent>
                             <CardFooter className="p-4 border-t-2 border-[#1a6699] bg-[#2184c7] flex flex-col gap-4">
                                 <div className="w-full flex justify-between items-center">

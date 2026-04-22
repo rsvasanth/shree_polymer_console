@@ -322,6 +322,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             status,
             run_as: currentUser as string,                      // ERP user — TransactionEngine run_as
             inspected_by: currentUser as string,                // QI inspected_by field
+            attachments,
             // ── Legacy / Bridge fields ──
             compound_inspection_data: {
                 posting_date: postingDate,
