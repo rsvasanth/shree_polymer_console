@@ -351,7 +351,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                 delete_ms = round((time.time() - t_txn) * 1000)
                 _stage("DELETE_DONE", f"   🗑️  Cache cleared in {delete_ms}ms.", "info")
 
-                # Prepare bulk insert
+                # Deduplicate and prepare bulk insert
                 t_prep = time.time()
                 _stage("PREP_START", f"🔧 Step 4: Preparing {total_records} records for bulk insert...", "info")
 
@@ -363,37 +363,66 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                     "creation", "modified", "owner", "modified_by", "docstatus"
                 ]
 
-                bulk_values = []
+                # Use a dictionary to deduplicate by unique_name while merging data
+                dedup_map = {} # unique_name -> values_dict
                 current_now = now()
                 skipped = 0
-                for i, record in enumerate(all_records):
+                
+                for record in all_records:
                     batch_no = record.get("batch_no")
                     item_code = record.get("item_code")
                     warehouse = record.get("warehouse")
                     if not item_code or not warehouse or not batch_no:
                         skipped += 1
                         continue
+                        
                     unique_name = f"{item_code}-{warehouse}-{batch_no}"
+                    
+                    if unique_name not in dedup_map:
+                        dedup_map[unique_name] = {
+                            "item_code": item_code,
+                            "item_name": record.get("item_name"),
+                            "item_group": record.get("item_group"),
+                            "warehouse": warehouse,
+                            "batch_no": batch_no,
+                            "actual_qty": record.get("actual_qty", 0),
+                            "reserved_qty": record.get("reserved_qty", 0),
+                            "available_qty": record.get("available_qty", 0),
+                            "projected_qty": record.get("projected_qty", 0),
+                            "valuation_rate": record.get("valuation_rate", 0),
+                            "stock_uom": record.get("stock_uom"),
+                            "has_batch_no": record.get("has_batch_no", 0),
+                            "spp_batch_no": record.get("spp_batch_no"),
+                            "mix_barcode": record.get("mix_barcode") or record.get("barcode") or batch_no,
+                            "batch_expiry": record.get("batch_expiry"),
+                            "batch_manufacturing_date": record.get("batch_manufacturing_date")
+                        }
+                    else:
+                        # Merge quantities and preserve non-null metadata
+                        existing = dedup_map[unique_name]
+                        existing["actual_qty"] += record.get("actual_qty", 0)
+                        existing["available_qty"] += record.get("available_qty", 0)
+                        existing["reserved_qty"] += record.get("reserved_qty", 0)
+                        existing["projected_qty"] += record.get("projected_qty", 0)
+                        
+                        # Preserve metadata if incoming is NOT null
+                        for field in ["spp_batch_no", "batch_expiry", "batch_manufacturing_date"]:
+                            if record.get(field):
+                                existing[field] = record.get(field)
+                        
+                        # Special handling for mix_barcode
+                        mix_val = record.get("mix_barcode") or record.get("barcode")
+                        if mix_val:
+                            existing["mix_barcode"] = mix_val
+
+                bulk_values = []
+                for name, v in dedup_map.items():
                     bulk_values.append([
-                        unique_name,
-                        item_code,
-                        record.get("item_name"),
-                        record.get("item_group"),
-                        warehouse,
-                        batch_no,
-                        record.get("actual_qty", 0),
-                        record.get("reserved_qty", 0),
-                        record.get("available_qty", 0),
-                        record.get("projected_qty", 0),
-                        record.get("valuation_rate", 0),
-                        record.get("stock_uom"),
-                        record.get("has_batch_no", 0),
-                        record.get("spp_batch_no"),
-                        record.get("mix_barcode") or record.get("barcode") or batch_no,
-                        record.get("batch_expiry"),
-                        record.get("batch_manufacturing_date"),
-                        sync_timestamp,
-                        current_now, current_now, "Administrator", "Administrator", 0
+                        name, v["item_code"], v["item_name"], v["item_group"], v["warehouse"], v["batch_no"],
+                        v["actual_qty"], v["reserved_qty"], v["available_qty"], v["projected_qty"],
+                        v["valuation_rate"], v["stock_uom"], v["has_batch_no"], v["spp_batch_no"],
+                        v["mix_barcode"], v["batch_expiry"], v["batch_manufacturing_date"],
+                        sync_timestamp, current_now, current_now, "Administrator", "Administrator", 0
                     ])
 
                 prep_ms = round((time.time() - t_prep) * 1000)
@@ -557,17 +586,22 @@ def sync_stock_deltas(trigger_type="Background"):
                 cache_name = f"{event['item_code']}-{event['warehouse']}-{batch_suffix}"
                 
                 if frappe.db.exists("Console Stock Cache", cache_name):
+                    update_vals = {
+                        "available_qty": event.get("available_qty", 0),
+                        "synced_at": now()
+                    }
+                    for field in ["spp_batch_no", "batch_expiry", "batch_manufacturing_date"]:
+                        if event.get(field) is not None:
+                            update_vals[field] = event.get(field)
+                    
+                    mix_barcode = event.get("mix_barcode") or event.get("barcode") or event.get("batch_no")
+                    if mix_barcode:
+                        update_vals["mix_barcode"] = mix_barcode
+
                     frappe.db.set_value(
                         "Console Stock Cache",
                         cache_name,
-                        {
-                            "available_qty": event.get("available_qty", 0),
-                            "spp_batch_no": event.get("spp_batch_no"),
-                            "batch_expiry": event.get("batch_expiry"),
-                            "batch_manufacturing_date": event.get("batch_manufacturing_date"),
-                            "mix_barcode": event.get("mix_barcode") or event.get("barcode") or event.get("batch_no"),
-                            "synced_at": now()
-                        }
+                        update_vals
                     )
                     update_count += 1
                 else:
@@ -770,12 +804,19 @@ def update_cache_from_balances(balances: list, trigger_type="Background", bundle
                 "valuation_rate": record.get("valuation_rate", 0),
                 "stock_uom": record.get("stock_uom"),
                 "has_batch_no": record.get("has_batch_no", 0),
-                "mix_barcode": record.get("mix_barcode") or record.get("barcode"),
-                "spp_batch_no": record.get("spp_batch_no"),
-                "batch_expiry": record.get("batch_expiry"),
-                "batch_manufacturing_date": record.get("batch_manufacturing_date"),
                 "synced_at": sync_time
             }
+            
+            # CRITICAL: Only overwrite metadata if they are NOT null in the incoming record.
+            # This prevents subsequent records (which might lack metadata) from wiping out 
+            # the spp_batch_no/mix_barcode from earlier records in the same transaction.
+            for field in ["mix_barcode", "spp_batch_no", "batch_expiry", "batch_manufacturing_date"]:
+                val = record.get(field)
+                if field == "mix_barcode" and not val:
+                    val = record.get("barcode")
+                
+                if val is not None:
+                    values[field] = val
             
             if existing:
                 frappe.db.set_value("Console Stock Cache", existing, values)
