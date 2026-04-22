@@ -583,12 +583,17 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
         }
         printWindow.document.write('<html><head><title>Preparing Label...</title></head><body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;"><h3>Generating Label...</h3></body></html>');
 
+        const resultsArray = Array.isArray(submissionResult?.results) 
+            ? submissionResult.results 
+            : Object.values(submissionResult?.results || {})
+
         const opsResult = (submissionResult as any)?.message || 
-                          submissionResult?.results?.find?.((r: SubmissionStepResult) => r.target === 'Ops')?.result || 
+                          (resultsArray as any[])?.find?.((r: any) => r.target === 'Ops')?.result || 
                           submissionResult
         
         const rawBalances: ImpactedBalance[] = opsResult?.impacted_balances || 
                            submissionResult?.impacted_balances ||
+                           (submissionResult as any)?.message?.impacted_balances ||
                            opsResult?.results?.create_stock_entry?.impacted_balances ||
                            opsResult?.results?.ops_stock_entry?.impacted_balances ||
                            opsResult?.results?.create_work_order?.impacted_balances || []
@@ -749,12 +754,17 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
         : null
 
     // Derived values for the summary/label after submission
+    const resultsArray = Array.isArray(submissionResult?.results) 
+        ? submissionResult.results 
+        : Object.values(submissionResult?.results || {})
+
     const opsResult = (submissionResult as any)?.message || 
-                      submissionResult?.results?.find?.((r: SubmissionStepResult) => r.target === 'Ops')?.result || 
+                      (resultsArray as any[])?.find?.((r: any) => r.target === 'Ops')?.result || 
                       submissionResult
 
     const rawBalances: ImpactedBalance[] = opsResult?.impacted_balances || 
                        submissionResult?.impacted_balances ||
+                       (submissionResult as any)?.message?.impacted_balances ||
                        opsResult?.results?.create_stock_entry?.impacted_balances ||
                        opsResult?.results?.ops_stock_entry?.impacted_balances ||
                        opsResult?.results?.create_work_order?.impacted_balances || []
