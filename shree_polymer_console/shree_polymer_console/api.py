@@ -776,6 +776,8 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
         # 3. Resolve direct context fields
         for key, value in payload.items():
             action_payload_str = _replace_placeholder(action_payload_str, key, value)
+            # Support both {{field}} and {{context.field}} for flexibility
+            action_payload_str = _replace_placeholder(action_payload_str, f"context.{key}", value)
 
         # Parse and coerce types — scalar placeholder resolution turns numbers into strings
         resolved = json.loads(action_payload_str)
@@ -797,11 +799,17 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
                         # Support dot-path: "quality_inspection_data.readings"
                         parts = token.split(".", 1)
                         if len(parts) == 2:
-                            obj = ctx.get(parts[0])
-                            if isinstance(obj, dict):
-                                val = obj.get(parts[1])
-                                if val is not None:
-                                    d[k] = val
+                            # NEW: Support context.field explicitly
+                            val = None
+                            if parts[0] == 'context':
+                                val = ctx.get(parts[1])
+                            else:
+                                obj = ctx.get(parts[0])
+                                if isinstance(obj, dict):
+                                    val = obj.get(parts[1])
+                            
+                            if val is not None:
+                                d[k] = val
                         elif token in ctx and not isinstance(ctx[token], (dict, list)):
                             d[k] = str(ctx[token])
                 elif isinstance(v, dict):
