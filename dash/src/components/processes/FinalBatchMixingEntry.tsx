@@ -32,6 +32,9 @@ interface BOMInfo {
         name: string
         item: string
         item_name: string
+        uom: string
+        workstation?: string
+        operation?: string
     }
     bom_items: Array<{
         item_code: string
@@ -40,6 +43,48 @@ interface BOMInfo {
         uom: string
         available_qty?: number
     }>
+}
+
+interface ImpactedBalance {
+    item_code: string
+    warehouse: string
+    batch_no: string | null
+    spp_batch_no: string | null
+    barcode: string | null
+    batch_expiry: string | null
+    batch_manufacturing_date: string | null
+    actual_qty: number
+    available_qty: number
+    item_name: string
+    item_group: string
+    stock_uom: string
+}
+
+interface OpsResult {
+    status: string
+    impacted_balances: ImpactedBalance[]
+    generated_barcodes: Array<{
+        item_code: string
+        mix_barcode: string
+        spp_batch_number: string
+    }>
+}
+
+interface SubmissionStepResult {
+    target: 'Ops' | 'Legacy'
+    status: 'Pending' | 'Processing' | 'Success' | 'Partial Success' | 'Failed'
+    result?: {
+        impacted_balances?: ImpactedBalance[]
+        results?: Record<string, any>
+        [key: string]: any
+    }
+}
+
+interface SubmissionResult {
+    status: 'Processing' | 'Success' | 'Partial Success' | 'Failed'
+    reference_id: string
+    results: SubmissionStepResult[]
+    impacted_balances?: ImpactedBalance[]
 }
 
 export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: FinalBatchMixingEntryProps) {
@@ -72,7 +117,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
     const [isPreviewLoading, setIsPreviewLoading] = useState<boolean>(false)
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
     const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
-    const [submissionResult, setSubmissionResult] = useState<any>(null)
+    const [submissionResult, setSubmissionResult] = useState<SubmissionResult | null>(null)
     const [isScanning, setIsScanning] = useState<boolean>(false)
     const [currentReferenceID, setCurrentReferenceID] = useState<string>('')
     // Console-generated compound mix barcode (e.g. C_26C03X1)
@@ -536,9 +581,11 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         }
         printWindow.document.write('<html><head><title>Preparing Label...</title></head><body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;"><h3>Generating Label...</h3></body></html>');
 
-        const opsResult = submissionResult?.results?.find((r: any) => r.target === 'Ops')?.result
+        const opsResult = submissionResult?.results?.find((r: SubmissionStepResult) => r.target === 'Ops')?.result
         const targetBalance = opsResult?.impacted_balances?.find(
-            (b: any) => b.item_code === producedItem && b.batch_no === nativeFgBatch
+            (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry
+        ) || opsResult?.impacted_balances?.find(
+            (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no
         )
 
         const labelData = {
@@ -604,7 +651,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             setSubmissionResult({
                 status: 'Processing',
                 reference_id,
-                results: target_logs.map((tl: any) => ({ target: tl.target, status: 'Pending' }))
+                results: target_logs.map((tl: any): SubmissionStepResult => ({ target: tl.target, status: 'Pending' }))
             })
             setShowSuccessModal(true)
 
@@ -618,13 +665,16 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                     }))
                     const stepApiResult = await executeSubmissionStep({ log_name: logInfo.log_name, target_info: logInfo })
                     const stepResult = stepApiResult?.message || stepApiResult
-                    const individualResult = { target: logInfo.target, status: stepResult.status, result: stepResult.result }
-                    setSubmissionResult((prev: any) => ({
-                        ...prev,
-                        results: prev.results.map((r: any) =>
-                            r.target === logInfo.target ? { ...r, status: individualResult.status } : r
-                        )
-                    }))
+                    const individualResult: SubmissionStepResult = { target: logInfo.target, status: stepResult.status, result: stepResult.result }
+                    setSubmissionResult((prev: SubmissionResult | null) => {
+                        if (!prev) return null
+                        return {
+                            ...prev,
+                            results: prev.results.map((r: SubmissionStepResult) =>
+                                r.target === logInfo.target ? individualResult : r
+                            )
+                        }
+                    })
                     return individualResult
                 } catch (stepErr: any) {
                     const errorResult = { target: logInfo.target, status: 'Failed', result: { message: { status: 'Failed', message: stepErr.message || String(stepErr) } } }
@@ -641,13 +691,18 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             const finalResults = await Promise.all(submissionPromises)
             const finalStatus = finalResults.every(r => r.status === 'Success') ? 'Success' :
                 finalResults.some(r => r.status === 'Success') ? 'Partial Success' : 'Failed'
+            
+            const opsStepResult = finalResults.find(r => r.target === 'Ops' || r.target === 'Legacy')
 
-            setSubmissionResult((prev: any) => ({
-                ...prev,
-                status: finalStatus,
-                results: finalResults,
-                impacted_balances: finalResults.find(r => r.target === 'Ops' || r.target === 'Legacy')?.result?.impacted_balances || []
-            }))
+            setSubmissionResult((prev: SubmissionResult | null) => {
+                if (!prev) return null
+                return {
+                    ...prev,
+                    status: finalStatus,
+                    results: finalResults,
+                    impacted_balances: opsStepResult?.result?.impacted_balances || []
+                }
+            })
         } catch (err: any) {
             setError(err.message || String(err))
             setIsSubmitting(false)
@@ -685,9 +740,11 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
     const primaryItem = primaryStep ? (scannedItems[0] ?? null) : null
 
     // Derived values for the summary/label after submission
-    const opsResult = submissionResult?.results?.find((r: any) => r.target === 'Ops')?.result
+    const opsResult = submissionResult?.results?.find((r: SubmissionStepResult) => r.target === 'Ops')?.result
     const nativeFgBatch = opsResult?.impacted_balances?.find(
-        (b: any) => b.item_code === producedItem && b.batch_no
+        (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry
+    )?.batch_no || opsResult?.impacted_balances?.find(
+        (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no
     )?.batch_no || ""
 
     const finalMixBarcode = opsResult?.generated_barcodes?.find(
@@ -764,7 +821,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                         <div className="space-y-3">
                             <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2"><Search className="h-3 w-3" />Orchestration Status</Label>
                             <div className="grid grid-cols-1 gap-2">
-                                {(submissionResult?.results || []).map((res: any, idx: number) => (
+                                {(submissionResult?.results || []).map((res: SubmissionStepResult, idx: number) => (
                                     <div key={idx} className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' : res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' : res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'}`}>
                                         <div className="flex items-center gap-4">
                                             <div className={`h-10 w-10 rounded-xl flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' : res.status === 'Processing' ? 'bg-orange-500/10 border-orange-500/20 text-orange-600' : res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'}`}>{res.target === 'Legacy' ? <Database className="h-5 w-5" /> : <Package className="h-5 w-5" />}</div>
@@ -784,7 +841,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                                 <table className="w-full text-xs">
                                     <thead className="bg-muted/50 border-b"><tr><th className="p-3 text-left font-bold uppercase tracking-tighter text-[9px]">Item / Warehouse</th><th className="p-3 text-left font-bold uppercase tracking-tighter text-[9px]">Batch</th><th className="p-3 text-right font-bold uppercase tracking-tighter text-[9px]">New Balance</th></tr></thead>
                                     <tbody className="divide-y">
-                                        {(submissionResult?.impacted_balances || []).map((balance: any, idx: number) => (
+                                        {(submissionResult?.impacted_balances || []).map((balance: ImpactedBalance, idx: number) => (
                                             <tr key={idx} className="hover:bg-muted/30">
                                                 <td className="p-3"><div className="font-bold">{balance.item_code}</div><div className="text-[9px] text-muted-foreground opacity-70 uppercase">{balance.warehouse}</div></td>
                                                 <td className="p-3"><div className="font-mono text-[10px]">{balance.batch_no || 'No Batch'}</div></td>
@@ -947,13 +1004,15 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                     <PrintableLabel data={{
                         batch_no: primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
                         mix_barcode: mixBarcode,
-                        fg_item_batch_no: opsResult?.impacted_balances?.find((b: any) => b.item_code === producedItem && b.batch_no)?.batch_no || "",
+                        fg_item_batch_no: opsResult?.impacted_balances?.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry)?.batch_no || 
+                                          opsResult?.impacted_balances?.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no)?.batch_no || "",
                         item_code: producedItem,
                         item_name: bomInfo?.bom.item_name || '',
                         qty: parseFloat(producedQty),
                         uom: bomInfo?.bom.uom || 'Kg',
                         mix_center: workstation,
-                        expiry_date: opsResult?.impacted_balances?.find((b: any) => b.item_code === producedItem && b.batch_no)?.batch_expiry || endDate,
+                        expiry_date: opsResult?.impacted_balances?.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry)?.batch_expiry || 
+                                     opsResult?.impacted_balances?.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no)?.batch_expiry || endDate,
                         barcode_image: barcodeImageUrl
                     }} />
                 </div>
