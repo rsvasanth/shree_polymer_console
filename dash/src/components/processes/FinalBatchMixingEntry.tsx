@@ -581,9 +581,14 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         }
         printWindow.document.write('<html><head><title>Preparing Label...</title></head><body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;"><h3>Generating Label...</h3></body></html>');
 
-        const opsResult = submissionResult?.results?.find((r: SubmissionStepResult) => r.target === 'Ops')?.result
-        const rawBalances = opsResult?.impacted_balances || 
+        const opsResult = (submissionResult as any)?.message || 
+                          submissionResult?.results?.find?.((r: SubmissionStepResult) => r.target === 'Ops')?.result || 
+                          submissionResult
+        
+        const rawBalances: ImpactedBalance[] = opsResult?.impacted_balances || 
+                           submissionResult?.impacted_balances ||
                            opsResult?.results?.create_stock_entry?.impacted_balances ||
+                           opsResult?.results?.ops_stock_entry?.impacted_balances ||
                            opsResult?.results?.create_work_order?.impacted_balances || []
 
         const targetBalance = rawBalances.find(
@@ -744,9 +749,14 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
     const primaryItem = primaryStep ? (scannedItems[0] ?? null) : null
 
     // Derived values for the summary/label after submission
-    const opsResult = submissionResult?.results?.find((r: SubmissionStepResult) => r.target === 'Ops')?.result
-    const rawBalances = opsResult?.impacted_balances || 
+    const opsResult = (submissionResult as any)?.message || 
+                      submissionResult?.results?.find?.((r: SubmissionStepResult) => r.target === 'Ops')?.result || 
+                      submissionResult
+
+    const rawBalances: ImpactedBalance[] = opsResult?.impacted_balances || 
+                       submissionResult?.impacted_balances ||
                        opsResult?.results?.create_stock_entry?.impacted_balances ||
+                       opsResult?.results?.ops_stock_entry?.impacted_balances ||
                        opsResult?.results?.create_work_order?.impacted_balances || []
 
     const nativeFgBatch = rawBalances.find(
