@@ -582,9 +582,13 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         printWindow.document.write('<html><head><title>Preparing Label...</title></head><body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;"><h3>Generating Label...</h3></body></html>');
 
         const opsResult = submissionResult?.results?.find((r: SubmissionStepResult) => r.target === 'Ops')?.result
-        const targetBalance = opsResult?.impacted_balances?.find(
+        const rawBalances = opsResult?.impacted_balances || 
+                           opsResult?.results?.create_stock_entry?.impacted_balances ||
+                           opsResult?.results?.create_work_order?.impacted_balances || []
+
+        const targetBalance = rawBalances.find(
             (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry
-        ) || opsResult?.impacted_balances?.find(
+        ) || rawBalances.find(
             (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no
         )
 
@@ -741,9 +745,13 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
 
     // Derived values for the summary/label after submission
     const opsResult = submissionResult?.results?.find((r: SubmissionStepResult) => r.target === 'Ops')?.result
-    const nativeFgBatch = opsResult?.impacted_balances?.find(
+    const rawBalances = opsResult?.impacted_balances || 
+                       opsResult?.results?.create_stock_entry?.impacted_balances ||
+                       opsResult?.results?.create_work_order?.impacted_balances || []
+
+    const nativeFgBatch = rawBalances.find(
         (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry
-    )?.batch_no || opsResult?.impacted_balances?.find(
+    )?.batch_no || rawBalances.find(
         (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no
     )?.batch_no || ""
 
@@ -1004,15 +1012,15 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                     <PrintableLabel data={{
                         batch_no: primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
                         mix_barcode: mixBarcode,
-                        fg_item_batch_no: opsResult?.impacted_balances?.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry)?.batch_no || 
-                                          opsResult?.impacted_balances?.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no)?.batch_no || "",
+                        fg_item_batch_no: rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry)?.batch_no || 
+                                          rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no)?.batch_no || "",
                         item_code: producedItem,
                         item_name: bomInfo?.bom.item_name || '',
                         qty: parseFloat(producedQty),
                         uom: bomInfo?.bom.uom || 'Kg',
                         mix_center: workstation,
-                        expiry_date: opsResult?.impacted_balances?.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry)?.batch_expiry || 
-                                     opsResult?.impacted_balances?.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no)?.batch_expiry || endDate,
+                        expiry_date: rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry)?.batch_expiry || 
+                                     rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no)?.batch_expiry || endDate,
                         barcode_image: barcodeImageUrl
                     }} />
                 </div>
