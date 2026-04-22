@@ -1017,7 +1017,13 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                                                 </tr>
                                             ))}</tbody>
                                         </table>
-                                    ) : <div className="flex flex-col items-center justify-center p-12 text-muted-foreground/40"><Circle className="h-12 w-12 mb-2 opacity-20" /><p className="text-sm font-medium">No items scanned yet</p></div>}
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center p-12 text-muted-foreground/40">
+                                            <Circle className="h-12 w-12 mb-2 opacity-20" />
+                                            <p className="text-sm font-medium">No items scanned yet</p>
+                                        </div>
+                                    )}
+                                </div>
                             </CardContent>
                             <CardFooter className="p-4 border-t-2 border-[#1a6699] bg-[#2184c7] flex flex-col gap-4">
                                 <div className="w-full flex justify-between items-center">
