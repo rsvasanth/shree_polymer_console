@@ -335,7 +335,7 @@ def get_stock_cache_data(start=0, page_length=20, filters=None):
     else:
         filters = {}
 
-    fields = ["name", "item_code", "item_name", "warehouse", "batch_no", "spp_batch_no", "barcode", "actual_qty", "reserved_qty", "available_qty", "stock_uom", "modified"]
+    fields = ["name", "item_code", "item_name", "warehouse", "batch_no", "spp_batch_no", "barcode", "actual_qty", "reserved_qty", "available_qty", "stock_uom", "batch_expiry", "modified"]
     
     data = frappe.get_all("Console Stock Cache", 
         fields=fields,
@@ -1127,6 +1127,7 @@ def apply_stock_updates(impacted_balances: list):
                         "mix_barcode": record.get("mix_barcode") or record.get("barcode"),
                         "stock_uom": record.get("stock_uom"),
                         "has_batch_no": record.get("has_batch_no", 0),
+                        "batch_expiry": record.get("batch_expiry"),
                         "last_synced": timestamp
                     })
                 else:
@@ -1146,6 +1147,7 @@ def apply_stock_updates(impacted_balances: list):
                         "mix_barcode": record.get("mix_barcode") or record.get("barcode"),
                         "stock_uom": record.get("stock_uom"),
                         "has_batch_no": record.get("has_batch_no", 0),
+                        "batch_expiry": record.get("batch_expiry"),
                         "last_synced": timestamp
                     }).insert(ignore_permissions=True)
                 

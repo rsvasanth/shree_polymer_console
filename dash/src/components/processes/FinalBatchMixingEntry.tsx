@@ -366,7 +366,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         }
 
         const isBackDated = start < new Date(now.getTime() - 1000 * 60 * 60)
-        
+
         if (isBackDated && (isSystemManager || isAdministrator)) {
             // Respect the manually selected start date/time as the posting time too
             setEndDate(startDate)
@@ -378,7 +378,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             const completionTime = format(now, 'HH:mm')
             setEndDate(completionDate)
             setEndTime(completionTime)
-            
+
             // Recalculate duration based on actual start vs now
             const durationMins = Math.round((now.getTime() - start.getTime()) / (1000 * 60))
             setDuration(durationMins > 0 ? durationMins : 30)
@@ -581,26 +581,42 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         }
         printWindow.document.write('<html><head><title>Preparing Label...</title></head><body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;"><h3>Generating Label...</h3></body></html>');
 
-        const resultsArray = Array.isArray(submissionResult?.results) 
-            ? submissionResult.results 
+        const resultsArray = Array.isArray(submissionResult?.results)
+            ? submissionResult.results
             : Object.values(submissionResult?.results || {})
 
-        const opsResult = (submissionResult as any)?.message || 
-                          (resultsArray as any[])?.find?.((r: any) => r.target === 'Ops')?.result || 
-                          submissionResult
-        
-        const rawBalances: ImpactedBalance[] = opsResult?.impacted_balances || 
-                           submissionResult?.impacted_balances ||
-                           (submissionResult as any)?.message?.impacted_balances ||
-                           opsResult?.results?.create_stock_entry?.impacted_balances ||
-                           opsResult?.results?.ops_stock_entry?.impacted_balances ||
-                           opsResult?.results?.create_work_order?.impacted_balances || []
+        const opsResult = (submissionResult as any)?.message ||
+            (resultsArray as any[])?.find?.((r: any) => r.target === 'Ops')?.result ||
+            submissionResult
+
+        const rawBalances: ImpactedBalance[] = opsResult?.impacted_balances ||
+            opsResult?.message?.impacted_balances ||
+            submissionResult?.impacted_balances ||
+            (submissionResult as any)?.message?.impacted_balances ||
+            opsResult?.results?.create_stock_entry?.impacted_balances ||
+            opsResult?.results?.ops_stock_entry?.impacted_balances ||
+            opsResult?.results?.create_work_order?.impacted_balances || []
+
+        // DEBUG: Log expiry date sources
+        console.log('[DEBUG Print Label] rawBalances count:', rawBalances.length)
+        rawBalances.forEach((b, i) => {
+            console.log(`[DEBUG Print Label] Balance[${i}]: item=${b.item_code}, batch_no=${b.batch_no}, batch_expiry=${b.batch_expiry}, isTargetItem=${b.item_code === producedItem}`)
+        })
 
         const targetBalance = rawBalances.find(
             (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry
         ) || rawBalances.find(
+            (b: ImpactedBalance) => b.item_code === producedItem && b.batch_expiry
+        ) || rawBalances.find(
             (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no
+        ) || rawBalances.find(
+            (b: ImpactedBalance) => b.item_code === producedItem
         )
+
+        // DEBUG: Log fallback chain for expiry_date
+        console.log('[DEBUG Print Label] targetBalance?.batch_expiry:', targetBalance?.batch_expiry)
+        console.log('[DEBUG Print Label] endDate (fallback):', endDate)
+        console.log('[DEBUG Print Label] Final expiry_date will be:', targetBalance?.batch_expiry || endDate)
 
         const labelData = {
             reference_id: submissionResult.reference_id,
@@ -656,7 +672,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
 
             const payload = generatePayload(generatedBarcode)
             if (!payload) throw new Error('Failed to build payload')
-            
+
             const initApiResult = await initializeSubmission({ payload })
             const initResult = initApiResult?.message || initApiResult
             if (initResult?.status !== 'Success') throw new Error(initResult?.message || 'Failed to initialize submission')
@@ -705,16 +721,18 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             const finalResults = await Promise.all(submissionPromises)
             const finalStatus = finalResults.every(r => r.status === 'Success') ? 'Success' :
                 finalResults.some(r => r.status === 'Success') ? 'Partial Success' : 'Failed'
-            
+
             const opsStepResult = finalResults.find(r => r.target === 'Ops' || r.target === 'Legacy')
 
             setSubmissionResult((prev: SubmissionResult | null) => {
                 if (!prev) return null
+                const rawResult = opsStepResult?.result
+                const impacted = rawResult?.impacted_balances || rawResult?.message?.impacted_balances || []
                 return {
                     ...prev,
                     status: finalStatus,
                     results: finalResults,
-                    impacted_balances: opsStepResult?.result?.impacted_balances || []
+                    impacted_balances: impacted
                 }
             })
         } catch (err: any) {
@@ -754,25 +772,28 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
     const primaryItem = primaryStep ? (scannedItems[0] ?? null) : null
 
     // Derived values for the summary/label after submission
-    const resultsArray = Array.isArray(submissionResult?.results) 
-        ? submissionResult.results 
+    const resultsArray = Array.isArray(submissionResult?.results)
+        ? submissionResult.results
         : Object.values(submissionResult?.results || {})
 
-    const opsResult = (submissionResult as any)?.message || 
-                      (resultsArray as any[])?.find?.((r: any) => r.target === 'Ops')?.result || 
-                      submissionResult
+    const opsResult = (submissionResult as any)?.message ||
+        (resultsArray as any[])?.find?.((r: any) => r.target === 'Ops')?.result ||
+        submissionResult
 
-    const rawBalances: ImpactedBalance[] = opsResult?.impacted_balances || 
-                       submissionResult?.impacted_balances ||
-                       (submissionResult as any)?.message?.impacted_balances ||
-                       opsResult?.results?.create_stock_entry?.impacted_balances ||
-                       opsResult?.results?.ops_stock_entry?.impacted_balances ||
-                       opsResult?.results?.create_work_order?.impacted_balances || []
+    const rawBalances: ImpactedBalance[] = opsResult?.impacted_balances ||
+        opsResult?.message?.impacted_balances ||
+        submissionResult?.impacted_balances ||
+        (submissionResult as any)?.message?.impacted_balances ||
+        opsResult?.results?.create_stock_entry?.impacted_balances ||
+        opsResult?.results?.ops_stock_entry?.impacted_balances ||
+        opsResult?.results?.create_work_order?.impacted_balances || []
 
     const nativeFgBatch = rawBalances.find(
         (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry
     )?.batch_no || rawBalances.find(
         (b: ImpactedBalance) => b.item_code === producedItem && b.batch_no
+    )?.batch_no || rawBalances.find(
+        (b: ImpactedBalance) => b.item_code === producedItem && b.batch_expiry
     )?.batch_no || ""
 
     const finalMixBarcode = opsResult?.generated_barcodes?.find(
@@ -781,13 +802,13 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
 
     // Specialized Logic for Final Batch
     const isMasterBatch = false
-    
+
     const warehouses = template.warehouses || []
     const sourceConfig = warehouses.find((w: any) => w.purpose === 'Source')
     const wipConfig = warehouses.find((w: any) => w.purpose === 'WIP')
     const targetConfig = warehouses.find((w: any) => {
         if (w.purpose !== 'Target') return false
-        if (!w.condition) return true 
+        if (!w.condition) return true
         if (w.condition === 'is_master_batch' && isMasterBatch) return true
         if (w.condition === 'not is_master_batch' && !isMasterBatch) return true
         return false
@@ -814,7 +835,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                 <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <div className="flex items-center gap-3 mb-2">
-                             <div className={`h-10 w-10 rounded-full flex items-center justify-center ${submissionResult?.status?.toLowerCase() === 'failed' ? 'bg-orange-500/10' : 'bg-green-500/10'}`}>
+                            <div className={`h-10 w-10 rounded-full flex items-center justify-center ${submissionResult?.status?.toLowerCase() === 'failed' ? 'bg-orange-500/10' : 'bg-green-500/10'}`}>
                                 {submissionResult?.status?.toLowerCase() === 'failed' ? <AlertCircle className="h-6 w-6 text-orange-600" /> : <CheckCircle2 className="h-6 w-6 text-green-600" />}
                             </div>
                             <div>
@@ -898,12 +919,12 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             )}
 
             {showPreview && fullPayload && (
-                <PayloadPreview 
-                    payload={fullPayload} 
+                <PayloadPreview
+                    payload={fullPayload}
                     onClose={() => {
                         setShowPreview(false)
                         setFullPayload(null)
-                    }} 
+                    }}
                 />
             )}
 
@@ -911,7 +932,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="space-y-1">
                         <div className="flex items-center gap-3">
-                             <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20"><Clock className="h-6 w-6 text-white" /></div>
+                            <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20"><Clock className="h-6 w-6 text-white" /></div>
                             <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Final Batch Mixing</h2>
                         </div>
                         <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">Compound Prep — Factory Floor</div>
@@ -924,11 +945,11 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                         <div className="flex flex-col items-end gap-1">
                             <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Clock className="h-3 w-3" /> Shift Time</Label>
                             {isSystemManager || isAdministrator ? (
-                                <Input 
-                                    type="time" 
-                                    value={startTime} 
-                                    onChange={(e) => setStartTime(e.target.value)} 
-                                    className="h-10 w-28 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500" 
+                                <Input
+                                    type="time"
+                                    value={startTime}
+                                    onChange={(e) => setStartTime(e.target.value)}
+                                    className="h-10 w-28 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500"
                                 />
                             ) : (
                                 <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
@@ -1032,15 +1053,17 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                     <PrintableLabel data={{
                         batch_no: primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
                         mix_barcode: mixBarcode,
-                        fg_item_batch_no: rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry)?.batch_no || 
-                                          rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no)?.batch_no || "",
+                        fg_item_batch_no: rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry)?.batch_no ||
+                            rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no)?.batch_no || 
+                            rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_expiry)?.batch_no || "",
                         item_code: producedItem,
                         item_name: bomInfo?.bom.item_name || '',
                         qty: parseFloat(producedQty),
                         uom: bomInfo?.bom.uom || 'Kg',
                         mix_center: workstation,
-                        expiry_date: rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry)?.batch_expiry || 
-                                     rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no)?.batch_expiry || endDate,
+                        expiry_date: rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no && b.batch_expiry)?.batch_expiry ||
+                            rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_expiry)?.batch_expiry ||
+                            rawBalances.find((b: ImpactedBalance) => b.item_code === producedItem && b.batch_no)?.batch_expiry || endDate,
                         barcode_image: barcodeImageUrl
                     }} />
                 </div>
