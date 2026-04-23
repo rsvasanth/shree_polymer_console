@@ -833,6 +833,18 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             elif payload.get("compound_inspection_data", {}).get("__attachments"):
                 resolved["__attachments"] = payload["compound_inspection_data"]["__attachments"]
 
+        # CONVERT RELATIVE TO ABSOLUTE URLS: Ops site needs absolute URLs to fetch files
+        if resolved.get("__attachments") and isinstance(resolved["__attachments"], list):
+            from frappe.utils import get_url
+            base_url = get_url()
+            new_attachments = []
+            for url in resolved["__attachments"]:
+                if url and isinstance(url, str) and url.startswith("/files/"):
+                    new_attachments.append(base_url + url)
+                else:
+                    new_attachments.append(url)
+            resolved["__attachments"] = new_attachments
+
 
         sequence.append({
             "step_id": action.action_id,
