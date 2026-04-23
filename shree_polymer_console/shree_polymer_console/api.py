@@ -821,6 +821,18 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
 
         _resolve_remaining(resolved, payload)
 
+        # AUTO-INJECT ATTACHMENTS: Ensure attachments are passed to Ops if present in context 
+        # but missing from the process template. This fixes older templates.
+        if "__attachments" not in resolved:
+            # 1. Check root attachments
+            if payload.get("attachments"):
+                resolved["__attachments"] = payload["attachments"]
+            # 2. Check nested attachments (common in Compound Inspection)
+            elif payload.get("quality_inspection_data", {}).get("__attachments"):
+                resolved["__attachments"] = payload["quality_inspection_data"]["__attachments"]
+            elif payload.get("compound_inspection_data", {}).get("__attachments"):
+                resolved["__attachments"] = payload["compound_inspection_data"]["__attachments"]
+
 
         sequence.append({
             "step_id": action.action_id,
