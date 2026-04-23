@@ -833,14 +833,28 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             elif payload.get("compound_inspection_data", {}).get("__attachments"):
                 resolved["__attachments"] = payload["compound_inspection_data"]["__attachments"]
 
-        # CONVERT RELATIVE TO ABSOLUTE URLS: Ops site needs absolute URLs to fetch files
+        # CONVERT TO BASE64 DATA: Ops site may not have access to Console via URL
         if resolved.get("__attachments") and isinstance(resolved["__attachments"], list):
-            from frappe.utils import get_url
-            base_url = get_url()
+            import base64
+            import os
             new_attachments = []
             for url in resolved["__attachments"]:
+                # If it's a relative local file, encode it as base64
                 if url and isinstance(url, str) and url.startswith("/files/"):
-                    new_attachments.append(base_url + url)
+                    file_path = frappe.get_site_path("public", url.lstrip("/"))
+                    if os.path.exists(file_path):
+                        try:
+                            with open(file_path, "rb") as f:
+                                b64_content = base64.b64encode(f.read()).decode("utf-8")
+                                new_attachments.append({
+                                    "file_name": os.path.basename(file_path),
+                                    "content": b64_content
+                                })
+                        except Exception as e:
+                            frappe.log_error(title="Attachment Encoding Error", message=f"Failed to encode {file_path}: {str(e)}")
+                            new_attachments.append(url)
+                    else:
+                        new_attachments.append(url)
                 else:
                     new_attachments.append(url)
             resolved["__attachments"] = new_attachments
