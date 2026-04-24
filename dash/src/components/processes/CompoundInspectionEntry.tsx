@@ -13,6 +13,7 @@ import {
     Dialog, DialogContent, DialogHeader, DialogTitle,
     DialogDescription, DialogFooter, DialogClose
 } from '@/components/ui/dialog'
+import { Textarea } from '@/components/ui/textarea'
 import {
     Calendar, User, FlaskConical, Weight, CheckCircle2,
     AlertCircle, Search, Package, Database, Clock, 
@@ -98,6 +99,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
     // QC readings — built dynamically from compoundInfo.parameters
     const [readings, setReadings] = useState<QCReading[]>([])
+    const [remarks, setRemarks] = useState('')
 
     const [qualityApproverId, setQualityApproverId] = useState('')
     const [qualityApproverName, setQualityApproverName] = useState('')
@@ -355,6 +357,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 scan_quality_approver: needsQualityApprover ? qualityApproverId : '',
                 retest_reason: compoundInfo.is_retest ? retestReason : '',
                 status,
+                remarks,
                 __attachments: attachments,
                 ...readingsMap,
             },
@@ -367,6 +370,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 stock_entry_ref: compoundInfo.stock_entry_ref || '',
                 retest_reason: compoundInfo.is_retest ? retestReason : '',
                 status,
+                custom_additional_remarks: remarks,
                 __attachments: attachments,
                 readings: readings.map(r => ({
                     specification: r.specification,
@@ -1226,6 +1230,24 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                 </CardContent>
                             </Card>
                         )}
+
+                        {/* Additional Remarks Section */}
+                        <Card className="border-2 border-primary/10 bg-primary/5 shadow-sm rounded-xl overflow-hidden">
+                            <CardHeader className="pb-2 bg-primary/5 border-b border-primary/10">
+                                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary/70 flex items-center gap-2">
+                                    <FileText className="h-4 w-4" />
+                                    Additional Remarks
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="pt-3">
+                                <Textarea 
+                                    placeholder="Enter any additional observations or notes..."
+                                    value={remarks}
+                                    onChange={(e) => setRemarks(e.target.value)}
+                                    className="bg-white border-primary/20 focus:border-primary font-bold min-h-[80px] shadow-none resize-none placeholder:text-muted-foreground/30"
+                                />
+                            </CardContent>
+                        </Card>
 
                         {/* Action Buttons */}
                         <div className="flex flex-col gap-2">

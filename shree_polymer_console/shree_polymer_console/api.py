@@ -1502,6 +1502,7 @@ def create_local_compound_inspection(payload, reference_id):
             "status": ctx.get("status"),
             "posting_date": ctx.get("posting_date"),
             "posting_time": ctx.get("posting_time"),
+            "remarks": comp_data.get("remarks"),
             "sync_status": "Pending",
             "ops_reference": reference_id, # Temporary until synced
             "readings": []

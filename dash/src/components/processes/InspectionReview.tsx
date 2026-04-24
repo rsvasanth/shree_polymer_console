@@ -379,6 +379,18 @@ export default function InspectionReview() {
 
                                     <TabsContent value="readings" className="flex-1 overflow-auto mt-0 data-[state=inactive]:hidden outline-none">
                                         <div className="space-y-4 p-2 animate-in fade-in duration-500">
+                                            {selectedRecord.remarks && (
+                                                <div className="p-4 bg-primary/5 border-2 border-primary/10 rounded-xl mb-4">
+                                                    <div className="flex items-center gap-2 mb-2 text-primary/70">
+                                                        <FileText className="h-4 w-4" />
+                                                        <span className="text-[10px] font-black uppercase tracking-widest">Additional Remarks</span>
+                                                    </div>
+                                                    <p className="text-xs font-medium text-foreground/80 italic p-3 bg-white/50 rounded-lg border border-primary/5">
+                                                        {selectedRecord.remarks}
+                                                    </p>
+                                                </div>
+                                            )}
+
                                             <div className="border rounded-xl overflow-hidden shadow-sm">
                                                 <Table className="text-xs">
                                                     <TableHeader className="bg-muted/30">

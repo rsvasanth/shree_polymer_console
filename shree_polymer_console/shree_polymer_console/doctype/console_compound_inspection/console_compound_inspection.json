@@ -20,6 +20,7 @@
   "status",
   "posting_date",
   "posting_time",
+  "remarks",
   "readings_section",
   "readings",
   "sync_info_section",
@@ -105,6 +106,11 @@
    "fieldname": "posting_time",
    "fieldtype": "Time",
    "label": "Posting Time"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Additional Remarks"
   },
   {
    "fieldname": "readings_section",
