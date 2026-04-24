@@ -11,8 +11,11 @@
   "qi_name",
   "item_code",
   "batch_no",
+  "spp_batch_no",
   "mix_barcode",
   "qty",
+  "inspected_by",
+  "inspector_name",
   "reference_type",
   "reference_name",
   "column_break_1",
@@ -22,9 +25,11 @@
   "readings_section",
   "readings",
   "sync_info_section",
+  "sync_status",
   "ops_name",
   "sync_hash",
   "last_synced",
+  "sync_error",
   "is_active"
  ],
  "fields": [
@@ -56,6 +61,13 @@
    "label": "Batch No"
   },
   {
+   "fieldname": "spp_batch_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "SPP Batch No"
+  },
+  {
    "fieldname": "mix_barcode",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -66,6 +78,17 @@
    "fieldname": "qty",
    "fieldtype": "Float",
    "label": "Quantity"
+  },
+  {
+   "fieldname": "inspected_by",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Inspector ID"
+  },
+  {
+   "fieldname": "inspector_name",
+   "fieldtype": "Data",
+   "label": "Inspector Name"
   },
   {
    "fieldname": "reference_type",
@@ -114,6 +137,15 @@
    "label": "Sync Info"
   },
   {
+   "fieldname": "sync_status",
+   "fieldtype": "Select",
+   "default": "Pending",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Sync Status",
+   "options": "Pending\nSynced\nFailed\nOffline"
+  },
+  {
    "fieldname": "ops_name",
    "fieldtype": "Data",
    "label": "Ops Name"
@@ -127,6 +159,11 @@
    "fieldname": "last_synced",
    "fieldtype": "Datetime",
    "label": "Last Synced"
+  },
+  {
+   "fieldname": "sync_error",
+   "fieldtype": "Small Text",
+   "label": "Sync Error"
   },
   {
    "fieldname": "is_active",

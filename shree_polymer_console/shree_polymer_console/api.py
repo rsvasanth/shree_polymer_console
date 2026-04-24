@@ -49,6 +49,88 @@ def get_user_info():
 
 
 @frappe.whitelist()
+def get_inspection_review_history(start=0, page_length=20, filters=None):
+    """
+    Fetch historical Compound Inspection entries from Console Transaction Log.
+    Used by the 'Inspection Review' dashboard.
+    """
+    try:
+        import json
+        if filters and isinstance(filters, str):
+            filters = json.loads(filters)
+        else:
+            filters = filters or {}
+
+        # Base conditions: only show Compound Inspection processes
+        conditions = ["metadata LIKE '%%COMPOUND_INSPECTION%%'"]
+        values = {}
+
+        if filters.get("status"):
+            conditions.append("status = %(status)s")
+            values["status"] = filters["status"]
+        
+        if filters.get("item_code"):
+            conditions.append("metadata LIKE %(item_code)s")
+            values["item_code"] = f"%%{filters['item_code']}%%"
+        
+        if filters.get("batch_no"):
+            conditions.append("metadata LIKE %(batch_no)s")
+            values["batch_no"] = f"%%{filters['batch_no']}%%"
+
+        where_clause = " AND ".join(conditions) if conditions else "1=1"
+
+        logs = frappe.db.sql(f"""
+            SELECT 
+                name,
+                status,
+                target_system,
+                request_payload,
+                response_payload,
+                error_message,
+                remote_reference_name,
+                creation as time
+            FROM `tabConsole Transaction Log`
+            WHERE {where_clause}
+            ORDER BY creation DESC
+            LIMIT {int(start)}, {int(page_length)}
+        """, values, as_dict=True)
+
+        total_count = frappe.db.sql(f"SELECT COUNT(*) FROM `tabConsole Transaction Log` WHERE {where_clause}", values)[0][0]
+
+        # Process logs to extract useful metadata for the UI
+        processed = []
+        for log in logs:
+            try:
+                payload = json.loads(log.request_payload) if log.request_payload else {}
+                ctx = payload.get("context", {})
+                
+                # Extract clean info for the table
+                processed.append({
+                    "id": log.name,
+                    "time": log.time,
+                    "status": log.status,
+                    "remote_id": log.remote_reference_name or "—",
+                    "item_code": ctx.get("item_code") or "—",
+                    "batch_no": ctx.get("batch_no") or "—",
+                    "spp_batch_no": ctx.get("compound_inspection_data", {}).get("spp_batch_no") or "—",
+                    "inspector": ctx.get("inspected_by") or "—",
+                    "inspector_name": ctx.get("compound_inspection_data", {}).get("operator_name") or "—",
+                    "target": log.target_system
+                })
+            except Exception:
+                continue
+
+        return {
+            "status": "Success",
+            "data": processed,
+            "total": total_count
+        }
+    except Exception as e:
+        frappe.log_error(title="get_inspection_review_history", message=frappe.get_traceback())
+        return {"status": "Failed", "message": str(e)}
+
+
+@frappe.whitelist()
 def get_bom_for_produced_item(item_code: str) -> dict:
     """
     Step 1: Get BOM details for a produced item (BOM-first approach).
@@ -908,6 +990,9 @@ def initialize_submission(payload: dict) -> dict:
         payload["submitted_by"] = erp_user_identity
         payload["run_as"] = erp_user_identity
 
+        # Create local Compound Inspection record for historical tracking
+        create_local_compound_inspection(prelim_payload, reference_id)
+
         settings = frappe.get_single("Console Device Settings")
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
         
@@ -1104,6 +1189,21 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
             "detailed_error": detailed_err_val,
             "error_message": error_msg_val
         })
+
+        # Update Local Console Compound Inspection if this was an Ops sync
+        if target_info['target'] == "Ops":
+            # Find the local record by reference_id (stored in ops_reference temporarily)
+            local_qi = frappe.db.get_value("Console Compound Inspection", {"ops_reference": log.reference_id}, "name")
+            if local_qi:
+                qi_update = {
+                    "sync_status": "Synced" if status == "Success" else "Failed",
+                    "last_synced": now(),
+                    "ops_reference": captured_msg.get("reference_name") or captured_msg.get("log_name"),
+                    "ops_stock_entry": captured_msg.get("ops_stock_entry"), 
+                    "sync_error": detailed_err_val if status == "Failed" else None
+                }
+                frappe.db.set_value("Console Compound Inspection", local_qi, qi_update)
+
         frappe.db.commit()
         
         # APPLY TARGETED STOCK UPDATES
@@ -1371,6 +1471,53 @@ def submit_bulk_release_clips(payload):
     )
 
 # --- Legacy Aliases and Compatibility Bridges ---
+
+def create_local_compound_inspection(payload, reference_id):
+    """
+    Creates a dedicated Console Compound Inspection record locally to track the inspection before sync.
+    """
+    try:
+        metadata = payload.get("metadata", {})
+        ctx = payload.get("context", {})
+        qi_data = ctx.get("quality_inspection_data", {})
+        
+        if not qi_data:
+            return None
+            
+        doc = frappe.get_doc({
+            "doctype": "Console Compound Inspection",
+            "item_code": ctx.get("item_code"),
+            "batch_no": ctx.get("batch_no"),
+            "spp_batch_no": ctx.get("compound_inspection_data", {}).get("spp_batch_no"),
+            "mix_barcode": ctx.get("compound_inspection_data", {}).get("mix_barcode"),
+            "qty": flt(ctx.get("transfer_qty")),
+            "warehouse": ctx.get("from_warehouse"),
+            "inspected_by": ctx.get("inspected_by"),
+            "inspector_name": ctx.get("compound_inspection_data", {}).get("operator_name"),
+            "status": ctx.get("status"),
+            "posting_date": ctx.get("posting_date"),
+            "posting_time": ctx.get("posting_time"),
+            "sync_status": "Pending",
+            "ops_reference": reference_id, # Temporary until synced
+            "readings": []
+        })
+        
+        # Add readings
+        for reading in qi_data.get("readings", []):
+            doc.append("readings", {
+                "specification": reading.get("specification"),
+                "min_value": reading.get("min_value"),
+                "max_value": reading.get("max_value"),
+                "reading_1": reading.get("reading_1"),
+                "status": reading.get("status")
+            })
+            
+        doc.insert(ignore_permissions=True)
+        return doc.name
+    except Exception as e:
+        frappe.log_error(title="create_local_compound_inspection error", message=frappe.get_traceback())
+        return None
+
 
 @frappe.whitelist()
 def submit_process(payload: dict) -> dict:

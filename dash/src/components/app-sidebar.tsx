@@ -52,6 +52,7 @@ const STATIC_BOTTOM: any[] = [
     items: [
       { title: "Audit Logs", url: "/audit" },
       { title: "Transactions", url: "/transactions" },
+      { title: "Inspection Review", url: "/review" },
     ],
   },
   {
@@ -75,7 +76,7 @@ interface ProcessGroup {
 }
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
-  onNavigate?: (page: "dashboard" | "process" | "settings" | "history", processCode?: string) => void
+  onNavigate?: (page: "dashboard" | "process" | "settings" | "history" | "review", processCode?: string) => void
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -126,6 +127,8 @@ export function AppSidebar({ onNavigate, ...props }: AppSidebarProps) {
       onNavigate?.("settings")
     } else if (url === "/transactions" || url === "/audit") {
       onNavigate?.("history")
+    } else if (url === "/review") {
+      onNavigate?.("review")
     } else if (url.startsWith("/process/")) {
       // Dynamic process route — e.g. /process/COMPOUND_INSPECTION
       const processCode = url.replace("/process/", "")

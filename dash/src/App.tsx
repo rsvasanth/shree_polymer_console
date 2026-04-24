@@ -12,6 +12,7 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { LoginPage } from "@/pages/LoginPage"
 import SettingsPage from "@/pages/SettingsPage"
 import HistoryPage from "@/pages/HistoryPage"
+import InspectionReview from "@/components/processes/InspectionReview"
 import { ConnectivityStatus } from "@/components/shared/ConnectivityStatus"
 import { getProcessComponent } from "@/lib/processRegistry"
 import { QuickActions } from "@/components/dashboard/QuickActions"
@@ -24,7 +25,7 @@ import { UserBadge } from "@/components/shared/UserBadge"
 import { useEffect, useState } from 'react'
 import { useFrappeGetCall } from 'frappe-react-sdk'
 
-type Page = 'dashboard' | 'process' | 'settings' | 'history'
+type Page = 'dashboard' | 'process' | 'settings' | 'history' | 'review'
 
 interface AppState {
   activePage: Page
@@ -210,6 +211,41 @@ function App() {
       <SidebarInset>
         {appState.activePage === 'dashboard' && (
           <DashboardContent onNavigate={handleNavigate} />
+        )}
+
+        {appState.activePage === 'review' && (
+          <>
+            {/* Header with Breadcrumb */}
+            <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-background/50 px-4 backdrop-blur-sm">
+              <div className="flex items-center gap-2 flex-1">
+                <SidebarTrigger className="-ml-1" />
+                <Separator orientation="vertical" className="mr-2 h-4" />
+                <Breadcrumb>
+                  <BreadcrumbList>
+                    <BreadcrumbItem>
+                      <button
+                        onClick={() => handleNavigate('dashboard')}
+                        className="text-muted-foreground hover:text-foreground transition-colors"
+                      >
+                        Dashboard
+                      </button>
+                    </BreadcrumbItem>
+                    <BreadcrumbItem>
+                      <BreadcrumbPage className="font-black uppercase tracking-widest text-xs">Inspection Review</BreadcrumbPage>
+                    </BreadcrumbItem>
+                  </BreadcrumbList>
+                </Breadcrumb>
+              </div>
+              <div className="flex items-center gap-4">
+                <ConnectivityStatus />
+                <UserBadge />
+                <ThemeToggle />
+              </div>
+            </header>
+            <div className="flex-1 overflow-hidden">
+               <InspectionReview />
+            </div>
+          </>
         )}
 
         {appState.activePage === 'settings' && (

@@ -900,9 +900,11 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                 </Button>
                             </div>
                             {compoundInfo && (
-                                <Badge className="h-12 px-4 text-sm font-bold bg-blue-600 text-white border-0 rounded-xl flex items-center gap-2 shadow-blue-100 shadow-lg shrink-0 max-w-[240px]">
-                                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                                    <span className="truncate">{compoundInfo.batch_no}</span>
+                                <Badge className="h-12 px-6 text-base font-black bg-blue-600 text-white border-0 rounded-xl flex items-center gap-3 shadow-blue-100 shadow-xl shrink-0 max-w-[400px] animate-in slide-in-from-right-2 duration-300">
+                                    <div className="p-1 bg-white/20 rounded-lg">
+                                        <CheckCircle2 className="h-5 w-5 text-white" />
+                                    </div>
+                                    <span className="truncate tracking-tight">{compoundInfo.batch_no}</span>
                                 </Badge>
                             )}
                         </div>
@@ -949,11 +951,23 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                 <div className="grid grid-cols-2 gap-4 text-sm">
                                     <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Item Code</Label><div className="font-black mt-0.5">{compoundInfo.item_code}</div></div>
                                     <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Batch No.</Label><div className="font-mono font-bold mt-0.5">{compoundInfo.batch_no}</div></div>
+                                    
+                                    <div className="col-span-2 my-2 p-4 bg-slate-50 border-2 border-blue-100 rounded-2xl shadow-inner relative overflow-hidden group">
+                                        <div className="absolute top-0 right-0 p-2 opacity-10 group-hover:opacity-20 transition-opacity">
+                                            <FlaskConical className="h-12 w-12 text-blue-900" />
+                                        </div>
+                                        <Label className="text-[10px] uppercase tracking-[0.3em] text-blue-600 font-black flex items-center gap-2">
+                                            <div className="h-1.5 w-1.5 rounded-full bg-blue-600 animate-pulse" />
+                                            SPP Batch No. / Mix Barcode
+                                        </Label>
+                                        <div className="font-mono text-3xl tracking-tighter text-blue-900 font-black mt-2 break-all leading-none selection:bg-blue-200">
+                                            {compoundInfo.spp_batch_no || compoundInfo.mix_barcode || '—'}
+                                        </div>
+                                    </div>
+
                                     <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Batch Qty</Label><div className="font-black mt-0.5">{compoundInfo.qty} Kg</div></div>
                                     <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Warehouse</Label><div className="font-medium text-xs mt-0.5 truncate">{compoundInfo.warehouse}</div></div>
                                     <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">DC Receipt</Label><div className="font-mono text-xs mt-0.5">{compoundInfo.dc_receipt_id || '—'}</div></div>
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">Mix Barcode</Label><div className="font-mono text-[10px] mt-0.5 truncate text-blue-600 font-bold">{compoundInfo.mix_barcode || '—'}</div></div>
-                                    <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">SPP Batch No.</Label><div className="font-mono text-[10px] mt-0.5 truncate text-blue-600 font-bold">{compoundInfo.spp_batch_no || '—'}</div></div>
                                     <div><Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold">QC Template</Label><div className="font-mono text-xs mt-0.5">{compoundInfo.qc_template || '—'}</div></div>
                                 </div>
 
