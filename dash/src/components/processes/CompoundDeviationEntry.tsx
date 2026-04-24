@@ -66,6 +66,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     const [compoundInfo, setCompoundInfo] = useState<CompoundInfo | null>(null)
 
     const [reason, setReason] = useState('')
+    const [remarks, setRemarks] = useState('')
 
     const [approverId, setApproverId] = useState('')
     const [approverName, setApproverName] = useState('')
@@ -77,7 +78,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     const [showResultModal, setShowResultModal] = useState(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
     const [submittedStatus, setSubmittedStatus] = useState<DeviationStatus | null>(null)
-    const [attachments, setAttachments] = useState<string[]>([])
+    const [attachments, setAttachments] = useState<any[]>([])
 
     // ── API hooks ─────────────────────────────────────────────────────────────
     const { call: validateOperator } = useFrappePostCall(
@@ -424,7 +425,16 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                             pendingInspections.map((ci, idx) => (
                                 <button
                                     key={idx}
-                                    onClick={() => setCompoundInfo(ci)}
+                                    onClick={() => {
+                                        setCompoundInfo(ci)
+                                        setReason('')
+                                        setRemarks('')
+                                        setAttachments([])
+                                        setApproverId('')
+                                        setApproverName('')
+                                        setApproverEmail('')
+                                        setError('')
+                                    }}
                                     className={`w-full text-left p-3 rounded-lg border flex flex-col gap-1 transition-all ${compoundInfo?.qi_name === ci.qi_name ? 'bg-primary border-primary shadow-md text-primary-foreground' : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'}`}
                                 >
                                     <div className="flex items-center justify-between">
@@ -514,9 +524,9 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                     <p className="text-[10px] text-muted-foreground mt-1 text-right">{reason.length}/500 chars</p>
                                     <Separator className="my-3 opacity-50" />
                                     <AttachmentSection 
-                                        urls={attachments}
-                                        onAdd={(url) => setAttachments(prev => [...prev, url])}
-                                        onRemove={(url) => setAttachments(prev => prev.filter(u => u !== url))}
+                                        attachments={attachments}
+                                        onAdd={(att) => setAttachments(prev => [...prev, att])}
+                                        onRemove={(fileName) => setAttachments(prev => prev.filter(a => a.file_name !== fileName))}
                                         disabled={isSubmitting}
                                     />
                                 </CardContent>

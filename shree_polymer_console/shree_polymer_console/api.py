@@ -2169,11 +2169,16 @@ def save_compound_inspection_label(label_data: str) -> dict:
         # Use native_batch_no + inspected_at for a decent handle if possible 
         # but insertion will handle naming via doctype settings.
         
+        # Debugging lengths for potential validation issues
+        spp_val = str(data.get("spp_batch_no", ""))
+        native_val = str(data.get("native_batch_no", ""))
+        frappe.log_error(f"DEBUG: spp_len={len(spp_val)}, native_len={len(native_val)}", "Label Save Debug")
+
         doc = frappe.get_doc({
             "doctype": "Console Compound Inspection Label",
-            "native_batch_no": data.get("native_batch_no"),
-            "spp_batch_no": data.get("spp_batch_no"),
-            "item_code": data.get("item_code"),
+            "native_batch_no": native_val.strip(),
+            "spp_batch_no": spp_val.strip(),
+            "item_code": str(data.get("item_code", "")).strip(),
             "item_name": data.get("item_name"),
             "sample_weight": data.get("sample_weight"),
             "transfer_qty": data.get("transfer_qty"),
@@ -2182,6 +2187,7 @@ def save_compound_inspection_label(label_data: str) -> dict:
             "operator_id": data.get("operator_id"),
             "readings_json": json.dumps(data.get("readings", {})) if isinstance(data.get("readings"), dict) else data.get("readings"),
             "comments": data.get("comments"),
+            "remarks": data.get("remarks"),
             "inspected_at": frappe.utils.now()
         })
         

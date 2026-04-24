@@ -4,16 +4,21 @@ import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Paperclip, X, FileText, ImageIcon, Loader2, UploadCloud } from 'lucide-react'
 
+export interface AttachmentData {
+    file_name: string
+    content: string
+}
+
 interface AttachmentSectionProps {
-    urls: string[]
-    onAdd: (url: string) => void
-    onRemove: (url: string) => void
+    attachments: AttachmentData[]
+    onAdd: (attachment: AttachmentData) => void
+    onRemove: (fileName: string) => void
     title?: string
     disabled?: boolean
 }
 
 export function AttachmentSection({
-    urls,
+    attachments,
     onAdd,
     onRemove,
     title = "Attachments",
@@ -30,75 +35,47 @@ export function AttachmentSection({
         setIsUploading(true)
         setUploadProgress(10)
 
-        // 1. Get CSRF Token from multiple possible sources
-        const getCookie = (name: string) => {
-            const value = `; ${document.cookie}`
-            const parts = value.split(`; ${name}=`)
-            if (parts.length === 2) return parts.pop()?.split(';').shift()
-            return null
-        }
-
-        const csrfToken = 
-            (window as any).csrf_token || // Explicitly set in dash.html
-            (window as any).frappe?.csrf_token || 
-            getCookie('frappe_csrftoken') || 
-            ''
-
-        const formData = new FormData()
-        formData.append('file', file)
-        formData.append('is_private', '0')
-        formData.append('folder', 'Home/Attachments')
+        const reader = new FileReader()
         
-        // Include CSRF token in body as a fallback for some proxies
-        if (csrfToken) {
-            formData.append('csrf_token', csrfToken)
-        }
-
-        try {
-            setUploadProgress(30)
-            
-            // Manual fetch to ensure headers are exactly what we want
-            const response = await fetch('/api/method/upload_file', {
-                method: 'POST',
-                headers: {
-                    'X-Frappe-CSRF-Token': csrfToken,
-                },
-                body: formData
-            })
-
-            setUploadProgress(70)
-            const result = await response.json()
-            
-            if (result.message && result.message.file_url) {
-                onAdd(result.message.file_url)
-                setUploadProgress(100)
-            } else {
-                console.error('Upload failed:', result)
-                const errorMsg = result.exc_type === 'CSRFTokenError' 
-                    ? 'Session Security Error (CSRF). Please refresh and try again.'
-                    : (result._server_messages ? 'Server Error' : 'Unknown Error')
-                alert('Upload failed: ' + errorMsg)
+        reader.onprogress = (event) => {
+            if (event.lengthComputable) {
+                const progress = Math.round((event.loaded / event.total) * 100)
+                setUploadProgress(progress)
             }
-        } catch (error: any) {
-            console.error('Error uploading file:', error)
-            alert('Error: ' + (error.message || 'Upload failed'))
-        } finally {
-            setTimeout(() => {
-                setIsUploading(false)
-                setUploadProgress(0)
-                if (fileInputRef.current) fileInputRef.current.value = ''
-            }, 500)
         }
+
+        reader.onload = async () => {
+            try {
+                const base64String = (reader.result as string).split(',')[1]
+                onAdd({
+                    file_name: file.name,
+                    content: base64String
+                })
+                setUploadProgress(100)
+            } catch (error) {
+                console.error('Error reading file:', error)
+                alert('Error reading file')
+            } finally {
+                setTimeout(() => {
+                    setIsUploading(false)
+                    setUploadProgress(0)
+                    if (fileInputRef.current) fileInputRef.current.value = ''
+                }, 500)
+            }
+        }
+
+        reader.onerror = () => {
+            alert('Failed to read file')
+            setIsUploading(false)
+        }
+
+        reader.readAsDataURL(file)
     }
 
-    const getFileIcon = (url: string) => {
-        const ext = url.split('.').pop()?.toLowerCase()
+    const getFileIcon = (fileName: string) => {
+        const ext = fileName.split('.').pop()?.toLowerCase()
         if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext || '')) return <ImageIcon className="h-4 w-4" />
         return <FileText className="h-4 w-4" />
-    }
-
-    const getFileName = (url: string) => {
-        return url.split('/').pop() || 'File'
     }
 
     return (
@@ -130,7 +107,7 @@ export function AttachmentSection({
             {isUploading && (
                 <div className="space-y-1.5 animate-in fade-in zoom-in duration-200">
                     <div className="flex items-center justify-between text-[9px] font-bold text-primary italic">
-                        <span>Uploading to Ops ERP...</span>
+                        <span>Streaming to Ops ERP...</span>
                         <span>{uploadProgress}%</span>
                     </div>
                     <Progress value={uploadProgress} className="h-1" />
@@ -138,29 +115,29 @@ export function AttachmentSection({
             )}
 
             <div className="flex flex-wrap gap-2">
-                {urls.length === 0 && !isUploading && (
+                {attachments.length === 0 && !isUploading && (
                     <div className="w-full py-4 border-2 border-dashed border-muted/50 rounded-xl flex flex-col items-center justify-center gap-1 opacity-50">
                         <Paperclip className="h-5 w-5 text-muted-foreground" />
                         <span className="text-[9px] uppercase tracking-tighter font-bold">No documents attached</span>
                     </div>
                 )}
-                {urls.map((url, idx) => (
+                {attachments.map((att, idx) => (
                     <Badge
                         key={idx}
                         variant="secondary"
                         className="pl-2 pr-1 py-1 h-8 rounded-lg flex items-center gap-2 bg-white border shadow-sm group animate-in slide-in-from-bottom-1 duration-200"
                     >
                         <div className="p-1 bg-primary/5 rounded">
-                            {getFileIcon(url)}
+                            {getFileIcon(att.file_name)}
                         </div>
                         <span className="text-[10px] font-bold truncate max-w-[120px] text-slate-700">
-                            {getFileName(url)}
+                            {att.file_name}
                         </span>
                         <Button
                             variant="ghost"
                             size="icon"
                             className="h-5 w-5 rounded-full hover:bg-red-50 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                            onClick={() => onRemove(url)}
+                            onClick={() => onRemove(att.file_name)}
                             disabled={disabled}
                         >
                             <X className="h-3 w-3" />

@@ -101,8 +101,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
     const [qualityApproverId, setQualityApproverId] = useState('')
     const [qualityApproverName, setQualityApproverName] = useState('')
-    const [attachments, setAttachments] = useState<string[]>([])
-
+    const [attachments, setAttachments] = useState<any[]>([])
+    const [remarks, setRemarks] = useState('')
     const [retestReason, setRetestReason] = useState('')
 
     // UI state
@@ -237,6 +237,15 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 })
                 setReadings(builtReadings)
                 setBarcodeInput('')
+                setRemarks('')
+                setAttachments([])
+                setSampleWeight('')
+                setCavityNo('')
+                setApproverId('')
+                setApproverName('')
+                setQualityApproverId('')
+                setQualityApproverName('')
+                setError('')
                 // Immediately check aging
                 handleCheckAging(compound.compound_ref || compound.item_code)
             } else {
@@ -1049,7 +1058,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                                 onChange={e => setApproverId(e.target.value)}
                                                 onKeyDown={e => e.key === 'Enter' && handleApproverScan()}
                                                 disabled={!!approverName}
-                                                className="h-12 font-bold bg-white border-2 border-orange-200 focus:border-orange-500 text-slate-900 placeholder:text-slate-300 rounded-xl shadow-none transition-all"
+                                                className="h-12 font-bold bg-slate-50 border-2 border-orange-200 focus:border-orange-500 text-slate-900 placeholder:text-slate-500 rounded-xl shadow-none transition-all"
                                             />
                                             <Button 
                                                 onClick={handleApproverScan} 
@@ -1160,9 +1169,9 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         <Card className="border-2 border-dashed border-muted/50 bg-muted/5 shadow-none hover:border-primary/30 transition-colors duration-300">
                             <CardContent className="pt-4">
                                 <AttachmentSection 
-                                    urls={attachments}
-                                    onAdd={(url) => setAttachments(prev => [...prev, url])}
-                                    onRemove={(url) => setAttachments(prev => prev.filter(u => u !== url))}
+                                    attachments={attachments}
+                                    onAdd={(att) => setAttachments(prev => [...prev, att])}
+                                    onRemove={(fileName) => setAttachments(prev => prev.filter(a => a.file_name !== fileName))}
                                     disabled={isSubmitting}
                                 />
                             </CardContent>
@@ -1190,7 +1199,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                                 onChange={e => setQualityApproverId(e.target.value)}
                                                 onKeyDown={e => e.key === 'Enter' && handleQualityApproverScan()}
                                                 disabled={!!qualityApproverName}
-                                                className="h-12 font-bold bg-white border-2 border-red-200 focus:border-red-500 text-slate-900 placeholder:text-slate-300 rounded-xl shadow-none transition-all"
+                                                className="h-12 font-bold bg-slate-50 border-2 border-red-200 focus:border-red-500 text-slate-900 placeholder:text-slate-500 rounded-xl shadow-none transition-all"
                                             />
                                             <Button 
                                                 onClick={handleQualityApproverScan} 
