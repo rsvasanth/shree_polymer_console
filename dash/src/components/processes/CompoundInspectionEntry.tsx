@@ -328,6 +328,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 posting_date: postingDate,
                 posting_time: postingTime,
                 scan_compound: compoundInfo.scan_compound || compoundInfo.spp_batch_no,
+                mix_barcode: compoundInfo.mix_barcode || compoundInfo.compound_ref,
+                spp_batch_no: compoundInfo.spp_batch_no || compoundInfo.mix_barcode,
                 stock_id: compoundInfo.stock_id,
                 stock_entry_ref: compoundInfo.stock_entry_ref || '',
                 item_code: compoundInfo.item_code,

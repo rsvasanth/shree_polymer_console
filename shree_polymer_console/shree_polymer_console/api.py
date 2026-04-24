@@ -1484,12 +1484,17 @@ def create_local_compound_inspection(payload, reference_id):
         if not qi_data:
             return None
             
+        # Robustly extract identifiers
+        comp_data = ctx.get("compound_inspection_data", {})
+        spp_batch = comp_data.get("spp_batch_no") or comp_data.get("scan_compound") or ctx.get("spp_batch_no")
+        mix_code = comp_data.get("mix_barcode") or comp_data.get("compound_ref") or ctx.get("mix_barcode")
+            
         doc = frappe.get_doc({
             "doctype": "Console Compound Inspection",
             "item_code": ctx.get("item_code"),
             "batch_no": ctx.get("batch_no"),
-            "spp_batch_no": ctx.get("compound_inspection_data", {}).get("spp_batch_no"),
-            "mix_barcode": ctx.get("compound_inspection_data", {}).get("mix_barcode"),
+            "spp_batch_no": spp_batch,
+            "mix_barcode": mix_code,
             "qty": flt(ctx.get("transfer_qty")),
             "warehouse": ctx.get("from_warehouse"),
             "inspected_by": ctx.get("inspected_by"),
@@ -2684,11 +2689,11 @@ def get_rejected_compound_inspections():
 	by checking the local Console Stock Cache.
 	"""
 	try:
-		# 1. Get all synced rejected QIs
-		qis = frappe.get_all("Console Quality Inspection", 
-			filters={"status": "Rejected", "is_active": 1},
-			fields=["name", "item_code", "batch_no", "mix_barcode", "qty", "status", "deviation_reason", "creation_date", "qi_name", "ops_name", "reference_type", "reference_name"],
-			order_by="creation_date desc"
+		# 1. Get all rejected entries from the new dedicated DocType
+		qis = frappe.get_all("Console Compound Inspection", 
+			filters={"status": "Rejected"},
+			fields=["name", "item_code", "batch_no", "spp_batch_no", "mix_barcode", "qty", "status", "creation", "ops_reference"],
+			order_by="creation desc"
 		)
 		
 		valid_qis = []
@@ -2705,11 +2710,11 @@ def get_rejected_compound_inspections():
 				continue
 
 			# 3. Add readings and map fields for frontend compatibility
-			qi["readings"] = frappe.get_all("Console Quality Inspection Reading",
+			qi["readings"] = frappe.get_all("Console Compound Inspection Reading",
 				filters={"parent": qi.name},
 				fields=["specification", "min_value", "max_value", "reading_1", "status"]
 			)
-			qi["creation"] = qi.creation_date
+			qi["qi_name"] = qi.name
 			qi["warehouse"] = "Compound Inspection - SPP" 
 			qi["stock_id"] = qi.batch_no
 			qi["compound_ref"] = qi.item_code

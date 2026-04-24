@@ -431,9 +431,18 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                         <span className="font-black text-sm">{ci.batch_no}</span>
                                         <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-black/10">{ci.qty} kg</span>
                                     </div>
-                                    <div className="text-[10px] font-mono font-bold text-blue-600 truncate">{ci.mix_barcode}</div>
-                                    <div className="text-xs opacity-80 font-medium truncate">{ci.item_code}</div>
-                                    <div className="text-[10px] opacity-60 mt-1">{ci.creation ? format(new Date(ci.creation), 'dd MMM yyyy, HH:mm') : ci.qi_name}</div>
+                                    <div className="flex flex-col gap-0.5 mt-1">
+                                        <div className="text-[9px] font-mono font-bold text-blue-600 truncate flex items-center gap-1">
+                                            <span className="opacity-50 uppercase text-[8px]">Mix:</span> {ci.mix_barcode}
+                                        </div>
+                                        {ci.spp_batch_no && (
+                                            <div className="text-[9px] font-black text-emerald-600 truncate flex items-center gap-1">
+                                                <span className="opacity-50 uppercase text-[8px]">SPP:</span> {ci.spp_batch_no}
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className="text-xs opacity-80 font-medium truncate mt-1">{ci.item_code}</div>
+                                    <div className="text-[10px] opacity-60 mt-2 border-t border-black/5 pt-1">{ci.creation ? format(new Date(ci.creation), 'dd MMM, HH:mm') : ci.qi_name}</div>
                                 </button>
                             ))
                         )}
@@ -463,8 +472,15 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                         </CardTitle>
                                         <div className="flex flex-col items-end gap-1">
                                             <Badge variant="outline" className="bg-white border-rose-200 text-rose-700 font-black">{compoundInfo.batch_no}</Badge>
-                                            <div className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 italic">
-                                                {compoundInfo.mix_barcode}
+                                            <div className="flex flex-col gap-0.5 items-end">
+                                                <div className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 italic">
+                                                    {compoundInfo.mix_barcode}
+                                                </div>
+                                                {compoundInfo.spp_batch_no && (
+                                                    <div className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 uppercase tracking-tighter">
+                                                        {compoundInfo.spp_batch_no}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
