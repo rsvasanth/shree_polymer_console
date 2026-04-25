@@ -38,6 +38,7 @@ interface CompoundInfo {
     compound_ref: string
     batch_no: string
     qty: number
+    available_qty: number
     stock_id: string
     dc_receipt_id?: string
     warehouse: string
@@ -170,7 +171,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 item_code: compoundInfo.item_code,
                 compound_ref: compoundInfo.compound_ref,
                 batch_no: compoundInfo.batch_no,
-                qty: compoundInfo.qty,
+                qty: compoundInfo.available_qty,
                 stock_id: compoundInfo.stock_id,
                 dc_receipt_id: compoundInfo.dc_receipt_id || '',
                 operator_id: approverId,
@@ -429,7 +430,12 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                 >
                                     <div className="flex items-center justify-between">
                                         <span className="font-black text-sm">{ci.batch_no}</span>
-                                        <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-black/10">{ci.qty} kg</span>
+                                        <div className="flex flex-col items-end">
+                                            <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-black/10">{ci.qty} kg</span>
+                                            {ci.available_qty < ci.qty && (
+                                                <span className="text-[8px] font-black text-red-600 uppercase mt-0.5 animate-pulse">Available: {ci.available_qty}</span>
+                                            )}
+                                        </div>
                                     </div>
                                     <div className="flex flex-col gap-0.5 mt-1">
                                         <div className="text-[9px] font-mono font-bold text-blue-600 truncate flex items-center gap-1">
@@ -463,6 +469,19 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                         </div>
                     ) : (
                         <div className="space-y-4">
+                             {/* Availability Warning */}
+                            {compoundInfo.available_qty < compoundInfo.qty && (
+                                <Alert className="bg-amber-50 border-amber-500 shadow-md animate-in slide-in-from-top-4">
+                                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                                    <AlertDescription className="text-xs text-amber-900 font-bold ml-2">
+                                        <span className="uppercase text-[10px] block mb-1">Stock Availability Alert</span>
+                                        Only <span className="text-rose-600 font-black">{compoundInfo.available_qty} KG</span> is currently available in the inspection warehouse. 
+                                        The remaining <span className="font-black">{(compoundInfo.qty - compoundInfo.available_qty).toFixed(3)} KG</span> may be locked in other transactions. 
+                                        The deviation will only process the <span className="underlineDecoration">available</span> quantity.
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+
                             {/* Detailed Readings Grid */}
                             <Card className="shadow-lg border-rose-100">
                                 <CardHeader className="pb-3 bg-rose-50/50">
