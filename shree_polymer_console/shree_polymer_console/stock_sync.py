@@ -588,6 +588,8 @@ def sync_stock_deltas(trigger_type="Background"):
                 if frappe.db.exists("Console Stock Cache", cache_name):
                     update_vals = {
                         "available_qty": event.get("available_qty", 0),
+                        "actual_qty": event.get("actual_qty", 0),
+                        "reserved_qty": event.get("reserved_qty", 0),
                         "synced_at": now()
                     }
                     for field in ["spp_batch_no", "batch_expiry", "batch_manufacturing_date"]:
@@ -597,6 +599,13 @@ def sync_stock_deltas(trigger_type="Background"):
                     mix_barcode = event.get("mix_barcode") or event.get("barcode") or event.get("batch_no")
                     if mix_barcode:
                         update_vals["mix_barcode"] = mix_barcode
+
+                    # SAFETY GUARD: If the cache record was updated within the last 2 seconds 
+                    # (likely by a Proactive Sync), skip this background update to avoid race conditions.
+                    last_synced_at = frappe.db.get_value("Console Stock Cache", cache_name, "synced_at")
+                    from frappe.utils import time_diff_in_seconds
+                    if last_synced_at and time_diff_in_seconds(now(), last_synced_at) < 2:
+                        continue
 
                     frappe.db.set_value(
                         "Console Stock Cache",
@@ -614,7 +623,8 @@ def sync_stock_deltas(trigger_type="Background"):
                         "warehouse": event.get("warehouse"),
                         "batch_no": batch_suffix,
                         "available_qty": event.get("available_qty", 0),
-                        "actual_qty": event.get("available_qty", 0),
+                        "actual_qty": event.get("actual_qty", 0),
+                        "reserved_qty": event.get("reserved_qty", 0),
                         "spp_batch_no": event.get("spp_batch_no"),
                         "batch_expiry": event.get("batch_expiry"),
                         "batch_manufacturing_date": event.get("batch_manufacturing_date"),
