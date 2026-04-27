@@ -1443,11 +1443,11 @@ def submit_cut_bit_transfer(payload):
     Standardized entry point for Cut Bit Transfer.
     Forces 'Both (Parallel)' synchronization strategy.
     """
-    return submit_process(
-        process_code="CUT_BIT_TRANSFER",
-        payload=payload,
-        strategy="Both (Parallel)"
-    )
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+    payload.setdefault("metadata", {})["process_code"] = "CUT_BIT_TRANSFER"
+    return submit_process(payload)
 
 @frappe.whitelist()
 def validate_cut_bit_asset(barcode):
