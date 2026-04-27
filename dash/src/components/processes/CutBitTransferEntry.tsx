@@ -144,6 +144,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                 },
                 items: scannedAssets.map(a => ({
                     item_code: a.item_code,
+                    batch_no: a.native_batch_no,
                     native_batch_no: a.native_batch_no,
                     spp_batch_number: a.spp_batch_number,
                     qty: a.qty,
