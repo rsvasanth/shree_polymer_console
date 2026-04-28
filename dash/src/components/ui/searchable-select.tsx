@@ -18,7 +18,7 @@ import {
 import { Label } from "@/components/ui/label"
 
 interface SearchableSelectProps {
-    label: string
+    label?: string
     placeholder?: string
     emptyMessage?: string
     options: { value: string; label: string }[]

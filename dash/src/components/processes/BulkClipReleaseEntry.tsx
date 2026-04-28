@@ -229,7 +229,7 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
                                 label: `${emp.employee_name} (${emp.employee_id})`
                             }))}
                             value={operator}
-                            onSelect={(val) => setOperator(val)}
+                            onChange={(val) => setOperator(val)}
                             className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500"
                         />
                     </div>
