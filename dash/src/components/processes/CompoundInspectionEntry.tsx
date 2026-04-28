@@ -101,8 +101,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     const [readings, setReadings] = useState<QCReading[]>([])
     const [remarks, setRemarks] = useState('')
 
-    const [qualityApproverId, setQualityApproverId] = useState('')
-    const [qualityApproverName, setQualityApproverName] = useState('')
     const [attachments, setAttachments] = useState<string[]>([])
 
     const [retestReason, setRetestReason] = useState('')
@@ -161,10 +159,9 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         : 0
 
     const anyOOR = readings.some(r => isOOR(r.observed, r.min_value, r.max_value, r.numeric))
-    const needsQualityApprover = anyOOR
 
     const status: 'Accepted' | 'Rejected' | '' = readings.length > 0 && readings.every(r => r.observed !== '')
-        ? (anyOOR && !qualityApproverName ? '' : anyOOR ? 'Rejected' : 'Accepted')
+        ? (anyOOR ? 'Rejected' : 'Accepted')
         : ''
 
     const warehouses = template?.warehouses || []
@@ -267,16 +264,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         } catch (e: any) { setError(e.message || String(e)) }
     }
 
-    const handleQualityApproverScan = async () => {
-        if (!qualityApproverId.trim()) return
-        setError('')
-        try {
-            const res = await validateOperator({ employee_id: qualityApproverId, required_role: 'Quality Manager' })
-            const result = res?.message || res
-            if (result?.status === 'Success') setQualityApproverName(result.employee_name || qualityApproverId)
-            else { setQualityApproverName(''); setError(result?.message || 'Quality approver not authorized') }
-        } catch (e: any) { setError(e.message || String(e)) }
-    }
 
     const updateReading = (idx: number, value: string) => {
         setReadings(prev => prev.map((r, i) => i === idx ? { ...r, observed: value } : r))
@@ -352,9 +339,9 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 approver_id: noEnoughAging ? approverId : '',
                 approver_name: noEnoughAging ? approverName : '',
                 scan_approver: noEnoughAging ? approverId : '',
-                quality_approver_id: needsQualityApprover ? qualityApproverId : '',
-                quality_approver_name: needsQualityApprover ? qualityApproverName : '',
-                scan_quality_approver: needsQualityApprover ? qualityApproverId : '',
+                quality_approver_id: '',
+                quality_approver_name: '',
+                scan_quality_approver: '',
                 retest_reason: compoundInfo.is_retest ? retestReason : '',
                 status,
                 remarks,
@@ -409,7 +396,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         if (!cavityNo || parseInt(cavityNo) <= 0) return setError('Cavity No. must be a positive number')
         if (noEnoughAging && !approverName) return setError('Maturation approver scan required (aging insufficient)')
         if (readings.some(r => r.observed === '')) return setError('All QC readings must be entered')
-        if (needsQualityApprover && !qualityApproverName) return setError('Quality approver scan required (readings out of range)')
         if (compoundInfo.is_retest && !retestReason.trim()) return setError('Retest reason is mandatory for previously rejected batches')
 
         const payload = buildPayload()
@@ -573,7 +559,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         setBarcodeInput(''); setCompoundInfo(null)
         setSampleWeight(''); setCavityNo('')
         setNoEnoughAging(false); setAgingChecked(false); setApproverId(''); setApproverName('')
-        setQualityApproverId(''); setQualityApproverName('')
         setAttachments([])
         setError(''); setIsSubmitting(false)
         setError('')
@@ -1188,48 +1173,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                             </CardContent>
                         </Card>
 
-                        {/* Quality Approver (conditional — only if any reading OOR) */}
-                        {needsQualityApprover && (
-                            <Card className="border-2 border-red-200 bg-red-50/20 backdrop-blur-sm shadow-sm rounded-xl overflow-hidden">
-                                <CardHeader className="pb-3 bg-red-50 border-b-2 border-red-100">
-                                    <CardTitle className="text-sm font-black uppercase tracking-widest text-red-700 flex items-center gap-2">
-                                        <ShieldCheck className="h-4 w-4" />
-                                        Quality Approver Required
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent className="pt-4 space-y-4">
-                                    <p className="text-xs text-red-700 font-bold leading-relaxed">
-                                        One or more readings are out of spec. A Quality Manager must approve this inspection.
-                                    </p>
-                                    <div className="flex flex-col gap-2">
-                                        <div className="flex gap-2">
-                                            <Input
-                                                id="quality-approver-input"
-                                                placeholder="Scan Quality Manager ID..."
-                                                value={qualityApproverId}
-                                                onChange={e => setQualityApproverId(e.target.value)}
-                                                onKeyDown={e => e.key === 'Enter' && handleQualityApproverScan()}
-                                                disabled={!!qualityApproverName}
-                                                className="h-12 font-bold bg-white border-2 border-red-200 focus:border-red-500 text-slate-900 placeholder:text-slate-300 rounded-xl shadow-none transition-all"
-                                            />
-                                            <Button 
-                                                onClick={handleQualityApproverScan} 
-                                                disabled={!!qualityApproverName}
-                                                className="h-12 w-12 bg-white hover:bg-red-50 text-red-400 border-2 border-red-200 rounded-xl transition-all"
-                                            >
-                                                {qualityApproverName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
-                                            </Button>
-                                        </div>
-                                        {qualityApproverName && (
-                                            <Badge className="h-12 px-4 text-sm font-bold bg-green-500 text-white border-0 rounded-xl flex items-center gap-2 shadow-green-100 shadow-lg shrink-0 w-full overflow-hidden">
-                                                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                                                <span className="truncate">{qualityApproverName}</span>
-                                            </Badge>
-                                        )}
-                                    </div>
-                                </CardContent>
-                            </Card>
-                        )}
 
                         {/* Additional Remarks Section */}
                         <Card className="border-2 border-primary/10 bg-primary/5 shadow-sm rounded-xl overflow-hidden">
