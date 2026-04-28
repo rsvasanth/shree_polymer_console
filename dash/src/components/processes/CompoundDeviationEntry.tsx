@@ -47,6 +47,10 @@ interface CompoundInfo {
     readings: CompoundReading[]
     reference_type?: string
     reference_name?: string
+    /** Legacy mix barcode — e.g. C_55EC01_C_26D09X3 — required for Legacy scan_compound */
+    mix_barcode?: string
+    /** SPP batch number — used by Bridge to resolve Legacy batch_no via SE Detail */
+    spp_batch_no?: string
 }
 
 type DeviationStatus = 'Accepted' | 'Rejected' | 'Rework'
@@ -167,12 +171,16 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             attachments,
             compound_deviation_data: {
                 posting_date: postingDate,
+                // stock_id is the Ops batch ID — Bridge will use mix_barcode for Legacy scan_compound
                 scan_compound: compoundInfo.stock_id,
                 item_code: compoundInfo.item_code,
                 compound_ref: compoundInfo.compound_ref,
                 batch_no: compoundInfo.batch_no,
                 qty: compoundInfo.available_qty,
                 stock_id: compoundInfo.stock_id,
+                // Legacy resolution fields — Bridge uses these to populate Legacy Compound Inspection
+                mix_barcode: compoundInfo.mix_barcode || '',
+                spp_batch_no: compoundInfo.spp_batch_no || '',
                 dc_receipt_id: compoundInfo.dc_receipt_id || '',
                 operator_id: approverId,
                 operator_email: approverEmail,
