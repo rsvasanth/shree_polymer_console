@@ -1,0 +1,57 @@
+name: Build Dash Frontend
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+      - 'fix/**'
+    paths:
+      - 'dash/src/**'
+      - 'dash/index.html'
+      - 'dash/package.json'
+      - 'dash/vite.config.*'
+      - 'dash/yarn.lock'
+
+jobs:
+  build:
+    name: Vite Build & Commit Assets
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write   # needed to push the built assets back
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Use a token so the push back triggers subsequent CI if needed
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'yarn'
+          cache-dependency-path: dash/yarn.lock
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+        working-directory: dash
+
+      - name: Build
+        run: yarn build
+        working-directory: dash
+
+      - name: Commit built assets
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add shree_polymer_console/public/dash/
+          # Only commit if there are actual changes to the built output
+          if git diff --cached --quiet; then
+            echo "No asset changes — skipping commit"
+          else
+            git commit -m "chore(build): auto-build Dash assets [skip ci]"
+            git push
+          fi
