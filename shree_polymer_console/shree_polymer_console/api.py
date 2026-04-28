@@ -1000,11 +1000,15 @@ def initialize_submission(payload: dict) -> dict:
         bridge_url = settings.legacy_bridge_url
         
         targets = []
+        
+        # FACTORY REQUIREMENT: Do not route rejected inspections to Legacy. They will be synced later via Deviation.
+        is_rejected_inspection = (process_code == "COMPOUND_INSPECTION" and context.get("status") == "Rejected")
+
         if sync_strategy in ["Legacy Bridge Only", "Both (Parallel)"]:
-            if bridge_url:
-                targets.append({"url": bridge_url, "type": "Legacy", "method": "shree_polymer_legacy_bridge.sync_api.sync_process_transaction"})
-            else:
+            if not bridge_url:
                 frappe.throw("Legacy Bridge URL not configured")
+            if not is_rejected_inspection:
+                targets.append({"url": bridge_url, "type": "Legacy", "method": "shree_polymer_legacy_bridge.sync_api.sync_process_transaction"})
         
         if sync_strategy in ["New ERP Only", "Both (Parallel)"]:
             if ops_site_url:
