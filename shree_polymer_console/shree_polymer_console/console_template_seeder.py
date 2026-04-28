@@ -657,24 +657,10 @@ def run():
               "purpose": "Manufacture",
               "stock_entry_type": "Manufacture",
               "company": "{{config.company}}",
-              "items": [
-                {
-                  "item_code": "{{item_code}}",
-                  "s_warehouse": "Sheeting - SPP",
-                  "qty": "{{transfer_qty}}",
-                  "batch_no": "{{batch_no}}",
-                  "is_finished_item": 0,
-                  "allow_zero_valuation_rate": 1
-                },
-                {
-                  "item_code": "{{item_code}}",
-                  "t_warehouse": "Cutbit - SPP",
-                  "qty": "{{transfer_qty}}",
-                  "batch_no": "Cutbit_{{item_code}}",
-                  "is_finished_item": 1,
-                  "allow_zero_valuation_rate": 1
-                }
-              ]
+              "posting_date": "{{stock_entry_data.posting_date}}",
+              "posting_time": "{{stock_entry_data.posting_time}}",
+              "items": "{{stock_entry_data.items}}",
+              "__submit": True
             })
           },
           {

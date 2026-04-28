@@ -981,7 +981,8 @@ def initialize_submission(payload: dict) -> dict:
         # 1. Prelim payload to get metadata and reference_id
         prelim_payload = build_transaction_payload(payload)
         context = prelim_payload.get("context", {})
-        reference_id = context.get("reference_id")
+        # reference_id may be at top-level OR inside metadata (e.g. CUT_BIT_TRANSFER)
+        reference_id = context.get("reference_id") or context.get("metadata", {}).get("reference_id")
         process_code = context.get("metadata", {}).get("process_code")
 
         from shree_polymer_console.shree_polymer_console.oauth_client import get_user_erp_token
@@ -1446,11 +1447,67 @@ def submit_cut_bit_transfer(payload):
     """
     Standardized entry point for Cut Bit Transfer.
     Forces 'Both (Parallel)' synchronization strategy.
+
+    Normalises the React payload before dispatch:
+    1. Extracts reference_id from metadata to top-level (required by
+       initialize_submission for idempotency and bridge call).
+    2. Builds stock_entry_data.items with both source (consumption) and
+       target (cut-bit production) rows so the Ops template can use
+       {{stock_entry_data.items}} instead of unresolvable {{item_code}} etc.
     """
     import json as _json
     if isinstance(payload, str):
         payload = _json.loads(payload)
+
+    # 1. Ensure process_code is set
     payload.setdefault("metadata", {})["process_code"] = "CUT_BIT_TRANSFER"
+
+    # 2. Hoist reference_id to top-level so initialize_submission can read it
+    if not payload.get("reference_id"):
+        ref = payload.get("metadata", {}).get("reference_id")
+        if ref:
+            payload["reference_id"] = ref
+
+    # 3. Build stock_entry_data.items: one source row + one target row per item
+    #    so the Ops template placeholder {{stock_entry_data.items}} resolves correctly.
+    raw_items = payload.get("items", [])
+    se_items = []
+    for it in raw_items:
+        item_code = it.get("item_code", "")
+        batch_no  = it.get("batch_no") or it.get("native_batch_no", "")
+        qty       = it.get("qty", 0)
+        s_wh      = it.get("source_warehouse", "Sheeting - SPP")
+
+        # Consumption row (source → cut-bit warehouse)
+        se_items.append({
+            "item_code": item_code,
+            "s_warehouse": s_wh,
+            "qty": qty,
+            "batch_no": batch_no,
+            "spp_batch_number": it.get("spp_batch_number", ""),
+            "is_finished_item": 0,
+            "allow_zero_valuation_rate": 1,
+            # Bridge resolution fields
+            "scan_barcode": it.get("clip_name") or it.get("asset_id", ""),
+            "clip_name":    it.get("clip_name") or it.get("asset_id", ""),
+            "asset_type":   it.get("asset_type", "Clip"),
+        })
+        # Production row (into Cut-bit warehouse)
+        se_items.append({
+            "item_code": item_code,
+            "t_warehouse": "Cutbit - SPP",
+            "qty": qty,
+            "batch_no": f"Cutbit_{item_code}",
+            "is_finished_item": 1,
+            "allow_zero_valuation_rate": 1,
+        })
+
+    payload["stock_entry_data"] = {
+        "items": se_items,
+        "posting_date": frappe.utils.today(),
+        "posting_time": frappe.utils.nowtime(),
+    }
+
     return submit_process(payload)
 
 @frappe.whitelist()
