@@ -7,11 +7,11 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Separator } from '@/components/ui/separator'
-import { 
-    CheckCircle2, 
-    AlertCircle, 
-    Barcode, 
-    Trash2, 
+import {
+    CheckCircle2,
+    AlertCircle,
+    Barcode,
+    Trash2,
     Database,
     Package,
     ArrowRight,
@@ -52,11 +52,19 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
     const [scannedAssets, setScannedAssets] = useState<ScannedAsset[]>([])
     const [barcodeInput, setBarcodeInput] = useState<string>('')
     const [operator, setOperator] = useState<string>('')
-    const [isvalidating, setIsValidating] = useState<boolean>(false)
+    const [isValidating, setIsValidating] = useState<boolean>(false)
     const [error, setError] = useState<string>('')
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
     const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
+    const [completedAssetCount, setCompletedAssetCount] = useState<number>(0)
+
+    // Live clock — updates every minute
+    const [now, setNow] = useState<Date>(new Date())
+    useEffect(() => {
+        const timer = setInterval(() => setNow(new Date()), 60_000)
+        return () => clearInterval(timer)
+    }, [])
 
     const inputRef = useRef<HTMLInputElement>(null)
 
@@ -70,10 +78,23 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
     const { call: validateAsset } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_cut_bit_asset')
     const { call: submitTransfer } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.submit_cut_bit_transfer')
 
+    // Auto-focus barcode input after operator is selected
+    const handleOperatorSelect = (val: string) => {
+        setOperator(val)
+        setError('')
+        // Defer focus so the select closes first
+        setTimeout(() => inputRef.current?.focus(), 100)
+    }
+
     const handleScan = async (e?: React.FormEvent) => {
         e?.preventDefault()
         const barcode = barcodeInput.trim()
-        if (!barcode || isvalidating) return
+        if (!barcode || isValidating) return
+
+        if (!operator) {
+            setError('Please select an operator before scanning.')
+            return
+        }
 
         if (scannedAssets.find(a => a.asset_id === barcode)) {
             setError(`Asset ${barcode} is already in the list.`)
@@ -116,7 +137,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
 
     const updateAssetQty = (assetId: string, newQty: string) => {
         const val = parseFloat(newQty)
-        setScannedAssets(prev => prev.map(a => 
+        setScannedAssets(prev => prev.map(a =>
             a.asset_id === assetId ? { ...a, qty: isNaN(val) ? 0 : val } : a
         ))
     }
@@ -126,10 +147,20 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
     }
 
     const handleSubmit = async () => {
+        if (!operator) {
+            setError('Please select an operator before submitting.')
+            return
+        }
+
+        if (scannedAssets.length === 0) {
+            setError('No assets scanned. Scan at least one clip or bin.')
+            return
+        }
+
         // Validate all assets have valid qty
         const invalidAssets = scannedAssets.filter(a => a.qty <= 0 || a.qty > a.available_qty)
         if (invalidAssets.length > 0) {
-            setError(`Invalid quantity for ${invalidAssets[0].asset_type} ${invalidAssets[0].asset_id}. Must be between 0 and ${invalidAssets[0].available_qty}.`)
+            setError(`Invalid quantity for ${invalidAssets[0].asset_type} ${invalidAssets[0].asset_id}. Must be between 0.001 and ${invalidAssets[0].available_qty} Kg.`)
             return
         }
 
@@ -151,7 +182,9 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                     asset_id: a.asset_id,
                     asset_type: a.asset_type,
                     mapping_name: a.mapping_name,
-                    source_warehouse: a.source_warehouse
+                    source_warehouse: a.source_warehouse,
+                    // Bridge field: clip/bin barcode for Legacy scan_barcode resolution
+                    clip_name: a.asset_id,
                 }))
             }
 
@@ -159,6 +192,8 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
             const result = res?.message || res
 
             if (result?.status === 'Success' || result?.status === 'Partial Success') {
+                // Capture count before assets are cleared
+                setCompletedAssetCount(scannedAssets.length)
                 setSubmissionResult(result)
                 setShowSuccessModal(true)
             } else {
@@ -169,6 +204,20 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
         } finally {
             setIsSubmitting(false)
         }
+    }
+
+    const handleCloseSuccessModal = () => {
+        setShowSuccessModal(false)
+        setScannedAssets([])
+        onComplete?.(submissionResult)
+    }
+
+    const handleStartNextBatch = () => {
+        setShowSuccessModal(false)
+        setScannedAssets([])
+        setBarcodeInput('')
+        setSubmissionResult(null)
+        setTimeout(() => inputRef.current?.focus(), 100)
     }
 
     return (
@@ -187,14 +236,14 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                             Material Consolidation — Maturation Flow
                         </div>
                     </div>
-                    
+
                     <div className="flex items-center gap-3">
                         <div className="flex flex-col items-end gap-1">
                             <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
                                 <Calendar className="h-3 w-3" /> Date
                             </Label>
                             <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg border-0">
-                                {format(new Date(), 'dd-MM-yyyy')}
+                                {format(now, 'dd-MM-yyyy')}
                             </Badge>
                         </div>
                         <div className="flex flex-col items-end gap-1">
@@ -202,7 +251,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                                 <Clock className="h-3 w-3" /> Time
                             </Label>
                             <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg border-0">
-                                {format(new Date(), 'HH:mm')}
+                                {format(now, 'HH:mm')}
                             </Badge>
                         </div>
                     </div>
@@ -222,7 +271,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                                 label: `${emp.employee_name} (${emp.employee_id})`
                             }))}
                             value={operator}
-                            onSelect={(val) => setOperator(val)}
+                            onSelect={handleOperatorSelect}
                             className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500"
                         />
                     </div>
@@ -234,16 +283,19 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                             <div className="relative flex-1">
                                 <Input
                                     ref={inputRef}
-                                    placeholder={!operator ? 'SELECT OPERATOR FIRST...' : 'SCAN CLIP BARCODE...'}
+                                    placeholder={!operator ? 'SELECT OPERATOR FIRST...' : 'SCAN CLIP / BIN BARCODE...'}
                                     value={barcodeInput}
-                                    onChange={(e) => setBarcodeInput(e.target.value)}
-                                    disabled={!operator || isvalidating}
+                                    onChange={(e) => {
+                                        setBarcodeInput(e.target.value)
+                                        if (error) setError('')
+                                    }}
+                                    disabled={!operator || isValidating}
                                     className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500 px-4"
                                     autoFocus
                                 />
                             </div>
-                            <Button type="submit" size="lg" disabled={isvalidating || !operator} className="bg-blue-600 hover:bg-blue-700 font-black px-6 shadow-lg shadow-blue-900/20">
-                                {isvalidating ? 'CHECKING...' : 'ADD ASSET'}
+                            <Button type="submit" size="lg" disabled={isValidating || !operator} className="bg-blue-600 hover:bg-blue-700 font-black px-6 shadow-lg shadow-blue-900/20">
+                                {isValidating ? 'CHECKING...' : 'ADD ASSET'}
                             </Button>
                         </form>
                     </div>
@@ -265,8 +317,8 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                         Assets Ready for Transfer ({scannedAssets.length})
                     </Label>
                     {scannedAssets.length > 0 && (
-                        <button 
-                            onClick={() => setScannedAssets([])} 
+                        <button
+                            onClick={() => setScannedAssets([])}
                             className="text-[10px] text-destructive hover:underline font-black uppercase tracking-tighter"
                         >
                             Clear Entire Batch
@@ -318,6 +370,9 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                                                 <div className="flex items-center justify-end gap-2">
                                                     <Input
                                                         type="number"
+                                                        min={0.001}
+                                                        max={asset.available_qty}
+                                                        step="any"
                                                         value={asset.qty}
                                                         onChange={(e) => updateAssetQty(asset.asset_id, e.target.value)}
                                                         className="h-8 w-24 text-right font-black text-blue-600 border-blue-200 bg-blue-50 focus:border-blue-500 rounded-lg"
@@ -326,9 +381,9 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                                                 </div>
                                             </td>
                                             <td className="p-4">
-                                                <Button 
-                                                    variant="ghost" 
-                                                    size="icon" 
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
                                                     onClick={() => removeAsset(asset.asset_id)}
                                                     className="h-8 w-8 text-slate-300 hover:text-red-500 hover:bg-red-50 transition-colors"
                                                 >
@@ -347,10 +402,10 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                     <Button variant="outline" size="lg" className="flex-1 h-16 text-lg font-black uppercase tracking-widest border-2" onClick={() => onCancel?.()}>
                         Exit
                     </Button>
-                    <Button 
-                        size="lg" 
-                        className="flex-[2] h-16 text-xl font-black bg-primary hover:bg-primary/90 shadow-2xl shadow-blue-500/20 uppercase tracking-[0.2em]" 
-                        disabled={scannedAssets.length === 0 || isSubmitting}
+                    <Button
+                        size="lg"
+                        className="flex-[2] h-16 text-xl font-black bg-primary hover:bg-primary/90 shadow-2xl shadow-blue-500/20 uppercase tracking-[0.2em]"
+                        disabled={scannedAssets.length === 0 || isSubmitting || !operator}
                         onClick={handleSubmit}
                     >
                         {isSubmitting ? 'ORCHESTRATING...' : 'Consolidate & Transfer'}
@@ -360,11 +415,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
 
             {/* Orchestration Status Modal */}
             <Dialog open={showSuccessModal} onOpenChange={(open) => {
-                if (!open) {
-                    setShowSuccessModal(false)
-                    setScannedAssets([])
-                    onComplete?.(submissionResult)
-                }
+                if (!open) handleCloseSuccessModal()
             }}>
                 <DialogContent className="max-w-md bg-background border-2 border-green-500/20">
                     <DialogHeader>
@@ -384,7 +435,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                         <div className="bg-[#f8fafc] p-6 rounded-2xl border border-slate-100 flex items-center justify-between italic">
                             <div className="space-y-1">
                                 <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1">Transfer Metric</Label>
-                                <p className="font-black text-2xl text-blue-600 leading-none">{scannedAssets.length} <span className="text-xs text-slate-400 uppercase tracking-tighter ml-1">Assets Moved</span></p>
+                                <p className="font-black text-2xl text-blue-600 leading-none">{completedAssetCount} <span className="text-xs text-slate-400 uppercase tracking-tighter ml-1">Assets Moved</span></p>
                             </div>
                             <div className="h-12 w-12 bg-blue-500/10 rounded-xl flex items-center justify-center text-blue-600 border border-blue-500/20">
                                 <Package className="h-6 w-6" />
@@ -400,7 +451,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                             <div className="space-y-1.5">
                                 {(submissionResult?.results || []).map((res: any, idx: number) => (
                                     <div key={idx} className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' :
-                                        res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' : 
+                                        res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' :
                                         res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'
                                         }`}>
                                         <div className="flex items-center gap-4">
@@ -425,14 +476,10 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                             </div>
                         </div>
                     </div>
-                    
-                    <Button 
-                        className="w-full h-14 text-lg font-black uppercase tracking-widest shadow-lg bg-slate-900 hover:bg-slate-800" 
-                        onClick={() => {
-                            setShowSuccessModal(false)
-                            setScannedAssets([])
-                            inputRef.current?.focus()
-                        }}
+
+                    <Button
+                        className="w-full h-14 text-lg font-black uppercase tracking-widest shadow-lg bg-slate-900 hover:bg-slate-800"
+                        onClick={handleStartNextBatch}
                     >
                         Start Next Batch
                     </Button>
@@ -441,4 +488,3 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
         </div>
     )
 }
-
