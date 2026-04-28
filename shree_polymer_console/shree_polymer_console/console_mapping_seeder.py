@@ -6,9 +6,11 @@ These mappings tell the sync_handler how to transform Console payloads
 into Legacy-compatible payloads before sending them to spp15.local.
 
 Processes covered:
-  - MIXING_PROCESS      → Delivery Challan Receipt
-  - COMPOUND_INSPECTION → Compound Inspection (legacy doctype)
-  - COMPOUND_DEVIATION  → (Ops Only — no legacy mapping needed)
+  - MIXING_PROCESS       → Delivery Challan Receipt
+  - COMPOUND_INSPECTION  → Compound Inspection (legacy doctype)
+  - COMPOUND_DEVIATION   → Compound Inspection (QM approval creates Legacy CI with mix_barcode)
+  - SHEETING_PROCESS     → Material Transfer
+  - CUT_BIT_TRANSFER     → Cut Bit Transfer
 
 Run: bench --site [site] execute \
      shree_polymer_console.shree_polymer_console.console_mapping_seeder.run
@@ -22,6 +24,7 @@ def run():
 
     seed_mixing_process_mapping()
     seed_compound_inspection_mapping()
+    seed_compound_deviation_mapping()
     seed_sheeting_process_mapping()
     seed_cut_bit_transfer_mapping()
     seed_ops_action_templates()
@@ -32,35 +35,49 @@ def run():
 
 
 def seed_process_warehouses():
-    """Seed/update the Warehouse Configuration child table for processes."""
-    
-    # ── COMPOUND_DEVIATION ──
-    # We need a 'Scrap' warehouse purpose for the Deviation process
-    deviation_warehouses = [
-        {"purpose": "Scrap", "ops_warehouse": "F1 - Scrap - SPP"},
-        {"purpose": "Source", "ops_warehouse": "Mixing Center - SPP"},
-        {"purpose": "Target", "ops_warehouse": "U3-Store - SPP"},
+    """Sync the Warehouse Configuration child table for COMPOUND_DEVIATION.
+
+    Canonical warehouse layout (matches template seeder + frontend expectations):
+      Source  → Compound Inspection - SPP  (where rejected compound sits)
+      Target  → Compound - SPP             (Accepted: released to production)
+      Scrap   → F1 - Scrap - SPP           (Rejected: frontend looks for purpose='Scrap')
+      WIP     → Work In Progress - SPP
+
+    Legacy counterparts are also set so the Bridge can look up the correct
+    Legacy warehouse when creating the Compound Inspection doc.
+    """
+    canonical_warehouses = [
+        {
+            "purpose": "Source",
+            "ops_warehouse": "Compound Inspection - SPP",
+            "legacy_warehouse": "U3-Store - SPP INDIA",
+        },
+        {
+            "purpose": "Target",
+            "ops_warehouse": "Compound - SPP",
+            "legacy_warehouse": "U3-Store - SPP INDIA",
+        },
+        {
+            "purpose": "Scrap",
+            "ops_warehouse": "F1 - Scrap - SPP",
+            "legacy_warehouse": "U3-Scrap - SPP INDIA",
+        },
+        {
+            "purpose": "WIP",
+            "ops_warehouse": "Work In Progress - SPP",
+            "legacy_warehouse": None,
+        },
     ]
 
     doc = frappe.get_doc("Console Process Template", "COMPOUND_DEVIATION")
-    
-    # Simple upsert logic for warehouses
-    existing_purposes = {w.purpose: w for w in doc.warehouses}
-    
-    modified = False
-    for dev_w in deviation_warehouses:
-        if dev_w["purpose"] in existing_purposes:
-            row = existing_purposes[dev_w["purpose"]]
-            if row.ops_warehouse != dev_w["ops_warehouse"]:
-                row.ops_warehouse = dev_w["ops_warehouse"]
-                modified = True
-        else:
-            doc.append("warehouses", dev_w)
-            modified = True
-    
-    if modified:
-        doc.save(ignore_permissions=True)
-        print("  ✅ COMPOUND_DEVIATION warehouses seeded")
+
+    # Full replace: clear all warehouse rows and re-seed from canonical list
+    doc.set("warehouses", [])
+    for wh in canonical_warehouses:
+        doc.append("warehouses", wh)
+
+    doc.save(ignore_permissions=True)
+    print("  ✅ COMPOUND_DEVIATION warehouses seeded")
 
 
 
@@ -241,8 +258,27 @@ def seed_cut_bit_transfer_mapping():
     print("  ✅ CUT_BIT_TRANSFER mapping seeded")
 
 
-# NOTE: COMPOUND_DEVIATION has sync_strategy = "Ops Only" — no legacy mapping needed.
-# If a mapping is ever needed in the future, add seed_compound_deviation_mapping() here.
+def seed_compound_deviation_mapping():
+    """COMPOUND_DEVIATION → Compound Inspection (legacy doctype)
+
+    Field population is handled entirely by populate_compound_deviation_fields()
+    in the Legacy Bridge (sync_api.py).  The mapping record itself only needs to
+    exist with the correct legacy_doctype so the Bridge knows which doc to create.
+
+    Key behaviour in the Bridge populate function:
+      • scan_compound  ← mix_barcode  (NOT Ops SABB batch ID)
+      • batch_no       ← resolved via SE Detail.spp_batch_number or SE Detail.mix_barcode
+      • stock_id       ← SE Detail parent (Stock Entry name on Legacy)
+      • source_warehouse ← U3-Store - SPP INDIA
+      • quality_approver readings + approver ID set from deviation payload
+    """
+    _upsert_mapping(
+        "COMPOUND_DEVIATION",
+        "Compound Inspection",
+        field_mappings=[],   # Bridge populate function handles all fields
+        is_active=1,
+    )
+    print("  ✅ COMPOUND_DEVIATION mapping seeded")
 
 
 def seed_ops_action_templates():
