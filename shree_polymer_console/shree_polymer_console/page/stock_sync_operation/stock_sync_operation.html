@@ -1,0 +1,105 @@
+<div class="row layout-main-section">
+    <div class="col-sm-12">
+        <!-- Row 1: Core Stats -->
+        <div class="row">
+            <div class="col-sm-6 col-md-2">
+                <div class="dashboard-widget stock-sync-widget text-center">
+                    <h5 class="text-muted">Cache Records</h5>
+                    <h3 id="stat-total-records">--</h3>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-2">
+                <div class="dashboard-widget stock-sync-widget text-center">
+                    <h5 class="text-muted">Ops Connection</h5>
+                    <h4 id="stat-connection-status">--</h4>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-2">
+                <div class="dashboard-widget stock-sync-widget text-center">
+                    <h5 class="text-muted">Event Cursor</h5>
+                    <h4 id="stat-event-cursor" class="text-primary">--</h4>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-2">
+                <div class="dashboard-widget stock-sync-widget text-center">
+                    <h5 class="text-muted">Pending Events</h5>
+                    <h4 id="stat-pending-events">--</h4>
+                </div>
+            </div>
+        </div>
+
+        <!-- Row 2: Sync Times -->
+        <div class="row">
+            <div class="col-sm-12 col-md-4">
+                <div class="dashboard-widget stock-sync-widget">
+                    <h5 class="text-muted">Last Full Sync</h5>
+                    <h6 id="stat-last-full">--</h6>
+                </div>
+            </div>
+            <div class="col-sm-12 col-md-4">
+                <div class="dashboard-widget stock-sync-widget">
+                    <h5 class="text-muted">Last Delta Sync</h5>
+                    <h6 id="stat-last-delta">--</h6>
+                </div>
+            </div>
+            <div class="col-sm-12 col-md-4">
+                <div class="dashboard-widget stock-sync-widget">
+                    <h5 class="text-muted">Last Proactive Sync</h5>
+                    <h6 id="stat-last-proactive">--</h6>
+                </div>
+            </div>
+        </div>
+
+        <hr>
+
+        <div class="row" style="margin-top: 20px;">
+            <div class="col-sm-12">
+                <h4>Sync Controls</h4>
+                <div class="sync-controls">
+                    <button id="btn-trigger-full" class="btn btn-primary btn-sm">Full Snapshot Sync</button>
+                    <button id="btn-trigger-selective" class="btn btn-primary-light btn-sm"
+                        style="margin-left: 10px; border: 1px solid #171717;">Selective Sync</button>
+                    <button id="btn-trigger-delta" class="btn btn-default btn-sm" style="margin-left: 10px;">Stock Delta
+                        Sync</button>
+                    <button id="btn-trigger-master" class="btn btn-default btn-sm" style="margin-left: 10px;">Sync
+                        Master Data</button>
+                    <button id="btn-reset-cursor" class="btn btn-danger btn-sm" style="margin-left: 20px;"
+                        title="Reset event cursor to 0. Next delta sync will re-pull all events.">⚠ Reset Event Cursor</button>
+                    <button id="btn-refresh-stats" class="btn btn-default btn-sm" style="margin-left: 10px;">↻ Refresh Stats</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="row" style="margin-top: 30px;">
+            <div class="col-sm-12">
+                <h4>Live Console</h4>
+                <div class="progress" style="height: 20px; margin-bottom: 5px;">
+                    <div id="sync-progress-bar" class="progress-bar progress-bar-striped active" role="progressbar"
+                        style="width: 0%;">
+                        <span id="sync-progress-text">Idle</span>
+                    </div>
+                </div>
+                <div id="live-console"
+                    style="background-color: #1a1a1a; color: #00ff00; padding: 15px; border-radius: 5px; height: 300px; overflow-y: auto; font-family: monospace; font-size: 12px;">
+                    > System Ready. Waiting for job...<br>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .stock-sync-widget {
+        padding: 15px;
+        background-color: #f8f9fa;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        margin-bottom: 15px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    html[data-theme="dark"] .stock-sync-widget {
+        background-color: #1e293b;
+        border-color: #334155;
+    }
+</style>

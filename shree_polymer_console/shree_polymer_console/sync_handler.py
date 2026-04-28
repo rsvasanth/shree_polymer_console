@@ -49,6 +49,10 @@ def scheduled_master_sync():
 	Pulls all master data if sync is enabled.
 	"""
 	settings = frappe.get_single("Console Device Settings")
+	
+	# Failsafe: Ensure Quality Inspection is in the sync configuration
+	_ensure_qi_sync_config(settings)
+	
 	if settings.is_sync_enabled and settings.auto_sync_enabled:
 		print("⏰ Running Scheduled Master Sync...")
 		sync_master_data(is_background=True)
@@ -57,15 +61,35 @@ def scheduled_master_sync():
 def trigger_realtime_sync(doctype=None, docname=None, event=None):
 	"""
 	Webhook receiver for real-time updates from Ops site.
+	Verifies HMAC-SHA256 signature (preferred) or falls back to legacy secret header.
 	"""
-	# Security Check: Verify Shared Secret
+	import hmac as _hmac
+
 	settings = frappe.get_single("Console Device Settings")
-	received_secret = frappe.request.headers.get("X-Webhook-Secret")
 	stored_secret = settings.get_password("webhook_secret")
-	
-	if not received_secret or received_secret != stored_secret:
+
+	# --- Auth: prefer HMAC-SHA256 signature, fall back to legacy header ---
+	hmac_header = frappe.request.headers.get("X-Hub-Signature-256")
+	legacy_header = frappe.request.headers.get("X-Webhook-Secret")
+	authenticated = False
+
+	if hmac_header and hmac_header.startswith("sha256="):
+		# Verify HMAC-SHA256 over the raw request body
+		expected_sig = hmac_header[7:]  # strip "sha256=" prefix
+		body = frappe.request.get_data(as_text=True)
+		computed = _hmac.new(
+			stored_secret.encode("utf-8"),
+			body.encode("utf-8"),
+			hashlib.sha256
+		).hexdigest()
+		authenticated = _hmac.compare_digest(computed, expected_sig)
+	elif legacy_header:
+		# Legacy: direct secret comparison (backward compat during migration)
+		authenticated = (legacy_header == stored_secret)
+
+	if not authenticated:
 		frappe.local.response["http_status_code"] = 401
-		return {"status": "error", "message": "Unauthorized: Invalid Webhook Secret"}
+		return {"status": "error", "message": "Unauthorized: Invalid Webhook Signature"}
 
 	print(f"🔔 Received Verified Real-time Trigger: {doctype} {docname} ({event})")
 	
@@ -149,12 +173,71 @@ def register_with_ops():
 		settings.save()
 		frappe.db.commit()
 		
-		return {"status": "success", "message": "Console registered with Ops successfully!"}
+		# --- Also register OAuth Client for per-user auth ---
+		oauth_result = _register_oauth_client(settings, headers)
+		oauth_msg = ""
+		if oauth_result:
+			oauth_msg = f" OAuth: {oauth_result.get('message', 'configured')}"
+		
+		return {"status": "success", "message": f"Console registered with Ops successfully!{oauth_msg}"}
 	except Exception as e:
 		settings.registration_status = "Failed"
 		settings.save()
 		frappe.db.commit()
 		frappe.throw(f"Registration failed: {str(e)}")
+
+
+def _register_oauth_client(settings, headers):
+	"""
+	Register an OAuth 2.0 Client on the ERP for per-user transaction auth.
+	Called automatically during device registration.
+	"""
+	from frappe.utils import get_url
+	from frappe.integrations.utils import make_post_request
+
+	try:
+		console_url = get_url()
+		# 1. Custom callback for identity sync / token storage
+		custom_callback = f"{console_url}/api/method/shree_polymer_console.shree_polymer_console.oauth_client.oauth_callback"
+		# 2. Standard Frappe Social Login callback
+		standard_callback = f"{console_url}/api/method/frappe.integrations.oauth2_logins.login_via_frappe"
+		
+		# Combine with space for Frappe's OAuth Client field
+		redirect_uri = f"{custom_callback} {standard_callback}"
+		
+		client_name = f"MES Console - {settings.device_name or settings.instance_id}"
+
+		url = f"{settings.ops_site_url}/api/method/shree_polymer_ops.sync_api.register_oauth_client"
+
+		result = make_post_request(url, headers=headers, data={
+			"client_name": client_name,
+			"redirect_uri": redirect_uri,
+			"instance_id": settings.instance_id,
+		})
+
+		# Unwrap Frappe response
+		data = result.get("message", result) if isinstance(result, dict) else result
+
+		if data.get("status") == "success":
+			# Store OAuth credentials in device settings
+			settings.oauth_client_id = data["client_id"]
+			if data.get("client_secret"):
+				settings.oauth_client_secret = data["client_secret"]
+			settings.oauth_redirect_uri = custom_callback  # Store the primary one we use
+			settings.oauth_status = "Configured"
+			settings.save()
+			frappe.db.commit()
+			print(f"✅ OAuth Client registered: {data['client_id']}")
+			return data
+		else:
+			print(f"⚠️ OAuth registration response: {data}")
+			return None
+
+	except Exception as e:
+		# OAuth registration failure should NOT block device registration
+		print(f"⚠️ OAuth registration failed (non-blocking): {str(e)}")
+		frappe.log_error(title="OAuth Client Registration Failed", message=str(e))
+		return None
 
 @frappe.whitelist()
 def handle_test_connection(url=None, api_key=None, api_secret=None):
@@ -209,122 +292,170 @@ def handle_test_connection(url=None, api_key=None, api_secret=None):
     except Exception as e:
         frappe.throw(f"Connection test failed: {str(e)}")
 
+def _log_progress(msg, status="info", progress=None, total=None):
+	print(msg)
+	if progress is not None and total is not None:
+		frappe.publish_realtime("stock_sync_progress", {"message": msg, "status": status, "progress": progress, "total": total})
+	else:
+		frappe.publish_realtime("stock_sync_progress", {"message": msg, "status": status})
+
 @frappe.whitelist()
-def sync_master_data(is_background=False):
-    """Main entry point for pulling master data via HTTP."""
-    settings = frappe.get_single("Console Device Settings")
-    status_label = "Background" if is_background else "Manual"
-    print(f"🔄 Starting {status_label} Master Data Sync (Target: {settings.ops_site_url or 'Not Set'})")
-    
-    if is_background:
-        settings.background_sync_status = f"Syncing... ({now()})"
-        settings.save()
-        frappe.db.commit()
+def sync_master_data(is_background=False, force=False):
+	"""Main entry point for pulling master data via HTTP."""
+	settings = frappe.get_single("Console Device Settings")
+	status_label = "Background" if is_background else ("Forced" if force else "Manual")
+	_log_progress(f"🔄 Starting {status_label} Master Data Sync (Target: {settings.ops_site_url or 'Not Set'})", "info")
+	
+	if is_background:
+		settings.background_sync_status = f"Syncing... ({now()})"
+		settings.save()
+		frappe.db.commit()
 
-    if not settings.ops_site_url:
-        msg = "Ops Site URL not configured."
-        if is_background:
-            settings.background_sync_status = f"Failed: {msg}"
-            settings.save()
-            frappe.db.commit()
-        print(f"❌ Error: {msg}")
-        return
+	if not settings.ops_site_url:
+		msg = "Ops Site URL not configured."
+		if is_background:
+			settings.background_sync_status = f"Failed: {msg}"
+			settings.save()
+			frappe.db.commit()
+		_log_progress(f"❌ Error: {msg}", "error")
+		return
 
-    # 1. Fetch Data via HTTP
-    data = None
-    try:
-        # Construct API URL
-        url = f"{settings.ops_site_url}/api/method/shree_polymer_ops.sync_api.get_console_bootstrap_data"
-        
-        headers = {}
-        if settings.ops_api_key and settings.ops_api_secret:
-            key = settings.get_password("ops_api_key", raise_exception=False)
-            secret = settings.get_password("ops_api_secret", raise_exception=False)
-            if key and secret:
-                headers["Authorization"] = f"token {key}:{secret}"
-        
-        print(f"📡 Fetching data from {settings.ops_site_url}...")
-        response = make_get_request(url, headers=headers)
-        data = response
+	# 1. Determine which doctypes to sync and their last sync times
+	sync_configs = [d for d in settings.sync_configurations if d.is_enabled]
+	sync_configs.sort(key=lambda x: x.sync_priority, reverse=True)
+	
+	if not sync_configs:
+		_log_progress("ℹ️ No sync configurations are enabled.", "warning")
+		return
+
+
+	sync_map = {d.sync_doctype: str(d.last_synced_on) if d.last_synced_on else None for d in sync_configs}
+	
+	# 2. Fetch Data via HTTP (Consolidated Delta Pull)
+	data = None
+	try:
+		url = f"{settings.ops_site_url}/api/method/shree_polymer_ops.sync_api.get_master_updates"
+		
+		headers = {}
+		if settings.ops_api_key and settings.ops_api_secret:
+			key = settings.get_password("ops_api_key", raise_exception=False)
+			secret = settings.get_password("ops_api_secret", raise_exception=False)
+			if key and secret:
+				headers["Authorization"] = f"token {key}:{secret}"
+		
+		# Build a per-doctype sync map so each DocType is filtered by its own timestamp.
+		# When force=True, all timestamps are cleared (full sync for every doctype).
+		if force:
+			safe_sync_map = {dt: None for dt in sync_map}
+		else:
+			safe_sync_map = {dt: (str(ts) if ts else None) for dt, ts in sync_map.items()}
+		
+		payload = {
+			"sync_map": json.dumps(safe_sync_map)
+		}
+		
+		_log_progress(f"📡 [SYNC] Fetching updates from {settings.ops_site_url}...", "info")
+		response = make_get_request(url, headers=headers, data=payload)
+		data = response
                 
-    except Exception as e:
-        msg = f"Sync failed during fetch: {str(e)}"
-        print(f"❌ {msg}")
-        if is_background:
-            settings.background_sync_status = f"Failed: Fetch Error"
-            settings.save()
-            frappe.db.commit()
-        frappe.log_error(msg[:140], "Master Sync Error")
-        return
+	except Exception as e:
+		msg = f"Sync failed during fetch: {str(e)}"
+		if is_background:
+			settings.background_sync_status = f"Failed: {msg}"
+			settings.save()
+			frappe.db.commit()
+		_log_progress(f"❌ [SYNC] {msg}", "error")
+		frappe.log_error(msg[:140], "Master Sync Error")
+		return
 
-    if not data:
-        print("No data received.")
-        return
+	if not data:
+		_log_progress("ℹ️ [SYNC] No updates received.", "success")
+		return
 
-    # Frappe API responses are wrapped in a 'message' key
-    if isinstance(data, dict) and "message" in data:
-        data = data["message"]
+	# Frappe API responses are wrapped in a 'message' key
+	if isinstance(data, dict) and "message" in data:
+		data = data["message"]
 
-    # 2. Process Data
-    print("📦 Processing received data...")
-    start_time = time.time()
-    total_items = 0
-    sync_status = "Success"
-    error_msg = None
+	# 2. Process Data
+	_log_progress("📦 [SYNC] Processing received master data...", "info")
+	start_time = time.time()
+	total_items = 0
+	error_msg = None
     
-    try:
-        total_items += len(data.get("item_groups", []))
-        _sync_item_groups(data.get("item_groups", []))
-        
-        total_items += len(data.get("uoms", []))
-        _sync_uoms(data.get("uoms", []))
-        
-        total_items += len(data.get("warehouses", []))
-        _sync_warehouses(data.get("warehouses", []))
-        
-        total_items += len(data.get("items", []))
-        _sync_items(data.get("items", []))
-        
-        total_items += len(data.get("workstations", []))
-        _sync_workstations(data.get("workstations", []))
-        
-        total_items += len(data.get("operations", []))
-        _sync_operations(data.get("operations", []))
-        
-        total_items += len(data.get("boms", []))
-        _sync_boms(data.get("boms", []), data.get("bom_items", []))
-        
-        total_items += len(data.get("employees", []))
-        _sync_employees(data.get("employees", []))
-        
-        total_items += len(data.get("users", []))
-        _sync_users(data.get("users", []))
-        
-        settings.last_sync_time = now()
-        if is_background:
-            settings.background_sync_status = f"Last Success: {now()}"
-        settings.save()
-        frappe.db.commit()
-        print("\n✅ Master Data Sync Completed Successfully!")
-        
-    except Exception as e:
-        frappe.db.rollback()
-        sync_status = "Failed"
-        error_msg = str(e)
-        print(f"❌ Sync Processing Error: {error_msg}")
-        frappe.log_error(error_msg[:140], "Master Sync Processing Error")
-    
-    # 3. Log Sync
-    _log_sync(
-        sync_type="Master Data",
-        trigger_type="Background" if is_background else "Manual",
-        status=sync_status,
-        items_synced=total_items,
-        duration=time.time() - start_time,
-        error_log=error_msg
-    )
+	try:
+		# Mapping of received key to processing function
+		processor_map = {
+			"Item Group": _sync_item_groups,
+			"UOM": _sync_uoms,
+			"Warehouse": _sync_warehouses,
+			"Item": _sync_items,
+			"Workstation": _sync_workstations,
+			"Operation": _sync_operations,
+			"BOM": lambda d: _sync_boms(d, data.get("bom_items", [])),
+			"Employee": _sync_employees,
+			"User": _sync_users,
+			"Quality Parameter": _sync_quality_config_params,
+			"Quality Inspection Template": _sync_quality_config_templates,
+			"Quality Template Parameter": _sync_quality_config_template_params,
+			"Batch": _sync_batches,
+			"Sheeting Clip": _sync_sheeting_clips,
+			"Quality Inspection": lambda d: _sync_quality_inspections(d, data.get("quality_inspection_readings", []))
+		}
+		
+		for config in sync_configs:
+			key = config.sync_doctype
+			records = data.get(key)
+			if key in processor_map and records:
+				processor_map[key](records)
+				total_items += len(records)
+				# Commit after each doctype to prevent massive transactions and potential conflicts
+				frappe.db.commit()
+		
+		# Consolidate all settings updates and save once to prevent "Document Modified" conflicts
+		# Re-fetch settings from DB to get latest modified timestamp and prevent "Document Modified" error
+		# during long-running sync processes where background jobs might update connection status.
+		server_time = data.get("server_time")
+		frappe.db.commit() # Flush any pending DB changes before re-fetching
+		settings = frappe.get_doc("Console Device Settings", "Console Device Settings")
+		
+		# 1. Update child sync configurations
+		synced_doctypes = data.keys()
+		update_time = server_time or now()
+		for config in settings.sync_configurations:
+			if config.sync_doctype in synced_doctypes:
+				config.last_synced_on = update_time
+		
+		# 2. Update global sync status
+		settings.last_sync_time = update_time
+		if is_background:
+			settings.background_sync_status = f"Success: {total_items} items synced ({now()})"
+		
+		settings.save(ignore_permissions=True)
+		frappe.db.commit()
+		_log_progress(f"✅ [SYNC] Master Sync Complete. Total items: {total_items}", "success")
+		
+	except Exception as e:
+		frappe.db.rollback()
+		error_msg = f"Sync processing error: {str(e)}"
+		_log_progress(f"❌ [SYNC] {error_msg}", "error")
+		if is_background:
+			settings.background_sync_status = f"Failed: {error_msg}"
+			settings.save()
+			frappe.db.commit()
+		frappe.log_error(title="Master Data Sync Error", message=error_msg)
+	
+	# 3. Log Sync
+	_log_sync(
+		sync_type="Master Data",
+		trigger_type="Background" if is_background else "Manual",
+		status="Success" if not error_msg else "Failed",
+		items_synced=total_items,
+		duration=time.time() - start_time,
+		error_log=error_msg,
+		details=f"Server Time: {data.get('server_time')}" if data else None
+	)
 
-def _log_sync(sync_type, trigger_type, status, items_synced=0, duration=0, error_log=None):
+def _log_sync(sync_type, trigger_type, status, items_synced=0, duration=0, error_log=None, details=None):
     """Creates a Console Sync Log entry."""
     try:
         log = frappe.get_doc({
@@ -335,7 +466,8 @@ def _log_sync(sync_type, trigger_type, status, items_synced=0, duration=0, error
             "sync_time": now(),
             "items_synced": items_synced,
             "duration": flt(duration, 2),
-            "error_log": error_log
+            "error_log": error_log,
+            "details": details
         })
         log.insert(ignore_permissions=True)
         frappe.db.commit()
@@ -389,7 +521,9 @@ def _sync_items(items):
             "has_batch_no": item.get("has_batch_no", 0),
             "has_serial_no": item.get("has_serial_no", 0),
             "default_bom": item.get("default_bom"),
-            "default_warehouse": item.get("default_warehouse")
+            "default_warehouse": item.get("default_warehouse"),
+            "quality_inspection_template": item.get("quality_inspection_template"),
+            "item_aging": flt(item.get("item_aging", 0))
         })
 
 def _sync_workstations(workstations):
@@ -479,7 +613,8 @@ def _sync_users(users):
                 new_user.user_type = "System User"
                 new_user.enabled = 1
                 new_user.insert(ignore_permissions=True)
-                new_user.set_password("ConsoleUser@2026!")
+                from frappe.utils.password import update_password
+                update_password(user_id, "ConsoleUser@2026!")
                 print(f"   + Created system user: {user_id}")
             else:
                 user_doc = frappe.get_doc("User", user_id)
@@ -494,14 +629,8 @@ def _sync_users(users):
                     user_doc.save(ignore_permissions=True)
                     print(f"   ~ Updated system user: {user_id}")
 
-            # 2. Sync Password Hash (Secures identical login experience)
-            if user_data.get("password_hash"):
-                frappe.db.sql("""
-                    UPDATE `__Auth` 
-                    SET `password` = %s 
-                    WHERE `doctype` = 'User' AND `name` = %s AND `fieldname` = 'password'
-                """, (user_data["password_hash"], user_id))
-                frappe.db.commit()
+            # 2. Password sync removed — password hashes are no longer exposed by the ERP API.
+            #    Console users authenticate locally or via OAuth/API key.
 
             # 3. Sync Roles
             if user_data.get("roles"):
@@ -536,7 +665,146 @@ def _sync_users(users):
             })
         except Exception as user_err:
             print(f"   ❌ Error syncing user {user_data.get('name')}: {str(user_err)}")
-            frappe.log_error(title="Console User Sync Error", message=f"User: {user_data.get('name')}\nError: {str(user_err)}")
+            frappe.log_error(title="Console User Sync Error", message=f"User: {user_data.get('name')}\nError: {user_err}")
+
+def _sync_batches(batches):
+	print(f"- Batches ({len(batches)})")
+	valid_batches = 0
+	for b in batches:
+		item_code = b.get("item_code")
+		if not item_code:
+			continue
+			
+		_upsert_doc("Console Batch", b["name"], {
+			"ops_name": b["name"],
+			"item_code": item_code,
+			"batch_id": b.get("batch_id"),
+			"expiry_date": b.get("expiry_date"),
+			"manufacturing_date": b.get("manufacturing_date"),
+			"spp_batch_no": b.get("spp_batch_no"),
+			"barcode": b.get("barcode")
+		})
+
+def _sync_sheeting_clips(clips):
+	print(f"- Sheeting Clips ({len(clips)})")
+	for c in clips:
+		clip_name = c.get("name")
+		if not clip_name: continue
+		
+		_upsert_doc("Console Sheeting Clip", clip_name, {
+			"clip_name": c.get("clip_name") or clip_name,
+			"barcode_text": c.get("barcode_text") or clip_name
+		})
+
+def _sync_quality_inspections(qis, readings):
+	print(f"- Quality Inspections ({len(qis)})")
+	for qi in qis:
+		_upsert_doc("Console Quality Inspection", qi["name"], {
+			"qi_name": qi["name"],
+			"ops_name": qi["name"],
+			"item_code": qi["item_code"],
+			"batch_no": qi["batch_no"],
+			"qty": qi["sample_size"],
+			"status": qi["status"],
+			"creation_date": qi["creation"],
+			"deviation_reason": qi["deviation_reason"],
+			"reference_type": qi.get("reference_type"),
+			"reference_name": qi.get("reference_name")
+		})
+	
+	print(f"- QI Readings ({len(readings)})")
+	# Group readings by parent
+	qi_map = {}
+	for r in readings:
+		parent = r.get("parent")
+		if parent not in qi_map:
+			qi_map[parent] = []
+		qi_map[parent].append(r)
+	
+	for qi_name, items in qi_map.items():
+		if not frappe.db.exists("Console Quality Inspection", qi_name):
+			continue
+			
+		# Clear existing readings
+		frappe.db.delete("Console Quality Inspection Reading", {"parent": qi_name})
+		
+		for idx, item in enumerate(items):
+			frappe.get_doc({
+				"doctype": "Console Quality Inspection Reading",
+				"parent": qi_name,
+				"parenttype": "Console Quality Inspection",
+				"parentfield": "readings",
+				"idx": idx + 1,
+				"specification": item.get("specification"),
+				"min_value": item.get("min_value"),
+				"max_value": item.get("max_value"),
+				"reading_1": item.get("reading_1"),
+				"status": item.get("status")
+			}).insert(ignore_permissions=True)
+
+def _sync_quality_config_params(params):
+	print(f"- Quality Parameters ({len(params)})")
+	for p in params:
+		_upsert_doc("Console Quality Parameter", p["name"], {
+			"parameter": p["name"],
+			"description": p.get("description"),
+			"parameter_group": p.get("parameter_group")
+		})
+
+def _sync_quality_config_templates(templates):
+	print(f"- Quality Templates ({len(templates)})")
+	for t in templates:
+		_upsert_doc("Console Quality Inspection Template", t["name"], {
+			"template_name": t["name"],
+			"ops_name": t["name"]
+		})
+
+def _sync_quality_config_template_params(template_params):
+	print(f"- Quality Template Parameters ({len(template_params)})")
+	t_map = {}
+	for tp in template_params:
+		parent = tp.get("parent")
+		if parent not in t_map:
+			t_map[parent] = []
+		t_map[parent].append(tp)
+	
+	for template_name, items in t_map.items():
+		if not frappe.db.exists("Console Quality Inspection Template", template_name):
+			continue
+		
+		try:
+			# Clear existing to ensure fresh sync
+			frappe.db.delete("Console Quality Inspection Template Parameter", {"parent": template_name})
+			
+			for idx, item in enumerate(items):
+				spec = item.get("specification")
+				if not spec:
+					print(f"   ⚠️ Skipping row in {template_name}: Missing Specification")
+					continue
+				
+				# Ensure specification master exists in Console
+				if not frappe.db.exists("Console Quality Parameter", spec):
+					print(f"   ⚠️ Skipping row in {template_name}: Parameter {spec} not found in masters")
+					continue
+
+				frappe.get_doc({
+					"doctype": "Console Quality Inspection Template Parameter",
+					"parent": template_name,
+					"parenttype": "Console Quality Inspection Template",
+					"parentfield": "parameters",
+					"idx": idx + 1,
+					"specification": spec,
+					"numeric": item.get("numeric", 1),
+					"min_value": flt(item.get("min_value", 0)),
+					"max_value": flt(item.get("max_value", 0)),
+					"value": item.get("value"),
+					"acceptance_formula": item.get("acceptance_formula")
+				}).insert(ignore_permissions=True)
+		except Exception as e:
+			print(f"   ❌ Error syncing parameters for {template_name}: {str(e)}")
+			frappe.log_error(title="QI Template Parameters Sync Error", message=f"Template: {template_name}\nError: {str(e)}")
+
+# Removed _update_config_timestamps as it is now integrated into sync_master_data to prevent conflicts
 
 def _upsert_doc(doctype, name, values):
     sync_hash = _calculate_hash(values)
@@ -544,28 +812,52 @@ def _upsert_doc(doctype, name, values):
     values["last_synced"] = now()
     values["is_active"] = 1
 
-    if not frappe.db.exists(doctype, name):
-        # Check if another record exists with this ops_name but different primary name
-        if values.get("ops_name"):
-            existing_name = frappe.db.get_value(doctype, {"ops_name": values["ops_name"]}, "name")
-            if existing_name and existing_name != name:
-                print(f"⚠️ Renaming {doctype} from {existing_name} to {name} to match Ops")
-                frappe.rename_doc(doctype, existing_name, name, force=1)
-        
+    # Idempotent approach: Try to get existing, update if needed. Fallback to insert.
+    doc = None
     if frappe.db.exists(doctype, name):
         doc = frappe.get_doc(doctype, name)
+    elif values.get("ops_name"):
+        existing_name = frappe.db.get_value(doctype, {"ops_name": values["ops_name"]}, "name")
+        if existing_name:
+            if existing_name != name:
+                print(f"⚠️ Renaming {doctype} from {existing_name} to {name} to match Ops")
+                frappe.rename_doc(doctype, existing_name, name, force=1)
+            doc = frappe.get_doc(doctype, name)
+
+    if doc:
         if doc.sync_hash != sync_hash:
             doc.update(values)
             doc.flags.ignore_links = True
             doc.save(ignore_permissions=True)
         return doc
     else:
-        values["name"] = name
-        doc = frappe.get_doc({"doctype": doctype, **values})
-        doc.insert(ignore_permissions=True, ignore_links=True)
-        return doc
+        try:
+            values["name"] = name
+            doc = frappe.get_doc({"doctype": doctype, **values})
+            doc.insert(ignore_permissions=True, ignore_links=True)
+            return doc
+        except frappe.DuplicateEntryError:
+            # Race condition recovery: If it was created between check and insert, update it
+            doc = frappe.get_doc(doctype, name)
+            if doc.sync_hash != sync_hash:
+                doc.update(values)
+                doc.save(ignore_permissions=True)
+            return doc
 
 def _calculate_hash(data_dict):
     clean_data = {k: v for k, v in data_dict.items() if k not in ["last_synced", "sync_hash", "is_active"]}
     data_str = json.dumps(clean_data, sort_keys=True).encode('utf-8')
     return hashlib.md5(data_str).hexdigest()
+
+def _ensure_qi_sync_config(settings):
+	"""Automatically adds Quality Inspection to sync configs if missing."""
+	existing = [c.sync_doctype for c in settings.sync_configurations]
+	if "Quality Inspection" not in existing:
+		settings.append("sync_configurations", {
+			"sync_doctype": "Quality Inspection",
+			"is_enabled": 1,
+			"sync_priority": 0
+		})
+		settings.save(ignore_permissions=True)
+		frappe.db.commit()
+		print("✅ [SYNC] Auto-added 'Quality Inspection' to Device Settings")

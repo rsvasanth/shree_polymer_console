@@ -22,6 +22,10 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { StockCacheTable } from '@/components/shared/StockCacheTable';
+import { ERPAuthBadge } from '@/components/shared/ERPAuthBadge';
+import { ConnectivityStatus } from '@/components/shared/ConnectivityStatus';
+import { UserBadge } from '@/components/shared/UserBadge';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 export default function SettingsPage() {
     const { currentUser } = useFrappeAuth()
@@ -144,7 +148,7 @@ export default function SettingsPage() {
         setIsSyncingMaster(true)
         setStatusMessage(null)
         try {
-            await syncMaster({})
+            await syncMaster({ force: true })
             setStatusMessage({ type: 'success', text: 'Master data sync initiated.' })
             setTimeout(() => {
                 refreshSyncLogs()
@@ -196,14 +200,9 @@ export default function SettingsPage() {
                     </Badge>
                 </div>
                 <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-2 text-[10px] text-muted-foreground mr-4">
-                        <span className="flex items-center gap-1">
-                            <div className={`w-1.5 h-1.5 rounded-full ${settings?.connection_status === 'Online' ? 'bg-green-500' : 'bg-red-500'}`} />
-                            {settings?.connection_status || 'Offline'}
-                        </span>
-                        <span className="mx-2 opacity-30">|</span>
-                        <span>User: {currentUser}</span>
-                    </div>
+                    <ConnectivityStatus />
+                    <UserBadge />
+                    <ThemeToggle />
                 </div>
             </header>
 
@@ -212,19 +211,19 @@ export default function SettingsPage() {
                 <Tabs defaultValue="config" className="w-full h-full flex flex-col">
                     <div className="px-6 pt-4 border-b bg-background sticky top-0 z-10">
                         <TabsList className="bg-muted/50 p-1">
-                            <TabsTrigger value="config" className="gap-2 px-4 py-1.5 text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm">
+                            <TabsTrigger value="config" className="gap-2 px-4 py-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:border-2 data-[state=active]:border-primary">
                                 <Globe className="h-3.5 w-3.5" />
                                 Configuration
                             </TabsTrigger>
-                            <TabsTrigger value="sync" className="gap-2 px-4 py-1.5 text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm" onClick={() => refreshSyncLogs()}>
+                            <TabsTrigger value="sync" className="gap-2 px-4 py-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:border-2 data-[state=active]:border-primary" onClick={() => refreshSyncLogs()}>
                                 <RefreshCw className="h-3.5 w-3.5" />
                                 Sync Logs
                             </TabsTrigger>
-                            <TabsTrigger value="transactions" className="gap-2 px-4 py-1.5 text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm" onClick={() => refreshTransactionLogs()}>
+                            <TabsTrigger value="transactions" className="gap-2 px-4 py-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:border-2 data-[state=active]:border-primary" onClick={() => refreshTransactionLogs()}>
                                 <Activity className="h-3.5 w-3.5" />
                                 Transaction Logs
                             </TabsTrigger>
-                            <TabsTrigger value="cache" className="gap-2 px-4 py-1.5 text-xs data-[state=active]:bg-background data-[state=active]:shadow-sm">
+                            <TabsTrigger value="cache" className="gap-2 px-4 py-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:border-2 data-[state=active]:border-primary">
                                 <Database className="h-3.5 w-3.5" />
                                 Stock Cache
                             </TabsTrigger>
@@ -246,11 +245,14 @@ export default function SettingsPage() {
 
                     <div className="flex-1 p-6">
                         <TabsContent value="config" className="m-0 space-y-6 animate-in fade-in duration-300">
+                            {/* ERP User Identity */}
+                            <ERPAuthBadge variant="full" />
+
                             <form onSubmit={handleSave} className="space-y-6 max-w-none">
                                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                                     {/* Connection Settings */}
                                     <div className="lg:col-span-2 space-y-6">
-                                        <Card className="border shadow-none">
+                                        <Card className="border-4 border-primary/20 shadow-none rounded-none">
                                             <CardHeader className="py-4 bg-muted/20 border-b">
                                                 <CardTitle className="text-xs font-bold uppercase tracking-widest flex items-center gap-2">
                                                     <Globe className="h-3.5 w-3.5 text-primary" />
@@ -305,7 +307,7 @@ export default function SettingsPage() {
                                             </CardContent>
                                         </Card>
 
-                                        <Card className="border shadow-none">
+                                        <Card className="border-4 border-primary/20 shadow-none rounded-none">
                                             <CardHeader className="py-4 bg-muted/20 border-b">
                                                 <CardTitle className="text-xs font-bold uppercase tracking-widest flex items-center gap-2">
                                                     <Package className="h-3.5 w-3.5 text-primary" />
@@ -406,7 +408,7 @@ export default function SettingsPage() {
 
                         {/* Sync Logs Tab */}
                         <TabsContent value="sync" className="m-0 animate-in fade-in duration-300">
-                            <Card className="border shadow-none">
+                            <Card className="border-4 border-primary/20 shadow-none rounded-none">
                                 <CardHeader className="py-2 bg-muted/20 border-b flex flex-row items-center justify-between">
                                     <div className="space-y-0.5">
                                         <CardTitle className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
@@ -460,7 +462,7 @@ export default function SettingsPage() {
 
                         {/* Transaction Logs Tab */}
                         <TabsContent value="transactions" className="m-0 animate-in fade-in duration-300">
-                            <Card className="border shadow-none">
+                            <Card className="border-4 border-primary/20 shadow-none rounded-none">
                                 <CardHeader className="py-2 bg-muted/20 border-b flex flex-row items-center justify-between">
                                     <div className="space-y-0.5">
                                         <CardTitle className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
@@ -530,8 +532,8 @@ export default function SettingsPage() {
                             </Card>
                         </TabsContent>
                     </div>
-                </Tabs>
-            </main>
-        </div>
+                </Tabs >
+            </main >
+        </div >
     )
 }

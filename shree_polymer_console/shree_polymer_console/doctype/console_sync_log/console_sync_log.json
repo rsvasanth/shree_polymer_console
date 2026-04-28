@@ -15,7 +15,8 @@
         "duration",
         "error_log",
         "section_break_9",
-        "details"
+        "details",
+        "response_payload"
     ],
     "fields": [
         {
@@ -65,6 +66,12 @@
             "fieldname": "details",
             "fieldtype": "Small Text",
             "label": "Details"
+        },
+        {
+            "fieldname": "response_payload",
+            "fieldtype": "Code",
+            "label": "Response Payload",
+            "options": "JSON"
         },
         {
             "fieldname": "column_break_4",

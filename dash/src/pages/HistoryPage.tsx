@@ -161,7 +161,7 @@ export default function HistoryPage() {
                 </div>
             </header>
 
-            <Card className="flex-1 flex flex-col min-h-0 border-none shadow-sm overflow-hidden bg-card/50 backdrop-blur-sm">
+            <Card className="flex-1 flex flex-col min-h-0 border-4 border-primary/20 shadow-none overflow-hidden bg-background">
                 <CardHeader className="py-3 px-4 border-b bg-muted/10">
                     <CardTitle className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center justify-between w-full">
                         <span>Recent Submissions</span>
@@ -209,7 +209,15 @@ export default function HistoryPage() {
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex flex-col gap-0.5">
-                                                <span className="font-bold uppercase tracking-tight text-primary/70">{log.process_type}</span>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-bold uppercase tracking-tight text-primary/70">{log.process_type}</span>
+                                                    {log.target_system && (
+                                                        <Badge variant="outline" className={`text-[8px] px-1.5 h-3.5 font-black uppercase tracking-tighter border-none ${log.target_system === 'Legacy' ? 'bg-amber-500/10 text-amber-600' : 'bg-indigo-500/10 text-indigo-600'
+                                                            }`}>
+                                                            {log.target_system}
+                                                        </Badge>
+                                                    )}
+                                                </div>
                                                 <span className="font-mono text-[10px] text-muted-foreground/80">{log.reference_id}</span>
                                             </div>
                                         </TableCell>
@@ -379,7 +387,7 @@ export default function HistoryPage() {
                                         <Button
                                             variant="secondary"
                                             size="sm"
-                                            className="h-10 px-4 font-bold uppercase text-[10px] gap-2 border hover:bg-primary/10 hover:border-primary/30 transition-all shadow-sm"
+                                            className="h-10 px-4 font-bold uppercase text-[10px] gap-2 border-2 border-primary/40 hover:bg-primary/10 hover:border-primary/60 transition-all shadow-none"
                                             onClick={() => handleOpenRemote(selectedLog.site_url, selectedLog.remote_reference_doctype, selectedLog.remote_reference_name)}
                                         >
                                             <ExternalLink className="h-3.5 w-3.5" />
@@ -424,6 +432,13 @@ export default function HistoryPage() {
                                                         <div className="flex justify-between items-end border-b pb-2 border-dashed border-border/70">
                                                             <span className="text-[10px] font-bold text-muted-foreground uppercase">Process</span>
                                                             <span className="text-sm font-black text-foreground">{selectedLog.process_type}</span>
+                                                        </div>
+                                                        <div className="flex justify-between items-end border-b pb-2 border-dashed border-border/70">
+                                                            <span className="text-[10px] font-bold text-muted-foreground uppercase">Target System</span>
+                                                            <Badge variant="outline" className={`text-[9px] font-black h-4 px-2 tracking-widest border-none ${selectedLog.target_system === 'Legacy' ? 'bg-amber-500/10 text-amber-600' : 'bg-indigo-500/10 text-indigo-600'
+                                                                }`}>
+                                                                {selectedLog.target_system || 'Unspecified'}
+                                                            </Badge>
                                                         </div>
                                                         <div className="flex justify-between items-end border-b pb-2 border-dashed border-border/70">
                                                             <span className="text-[10px] font-bold text-muted-foreground uppercase">Remote Site</span>

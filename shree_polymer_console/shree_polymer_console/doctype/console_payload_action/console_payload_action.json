@@ -10,6 +10,7 @@
         "action_type",
         "target_doctype",
         "payload_template",
+        "condition",
         "depends_on",
         "error_handling"
     ],
@@ -26,7 +27,7 @@
             "fieldtype": "Select",
             "in_list_view": 1,
             "label": "Action Type",
-            "options": "create_doc\nget_doc\nsubmit_doc\nupdate_doc\ncancel_doc\nmake_mapped_doc\ncall_method\nset_value"
+            "options": "create_doc\ncreate_bulk_clip_mappings\nget_doc\nsubmit_doc\nupdate_doc\ncancel_doc\nmake_mapped_doc\ncall_method\nset_value"
         },
         {
             "fieldname": "target_doctype",
@@ -38,6 +39,11 @@
             "fieldname": "payload_template",
             "fieldtype": "Code",
             "label": "Payload Template (JSON)"
+        },
+        {
+            "fieldname": "condition",
+            "fieldtype": "Data",
+            "label": "Condition (Python Object Eval)"
         },
         {
             "fieldname": "depends_on",

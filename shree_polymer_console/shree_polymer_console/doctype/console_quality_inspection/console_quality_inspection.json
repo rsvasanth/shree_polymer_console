@@ -1,0 +1,200 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:qi_name",
+ "creation": "2026-04-18 10:45:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "qi_details_section",
+  "qi_name",
+  "item_code",
+  "batch_no",
+  "spp_batch_no",
+  "mix_barcode",
+  "qty",
+  "inspected_by",
+  "inspector_name",
+  "reference_type",
+  "reference_name",
+  "column_break_1",
+  "status",
+  "creation_date",
+  "deviation_reason",
+  "readings_section",
+  "readings",
+  "sync_info_section",
+  "sync_status",
+  "ops_name",
+  "sync_hash",
+  "last_synced",
+  "sync_error",
+  "is_active"
+ ],
+ "fields": [
+  {
+   "fieldname": "qi_details_section",
+   "fieldtype": "Section Break",
+   "label": "Inspection Details"
+  },
+  {
+   "fieldname": "qi_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "QI Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Item Code"
+  },
+  {
+   "fieldname": "batch_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Batch No"
+  },
+  {
+   "fieldname": "spp_batch_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "SPP Batch No"
+  },
+  {
+   "fieldname": "mix_barcode",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Mix Barcode"
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "label": "Quantity"
+  },
+  {
+   "fieldname": "inspected_by",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Inspector ID"
+  },
+  {
+   "fieldname": "inspector_name",
+   "fieldtype": "Data",
+   "label": "Inspector Name"
+  },
+  {
+   "fieldname": "reference_type",
+   "fieldtype": "Data",
+   "label": "Reference Type"
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Data",
+   "label": "Reference Name"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Status"
+  },
+  {
+   "fieldname": "creation_date",
+   "fieldtype": "Datetime",
+   "label": "Ops Creation Date"
+  },
+  {
+   "fieldname": "deviation_reason",
+   "fieldtype": "Text",
+   "label": "Deviation Reason"
+  },
+  {
+   "fieldname": "readings_section",
+   "fieldtype": "Section Break",
+   "label": "Readings"
+  },
+  {
+   "fieldname": "readings",
+   "fieldtype": "Table",
+   "label": "Readings",
+   "options": "Console Quality Inspection Reading"
+  },
+  {
+   "fieldname": "sync_info_section",
+   "fieldtype": "Section Break",
+   "label": "Sync Info"
+  },
+  {
+   "fieldname": "sync_status",
+   "fieldtype": "Select",
+   "default": "Pending",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Sync Status",
+   "options": "Pending\nSynced\nFailed\nOffline"
+  },
+  {
+   "fieldname": "ops_name",
+   "fieldtype": "Data",
+   "label": "Ops Name"
+  },
+  {
+   "fieldname": "sync_hash",
+   "fieldtype": "Data",
+   "label": "Sync Hash"
+  },
+  {
+   "fieldname": "last_synced",
+   "fieldtype": "Datetime",
+   "label": "Last Synced"
+  },
+  {
+   "fieldname": "sync_error",
+   "fieldtype": "Small Text",
+   "label": "Sync Error"
+  },
+  {
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "default": "1",
+   "label": "Is Active"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-04-18 10:45:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console Quality Inspection",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,372 @@
+"""
+Console Legacy Mapping Seeder
+
+Seeds all Legacy Sync Mapping records on the Console site.
+These mappings tell the sync_handler how to transform Console payloads
+into Legacy-compatible payloads before sending them to spp15.local.
+
+Processes covered:
+  - MIXING_PROCESS      → Delivery Challan Receipt
+  - COMPOUND_INSPECTION → Compound Inspection (legacy doctype)
+  - COMPOUND_DEVIATION  → (Ops Only — no legacy mapping needed)
+
+Run: bench --site [site] execute \
+     shree_polymer_console.shree_polymer_console.console_mapping_seeder.run
+"""
+
+import frappe
+
+
+def run():
+    print("🔧 Seeding Legacy Sync Mappings on Console site...")
+
+    seed_mixing_process_mapping()
+    seed_compound_inspection_mapping()
+    seed_sheeting_process_mapping()
+    seed_cut_bit_transfer_mapping()
+    seed_ops_action_templates()
+    seed_process_warehouses()
+
+    frappe.db.commit()
+    print("✅ Legacy Sync Mappings, Ops Action Templates, and Warehouses seeded!")
+
+
+def seed_process_warehouses():
+    """Seed/update the Warehouse Configuration child table for processes."""
+    
+    # ── COMPOUND_DEVIATION ──
+    # We need a 'Scrap' warehouse purpose for the Deviation process
+    deviation_warehouses = [
+        {"purpose": "Scrap", "ops_warehouse": "F1 - Scrap - SPP"},
+        {"purpose": "Source", "ops_warehouse": "Mixing Center - SPP"},
+        {"purpose": "Target", "ops_warehouse": "U3-Store - SPP"},
+    ]
+
+    doc = frappe.get_doc("Console Process Template", "COMPOUND_DEVIATION")
+    
+    # Simple upsert logic for warehouses
+    existing_purposes = {w.purpose: w for w in doc.warehouses}
+    
+    modified = False
+    for dev_w in deviation_warehouses:
+        if dev_w["purpose"] in existing_purposes:
+            row = existing_purposes[dev_w["purpose"]]
+            if row.ops_warehouse != dev_w["ops_warehouse"]:
+                row.ops_warehouse = dev_w["ops_warehouse"]
+                modified = True
+        else:
+            doc.append("warehouses", dev_w)
+            modified = True
+    
+    if modified:
+        doc.save(ignore_permissions=True)
+        print("  ✅ COMPOUND_DEVIATION warehouses seeded")
+
+
+
+def _upsert_mapping(process_code, legacy_doctype, field_mappings, is_active=1):
+    """Helper: create-or-update a Legacy Sync Mapping."""
+    if frappe.db.exists("Legacy Sync Mapping", process_code):
+        doc = frappe.get_doc("Legacy Sync Mapping", process_code)
+    else:
+        doc = frappe.new_doc("Legacy Sync Mapping")
+        doc.console_process_code = process_code
+
+    doc.legacy_doctype = legacy_doctype
+    doc.is_active = is_active
+    doc.set("field_mappings", [])
+
+    for row in field_mappings:
+        doc.append("field_mappings", row)
+
+    doc.flags.ignore_links = True
+    doc.save(ignore_permissions=True)
+
+
+def seed_mixing_process_mapping():
+    """MIXING_PROCESS → Delivery Challan Receipt"""
+
+    # Translate config.operation → legacy inward_material_type option
+    import json
+    inward_material_map = json.dumps({
+        "Master Batch Mixing": "Master Batch",
+        "Final Batch Mixing":  "Compound",
+    })
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "reference_id", "legacy_field": "reference_id"},
+        {"console_field": "reference_id", "legacy_field": "dc_no"},
+        {"console_field": "stock_entry_data.posting_date", "legacy_field": "dc_receipt_date"},
+        {"console_field": "config.operation", "legacy_field": "operation"},
+        {"console_field": "metadata.produced_item", "legacy_field": "item_to_manufacture"},
+        # Send Console-generated compound barcode to bridge_mix_barcode —
+        # Legacy DCR will use this instead of auto-generating when reference_id is set.
+        {"console_field": "mix_barcode", "legacy_field": "bridge_mix_barcode"},
+        # Derive inward_material_type from operation (Master Batch Mixing → Master Batch, Final Batch Mixing → Compound)
+        {"console_field": "config.operation", "legacy_field": "inward_material_type",
+         "value_map": inward_material_map, "default_value": "Compound"},
+        {"console_field": "config.legacy_source_warehouse", "legacy_field": "source_warehouse"},
+        {"console_field": "config.legacy_target_warehouse", "legacy_field": "target_warehouse"},
+        {"console_field": "config.legacy_wip_warehouse", "legacy_field": "wip_warehouse"},
+
+        # --- Child table: dc_items ---
+        {"is_child_table": 1, "child_table_fieldname": "dc_items",
+         "console_field": "stock_entry_data.consumption_items.item_code",
+         "legacy_field": "item_code"},
+        {"is_child_table": 1, "child_table_fieldname": "dc_items",
+         "console_field": "stock_entry_data.consumption_items.qty",
+         "legacy_field": "qty"},
+        {"is_child_table": 1, "child_table_fieldname": "dc_items",
+         "console_field": "stock_entry_data.consumption_items.batch_no",
+         "legacy_field": "batch_no"},
+        {"is_child_table": 1, "child_table_fieldname": "dc_items",
+         "console_field": "stock_entry_data.consumption_items.spp_batch_number",
+         "legacy_field": "spp_batch_no"},
+        {"is_child_table": 1, "child_table_fieldname": "dc_items",
+         "console_field": "stock_entry_data.consumption_items.mix_barcode",
+         "legacy_field": "scan_barcode"},
+        {"is_child_table": 1, "child_table_fieldname": "dc_items",
+         "console_field": "reference_id",
+         "legacy_field": "dc_no"},
+        {"is_child_table": 1, "child_table_fieldname": "dc_items",
+         "console_field": "config.operation",
+         "legacy_field": "operation"},
+        {"is_child_table": 1, "child_table_fieldname": "dc_items",
+         "console_field": "metadata.produced_item",
+         "legacy_field": "item_to_manufacture"},
+    ]
+
+    _upsert_mapping("MASTER_BATCH_MIXING", "Delivery Challan Receipt", field_mappings)
+    _upsert_mapping("FINAL_BATCH_MIXING", "Delivery Challan Receipt", field_mappings)
+    print("  ✅ MASTER_BATCH_MIXING and FINAL_BATCH_MIXING mappings seeded")
+
+
+def seed_compound_inspection_mapping():
+    """COMPOUND_INSPECTION → Compound Inspection (legacy doctype)"""
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "compound_inspection_data.scan_compound", "legacy_field": "scan_compound"},
+        {"console_field": "compound_inspection_data.operator_id", "legacy_field": "operator_id"},
+        {"console_field": "compound_inspection_data.compound_ref", "legacy_field": "compound_ref"},
+        {"console_field": "compound_inspection_data.posting_date", "legacy_field": "posting_date"},
+        {"console_field": "compound_inspection_data.sample_weight", "legacy_field": "qty"},
+        {"console_field": "compound_inspection_data.cavity_no", "legacy_field": "cavity_no"},
+        {"console_field": "compound_inspection_data.source_warehouse", "legacy_field": "source_warehouse"},
+
+        # --- QC Readings (from readingsMap inside compound_inspection_data) ---
+        {"console_field": "compound_inspection_data.hardness_observed", "legacy_field": "hardness_observed"},
+        {"console_field": "compound_inspection_data.no_enough_hardness", "legacy_field": "no_enough_hardness"},
+        
+        {"console_field": "compound_inspection_data.sg_observed", "legacy_field": "sg_observed"},
+        {"console_field": "compound_inspection_data.no_enough_sg", "legacy_field": "no_enough_sg"},
+        
+        {"console_field": "compound_inspection_data.ts2_observed", "legacy_field": "ts2_observed"},
+        {"console_field": "compound_inspection_data.no_enough_ts2", "legacy_field": "no_enough_ts2"},
+        
+        {"console_field": "compound_inspection_data.tc_90_observed", "legacy_field": "tc_90_observed"},
+        {"console_field": "compound_inspection_data.no_enough_tc90", "legacy_field": "no_enough_tc90"},
+
+        # --- Quality Approver / Status ---
+        {"console_field": "compound_inspection_data.status", "legacy_field": "quality_approver_readings"},
+        {"console_field": "compound_inspection_data.quality_approver_id", "legacy_field": "scan_quality_approver"},
+    ]
+
+    _upsert_mapping("COMPOUND_INSPECTION", "Compound Inspection", field_mappings)
+    print("  ✅ COMPOUND_INSPECTION mapping seeded")
+
+
+def seed_sheeting_process_mapping():
+    """SHEETING_PROCESS → Material Transfer (legacy)"""
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "reference_id", "legacy_field": "stock_entry_ref"},
+        {"console_field": "posting_date", "legacy_field": "transfer_date"},
+        {"console_field": "employee_code", "legacy_field": "employee"},
+        {"console_field": "source_item", "legacy_field": "item"},
+        {"console_field": "source_batch", "legacy_field": "scan_spp_batch_number"},
+        {"console_field": "target_qty", "legacy_field": "qty"},
+        {"console_field": "config.legacy_source_warehouse", "legacy_field": "source_warehouse"},
+        {"console_field": "config.legacy_target_warehouse", "legacy_field": "target_warehouse"},
+        {"console_field": "\"Transfer Compound to Sheeting Warehouse\"", "legacy_field": "material_transfer_type"},
+        
+        # --- Child table: batches (Material Transfer Item) ---
+        {"is_child_table": 1, "child_table_fieldname": "batches",
+         "console_field": "items.item_code", "legacy_field": "item_code"},
+        {"is_child_table": 1, "child_table_fieldname": "batches",
+         "console_field": "items.batch_no", "legacy_field": "batch_no"},
+        {"is_child_table": 1, "child_table_fieldname": "batches",
+         "console_field": "items.batch_no", "legacy_field": "scan_barcode"},
+        {"is_child_table": 1, "child_table_fieldname": "batches",
+         "console_field": "items.qty", "legacy_field": "qty"},
+
+        # --- Child table: sheeting_clip ---
+        {"is_child_table": 1, "child_table_fieldname": "sheeting_clip",
+         "console_field": "sheeting_clips", "legacy_field": "sheeting_clip"},
+    ]
+
+    _upsert_mapping("SHEETING_PROCESS", "Material Transfer", field_mappings)
+    print("  ✅ SHEETING_PROCESS mapping seeded")
+
+
+def seed_cut_bit_transfer_mapping():
+    """CUT_BIT_TRANSFER → Cut Bit Transfer (legacy)"""
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "reference_id", "legacy_field": "stock_entry_reference"},
+        {"console_field": "employee", "legacy_field": "employee"},
+        {"console_field": "transfer_from", "legacy_field": "transfer_from"},
+        {"console_field": "source_warehouse", "legacy_field": "source_warehouse"},
+        {"console_field": "target_warehouse", "legacy_field": "target_warehouse"},
+
+        # --- Child table: items (Material Transfer Item) ---
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.item_code", "legacy_field": "item_code"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.batch_no", "legacy_field": "batch_no"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.spp_batch_no", "legacy_field": "spp_batch_no"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.qty", "legacy_field": "qty"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.scan_barcode", "legacy_field": "scan_barcode"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.sheeting_clip", "legacy_field": "sheeting_clip"},
+    ]
+
+    _upsert_mapping("CUT_BIT_TRANSFER", "Cut Bit Transfer", field_mappings)
+    print("  ✅ CUT_BIT_TRANSFER mapping seeded")
+
+
+# NOTE: COMPOUND_DEVIATION has sync_strategy = "Ops Only" — no legacy mapping needed.
+# If a mapping is ever needed in the future, add seed_compound_deviation_mapping() here.
+
+
+def seed_ops_action_templates():
+    """Seed/update the Console Payload Action templates for COMPOUND_INSPECTION.
+
+    Fixes:
+    - create_quality_inspection: adds actual QC readings, dynamic status, batch_no
+    - transfer_to_store: uses transfer_qty (full batch minus sample) not sample_weight,
+      and correctly uses s_warehouse/t_warehouse on item rows.
+    """
+    import json
+
+    templates = [
+        {
+            "action_id": "transfer_to_store",
+            "condition": "status == 'Accepted'",
+            "payload_template": json.dumps({
+                "doctype": "Stock Entry",
+                "company": "{{config.company}}",
+                "stock_entry_type": "Material Transfer",
+                "from_warehouse": "{{from_warehouse}}",
+                "to_warehouse": "{{to_warehouse}}",
+                "__submit": True,
+                "items": [{
+                    "item_code": "{{compound_ref}}",
+                    "batch_no": "{{batch_no}}",
+                    "qty": "{{transfer_qty}}",
+                    "s_warehouse": "{{from_warehouse}}",
+                    "t_warehouse": "{{to_warehouse}}"
+                }]
+            })
+        },
+        {
+            "action_id": "create_quality_inspection",
+            "condition": None,
+            "payload_template": json.dumps({
+                "doctype": "Quality Inspection",
+                "inspection_type": "In Process",
+                "item_code": "{{compound_ref}}",
+                "batch_no": "{{batch_no}}",
+                "sample_size": "{{sample_weight}}",
+                "inspected_by": "{{inspected_by}}",
+                "status": "{{status}}",
+                "retest_reason": "{{quality_inspection_data.retest_reason}}",
+                "__submit": True,
+                "readings": "{{quality_inspection_data.readings}}"
+            })
+        }
+    ]
+
+    for tpl in templates:
+        rows = frappe.db.get_all(
+            "Console Payload Action",
+            filters={"parent": "COMPOUND_INSPECTION", "action_id": tpl["action_id"]},
+            pluck="name"
+        )
+        if rows:
+            values = {
+                "payload_template": tpl["payload_template"]
+            }
+            if "condition" in tpl:
+                values["condition"] = tpl["condition"]
+                
+            frappe.db.set_value(
+                "Console Payload Action", rows[0],
+                values,
+                update_modified=False
+            )
+            print(f"  ✅ Updated action template: {tpl['action_id']}")
+        else:
+            print(f"  ⚠️  Action template not found, skipping: {tpl['action_id']}")
+
+    # ── COMPOUND_DEVIATION templates ──
+    deviation_templates = [
+        {
+            "action_id": "create_quality_inspection",
+            "payload_template": json.dumps({
+                "doctype": "Quality Inspection",
+                "inspection_type": "In Process",
+                "item_code": "{{compound_ref}}",
+                "batch_no": "{{batch_no}}",
+                "sample_size": "{{qty}}",
+                "inspected_by": "{{operator_id}}",
+                "status": "{{status}}",
+                "deviation_reason": "{{quality_inspection_data.deviation_reason}}",
+                "__submit": True
+            })
+        },
+        {
+            "action_id": "deviation_material_transfer",
+            "payload_template": json.dumps({
+                "doctype": "Stock Entry",
+                "company": "{{config.company}}",
+                "stock_entry_type": "Material Transfer",
+                "from_warehouse": "{{from_warehouse}}",
+                "to_warehouse": "{{to_warehouse}}",
+                "__submit": True,
+                "items": [{
+                    "item_code": "{{compound_ref}}",
+                    "batch_no": "{{batch_no}}",
+                    "qty": "{{qty}}",
+                    "s_warehouse": "{{from_warehouse}}",
+                    "t_warehouse": "{{to_warehouse}}"
+                }]
+            })
+        }
+    ]
+
+    for tpl in deviation_templates:
+        rows = frappe.db.get_all(
+            "Console Payload Action",
+            filters={"parent": "COMPOUND_DEVIATION", "action_id": tpl["action_id"]},
+            pluck="name"
+        )
+        if rows:
+            frappe.db.set_value("Console Payload Action", rows[0], {"payload_template": tpl["payload_template"]}, update_modified=False)
+            print(f"  ✅ Updated deviation action: {tpl['action_id']}")
+        else:
+            # Create if missing, since deviation had NO actions before
+            doc = frappe.new_doc("Console Payload Action")
+            doc.parent = "COMPOUND_DEVIATION"
+            doc.parenttype = "Console Process Template"
+            doc.parentfield = "actions"
+            doc.action_id = tpl["action_id"]
+            doc.payload_template = tpl["payload_template"]
+            doc.save(ignore_permissions=True)
+            print(f"  🆕 Created deviation action: {tpl['action_id']}")

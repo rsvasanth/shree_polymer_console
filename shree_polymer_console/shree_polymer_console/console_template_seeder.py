@@ -1,0 +1,887 @@
+"""
+Console Process Template Seeder
+Seeds the exact production template data for Mixing, Inspection, and Deviation.
+
+Last synced from sppconsole.local: 2026-04-13
+"""
+
+import frappe
+import json
+
+def run():
+    print("🔧 Setting up Console Process Templates (with Dev Data Sync)...")
+    seed_roles()
+
+    templates_data = {
+      "MASTER_BATCH_MIXING": {
+        "process_code": "MASTER_BATCH_MIXING",
+        "template_name": "Master Batch Mixing",
+        "description": "Create master batch via mixing raw materials",
+        "icon": "factory",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "naming_series_prefix": "MFG-WO-",
+        "component_name": "MasterBatchMixingEntry",
+        "entry_role": "Mixing Operator",
+        "output_doctypes": "Work Order, Job Card, Stock Entry",
+        "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Compound - SPP",
+            "ops_warehouse": "Mixing - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "is_master_batch",
+            "ops_warehouse": "Mixing - SPP",
+            "legacy_warehouse": "Compound - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "not is_master_batch",
+            "ops_warehouse": "Mixing - SPP",
+            "legacy_warehouse": "Compound - SPP"
+          },
+          {
+            "purpose": "WIP",
+            "legacy_warehouse": "U3-WIP - SPP INDIA",
+            "ops_warehouse": "Packet - SPP"
+          }
+        ],
+        "actions": [
+          {
+            "action_id": "create_work_order",
+            "action_type": "create_doc",
+            "target_doctype": "Work Order",
+            "payload_template": json.dumps({
+              "doctype": "Work Order",
+              "company": "{{config.company}}",
+              "naming_series": "WO-MIX-.YYYY.-",
+              "production_item": "{{work_order_data.item_to_manufacture}}",
+              "qty": "{{work_order_data.qty_to_manufacture}}",
+              "bom_no": "{{work_order_data.bom_no}}",
+              "planned_start_date": "{{work_order_data.planned_start_date}}",
+              "referenceid": "{{work_order_data.referenceid}}",
+              "source_warehouse": "{{config.ops_source_warehouse}}",
+              "wip_warehouse": "{{config.ops_wip_warehouse}}",
+              "fg_warehouse": "{{config.ops_target_warehouse}}",
+              "use_multi_level_bom": 0,
+              "__run_methods": ["set_work_order_operations"],
+              "__submit": True
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "fetch_job_card",
+            "action_type": "get_doc",
+            "target_doctype": "Job Card",
+            "payload_template": json.dumps({
+              "filters": {"work_order": "{{create_work_order.name}}"}
+            }),
+            "depends_on": "create_work_order",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "update_job_card",
+            "action_type": "update_doc",
+            "target_doctype": "Job Card",
+            "payload_template": json.dumps({
+              "name": "{{fetch_job_card.name}}",
+              "values": {
+                "time_logs": [
+                  {
+                    "employee": "{{job_card_data.employee_code}}",
+                    "completed_qty": "{{job_card_data.completed_qty}}",
+                    "from_time": "{{job_card_data.start_time}}",
+                    "to_time": "{{job_card_data.end_time}}"
+                  }
+                ],
+                "employee": [
+                  {"employee": "{{job_card_data.employee_code}}"}
+                ]
+              },
+              "__run_methods": ["validate"],
+              "__submit": True
+            }),
+            "depends_on": "fetch_job_card",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "ops_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "company": "{{config.company}}",
+              "stock_entry_type": "Manufacture",
+              "purpose": "Manufacture",
+              "naming_series": "STE-MIX-.YYYY.-.#####",
+              "work_order": "{{create_work_order.name}}",
+              "fg_completed_qty": "{{stock_entry_data.fg_qty}}",
+              "posting_date": "{{stock_entry_data.posting_date}}",
+              "posting_time": "{{stock_entry_data.posting_time}}",
+              "items": "{{stock_entry_data.items}}",
+              "__set_missing_values": True,
+              "__submit": True
+            }),
+            "depends_on": "update_job_card",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+               "process_type": "MASTER_BATCH_MIXING",
+               "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Date", "method": "get_current_date", "validations": "{\"can_be_past\": true, \"max_days_past\": 1, \"editable\": true}", "output_mapping": "posting_date, start_date", "settings": "{\"default\": \"today\", \"required\": true}"},
+          {"idx": 2, "label": "Time", "method": "get_current_time", "validations": "{\"cannot_be_future\": true, \"editable\": true}", "output_mapping": "posting_time, start_time", "settings": "{\"default\": \"now\", \"required\": true}"},
+          {"idx": 3, "label": "Operator", "method": "validate_operator_role", "validations": "{\"required_role\": \"Mixing Operator\", \"check_active\": true}", "output_mapping": "employee_code", "settings": "{\"input_type\": \"scan_or_enter\", \"field_type\": \"employee_id\"}"},
+          {"idx": 4, "label": "Produced Item", "method": "get_available_items", "validations": "{\"item_groups\": [\"Master Batch\"], \"only_active\": true}", "output_mapping": "produced_item", "settings": "{\"input_type\": \"select\", \"required\": true}"},
+          {"idx": 5, "label": "BOM Lookup", "method": "get_bom_for_produced_item", "validations": "{\"require_active_bom\": true}", "output_mapping": "bom", "settings": "{\"auto_trigger\": true, \"depends_on\": \"produced_item\"}"},
+          {"idx": 6, "label": "Consumption Items Display", "output_mapping": "[bom_items]", "reference_data": "{\"source\": \"Consumption Stock Table\", \"fields\": [\"Batch No\", \"Mix Barcode\", \"Stock Qty\"], \"warehouse\": \"Source Warehouse\"}", "settings": "{\"display_only\": true, \"show_table\": true}"},
+          {"idx": 7, "label": "Scan Consumption Mix Barcode", "method": "validate_rm_barcode", "validations": "{\"check_availability\": true, \"match_bom_requirements\": true, \"warehouse\": \"Consumption Stock Table\"}", "output_mapping": "consumption_items[item_code, batch_no, mixbarcode, qty]", "settings": "{\"input_type\": \"scan_or_enter_barcode\", \"repeat\": true, \"validation_endpoint\": \"validate_rm_barcode\"}"},
+          {"idx": 8, "label": "Produced Qty", "output_mapping": "produced_qty", "settings": "{\"input_type\": \"number\", \"unit\": \"Weight\", \"required\": true}"},
+          {"idx": 9, "label": "Mixing Complete", "output_mapping": "-", "settings": "{\"trigger_button\": true, \"action\": \"proceed_to_end_time\"}"},
+          {"idx": 10, "label": "End Date", "method": "get_current_date", "validations": "{\"can_be_past\": true, \"max_days_past\": 1, \"editable\": true}", "output_mapping": "stop_date", "settings": "{\"default\": \"today\", \"auto_capture\": true}"},
+          {"idx": 11, "label": "End Time", "method": "get_current_time", "validations": "{\"cannot_be_future\": true, \"editable\": true}", "output_mapping": "stop_time", "settings": "{\"default\": \"now\", \"auto_capture\": true}"},
+          {"idx": 12, "label": "Duration Calculation", "output_mapping": "duration", "reference_data": "stop_date/time - start_date/time", "settings": "{\"auto_calculate\": true, \"display_only\": true}"},
+          {"idx": 13, "label": "Workstation", "output_mapping": "Workstation (Operations)", "settings": "{\"config_key\": \"default_mixing_workstation\", \"default\": \"Mixing Station\"}"},
+          {"idx": 14, "label": "Operation", "output_mapping": "Operation (Operations)", "reference_data": "from BOM", "settings": "{\"auto_populate\": true, \"from_bom\": true}"}
+        ]
+      },
+      "FINAL_BATCH_MIXING": {
+        "process_code": "FINAL_BATCH_MIXING",
+        "template_name": "Final Batch Mixing",
+        "description": "Create compound via mixing raw materials",
+        "icon": "package-check",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "naming_series_prefix": "MFG-WO-",
+        "component_name": "FinalBatchMixingEntry",
+        "entry_role": "Mixing Operator",
+        "output_doctypes": "Work Order, Job Card, Stock Entry",
+        "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Compound - SPP",
+            "ops_warehouse": "Mixing - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "is_master_batch",
+            "ops_warehouse": "Mixing - SPP",
+            "legacy_warehouse": "Compound - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "not is_master_batch",
+            "ops_warehouse": "Compound Inspection - SPP",
+            "legacy_warehouse": "Compound - SPP"
+          },
+          {
+            "purpose": "WIP",
+            "legacy_warehouse": "U3-WIP - SPP INDIA",
+            "ops_warehouse": "Packet - SPP"
+          }
+        ],
+        "actions": [
+          {
+            "action_id": "create_work_order",
+            "action_type": "create_doc",
+            "target_doctype": "Work Order",
+            "payload_template": json.dumps({
+              "doctype": "Work Order",
+              "company": "{{config.company}}",
+              "naming_series": "WO-MIX-.YYYY.-",
+              "production_item": "{{work_order_data.item_to_manufacture}}",
+              "qty": "{{work_order_data.qty_to_manufacture}}",
+              "bom_no": "{{work_order_data.bom_no}}",
+              "planned_start_date": "{{work_order_data.planned_start_date}}",
+              "referenceid": "{{work_order_data.referenceid}}",
+              "source_warehouse": "{{config.ops_source_warehouse}}",
+              "wip_warehouse": "{{config.ops_wip_warehouse}}",
+              "fg_warehouse": "{{config.ops_target_warehouse}}",
+              "use_multi_level_bom": 0,
+              "__run_methods": ["set_work_order_operations"],
+              "__submit": True
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "fetch_job_card",
+            "action_type": "get_doc",
+            "target_doctype": "Job Card",
+            "payload_template": json.dumps({
+              "filters": {"work_order": "{{create_work_order.name}}"}
+            }),
+            "depends_on": "create_work_order",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "update_job_card",
+            "action_type": "update_doc",
+            "target_doctype": "Job Card",
+            "payload_template": json.dumps({
+              "name": "{{fetch_job_card.name}}",
+              "values": {
+                "time_logs": [
+                  {
+                    "employee": "{{job_card_data.employee_code}}",
+                    "completed_qty": "{{job_card_data.completed_qty}}",
+                    "from_time": "{{job_card_data.start_time}}",
+                    "to_time": "{{job_card_data.end_time}}"
+                  }
+                ],
+                "employee": [
+                  {"employee": "{{job_card_data.employee_code}}"}
+                ]
+              },
+              "__run_methods": ["validate"],
+              "__submit": True
+            }),
+            "depends_on": "fetch_job_card",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "ops_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "company": "{{config.company}}",
+              "stock_entry_type": "Manufacture",
+              "purpose": "Manufacture",
+              "naming_series": "STE-MIX-.YYYY.-.#####",
+              "work_order": "{{create_work_order.name}}",
+              "fg_completed_qty": "{{stock_entry_data.fg_qty}}",
+              "posting_date": "{{stock_entry_data.posting_date}}",
+              "posting_time": "{{stock_entry_data.posting_time}}",
+              "items": "{{stock_entry_data.items}}",
+              "__set_missing_values": True,
+              "__submit": True
+            }),
+            "depends_on": "update_job_card",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+               "process_type": "FINAL_BATCH_MIXING",
+               "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Date", "method": "get_current_date", "validations": "{\"can_be_past\": true, \"max_days_past\": 1, \"editable\": true}", "output_mapping": "posting_date, start_date", "settings": "{\"default\": \"today\", \"required\": true}"},
+          {"idx": 2, "label": "Time", "method": "get_current_time", "validations": "{\"cannot_be_future\": true, \"editable\": true}", "output_mapping": "posting_time, start_time", "settings": "{\"default\": \"now\", \"required\": true}"},
+          {"idx": 3, "label": "Operator", "method": "validate_operator_role", "validations": "{\"required_role\": \"Mixing Operator\", \"check_active\": true}", "output_mapping": "employee_code", "settings": "{\"input_type\": \"scan_or_enter\", \"field_type\": \"employee_id\"}"},
+          {"idx": 4, "label": "Produced Item", "method": "get_available_items", "validations": "{\"item_groups\": [\"Compound\"], \"only_active\": true}", "output_mapping": "produced_item", "settings": "{\"input_type\": \"select\", \"required\": true}"},
+          {"idx": 5, "label": "BOM Lookup", "method": "get_bom_for_produced_item", "validations": "{\"require_active_bom\": true}", "output_mapping": "bom", "settings": "{\"auto_trigger\": true, \"depends_on\": \"produced_item\"}"},
+          {"idx": 6, "label": "Consumption Items Display", "output_mapping": "[bom_items]", "reference_data": "{\"source\": \"Consumption Stock Table\", \"fields\": [\"Batch No\", \"Mix Barcode\", \"Stock Qty\"], \"warehouse\": \"Source Warehouse\"}", "settings": "{\"display_only\": true, \"show_table\": true}"},
+          {"idx": 7, "label": "Scan Consumption Mix Barcode", "method": "validate_rm_barcode", "validations": "{\"check_availability\": true, \"match_bom_requirements\": true, \"warehouse\": \"Consumption Stock Table\"}", "output_mapping": "consumption_items[item_code, batch_no, mixbarcode, qty]", "settings": "{\"input_type\": \"scan_or_enter_barcode\", \"repeat\": true, \"validation_endpoint\": \"validate_rm_barcode\"}"},
+          {"idx": 8, "label": "Produced Qty", "output_mapping": "produced_qty", "settings": "{\"input_type\": \"number\", \"unit\": \"Weight\", \"required\": true}"},
+          {"idx": 9, "label": "Mixing Complete", "output_mapping": "-", "settings": "{\"trigger_button\": true, \"action\": \"proceed_to_end_time\"}"},
+          {"idx": 10, "label": "End Date", "method": "get_current_date", "validations": "{\"can_be_past\": true, \"max_days_past\": 1, \"editable\": true}", "output_mapping": "stop_date", "settings": "{\"default\": \"today\", \"auto_capture\": true}"},
+          {"idx": 11, "label": "End Time", "method": "get_current_time", "validations": "{\"cannot_be_future\": true, \"editable\": true}", "output_mapping": "stop_time", "settings": "{\"default\": \"now\", \"auto_capture\": true}"},
+          {"idx": 12, "label": "Duration Calculation", "output_mapping": "duration", "reference_data": "stop_date/time - start_date/time", "settings": "{\"auto_calculate\": true, \"display_only\": true}"},
+          {"idx": 13, "label": "Workstation", "output_mapping": "Workstation (Operations)", "settings": "{\"config_key\": \"default_mixing_workstation\", \"default\": \"Mixing Station\"}"},
+          {"idx": 14, "label": "Operation", "output_mapping": "Operation (Operations)", "reference_data": "from BOM", "settings": "{\"auto_populate\": true, \"from_bom\": true}"}
+        ]
+      },
+
+      "COMPOUND_INSPECTION": {
+        "process_code": "COMPOUND_INSPECTION",
+        "template_name": "Compound Inspection",
+        "description": "Quality inspection for compound batches",
+        "icon": "clipboard-check",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "CompoundInspectionEntry",
+        "output_doctypes": "Stock Entry, Quality Inspection",
+        "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Compound Inspection - SPP INDIA",
+            "ops_warehouse": "Compound Inspection - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "status == 'Accepted'",
+            "ops_warehouse": "Compound - SPP",
+            "legacy_warehouse": "U3-Store - SPP INDIA"
+          },
+          {
+            "purpose": "Target",
+            "condition": "status == 'Rejected'",
+            "ops_warehouse": "F1 - Scrap - SPP",
+            "legacy_warehouse": "U3-Scrap - SPP INDIA"
+          },
+          {
+            "purpose": "WIP",
+            "legacy_warehouse": "U3-WIP - SPP INDIA",
+            "ops_warehouse": "Work In Progress - SPP"
+          }
+        ],
+        "actions": [
+          {
+            "action_id": "create_quality_inspection",
+            "action_type": "create_doc",
+            "target_doctype": "Quality Inspection",
+            "payload_template": json.dumps({
+              "doctype": "Quality Inspection",
+              "inspection_type": "In Process",
+              "item_code": "{{compound_ref}}",
+              "batch_no": "{{batch_no}}",
+              "sample_size": "{{sample_weight}}",
+              "inspected_by": "{{inspected_by}}",
+              "status": "{{status}}",
+              "reference_type": "Stock Entry",
+              "reference_name": "{{quality_inspection_data.stock_entry_ref}}",
+              "__submit": True,
+              "readings": "{{quality_inspection_data.readings}}",
+              "__attachments": "{{quality_inspection_data.__attachments}}"
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "ops_transfer_to_store",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "status == 'Accepted' and target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "company": "{{config.company}}",
+              "stock_entry_type": "Material Transfer",
+              "from_warehouse": "{{config.ops_source_warehouse}}",
+              "to_warehouse": "{{config.ops_target_warehouse}}",
+              "__submit": True,
+              "items": [
+                {
+                  "item_code": "{{compound_ref}}",
+                  "batch_no": "{{batch_no}}",
+                  "qty": "{{transfer_qty}}",
+                  "s_warehouse": "{{config.ops_source_warehouse}}",
+                  "t_warehouse": "{{config.ops_target_warehouse}}"
+                }
+              ]
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+               "process_type": "COMPOUND_INSPECTION",
+               "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "designation IN ['R&D Assistant', 'Lab Assistant']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Posting Date", "validations": "posting_date <= today AND posting_date >= today-1", "output_mapping": "posting_date"},
+          {"idx": 3, "label": "Scan Compound Barcode", "method": "validate_compound_barcode", "validations": "warehouse == 'Compound Inspection - SPP INDIA'", "is_primary_input": 1, "output_mapping": "item_code,compound_ref,batch_no,qty,stock_id,dc_receipt_id,warehouse,parameters,qc_template"},
+          {"idx": 4, "label": "Sample Weight (gms)", "validations": "sample_weight > 0 AND sample_weight <= 100", "output_mapping": "sample_weight"},
+          {"idx": 5, "label": "Cavity No.", "validations": "cavity_no > 0", "output_mapping": "cavity_no"},
+          {"idx": 6, "label": "Aging Check", "method": "check_compound_aging", "output_mapping": "no_enough_aging"},
+          {"idx": 7, "label": "Scan Maturation Approver", "method": "validate_operator_role", "validations": "CONDITION:no_enough_aging == 1", "output_mapping": "approver_id,approver_name"},
+          {"idx": 8, "label": "Enter Observed QC Values", "output_mapping": "hardness_obs,sg_obs,ts2_obs,tc90_obs,oor_hardness,oor_sg,oor_ts2,oor_tc90,param_readings,status"},
+          {"idx": 9, "label": "Scan Quality Approver", "method": "validate_operator_role", "validations": "CONDITION:no_enough_hardness OR no_enough_sg OR no_enough_ts2 OR no_enough_tc90", "output_mapping": "quality_approver_id,quality_approver_name,q_hardness_observed,q_sg_observed,q_ts2_observed,q_tc_90_observed"},
+          {"idx": 10, "label": "Submit", "output_mapping": ""}
+        ]
+      },
+
+      "COMPOUND_DEVIATION": {
+        "process_code": "COMPOUND_DEVIATION",
+        "template_name": "Compound Deviation",
+        "description": "Handle rejected compound batches - transfer to scrap or accept",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "CompoundDeviationEntry",
+        "sync_strategy": "New ERP Only",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "ops_warehouse": "Compound Inspection - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "status == 'Accepted'",
+            "ops_warehouse": "Compound - SPP",
+            "legacy_warehouse": "U3-Store - SPP INDIA"
+          },
+          {
+            "purpose": "Target",
+            "condition": "status == 'Rejected'",
+            "ops_warehouse": "F1 - Scrap - SPP",
+            "legacy_warehouse": "U3-Scrap - SPP INDIA"
+          },
+          {
+            "purpose": "WIP",
+            "ops_warehouse": "Work In Progress - SPP"
+          }
+        ],
+        "actions": [
+          {
+            "action_id": "create_quality_inspection",
+            "action_type": "create_doc",
+            "target_doctype": "Quality Inspection",
+            "payload_template": json.dumps({
+              "doctype": "Quality Inspection",
+              "inspection_type": "In Process",
+              "item_code": "{{compound_ref}}",
+              "batch_no": "{{batch_no}}",
+              "sample_size": "{{qty}}",
+              "inspected_by": "{{operator_id}}",
+              "status": "{{status}}",
+              "deviation_reason": "{{deviation_reason}}",
+              "reference_type": "{{quality_inspection_data.reference_type}}",
+              "reference_name": "{{quality_inspection_data.reference_name}}",
+              "__submit": True,
+              "readings": "{{quality_inspection_data.readings}}",
+              "__attachments": "{{quality_inspection_data.__attachments}}"
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "deviation_material_transfer",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "status != 'Rework'",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "company": "{{config.company}}",
+              "stock_entry_type": "Material Transfer",
+              "from_warehouse": "{{config.ops_source_warehouse}}",
+              "to_warehouse": "{{config.ops_target_warehouse}}",
+              "__submit": True,
+              "items": [
+                {
+                  "item_code": "{{compound_ref}}",
+                  "batch_no": "{{batch_no}}",
+                  "qty": "{{qty}}",
+                  "s_warehouse": "{{config.ops_source_warehouse}}",
+                  "t_warehouse": "{{config.ops_target_warehouse}}"
+                }
+              ]
+            }),
+            "error_handling": "Halt"
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "designation IN ['R&D Assistant', 'Lab Assistant', 'Quality Inspector']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Scan Compound Barcode", "method": "validate_compound_barcode", "validations": "warehouse == 'Compound Inspection - SPP INDIA'", "output_mapping": "item_code,compound_ref,batch_no,qty,stock_id,dc_receipt_id,warehouse"},
+          {"idx": 3, "label": "Enter Reason", "validations": "deviation_reason != ''", "output_mapping": "deviation_reason"},
+          {"idx": 4, "label": "Scan Approver", "method": "validate_operator_role", "validations": "designation IN ['Quality Inspector', 'Quality Manager']", "output_mapping": "approver_id,approver_name"},
+          {"idx": 5, "label": "Submit Deviation", "validations": "status IN ['Accepted', 'Rejected']", "output_mapping": "status"}
+        ]
+      },
+
+      "SHEETING_PROCESS": {
+        "process_code": "SHEETING_PROCESS",
+        "template_name": "Sheeting Process",
+        "description": "Transfer compound to sheeting warehouse with clipping",
+        "icon": "layers",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "SheetingProcessEntry",
+        "entry_role": "Mill Operator",
+        "output_doctypes": "Stock Entry",
+        "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Compound - SPP",
+            "ops_warehouse": "Compound - SPP"
+          },
+          {
+            "purpose": "Target",
+            "legacy_warehouse": "Sheeting Warehouse - SPP INDIA",
+            "ops_warehouse": "Sheeting - SPP"
+          }
+        ],
+        "actions": [
+          {
+            "action_id": "ops_sheeting_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "company": "{{config.company}}",
+              "stock_entry_type": "Repack",
+              "purpose": "Repack",
+              "naming_series": "STE-SHT-.YYYY.-.#####",
+              "posting_date": "{{stock_entry_data.posting_date}}",
+              "posting_time": "{{stock_entry_data.posting_time}}",
+              "from_warehouse": "{{stock_entry_data.from_warehouse}}",
+              "to_warehouse": "{{stock_entry_data.to_warehouse}}",
+              "is_sheeting": 1,
+              "items": [
+                {
+                  "item_code": "{{stock_entry_data.item_code}}",
+                  "qty": "{{stock_entry_data.qty}}",
+                  "s_warehouse": "{{stock_entry_data.from_warehouse}}",
+                  "batch_no": "{{stock_entry_data.batch_no}}",
+                  "use_serial_batch_fields": 1,
+                  "allow_zero_valuation_rate": 1
+                },
+                {
+                  "item_code": "{{stock_entry_data.item_code}}",
+                  "qty": "{{stock_entry_data.qty}}",
+                  "t_warehouse": "{{stock_entry_data.to_warehouse}}",
+                  "use_serial_batch_fields": 1,
+                  "allow_zero_valuation_rate": 1
+                }
+              ],
+              "sheeting_clip": "{{tagged_clips}}",
+              "__set_missing_values": True,
+              "__submit": True
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "ops_map_clips",
+            "action_type": "create_bulk_clip_mappings",
+            "target_doctype": "Item Clip Mapping",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "clips": "{{tagged_clips}}",
+              "compound": "{{stock_entry_data.item_code}}",
+              "spp_batch_number": "{{ops_sheeting_entry.items[1].spp_batch_number}}"
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_material_transfer",
+            "action_type": "call_method",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "method": "shree_polymer_legacy_bridge.sync_api.sync_process_transaction",
+              "kwargs": {
+                "process_type": "SHEETING_PROCESS",
+                "reference_id": "{{metadata.reference_id}}",
+                "payload": {
+                    "operator": "{{legacy_payload.operator}}",
+                    "items": [
+                        {
+                            "mix_barcode": "{{legacy_payload.mix_barcode}}",
+                            "item_code": "{{stock_entry_data.item_code}}",
+                            "qty": "{{legacy_payload.qty}}",
+                            "spp_batch_number": "{{legacy_payload.mix_barcode}}"
+                        }
+                    ],
+                    "sheeting_clip": "{{tagged_clips}}"
+                }
+              }
+            }),
+            "error_handling": "Halt"
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Date", "method": "get_current_date", "validations": "{\"can_be_past\": true, \"max_days_past\": 1, \"editable\": true}", "output_mapping": "posting_date", "settings": "{\"default\": \"today\", \"required\": true}"},
+          {"idx": 2, "label": "Time", "method": "get_current_time", "validations": "{\"cannot_be_future\": true, \"editable\": true}", "output_mapping": "posting_time", "settings": "{\"default\": \"now\", \"required\": true}"},
+          {"idx": 3, "label": "Operator", "method": "validate_operator_role", "validations": "{\"required_role\": \"Mill Operator\", \"check_active\": true}", "output_mapping": "employee_code", "settings": "{\"input_type\": \"scan_or_enter\", \"field_type\": \"employee_id\"}"},
+          {"idx": 4, "label": "Scan Compound Barcode", "method": "validate_compound_barcode", "validations": "{\"warehouse\": \"Compound - SPP\"}", "output_mapping": "source_item,source_batch,source_qty", "settings": "{\"input_type\": \"scan_or_enter_barcode\", \"required\": true}"},
+          {"idx": 5, "label": "Select Sheeting Clips", "method": "get_available_clips", "validations": "{\"is_retired\": 1}", "output_mapping": "sheeting_clips", "settings": "{\"input_type\": \"multi_select\", \"required\": true, \"max_selection\": 10}"},
+          {"idx": 6, "label": "Sheeting Weight", "output_mapping": "target_qty", "settings": "{\"input_type\": \"number\", \"unit\": \"Weight\", \"required\": true}"},
+          {"idx": 7, "label": "Submit Sheeting", "output_mapping": "-", "settings": "{\"trigger_button\": true}"}
+        ]
+      },
+      "BULK_CLIP_RELEASE": {
+        "process_code": "BULK_CLIP_RELEASE",
+        "template_name": "Bulk Clip Release",
+        "description": "Release empty sheeting clips in bulk",
+        "icon": "rotate-ccw",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "BulkClipReleaseEntry",
+        "entry_role": "Mill Operator",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+            "action_id": "bulk_release_clips",
+            "action_type": "call_method",
+            "target_doctype": "Console Sheeting Clip",
+            "payload_template": json.dumps({
+              "barcodes": "{{scanned_barcodes}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Clips", "method": "Multi-scan barcodes", "output_mapping": "scanned_barcodes", "settings": "{\"input_type\": \"barcode_list\"}"},
+          {"idx": 2, "label": "Confirm Release", "method": "Click button", "settings": "{\"trigger\": \"submit\"}"}
+        ]
+      },
+      "CUT_BIT_TRANSFER": {
+        "process_code": "CUT_BIT_TRANSFER",
+        "template_name": "Cutbit transfer",
+        "description": "Transfer remnant material to cut bit warehouse",
+        "icon": "scissors",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "CutBitTransferEntry",
+        "entry_role": "Blanker",
+        "output_doctypes": "Stock Entry",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+            "action_id": "ops_cutbit_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "purpose": "Manufacture",
+              "stock_entry_type": "Manufacture",
+              "company": "{{config.company}}",
+              "items": [
+                {
+                  "item_code": "{{item_code}}",
+                  "s_warehouse": "Sheeting - SPP",
+                  "qty": "{{transfer_qty}}",
+                  "batch_no": "{{batch_no}}",
+                  "is_finished_item": 0,
+                  "allow_zero_valuation_rate": 1
+                },
+                {
+                  "item_code": "{{item_code}}",
+                  "t_warehouse": "Cutbit - SPP",
+                  "qty": "{{transfer_qty}}",
+                  "batch_no": "Cutbit_{{item_code}}",
+                  "is_finished_item": 1,
+                  "allow_zero_valuation_rate": 1
+                }
+              ]
+            })
+          },
+          {
+            "action_id": "legacy_cutbit_transfer",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+               "process_type": "CUT_BIT_TRANSFER",
+               "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Employee", "method": "Scan Employee code", "output_mapping": "employee", "reference_data": "Employee List", "settings": "{\"input_type\": \"scan\", \"description\": \"Scan Employee ID\"}"},
+          {"idx": 2, "label": "Scan clip", "method": "Scan Clip", "output_mapping": "item_code, batch_no, qty, item_name, spp_batch_no, qty_uom", "reference_data": "Item clip mapping"},
+          {"idx": 3, "label": "Cutbit Qty", "method": "Manual Entry / ETransfer", "output_mapping": "transfer_qty", "validations": "weight < batch weight", "reference_data": "SPP Batch Balance Report", "settings": "{\"input_type\": \"number\"}"},
+          {"idx": 4, "label": "Save and Submit", "method": "Click button", "output_mapping": "t_warehouse = \"Cutbit warehouse\"", "settings": "{\"trigger\": \"submit\"}"}
+        ]
+      },
+      "MOULDING_PRODUCTION": {
+        "process_code": "MOULDING_PRODUCTION",
+        "template_name": "Moulding Production",
+        "description": "Primary press operations and part moulding",
+        "icon": "zap",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "MouldingProductionEntry",
+        "entry_role": "Moulding Operator",
+        "output_doctypes": "Work Order, Job Card, Stock Entry",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+            "action_id": "update_job_card",
+            "action_type": "update_doc",
+            "target_doctype": "Job Card",
+            "payload_template": json.dumps({
+               "name": "{{job_card_id}}",
+               "values": {
+                  "completed_qty": "{{qty}}",
+                  "number_of_lifts": "{{lifts}}",
+                  "no_of_running_cavities": "{{cavities}}",
+                  "cure_time": "{{cure_time}}"
+               }
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Job Card", "settings": "{\"input_type\": \"scan\"}"},
+          {"idx": 2, "label": "Press Parameters", "settings": "{\"display_only\": false}"},
+          {"idx": 3, "label": "Compound Scan", "settings": "{\"input_type\": \"barcode_list\"}"}
+        ]
+      },
+      "DEFLASHING": {
+        "process_code": "DEFLASHING",
+        "template_name": "Deflashing Receipt",
+        "description": "Receive deflashed lots from vendors/sections",
+        "icon": "scissors",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "DeflashingEntry",
+        "entry_role": "Deflashing Operator",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+            "action_id": "lot_receipt",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "payload_template": json.dumps({
+               "stock_entry_type": "Material Transfer",
+               "items": "{{lots}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Despatch ID", "settings": "{\"input_type\": \"scan\"}"},
+          {"idx": 2, "label": "Lot Verification", "settings": "{\"input_type\": \"multi_select\"}"}
+        ]
+      },
+      "QUALITY_CONTROL": {
+        "process_code": "QUALITY_CONTROL",
+        "template_name": "Final Quality Control",
+        "description": "Visual and dimensional inspection protocols",
+        "icon": "shield-check",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "QualityControlEntry",
+        "entry_role": "Quality Inspector",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+             "action_id": "create_inspection",
+             "action_type": "create_doc",
+             "target_doctype": "Quality Inspection"
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Lot", "settings": "{\"input_type\": \"scan\"}"},
+          {"idx": 2, "label": "Defect Matrix", "settings": "{\"input_type\": \"table\"}"}
+        ]
+      },
+      "PACKING": {
+        "process_code": "PACKING",
+        "template_name": "Packing Entry",
+        "description": "Finished goods packing and label generation",
+        "icon": "package",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "PackingEntry",
+        "entry_role": "Packing Operator",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+           {
+              "action_id": "box_repack",
+              "action_type": "create_doc",
+              "target_doctype": "Stock Entry"
+           }
+        ],
+        "steps": [
+           {"idx": 1, "label": "Customer Item", "settings": "{\"input_type\": \"select\"}"},
+           {"idx": 2, "label": "Box ID Print", "settings": "{\"trigger\": \"button\"}"}
+        ]
+      },
+      "DESPATCH_TRANSFER": {
+        "process_code": "DESPATCH_TRANSFER",
+        "template_name": "Despatch Transfer",
+        "description": "Inter-unit material transfers (U3 to U1)",
+        "icon": "truck",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "DespatchEntry",
+        "entry_role": "Despatch Operator",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+           {
+              "action_id": "unit_transfer",
+              "action_type": "create_doc",
+              "target_doctype": "Stock Entry"
+           }
+        ],
+        "steps": [
+           {"idx": 1, "label": "Vehicle No", "settings": "{\"input_type\": \"text\"}"},
+           {"idx": 2, "label": "Manifest Scan", "settings": "{\"input_type\": \"barcode_list\"}"}
+        ]
+      }
+    }
+
+    for code, data in templates_data.items():
+        upsert_template(code, data)
+
+    # Seed Sync Configurations
+    try:
+        from shree_polymer_console.shree_polymer_console.config_seeder import run as config_run
+        config_run()
+    except Exception as e:
+        print(f"  ⚠️  Failed to seed sync configs: {str(e)}")
+
+    frappe.db.commit()
+    print("✅ Console templates setup complete!")
+
+def upsert_template(code, data):
+    """Create or update a Console Process Template with full data."""
+    actions = data.pop("actions", [])
+    steps = data.pop("steps", [])
+    warehouses = data.pop("warehouses", [])
+
+    if frappe.db.exists("Console Process Template", code):
+        doc = frappe.get_doc("Console Process Template", code)
+        doc.update(data)
+        print(f"  ~ Updating {code}...")
+    else:
+        doc = frappe.new_doc("Console Process Template")
+        doc.name = code
+        doc.update(data)
+        print(f"  + Creating {code}...")
+
+    # Update Actions
+    doc.set("actions", [])
+    for action in actions:
+        doc.append("actions", action)
+
+    # Update Steps
+    doc.set("steps", [])
+    for step in steps:
+        doc.append("steps", step)
+
+    # Update Warehouses
+    doc.set("warehouses", [])
+    for wh in warehouses:
+        doc.append("warehouses", wh)
+
+    doc.flags.ignore_links = True
+    doc.save(ignore_permissions=True)
+    frappe.db.commit()
+
+def seed_roles():
+    """Ensure core roles exist on the site."""
+    roles = [
+        "Mixing Operator",
+        "R&D Assistant",
+        "Lab Assistant",
+        "Quality Inspector",
+        "Quality Manager",
+        "Blanker"
+    ]
+    for role in roles:
+        if not frappe.db.exists("Role", role):
+            frappe.get_doc({
+                "doctype": "Role",
+                "role_name": role,
+                "desk_access": 1
+            }).insert(ignore_permissions=True)
+            print(f"  + Created Role: {role}")
+
+if __name__ == "__main__":
+    run()

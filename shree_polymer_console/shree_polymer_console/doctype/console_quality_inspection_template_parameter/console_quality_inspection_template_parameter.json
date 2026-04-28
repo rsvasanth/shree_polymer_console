@@ -1,0 +1,83 @@
+{
+    "actions": [],
+    "creation": "2026-02-16 15:21:00",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "specification",
+        "parameter_group",
+        "numeric",
+        "column_break_3",
+        "min_value",
+        "max_value",
+        "value",
+        "acceptance_formula"
+    ],
+    "fields": [
+        {
+            "fieldname": "specification",
+            "fieldtype": "Link",
+            "in_list_view": 1,
+            "label": "Parameter",
+            "options": "Console Quality Parameter",
+            "reqd": 1
+        },
+        {
+            "fieldname": "parameter_group",
+            "fieldtype": "Data",
+            "label": "Parameter Group",
+            "read_only": 1
+        },
+        {
+            "default": "1",
+            "fieldname": "numeric",
+            "fieldtype": "Check",
+            "in_list_view": 1,
+            "label": "Numeric"
+        },
+        {
+            "fieldname": "column_break_3",
+            "fieldtype": "Column Break"
+        },
+        {
+            "depends_on": "numeric",
+            "fieldname": "min_value",
+            "fieldtype": "Float",
+            "in_list_view": 1,
+            "label": "Minimum Value"
+        },
+        {
+            "depends_on": "numeric",
+            "fieldname": "max_value",
+            "fieldtype": "Float",
+            "in_list_view": 1,
+            "label": "Maximum Value"
+        },
+        {
+            "depends_on": "eval:!doc.numeric",
+            "fieldname": "value",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Acceptance Value"
+        },
+        {
+            "fieldname": "acceptance_formula",
+            "fieldtype": "Code",
+            "label": "Acceptance Formula",
+            "options": "PythonExpression"
+        }
+    ],
+    "idx": 1,
+    "istable": 1,
+    "links": [],
+    "modified": "2026-02-16 15:21:00",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Quality Inspection Template Parameter",
+    "owner": "Administrator",
+    "permissions": [],
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": []
+}

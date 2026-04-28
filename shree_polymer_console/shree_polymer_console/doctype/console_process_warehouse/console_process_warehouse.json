@@ -1,0 +1,56 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "creation": "2026-04-13 14:55:00.000000",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "purpose",
+        "condition",
+        "legacy_warehouse",
+        "ops_warehouse"
+    ],
+    "fields": [
+        {
+            "fieldname": "purpose",
+            "fieldtype": "Select",
+            "in_list_view": 1,
+            "label": "Purpose",
+            "options": "Source\nTarget\nWIP\nScrap\nMaturation\nOther",
+            "reqd": 1
+        },
+        {
+            "fieldname": "condition",
+            "fieldtype": "Small Text",
+            "in_list_view": 1,
+            "label": "Condition (Optional)",
+            "description": "Python expression evaluated against metadata (e.g., is_master_batch)"
+        },
+        {
+            "fieldname": "legacy_warehouse",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Legacy Warehouse"
+        },
+        {
+            "fieldname": "ops_warehouse",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Ops Warehouse"
+        }
+    ],
+    "grid_page_length": 50,
+    "istable": 1,
+    "links": [],
+    "modified": "2026-04-13 14:55:00.000000",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Process Warehouse",
+    "owner": "Administrator",
+    "permissions": [],
+    "row_format": "Dynamic",
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": []
+}

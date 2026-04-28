@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { ShieldCheck } from "lucide-react"
 import {
   Field,
   FieldGroup,
@@ -81,6 +82,28 @@ export function LoginForm({
             {loading ? "Signing in..." : "Sign In"}
           </Button>
         </Field>
+
+        <div className="relative my-2">
+          <div className="absolute inset-0 flex items-center">
+            <span className="w-full border-t" />
+          </div>
+          <div className="relative flex justify-center text-xs uppercase">
+            <span className="bg-background px-2 text-muted-foreground">Or continue with</span>
+          </div>
+        </div>
+
+        <Button
+          variant="outline"
+          type="button"
+          className="w-full gap-2 font-bold"
+          onClick={() => {
+            // Use our custom initiation endpoint to get the correct OAuth authorize URL
+            window.location.href = "/api/method/shree_polymer_console.shree_polymer_console.oauth_client.initiate_frappe_login?redirect_to=/dash"
+          }}
+        >
+          <ShieldCheck className="h-4 w-4 text-[#2184c7]" />
+          Login with Frappe
+        </Button>
       </FieldGroup>
     </form>
   )

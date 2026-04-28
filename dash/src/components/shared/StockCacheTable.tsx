@@ -80,13 +80,14 @@ export function StockCacheTable() {
                 </div>
             </div>
 
-            <div className="border rounded-lg overflow-hidden flex-1 bg-card">
+            <div className="border-4 border-primary/20 rounded-none overflow-hidden flex-1 bg-background">
                 <Table>
                     <TableHeader className="bg-muted/50">
                         <TableRow>
                             <TableHead className="text-[10px] font-bold uppercase tracking-wider">Item Details</TableHead>
                             <TableHead className="text-[10px] font-bold uppercase tracking-wider">Warehouse</TableHead>
                             <TableHead className="text-[10px] font-bold uppercase tracking-wider w-[150px]">Batch Info</TableHead>
+                            <TableHead className="text-[10px] font-bold uppercase tracking-wider">Expiry</TableHead>
                             <TableHead className="text-[10px] font-bold uppercase tracking-wider text-right">Available Qty</TableHead>
                             <TableHead className="text-[10px] font-bold uppercase tracking-wider text-right">Last Sync</TableHead>
                         </TableRow>
@@ -94,7 +95,7 @@ export function StockCacheTable() {
                     <TableBody>
                         {isLoading && !data.length ? (
                             <TableRow>
-                                <TableCell colSpan={5} className="h-24 text-center">
+                                <TableCell colSpan={6} className="h-24 text-center">
                                     <div className="flex flex-col items-center justify-center gap-2 opacity-50">
                                         <RefreshCw className="h-5 w-5 animate-spin" />
                                         <p className="text-xs">Fetching cache data...</p>
@@ -103,7 +104,7 @@ export function StockCacheTable() {
                             </TableRow>
                         ) : data.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={5} className="h-24 text-center">
+                                <TableCell colSpan={6} className="h-24 text-center">
                                     <div className="flex flex-col items-center justify-center gap-2 opacity-30">
                                         <Package className="h-8 w-8" />
                                         <p className="text-xs">No records found in stock cache</p>
@@ -144,6 +145,17 @@ export function StockCacheTable() {
                                                     <Barcode className="h-2.5 w-2.5 opacity-50" />
                                                     {record.barcode}
                                                 </div>
+                                            )}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex flex-col">
+                                            {record.batch_expiry ? (
+                                                <span className={`text-[11px] font-bold ${new Date(record.batch_expiry) < new Date() ? 'text-red-500' : 'text-blue-600 dark:text-blue-400'}`}>
+                                                    {format(new Date(record.batch_expiry), 'MMM d, yyyy')}
+                                                </span>
+                                            ) : (
+                                                <span className="text-[10px] text-muted-foreground italic">N/A</span>
                                             )}
                                         </div>
                                     </TableCell>

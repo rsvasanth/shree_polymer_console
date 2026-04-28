@@ -28,11 +28,24 @@
         "connection_status",
         "last_health_check",
         "background_sync_status",
+        "last_synced_event_id",
+        "legacy_bridge_section",
+        "legacy_bridge_url",
+        "legacy_bridge_api_key",
+        "legacy_bridge_api_secret",
+        "sync_configurations_section",
+        "sync_configurations",
         "printer_section",
         "default_printer",
         "printer_ip",
         "column_break_3",
-        "offline_mode"
+        "offline_mode",
+        "oauth_section",
+        "oauth_client_id",
+        "oauth_client_secret",
+        "column_break_oauth",
+        "oauth_status",
+        "oauth_redirect_uri"
     ],
     "fields": [
         {
@@ -161,6 +174,46 @@
             "read_only": 1
         },
         {
+            "default": "0",
+            "fieldname": "last_synced_event_id",
+            "fieldtype": "Int",
+            "label": "Last Synced Event ID",
+            "read_only": 1,
+            "description": "Cursor for cursor-based delta stock sync. Tracks the last Stock Sync Event ID applied to the cache."
+        },
+        {
+            "fieldname": "legacy_bridge_section",
+            "fieldtype": "Section Break",
+            "label": "Legacy Bridge Configuration"
+        },
+        {
+            "fieldname": "legacy_bridge_url",
+            "fieldtype": "Data",
+            "label": "Legacy Bridge URL",
+            "description": "URL of the legacy spp15.local site."
+        },
+        {
+            "fieldname": "legacy_bridge_api_key",
+            "fieldtype": "Password",
+            "label": "Legacy API Key"
+        },
+        {
+            "fieldname": "legacy_bridge_api_secret",
+            "fieldtype": "Password",
+            "label": "Legacy API Secret"
+        },
+        {
+            "fieldname": "sync_configurations_section",
+            "fieldtype": "Section Break",
+            "label": "Granular Sync Control"
+        },
+        {
+            "fieldname": "sync_configurations",
+            "fieldtype": "Table",
+            "label": "Sync Configurations",
+            "options": "Console Sync Configuration"
+        },
+        {
             "fieldname": "printer_section",
             "fieldtype": "Section Break",
             "label": "Printer Settings"
@@ -189,6 +242,42 @@
             "fieldname": "test_connection",
             "fieldtype": "Button",
             "label": "Test Connection"
+        },
+        {
+            "fieldname": "oauth_section",
+            "fieldtype": "Section Break",
+            "label": "OAuth 2.0 (User Identity)"
+        },
+        {
+            "fieldname": "oauth_client_id",
+            "fieldtype": "Data",
+            "label": "OAuth Client ID",
+            "description": "Client ID from the ERP OAuth Client registration."
+        },
+        {
+            "fieldname": "oauth_client_secret",
+            "fieldtype": "Password",
+            "label": "OAuth Client Secret",
+            "description": "Client secret from the ERP OAuth Client registration."
+        },
+        {
+            "fieldname": "column_break_oauth",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "oauth_status",
+            "fieldtype": "Select",
+            "label": "OAuth Status",
+            "options": "Not Configured\nConfigured\nError",
+            "default": "Not Configured",
+            "read_only": 1
+        },
+        {
+            "fieldname": "oauth_redirect_uri",
+            "fieldtype": "Data",
+            "label": "OAuth Redirect URI",
+            "read_only": 1,
+            "description": "Auto-generated. Provide this when registering the OAuth Client on ERP."
         }
     ],
     "grid_page_length": 50,

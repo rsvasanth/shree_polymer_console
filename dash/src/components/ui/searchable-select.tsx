@@ -27,9 +27,9 @@ interface SearchableSelectProps {
     disabled?: boolean
     required?: boolean
     error?: string
-    error?: string
     isLoading?: boolean
     className?: string
+    id?: string
 }
 
 export function SearchableSelect({
@@ -44,6 +44,7 @@ export function SearchableSelect({
     error,
     isLoading = false,
     className,
+    id,
 }: SearchableSelectProps) {
     const [open, setOpen] = React.useState(false)
 
@@ -51,10 +52,12 @@ export function SearchableSelect({
 
     return (
         <div className="space-y-2">
-            <Label>
-                {label}
-                {required && <span className="text-destructive ml-1">*</span>}
-            </Label>
+            {label && (
+                <Label>
+                    {label}
+                    {required && <span className="text-destructive ml-1">*</span>}
+                </Label>
+            )}
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
                     <Button
@@ -68,6 +71,7 @@ export function SearchableSelect({
                             className
                         )}
                         disabled={disabled || isLoading}
+                        id={id}
                     >
                         {isLoading
                             ? "Loading..."

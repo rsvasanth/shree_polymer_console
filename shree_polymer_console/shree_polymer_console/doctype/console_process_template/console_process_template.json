@@ -14,18 +14,24 @@
         "is_active",
         "config_section",
         "source_warehouse",
+        "ops_default_source_warehouse",
         "target_warehouse",
+        "master_batch_target_warehouse",
+        "final_batch_target_warehouse",
         "wip_warehouse",
+        "ops_wip_warehouse",
         "operation",
         "workstation",
         "column_break_config",
         "company",
         "naming_series_prefix",
+        "warehouses",
         "steps",
         "actions",
         "component_name",
         "entry_role",
-        "output_doctypes"
+        "output_doctypes",
+        "sync_strategy"
     ],
     "fields": [
         {
@@ -67,17 +73,37 @@
         {
             "fieldname": "source_warehouse",
             "fieldtype": "Data",
-            "label": "Default Source Warehouse"
+            "label": "Legacy Source Warehouse"
+        },
+        {
+            "fieldname": "ops_default_source_warehouse",
+            "fieldtype": "Data",
+            "label": "Ops Default Source Warehouse"
         },
         {
             "fieldname": "target_warehouse",
             "fieldtype": "Data",
-            "label": "Default Target Warehouse"
+            "label": "Legacy Target Warehouse"
+        },
+        {
+            "fieldname": "master_batch_target_warehouse",
+            "fieldtype": "Data",
+            "label": "Ops Master Batch Target Warehouse"
+        },
+        {
+            "fieldname": "final_batch_target_warehouse",
+            "fieldtype": "Data",
+            "label": "Ops Final Batch Target Warehouse"
         },
         {
             "fieldname": "wip_warehouse",
             "fieldtype": "Data",
-            "label": "WIP Warehouse"
+            "label": "Legacy WIP Warehouse"
+        },
+        {
+            "fieldname": "ops_wip_warehouse",
+            "fieldtype": "Data",
+            "label": "Ops WIP Warehouse"
         },
         {
             "fieldname": "operation",
@@ -106,6 +132,12 @@
             "description": "E.g., MFG-WO- or MAT-STE-"
         },
         {
+            "fieldname": "warehouses",
+            "fieldtype": "Table",
+            "label": "Warehouse Configuration",
+            "options": "Console Process Warehouse"
+        },
+        {
             "fieldname": "steps",
             "fieldtype": "Table",
             "label": "Steps",
@@ -132,6 +164,13 @@
             "fieldname": "output_doctypes",
             "fieldtype": "Small Text",
             "label": "Output Doctypes"
+        },
+        {
+            "default": "Legacy Bridge Only",
+            "fieldname": "sync_strategy",
+            "fieldtype": "Select",
+            "label": "Sync Strategy",
+            "options": "Legacy Bridge Only\nNew ERP Only\nBoth (Parallel)"
         }
     ],
     "grid_page_length": 50,
@@ -169,6 +208,16 @@
             "select": 1,
             "share": 1,
             "write": 1
+        },
+        {
+            "read": 1,
+            "role": "Production User",
+            "select": 1
+        },
+        {
+            "read": 1,
+            "role": "Mixing Operator",
+            "select": 1
         }
     ],
     "row_format": "Dynamic",

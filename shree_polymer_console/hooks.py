@@ -85,6 +85,11 @@ app_license = "mit"
 # before_install = "shree_polymer_console.install.before_install"
 # after_install = "shree_polymer_console.install.after_install"
 
+after_migrate = [
+    "shree_polymer_console.shree_polymer_console.console_template_seeder.run",
+    "shree_polymer_console.shree_polymer_console.console_mapping_seeder.run",
+]
+
 # Uninstallation
 # ------------
 
@@ -149,21 +154,19 @@ app_license = "mit"
 # ---------------
 
 scheduler_events = {
-    "all": [
-        "shree_polymer_console.shree_polymer_console.sync_handler.check_connection_health",
-        "shree_polymer_console.shree_polymer_console.api.retry_pending_transactions"
-    ],
-    "hourly": [
-        "shree_polymer_console.shree_polymer_console.sync_handler.scheduled_master_sync"
-    ],
     "cron": {
-        # Delta stock sync every 30 seconds
-        "*/30 * * * * *": [
-            "shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_deltas"
+        # Master Data sync every 5 minutes
+        "*/5 * * * *": [
+            "shree_polymer_console.shree_polymer_console.sync_handler.scheduled_master_sync"
         ],
-        # Full snapshot sync every 30 minutes (safety net)
-        "*/30 * * * *": [
-            "shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_snapshot"
+        # Health check every 2 minutes
+        "*/2 * * * *": [
+            "shree_polymer_console.shree_polymer_console.sync_handler.check_connection_health",
+            "shree_polymer_console.shree_polymer_console.api.retry_pending_transactions"
+        ],
+        # Delta stock sync every 60 seconds
+        "* * * * *": [
+            "shree_polymer_console.shree_polymer_console.stock_sync.sync_stock_deltas"
         ]
     }
 }
