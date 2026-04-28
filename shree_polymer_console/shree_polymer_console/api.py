@@ -832,7 +832,8 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             """Replace a {{token}} placeholder in a JSON string.
             For list/dict values, the template wraps them in quotes: "{{token}}".
             We must replace that entire quoted string with the raw JSON value.
-            For scalars, just do inline string replacement."""
+            For scalars, JSON-escape the string value so that special characters
+            (double quotes, backslashes, newlines) don't corrupt the JSON."""
             if isinstance(value, (dict, list)):
                 # Replace `"{{token}}"` (with surrounding JSON quotes) with raw JSON
                 quoted_token = f'"{{{{{token}}}}}"'
@@ -841,7 +842,10 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
                     s = s.replace(quoted_token, raw_json)
             else:
                 str_val = str(value) if value is not None else ""
-                s = s.replace(f"{{{{{token}}}}}", str_val)
+                # json.dumps gives '"escaped_value"' — strip outer quotes to get
+                # just the escaped content, safe to insert inside existing JSON quotes.
+                json_safe = json.dumps(str_val)[1:-1]
+                s = s.replace(f"{{{{{token}}}}}", json_safe)
             return s
 
         # 1. Resolve {{config.field}}
