@@ -5,3 +5,6 @@
 tags
 node_modules
 __pycache__
+# Vite build output — rebuilt automatically by CI (build-dash.yml) on every push.
+# Do NOT commit these manually; let GitHub Actions handle it.
+shree_polymer_console/public/dash/assets/
