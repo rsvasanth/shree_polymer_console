@@ -409,25 +409,30 @@ def run():
       "COMPOUND_DEVIATION": {
         "process_code": "COMPOUND_DEVIATION",
         "template_name": "Compound Deviation",
-        "description": "Handle rejected compound batches - transfer to scrap or accept",
+        "description": "Handle rejected compound batches - transfer to scrap or accept with QM approval",
         "is_active": 1,
         "company": "Shree Polymer Products",
         "component_name": "CompoundDeviationEntry",
-        "sync_strategy": "New ERP Only",
+        # Both (Parallel): Ops gets a QI + SE, Legacy gets a Compound Inspection doc
+        # (Legacy CI was held back at rejection time and is only created here after QM approval)
+        "sync_strategy": "Both (Parallel)",
         "warehouses": [
+          # Source: where rejected compound currently sits on both Ops and Legacy
           {
             "purpose": "Source",
-            "ops_warehouse": "Compound Inspection - SPP"
+            "ops_warehouse": "Compound Inspection - SPP",
+            "legacy_warehouse": "U3-Store - SPP INDIA"
           },
+          # Target (Accepted): compound released back to production store
           {
             "purpose": "Target",
-            "condition": "status == 'Accepted'",
             "ops_warehouse": "Compound - SPP",
             "legacy_warehouse": "U3-Store - SPP INDIA"
           },
+          # Scrap (Rejected): compound written off to scrap
+          # Frontend uses purpose === 'Scrap' to resolve opsScrapWarehouse
           {
-            "purpose": "Target",
-            "condition": "status == 'Rejected'",
+            "purpose": "Scrap",
             "ops_warehouse": "F1 - Scrap - SPP",
             "legacy_warehouse": "U3-Scrap - SPP INDIA"
           },
@@ -485,7 +490,8 @@ def run():
         ],
         "steps": [
           {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "designation IN ['R&D Assistant', 'Lab Assistant', 'Quality Inspector']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
-          {"idx": 2, "label": "Scan Compound Barcode", "method": "validate_compound_barcode", "validations": "warehouse == 'Compound Inspection - SPP INDIA'", "output_mapping": "item_code,compound_ref,batch_no,qty,stock_id,dc_receipt_id,warehouse"},
+          # output_mapping includes mix_barcode + spp_batch_no so Bridge can resolve Legacy batch
+          {"idx": 2, "label": "Scan Compound Barcode", "method": "validate_compound_barcode", "validations": "warehouse == 'Compound Inspection - SPP INDIA'", "output_mapping": "item_code,compound_ref,batch_no,qty,stock_id,dc_receipt_id,warehouse,mix_barcode,spp_batch_no"},
           {"idx": 3, "label": "Enter Reason", "validations": "deviation_reason != ''", "output_mapping": "deviation_reason"},
           {"idx": 4, "label": "Scan Approver", "method": "validate_operator_role", "validations": "designation IN ['Quality Inspector', 'Quality Manager']", "output_mapping": "approver_id,approver_name"},
           {"idx": 5, "label": "Submit Deviation", "validations": "status IN ['Accepted', 'Rejected']", "output_mapping": "status"}
