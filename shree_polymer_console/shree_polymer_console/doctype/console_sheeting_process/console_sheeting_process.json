@@ -20,13 +20,21 @@
   "status",
   "posting_date",
   "posting_time",
+  "remarks",
   "sync_info_section",
+  "process_code",
+  "reference_id",
+  "sync_status",
+  "target_system",
+  "submitted_by",
   "ops_sync_status",
   "ops_reference",
   "ops_error_message",
   "legacy_sync_status",
   "legacy_reference",
-  "legacy_error_message"
+  "legacy_error_message",
+  "error_log_summary",
+  "payload_snapshot"
  ],
  "fields": [
   {
@@ -101,45 +109,102 @@
    "label": "Posting Time"
   },
   {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
    "fieldname": "sync_info_section",
    "fieldtype": "Section Break",
    "label": "Sync Tracking"
   },
   {
+   "fieldname": "process_code",
+   "fieldtype": "Data",
+   "label": "Process Code",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reference_id",
+   "fieldtype": "Data",
+   "label": "Reference ID",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "default": "Pending",
+   "fieldname": "sync_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Sync Status",
+   "options": "Pending\nPartial\nSuccess\nFailed",
+   "read_only": 1
+  },
+  {
+   "default": "Both",
+   "fieldname": "target_system",
+   "fieldtype": "Select",
+   "label": "Target System",
+   "options": "Both\nLegacy\nOps"
+  },
+  {
+   "fieldname": "submitted_by",
+   "fieldtype": "Link",
+   "label": "Submitted By",
+   "options": "Console User",
+   "read_only": 1
+  },
+  {
    "default": "Pending",
    "fieldname": "ops_sync_status",
    "fieldtype": "Select",
-   "in_list_view": 1,
    "label": "Ops Sync Status",
-   "options": "Pending\nSynced\nFailed"
+   "options": "Pending\nSynced\nFailed",
+   "read_only": 1
   },
   {
    "fieldname": "ops_reference",
    "fieldtype": "Data",
-   "label": "Ops Reference"
+   "label": "Ops Reference",
+   "read_only": 1
   },
   {
    "fieldname": "ops_error_message",
    "fieldtype": "Small Text",
-   "label": "Ops Error Message"
+   "label": "Ops Error Message",
+   "read_only": 1
   },
   {
    "default": "Pending",
    "fieldname": "legacy_sync_status",
    "fieldtype": "Select",
-   "in_list_view": 1,
    "label": "Legacy Sync Status",
-   "options": "Pending\nSynced\nFailed"
+   "options": "Pending\nSynced\nFailed",
+   "read_only": 1
   },
   {
    "fieldname": "legacy_reference",
    "fieldtype": "Data",
-   "label": "Legacy Reference"
+   "label": "Legacy Reference",
+   "read_only": 1
   },
   {
    "fieldname": "legacy_error_message",
    "fieldtype": "Small Text",
-   "label": "Legacy Error Message"
+   "label": "Legacy Sync Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error_log_summary",
+   "fieldtype": "Small Text",
+   "label": "Error Log Summary",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payload_snapshot",
+   "fieldtype": "Long Text",
+   "label": "Payload Snapshot",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,

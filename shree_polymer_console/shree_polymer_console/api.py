@@ -1562,15 +1562,30 @@ def create_local_compound_inspection(payload, reference_id):
             "qty": flt(ctx.get("transfer_qty")),
             "warehouse": ctx.get("from_warehouse"),
             "inspected_by": ctx.get("inspected_by"),
-            "inspector_name": ctx.get("compound_inspection_data", {}).get("operator_name"),
-            "status": ctx.get("status"),
-            "posting_date": ctx.get("posting_date"),
-            "posting_time": ctx.get("posting_time"),
+            "inspector_name": comp_data.get("operator_name"),
+            "status": ctx.get("status") or "Completed",
+            "posting_date": ctx.get("posting_date") or frappe.utils.today(),
+            "posting_time": ctx.get("posting_time") or frappe.utils.nowtime(),
             "remarks": comp_data.get("remarks"),
-            "sync_status": "Pending",
-            "ops_reference": reference_id, # Temporary until synced
-            "readings": []
+            "process_code": "COMPOUND_INSPECTION",
+            "reference_id": reference_id,
+            "payload_snapshot": json.dumps(payload, indent=1),
+            "submitted_by": frappe.session.user
         })
+        
+        # Add readings to child table
+        for reading in qi_data.get("readings", []):
+            doc.append("readings", {
+                "specification": reading.get("specification"),
+                "min_value": reading.get("min_value"),
+                "max_value": reading.get("max_value"),
+                "reading_1": reading.get("reading_1"),
+                "status": reading.get("status")
+            })
+            
+        doc.insert(ignore_permissions=True)
+        doc.submit()
+        return doc.name
         
         # Add readings
         for reading in qi_data.get("readings", []):
@@ -1614,12 +1629,13 @@ def create_local_master_batch_mixing(payload, reference_id):
             "status": "Pending",
             "posting_date": frappe.utils.today(),
             "posting_time": frappe.utils.nowtime(),
-            "ops_sync_status": "Pending",
-            "legacy_sync_status": "Pending",
-            "ops_reference": reference_id,
-            "legacy_reference": reference_id
+            "process_code": "MASTER_BATCH_MIXING",
+            "reference_id": reference_id,
+            "payload_snapshot": json.dumps(payload, indent=1),
+            "submitted_by": frappe.session.user
         })
         doc.insert(ignore_permissions=True)
+        doc.submit()
         return doc.name
     except Exception as e:
         frappe.log_error("create_local_master_batch_mixing error", frappe.get_traceback())
@@ -1650,12 +1666,13 @@ def create_local_final_batch_mixing(payload, reference_id):
             "status": "Pending",
             "posting_date": frappe.utils.today(),
             "posting_time": frappe.utils.nowtime(),
-            "ops_sync_status": "Pending",
-            "legacy_sync_status": "Pending",
-            "ops_reference": reference_id,
-            "legacy_reference": reference_id
+            "process_code": "FINAL_BATCH_MIXING",
+            "reference_id": reference_id,
+            "payload_snapshot": json.dumps(payload, indent=1),
+            "submitted_by": frappe.session.user
         })
         doc.insert(ignore_permissions=True)
+        doc.submit()
         return doc.name
     except Exception as e:
         frappe.log_error("create_local_final_batch_mixing error", frappe.get_traceback())
@@ -1686,12 +1703,13 @@ def create_local_sheeting_process(payload, reference_id):
             "status": "Pending",
             "posting_date": frappe.utils.today(),
             "posting_time": frappe.utils.nowtime(),
-            "ops_sync_status": "Pending",
-            "legacy_sync_status": "Pending",
-            "ops_reference": reference_id,
-            "legacy_reference": reference_id
+            "process_code": "SHEETING_PROCESS",
+            "reference_id": reference_id,
+            "payload_snapshot": json.dumps(payload, indent=1),
+            "submitted_by": frappe.session.user
         })
         doc.insert(ignore_permissions=True)
+        doc.submit()
         return doc.name
     except Exception as e:
         frappe.log_error("create_local_sheeting_process error", frappe.get_traceback())
@@ -1720,12 +1738,13 @@ def create_local_cut_bit_transfer(payload, reference_id):
             "status": "Pending",
             "posting_date": frappe.utils.today(),
             "posting_time": frappe.utils.nowtime(),
-            "ops_sync_status": "Pending",
-            "legacy_sync_status": "Pending",
-            "ops_reference": reference_id,
-            "legacy_reference": reference_id
+            "process_code": "CUT_BIT_TRANSFER",
+            "reference_id": reference_id,
+            "payload_snapshot": json.dumps(payload, indent=1),
+            "submitted_by": frappe.session.user
         })
         doc.insert(ignore_permissions=True)
+        doc.submit()
         return doc.name
     except Exception as e:
         frappe.log_error("create_local_cut_bit_transfer error", frappe.get_traceback())
@@ -1754,12 +1773,13 @@ def create_local_compound_deviation(payload, reference_id):
             "status": "Pending",
             "posting_date": frappe.utils.today(),
             "posting_time": frappe.utils.nowtime(),
-            "ops_sync_status": "Pending",
-            "legacy_sync_status": "Pending",
-            "ops_reference": reference_id,
-            "legacy_reference": reference_id
+            "process_code": "COMPOUND_DEVIATION",
+            "reference_id": reference_id,
+            "payload_snapshot": json.dumps(payload, indent=1),
+            "submitted_by": frappe.session.user
         })
         doc.insert(ignore_permissions=True)
+        doc.submit()
         return doc.name
     except Exception as e:
         frappe.log_error("create_local_compound_deviation error", frappe.get_traceback())
