@@ -498,9 +498,9 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                         qty: parseFloat(producedQty),
                         t_warehouse: opsTargetWarehouse,
                         is_finished_item: 1,
-                        spp_batch_number: activeMixBarcode || (primaryItem ? primaryItem.spp_batch_no : undefined),
-                        mix_barcode: activeMixBarcode || (primaryItem ? primaryItem.mix_barcode : undefined),
-                        barcode_attach: activeMixBarcode || (primaryItem ? primaryItem.mix_barcode : undefined),
+                        spp_batch_number: activeMixBarcode,
+                        mix_barcode: activeMixBarcode,
+                        barcode_attach: activeMixBarcode,
                         barcode_text: activeMixBarcode,
                         allow_zero_valuation_rate: 1
                     }

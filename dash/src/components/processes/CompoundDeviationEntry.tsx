@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useFrappePostCall } from 'frappe-react-sdk'
+import { useFrappePostCall, useFrappeAuth } from 'frappe-react-sdk'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -53,12 +53,48 @@ interface CompoundInfo {
     spp_batch_no?: string
 }
 
+// ─── Spec → Legacy field mapping (mirrors CompoundInspectionEntry) ────────────
+
+const SPEC_MAP: Record<string, { legacy_key: string; oor_key: string; min_key: string; max_key: string }> = {
+    'hardness': { legacy_key: 'hardness_observed', oor_key: 'no_enough_hardness', min_key: 'min_hardness', max_key: 'max_hardness' },
+    'specific gravity': { legacy_key: 'sg_observed', oor_key: 'no_enough_sg', min_key: 'sg_min', max_key: 'sg_max' },
+    'ts2': { legacy_key: 'ts2_observed', oor_key: 'no_enough_ts2', min_key: 'ts2_min', max_key: 'ts2_max' },
+    'tc 90': { legacy_key: 'tc_90_observed', oor_key: 'no_enough_tc90', min_key: 'tc_90_min', max_key: 'tc_90_max' },
+}
+
+function mapSpecKeys(specification: string) {
+    const key = (specification || '').toLowerCase().trim()
+    return SPEC_MAP[key] || {
+        legacy_key: key + '_observed',
+        oor_key: 'oor_' + key,
+        min_key: 'min_' + key,
+        max_key: 'max_' + key,
+    }
+}
+
+function flattenReadings(readings: CompoundReading[]): Record<string, number> {
+    const out: Record<string, number> = {}
+    readings.forEach(r => {
+        const m = mapSpecKeys(r.specification)
+        const min = parseFloat(r.min_value)
+        const max = parseFloat(r.max_value)
+        const val = parseFloat(r.reading_1)
+        const oor = !isNaN(min) && !isNaN(max) && !isNaN(val) && (val < min || val > max)
+        out[m.legacy_key] = isNaN(val) ? 0 : val
+        out[m.oor_key] = oor ? 1 : 0
+        out[m.min_key] = isNaN(min) ? 0 : min
+        out[m.max_key] = isNaN(max) ? 0 : max
+    })
+    return out
+}
+
 type DeviationStatus = 'Accepted' | 'Rejected' | 'Rework'
 
 export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
 
     const { template, isLoading: isTemplateLoading } = useProcessTemplate(processCode)
     const { isSystemManager, isAdministrator } = useUserInfo()
+    const { currentUser } = useFrappeAuth()
 
     const [postingDate, setPostingDate] = useState(format(new Date(), 'yyyy-MM-dd'))
     const [postingTime, setPostingTime] = useState(format(new Date(), 'HH:mm'))
@@ -141,60 +177,106 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     const buildPayload = (status: DeviationStatus) => {
         if (!compoundInfo || !reason || !approverName) return null
         const referenceId = Date.now().toString()
-        
+
+        // ProcessTemplate type definition is incomplete — cast for legacy fallback fields
+        const tpl = template as any
         const warehouses = template?.warehouses || []
+        const sourceConfig = warehouses.find((w: any) => w.purpose === 'Source')
         const targetConfig = warehouses.find((w: any) => w.purpose === 'Target')
-        const opsTargetWarehouse = targetConfig?.ops_warehouse || ""
-        const opsScrapWarehouse = warehouses.find((w: any) => w.purpose === 'Scrap')?.ops_warehouse || ""
-        
+        const scrapConfig = warehouses.find((w: any) => w.purpose === 'Scrap')
+
+        // Ops warehouses — fallback to compoundInfo.warehouse for source (live location)
+        const opsSourceWarehouse = compoundInfo.warehouse || sourceConfig?.ops_warehouse || ""
+        const opsTargetWarehouse = targetConfig?.ops_warehouse || tpl?.final_batch_target_warehouse || tpl?.target_warehouse || ""
+        const opsScrapWarehouse = scrapConfig?.ops_warehouse || ""
+        const opsToWarehouse = status === 'Accepted' ? opsTargetWarehouse : (status === 'Rejected' ? opsScrapWarehouse : opsSourceWarehouse)
+
+        // Legacy warehouses — Bridge uses these to insert into the Legacy Stock Entry
+        const legacySourceWarehouse = sourceConfig?.legacy_warehouse || tpl?.source_warehouse || ""
+        const legacyTargetWarehouse = targetConfig?.legacy_warehouse || tpl?.target_warehouse || ""
+        const legacyScrapWarehouse = scrapConfig?.legacy_warehouse || ""
+        const legacyToWarehouse = status === 'Accepted' ? legacyTargetWarehouse : (status === 'Rejected' ? legacyScrapWarehouse : legacySourceWarehouse)
+
+        // Legacy resolution: spp_batch_no IS the Legacy mix barcode (e.g. C_26D28X8).
+        // mix_barcode field in cache may have been polluted with item_code on legacy CIs that
+        // pre-dated the barcode flow — prefer spp_batch_no, fall back to mix_barcode.
+        const legacyBarcode = compoundInfo.spp_batch_no || ''
+
+        const readingsMap = flattenReadings(compoundInfo.readings || [])
+
         return {
             reference_id: referenceId,
             metadata: {
                 process_type: 'COMPOUND_DEVIATION',
                 process_code: processCode,
-                entry_role: 'Lab Assistant',
+                entry_role: 'Quality Manager',
                 inspection_date: postingDate,
                 inspection_time: postingTime,
             },
-            ...(compoundInfo || {}),
-            operator_id: approverEmail || approverId,
-            status: status,
-            deviation_reason: reason,
             config: {
                 company: template?.company || "Shree Polymer Products",
-                source_warehouse: compoundInfo.warehouse,
-                target_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
-                ops_source_warehouse: compoundInfo.warehouse,
-                ops_target_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
+                source_warehouse: opsSourceWarehouse,
+                target_warehouse: opsToWarehouse,
+                legacy_source_warehouse: legacySourceWarehouse,
+                legacy_target_warehouse: legacyToWarehouse,
                 operation: 'Compound Deviation',
             },
+            // ── Flat context keys for Ops TransactionEngine {{placeholder}} resolution ──
+            compound_ref: compoundInfo.compound_ref,
+            item_code: compoundInfo.item_code,
+            batch_no: compoundInfo.batch_no,
+            transfer_qty: compoundInfo.available_qty,
+            from_warehouse: opsSourceWarehouse,
+            to_warehouse: opsToWarehouse,
+            allow_zero_valuation_rate: 1,
+            status,
+            run_as: currentUser as string,
+            inspected_by: currentUser as string,
             attachments,
-            compound_deviation_data: {
+            // ── Legacy CI body — same shape as Accepted CI, with QA approver populated ──
+            compound_inspection_data: {
                 posting_date: postingDate,
-                // stock_id is the Ops batch ID — Bridge will use mix_barcode for Legacy scan_compound
-                scan_compound: compoundInfo.stock_id,
+                posting_time: postingTime,
+                scan_compound: legacyBarcode,
+                mix_barcode: legacyBarcode,
+                spp_batch_no: legacyBarcode,
+                stock_id: compoundInfo.stock_id,
+                stock_entry_ref: '',
                 item_code: compoundInfo.item_code,
                 compound_ref: compoundInfo.compound_ref,
                 batch_no: compoundInfo.batch_no,
-                qty: compoundInfo.available_qty,
-                stock_id: compoundInfo.stock_id,
-                // Legacy resolution fields — Bridge uses these to populate Legacy Compound Inspection
-                mix_barcode: compoundInfo.mix_barcode || '',
-                spp_batch_no: compoundInfo.spp_batch_no || '',
                 dc_receipt_id: compoundInfo.dc_receipt_id || '',
-                operator_id: approverId,
-                operator_email: approverEmail,
+                batch_qty: compoundInfo.qty,
+                transfer_qty: compoundInfo.available_qty,
+                qc_template: '',
+                operator_id: approverId,            // QA acts as operator on the deviation entry
                 operator_name: approverName,
+                source_warehouse: legacySourceWarehouse,
+                from_warehouse: legacySourceWarehouse,
+                to_warehouse: legacyToWarehouse,
+                no_enough_aging: 0,                 // deviation flow does not deal with maturation aging
+                approver_id: '',                    // no maturation approver on deviation
+                approver_name: '',
+                scan_approver: '',
+                quality_approver_id: approverId,    // QA approver — populated for deviation
+                quality_approver_name: approverName,
+                scan_quality_approver: approverId,
+                retest_reason: '',
+                status,
+                remarks: reason,
+                __attachments: attachments,
+                ...readingsMap,
+            },
+            // ── Deviation-only extras consumed by the Bridge after CI body is populated ──
+            compound_deviation_data: {
                 deviation_reason: reason,
+                status,
                 approver_id: approverId,
                 approver_email: approverEmail,
                 approver_name: approverName,
-                status: status,
-                inspection_date: postingDate,
-                inspection_time: postingTime,
-                destination_warehouse: status === 'Accepted' ? opsTargetWarehouse : (status === 'Rejected' ? opsScrapWarehouse : compoundInfo.warehouse),
-                allow_zero_valuation_rate: 1,
+                destination_warehouse: opsToWarehouse,
             },
+            // ── Ops Quality Inspection record ──
             quality_inspection_data: {
                 report_date: postingDate,
                 report_time: postingTime,
@@ -204,12 +286,30 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 status,
                 reference_type: compoundInfo.reference_type,
                 reference_name: compoundInfo.reference_name,
-                readings: compoundInfo.readings, // Added to preserve trace
-                __attachments: attachments
+                custom_additional_remarks: reason,
+                readings: (compoundInfo.readings || []).map(r => ({
+                    specification: r.specification,
+                    reading_1: r.reading_1,
+                    min_value: r.min_value,
+                    max_value: r.max_value,
+                    numeric: 1,
+                    status: r.status,
+                })),
+                __attachments: attachments,
             },
-            from_warehouse: compoundInfo.warehouse,
-            to_warehouse: status === 'Accepted' ? opsTargetWarehouse : opsScrapWarehouse,
-            allow_zero_valuation_rate: 1,
+            stock_entry_data: status === 'Accepted' ? {
+                posting_date: postingDate,
+                posting_time: postingTime,
+                purpose: 'Material Transfer',
+                allow_zero_valuation_rate: 1,
+                items: [{
+                    item_code: compoundInfo.item_code,
+                    qty: compoundInfo.available_qty,
+                    batch_no: compoundInfo.batch_no,
+                    s_warehouse: opsSourceWarehouse,
+                    t_warehouse: opsTargetWarehouse,
+                }],
+            } : null,
         }
     }
 

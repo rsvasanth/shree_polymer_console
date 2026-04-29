@@ -995,8 +995,19 @@ def initialize_submission(payload: dict) -> dict:
         payload["submitted_by"] = erp_user_identity
         payload["run_as"] = erp_user_identity
 
-        # Create local Compound Inspection record for historical tracking
-        create_local_compound_inspection(prelim_payload, reference_id)
+        # Create local records for historical tracking
+        if process_code == "COMPOUND_INSPECTION":
+            create_local_compound_inspection(prelim_payload, reference_id)
+        elif process_code == "MASTER_BATCH_MIXING":
+            create_local_master_batch_mixing(prelim_payload, reference_id)
+        elif process_code == "FINAL_BATCH_MIXING":
+            create_local_final_batch_mixing(prelim_payload, reference_id)
+        elif process_code == "SHEETING_PROCESS":
+            create_local_sheeting_process(prelim_payload, reference_id)
+        elif process_code == "CUT_BIT_TRANSFER":
+            create_local_cut_bit_transfer(prelim_payload, reference_id)
+        elif process_code == "COMPOUND_DEVIATION":
+            create_local_compound_deviation(prelim_payload, reference_id)
 
         settings = frappe.get_single("Console Device Settings")
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
@@ -1199,19 +1210,8 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
             "error_message": error_msg_val
         })
 
-        # Update Local Console Compound Inspection if this was an Ops sync
-        if target_info['target'] == "Ops":
-            # Find the local record by reference_id (stored in ops_reference temporarily)
-            local_qi = frappe.db.get_value("Console Compound Inspection", {"ops_reference": log.reference_id}, "name")
-            if local_qi:
-                qi_update = {
-                    "sync_status": "Synced" if status == "Success" else "Failed",
-                    "last_synced": now(),
-                    "ops_reference": captured_msg.get("reference_name") or captured_msg.get("log_name"),
-                    "ops_stock_entry": captured_msg.get("ops_stock_entry"), 
-                    "sync_error": detailed_err_val if status == "Failed" else None
-                }
-                frappe.db.set_value("Console Compound Inspection", local_qi, qi_update)
+        # Update Local Domain Record tracking
+        update_local_domain_record(log.process_type, log.reference_id, status, target_info['target'], captured_msg, detailed_err_val)
 
         frappe.db.commit()
         
@@ -1542,7 +1542,6 @@ def create_local_compound_inspection(payload, reference_id):
     Creates a dedicated Console Compound Inspection record locally to track the inspection before sync.
     """
     try:
-        metadata = payload.get("metadata", {})
         ctx = payload.get("context", {})
         qi_data = ctx.get("quality_inspection_data", {})
         
@@ -1588,6 +1587,213 @@ def create_local_compound_inspection(payload, reference_id):
     except Exception as e:
         frappe.log_error(title="create_local_compound_inspection error", message=frappe.get_traceback())
         return None
+
+def create_local_master_batch_mixing(payload, reference_id):
+    try:
+        ctx = payload.get("context", {})
+        data = ctx.get("work_order_data", {}) or ctx.get("final_mixing_data", {})
+        
+        doc = frappe.get_doc({
+            "doctype": "Console Master Batch Mixing",
+            "item_code": ctx.get("item_code") or data.get("item_code"),
+            "batch_no": ctx.get("batch_no") or data.get("batch_no"),
+            "spp_batch_no": ctx.get("spp_batch_no") or data.get("spp_batch_number"),
+            "mix_barcode": ctx.get("mix_barcode") or data.get("mix_barcode"),
+            "qty": flt(ctx.get("qty") or data.get("qty")),
+            "warehouse": ctx.get("target_warehouse") or data.get("warehouse"),
+            "workstation": ctx.get("workstation") or data.get("workstation"),
+            "operator_name": ctx.get("operator_name") or data.get("operator_name"),
+            "status": "Pending",
+            "posting_date": frappe.utils.today(),
+            "posting_time": frappe.utils.nowtime(),
+            "ops_sync_status": "Pending",
+            "legacy_sync_status": "Pending",
+            "ops_reference": reference_id,
+            "legacy_reference": reference_id
+        })
+        doc.insert(ignore_permissions=True)
+        return doc.name
+    except Exception as e:
+        frappe.log_error("create_local_master_batch_mixing error", frappe.get_traceback())
+        return None
+
+def create_local_final_batch_mixing(payload, reference_id):
+    try:
+        ctx = payload.get("context", {})
+        data = ctx.get("work_order_data", {}) or ctx.get("final_mixing_data", {})
+        
+        doc = frappe.get_doc({
+            "doctype": "Console Final Batch Mixing",
+            "item_code": ctx.get("item_code") or data.get("item_code"),
+            "batch_no": ctx.get("batch_no") or data.get("batch_no"),
+            "spp_batch_no": ctx.get("spp_batch_no") or data.get("spp_batch_number"),
+            "mix_barcode": ctx.get("mix_barcode") or data.get("mix_barcode"),
+            "qty": flt(ctx.get("qty") or data.get("qty")),
+            "warehouse": ctx.get("target_warehouse") or data.get("warehouse"),
+            "workstation": ctx.get("workstation") or data.get("workstation"),
+            "operator_name": ctx.get("operator_name") or data.get("operator_name"),
+            "status": "Pending",
+            "posting_date": frappe.utils.today(),
+            "posting_time": frappe.utils.nowtime(),
+            "ops_sync_status": "Pending",
+            "legacy_sync_status": "Pending",
+            "ops_reference": reference_id,
+            "legacy_reference": reference_id
+        })
+        doc.insert(ignore_permissions=True)
+        return doc.name
+    except Exception as e:
+        frappe.log_error("create_local_final_batch_mixing error", frappe.get_traceback())
+        return None
+
+def create_local_sheeting_process(payload, reference_id):
+    try:
+        ctx = payload.get("context", {})
+        data = ctx.get("sheeting_data", {})
+        
+        doc = frappe.get_doc({
+            "doctype": "Console Sheeting Process",
+            "item_code": ctx.get("item_code") or data.get("item_code"),
+            "batch_no": ctx.get("batch_no") or data.get("batch_no"),
+            "spp_batch_no": ctx.get("spp_batch_no") or data.get("spp_batch_number"),
+            "mix_barcode": ctx.get("mix_barcode") or data.get("mix_barcode"),
+            "qty": flt(ctx.get("qty") or data.get("qty")),
+            "from_warehouse": ctx.get("source_warehouse") or data.get("from_warehouse"),
+            "to_warehouse": ctx.get("target_warehouse") or data.get("to_warehouse"),
+            "operator_name": ctx.get("operator_name") or data.get("operator_name"),
+            "status": "Pending",
+            "posting_date": frappe.utils.today(),
+            "posting_time": frappe.utils.nowtime(),
+            "ops_sync_status": "Pending",
+            "legacy_sync_status": "Pending",
+            "ops_reference": reference_id,
+            "legacy_reference": reference_id
+        })
+        doc.insert(ignore_permissions=True)
+        return doc.name
+    except Exception as e:
+        frappe.log_error("create_local_sheeting_process error", frappe.get_traceback())
+        return None
+
+def create_local_cut_bit_transfer(payload, reference_id):
+    try:
+        ctx = payload.get("context", {})
+        data = ctx.get("cut_bit_data", {})
+        
+        doc = frappe.get_doc({
+            "doctype": "Console Cut Bit Transfer",
+            "item_code": ctx.get("item_code") or data.get("item_code"),
+            "batch_no": ctx.get("batch_no") or data.get("batch_no"),
+            "spp_batch_no": ctx.get("spp_batch_no") or data.get("spp_batch_number"),
+            "qty": flt(ctx.get("qty") or data.get("qty")),
+            "from_warehouse": ctx.get("source_warehouse") or data.get("from_warehouse"),
+            "to_warehouse": ctx.get("target_warehouse") or data.get("to_warehouse"),
+            "operator_name": ctx.get("operator_name") or data.get("operator_name"),
+            "status": "Pending",
+            "posting_date": frappe.utils.today(),
+            "posting_time": frappe.utils.nowtime(),
+            "ops_sync_status": "Pending",
+            "legacy_sync_status": "Pending",
+            "ops_reference": reference_id,
+            "legacy_reference": reference_id
+        })
+        doc.insert(ignore_permissions=True)
+        return doc.name
+    except Exception as e:
+        frappe.log_error("create_local_cut_bit_transfer error", frappe.get_traceback())
+        return None
+
+def create_local_compound_deviation(payload, reference_id):
+    try:
+        ctx = payload.get("context", {})
+        data = ctx.get("compound_deviation_data", {})
+        
+        doc = frappe.get_doc({
+            "doctype": "Console Compound Deviation",
+            "item_code": ctx.get("item_code") or data.get("item_code"),
+            "batch_no": ctx.get("batch_no") or data.get("batch_no"),
+            "spp_batch_no": ctx.get("spp_batch_no") or data.get("spp_batch_number"),
+            "mix_barcode": ctx.get("mix_barcode") or data.get("mix_barcode"),
+            "qty": flt(ctx.get("qty") or data.get("qty")),
+            "deviation_reason": data.get("deviation_reason"),
+            "quality_approver": data.get("approver_name") or data.get("approver_id"),
+            "operator_name": ctx.get("operator_name") or data.get("operator_name"),
+            "status": "Pending",
+            "posting_date": frappe.utils.today(),
+            "posting_time": frappe.utils.nowtime(),
+            "ops_sync_status": "Pending",
+            "legacy_sync_status": "Pending",
+            "ops_reference": reference_id,
+            "legacy_reference": reference_id
+        })
+        doc.insert(ignore_permissions=True)
+        return doc.name
+    except Exception as e:
+        frappe.log_error("create_local_compound_deviation error", frappe.get_traceback())
+        return None
+
+def update_local_domain_record(process_type, reference_id, status, target, captured_msg, detailed_err_val):
+    doctype_map = {
+        "COMPOUND_INSPECTION": "Console Compound Inspection",
+        "MASTER_BATCH_MIXING": "Console Master Batch Mixing",
+        "FINAL_BATCH_MIXING": "Console Final Batch Mixing",
+        "SHEETING_PROCESS": "Console Sheeting Process",
+        "CUT_BIT_TRANSFER": "Console Cut Bit Transfer",
+        "COMPOUND_DEVIATION": "Console Compound Deviation"
+    }
+    
+    doctype = doctype_map.get(process_type)
+    if not doctype:
+        return
+        
+    try:
+        from frappe.utils import now
+        # Both targets store reference_id in ops_reference / legacy_reference temporarily
+        search_field = "ops_reference" if target == "Ops" else "legacy_reference"
+        # For Console Compound Inspection which doesn't have legacy_reference, we fallback to ops_reference lookup since they are the same initially
+        if doctype == "Console Compound Inspection" and target == "Legacy":
+            search_field = "ops_reference"
+            
+        local_name = frappe.db.get_value(doctype, {search_field: reference_id}, "name")
+        if not local_name:
+            return
+            
+        update_data = {}
+        if doctype == "Console Compound Inspection":
+            if target == "Ops":
+                update_data = {
+                    "sync_status": "Synced" if status == "Success" else "Failed",
+                    "last_synced": now(),
+                    "ops_reference": captured_msg.get("reference_name") or captured_msg.get("log_name"),
+                    "ops_stock_entry": captured_msg.get("ops_stock_entry"), 
+                    "sync_error": detailed_err_val if status == "Failed" else None
+                }
+            else:
+                update_data = {
+                    "legacy_sync_status": "Synced" if status == "Success" else "Failed",
+                    "legacy_reference": captured_msg.get("reference_name") or captured_msg.get("log_name"),
+                    "legacy_error_message": detailed_err_val if status == "Failed" else None
+                }
+        else:
+            if target == "Ops":
+                update_data = {
+                    "ops_sync_status": "Synced" if status == "Success" else "Failed",
+                    "ops_reference": captured_msg.get("reference_name") or captured_msg.get("log_name"),
+                    "ops_error_message": detailed_err_val if status == "Failed" else None,
+                    "status": "Completed" if status == "Success" else "Pending"
+                }
+            else:
+                update_data = {
+                    "legacy_sync_status": "Synced" if status == "Success" else "Failed",
+                    "legacy_reference": captured_msg.get("reference_name") or captured_msg.get("log_name"),
+                    "legacy_error_message": detailed_err_val if status == "Failed" else None,
+                    "status": "Completed" if status == "Success" else "Pending"
+                }
+                
+        if update_data:
+            frappe.db.set_value(doctype, local_name, update_data)
+    except Exception:
+        frappe.log_error(title="update_local_domain_record error", message=frappe.get_traceback())
 
 
 @frappe.whitelist()
@@ -2355,8 +2561,8 @@ def save_mixing_label(label_data: str) -> dict:
         })
         
         # Generate and attach barcode image
-        # Priority: fg_item_batch_no (ERP Batch) > mix_barcode > batch_no
-        barcode_to_render = data.get("fg_item_batch_no") or data.get("mix_barcode") or data.get("batch_no")
+        # Priority: mix_barcode (SPP Batch) > fg_item_batch_no (ERP Batch) > batch_no
+        barcode_to_render = data.get("mix_barcode") or data.get("fg_item_batch_no") or data.get("batch_no")
         if barcode_to_render:
             doc.barcode_image = generate_barcode_image(barcode_to_render)
 

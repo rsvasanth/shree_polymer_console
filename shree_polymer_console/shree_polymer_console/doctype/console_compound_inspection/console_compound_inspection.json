@@ -134,13 +134,13 @@
    "default": "Pending",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Sync Status",
+   "label": "Ops Sync Status",
    "options": "Pending\nSynced\nFailed\nOffline"
   },
   {
    "fieldname": "ops_reference",
    "fieldtype": "Data",
-   "label": "Ops Quality Inspection"
+   "label": "Ops Reference"
   },
   {
    "fieldname": "ops_stock_entry",
@@ -150,12 +150,29 @@
   {
    "fieldname": "last_synced",
    "fieldtype": "Datetime",
-   "label": "Last Synced"
+   "label": "Last Synced (Ops)"
   },
   {
    "fieldname": "sync_error",
    "fieldtype": "Small Text",
-   "label": "Sync Error"
+   "label": "Ops Sync Error"
+  },
+  {
+   "fieldname": "legacy_sync_status",
+   "fieldtype": "Select",
+   "default": "Pending",
+   "label": "Legacy Sync Status",
+   "options": "Pending\nSynced\nFailed"
+  },
+  {
+   "fieldname": "legacy_reference",
+   "fieldtype": "Data",
+   "label": "Legacy Reference"
+  },
+  {
+   "fieldname": "legacy_error_message",
+   "fieldtype": "Small Text",
+   "label": "Legacy Sync Error"
   }
  ],
  "index_web_pages_for_search": 1,
