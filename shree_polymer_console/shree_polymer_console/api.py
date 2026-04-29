@@ -1555,8 +1555,8 @@ def create_local_compound_inspection(payload, reference_id):
             
         doc = frappe.get_doc({
             "doctype": "Console Compound Inspection",
-            "item_code": ctx.get("item_code"),
-            "batch_no": ctx.get("batch_no"),
+            "item_code": ctx.get("item_code") or payload.get("item_code"),
+            "batch_no": ctx.get("batch_no") or payload.get("batch_no"),
             "spp_batch_no": spp_batch,
             "mix_barcode": mix_code,
             "qty": flt(ctx.get("transfer_qty")),
@@ -1591,18 +1591,26 @@ def create_local_compound_inspection(payload, reference_id):
 def create_local_master_batch_mixing(payload, reference_id):
     try:
         ctx = payload.get("context", {})
-        data = ctx.get("work_order_data", {}) or ctx.get("final_mixing_data", {})
+        # Robust fetch: check context, then root payload, then specific data objects
+        item_code = ctx.get("item_code") or payload.get("item_code") or ctx.get("job_card_data", {}).get("production_item")
+        batch_no = ctx.get("batch_no") or payload.get("batch_no")
+        spp_batch_no = ctx.get("spp_batch_no") or payload.get("spp_batch_no") or ctx.get("spp_batch_number")
+        mix_barcode = ctx.get("mix_barcode") or payload.get("mix_barcode")
+        qty = flt(ctx.get("qty") or payload.get("qty"))
+        warehouse = ctx.get("target_warehouse") or payload.get("target_warehouse")
+        workstation = ctx.get("workstation") or payload.get("workstation")
+        operator_name = ctx.get("operator_name") or payload.get("operator_name")
         
         doc = frappe.get_doc({
             "doctype": "Console Master Batch Mixing",
-            "item_code": ctx.get("item_code") or data.get("item_code"),
-            "batch_no": ctx.get("batch_no") or data.get("batch_no"),
-            "spp_batch_no": ctx.get("spp_batch_no") or data.get("spp_batch_number"),
-            "mix_barcode": ctx.get("mix_barcode") or data.get("mix_barcode"),
-            "qty": flt(ctx.get("qty") or data.get("qty")),
-            "warehouse": ctx.get("target_warehouse") or data.get("warehouse"),
-            "workstation": ctx.get("workstation") or data.get("workstation"),
-            "operator_name": ctx.get("operator_name") or data.get("operator_name"),
+            "item_code": item_code,
+            "batch_no": batch_no,
+            "spp_batch_no": spp_batch_no,
+            "mix_barcode": mix_barcode,
+            "qty": qty,
+            "warehouse": warehouse,
+            "workstation": workstation,
+            "operator_name": operator_name,
             "status": "Pending",
             "posting_date": frappe.utils.today(),
             "posting_time": frappe.utils.nowtime(),
@@ -1620,18 +1628,25 @@ def create_local_master_batch_mixing(payload, reference_id):
 def create_local_final_batch_mixing(payload, reference_id):
     try:
         ctx = payload.get("context", {})
-        data = ctx.get("work_order_data", {}) or ctx.get("final_mixing_data", {})
-        
+        item_code = ctx.get("item_code") or payload.get("item_code")
+        batch_no = ctx.get("batch_no") or payload.get("batch_no")
+        spp_batch_no = ctx.get("spp_batch_no") or payload.get("spp_batch_no")
+        mix_barcode = ctx.get("mix_barcode") or payload.get("mix_barcode")
+        qty = flt(ctx.get("qty") or payload.get("qty"))
+        warehouse = ctx.get("target_warehouse") or payload.get("target_warehouse")
+        workstation = ctx.get("workstation") or payload.get("workstation")
+        operator_name = ctx.get("operator_name") or payload.get("operator_name")
+
         doc = frappe.get_doc({
             "doctype": "Console Final Batch Mixing",
-            "item_code": ctx.get("item_code") or data.get("item_code"),
-            "batch_no": ctx.get("batch_no") or data.get("batch_no"),
-            "spp_batch_no": ctx.get("spp_batch_no") or data.get("spp_batch_number"),
-            "mix_barcode": ctx.get("mix_barcode") or data.get("mix_barcode"),
-            "qty": flt(ctx.get("qty") or data.get("qty")),
-            "warehouse": ctx.get("target_warehouse") or data.get("warehouse"),
-            "workstation": ctx.get("workstation") or data.get("workstation"),
-            "operator_name": ctx.get("operator_name") or data.get("operator_name"),
+            "item_code": item_code,
+            "batch_no": batch_no,
+            "spp_batch_no": spp_batch_no,
+            "mix_barcode": mix_barcode,
+            "qty": qty,
+            "warehouse": warehouse,
+            "workstation": workstation,
+            "operator_name": operator_name,
             "status": "Pending",
             "posting_date": frappe.utils.today(),
             "posting_time": frappe.utils.nowtime(),
@@ -1649,18 +1664,25 @@ def create_local_final_batch_mixing(payload, reference_id):
 def create_local_sheeting_process(payload, reference_id):
     try:
         ctx = payload.get("context", {})
-        data = ctx.get("sheeting_data", {})
+        item_code = ctx.get("item_code") or payload.get("item_code")
+        batch_no = ctx.get("batch_no") or payload.get("batch_no")
+        spp_batch_no = ctx.get("spp_batch_no") or payload.get("spp_batch_no") or ctx.get("spp_batch_number")
+        mix_barcode = ctx.get("mix_barcode") or payload.get("mix_barcode")
+        qty = flt(ctx.get("qty") or payload.get("qty"))
+        from_warehouse = ctx.get("source_warehouse") or ctx.get("from_warehouse")
+        to_warehouse = ctx.get("target_warehouse") or ctx.get("to_warehouse")
+        operator_name = ctx.get("operator_name") or payload.get("operator_name")
         
         doc = frappe.get_doc({
             "doctype": "Console Sheeting Process",
-            "item_code": ctx.get("item_code") or data.get("item_code"),
-            "batch_no": ctx.get("batch_no") or data.get("batch_no"),
-            "spp_batch_no": ctx.get("spp_batch_no") or data.get("spp_batch_number"),
-            "mix_barcode": ctx.get("mix_barcode") or data.get("mix_barcode"),
-            "qty": flt(ctx.get("qty") or data.get("qty")),
-            "from_warehouse": ctx.get("source_warehouse") or data.get("from_warehouse"),
-            "to_warehouse": ctx.get("target_warehouse") or data.get("to_warehouse"),
-            "operator_name": ctx.get("operator_name") or data.get("operator_name"),
+            "item_code": item_code,
+            "batch_no": batch_no,
+            "spp_batch_no": spp_batch_no,
+            "mix_barcode": mix_barcode,
+            "qty": qty,
+            "from_warehouse": from_warehouse,
+            "to_warehouse": to_warehouse,
+            "operator_name": operator_name,
             "status": "Pending",
             "posting_date": frappe.utils.today(),
             "posting_time": frappe.utils.nowtime(),
@@ -1678,17 +1700,23 @@ def create_local_sheeting_process(payload, reference_id):
 def create_local_cut_bit_transfer(payload, reference_id):
     try:
         ctx = payload.get("context", {})
-        data = ctx.get("cut_bit_data", {})
+        item_code = ctx.get("item_code") or payload.get("item_code")
+        batch_no = ctx.get("batch_no") or payload.get("batch_no")
+        spp_batch_no = ctx.get("spp_batch_no") or payload.get("spp_batch_no") or ctx.get("spp_batch_number")
+        qty = flt(ctx.get("qty") or payload.get("qty"))
+        from_warehouse = ctx.get("source_warehouse") or ctx.get("from_warehouse")
+        to_warehouse = ctx.get("target_warehouse") or ctx.get("to_warehouse")
+        operator_name = ctx.get("operator_name") or payload.get("operator_name")
         
         doc = frappe.get_doc({
             "doctype": "Console Cut Bit Transfer",
-            "item_code": ctx.get("item_code") or data.get("item_code"),
-            "batch_no": ctx.get("batch_no") or data.get("batch_no"),
-            "spp_batch_no": ctx.get("spp_batch_no") or data.get("spp_batch_number"),
-            "qty": flt(ctx.get("qty") or data.get("qty")),
-            "from_warehouse": ctx.get("source_warehouse") or data.get("from_warehouse"),
-            "to_warehouse": ctx.get("target_warehouse") or data.get("to_warehouse"),
-            "operator_name": ctx.get("operator_name") or data.get("operator_name"),
+            "item_code": item_code,
+            "batch_no": batch_no,
+            "spp_batch_no": spp_batch_no,
+            "qty": qty,
+            "from_warehouse": from_warehouse,
+            "to_warehouse": to_warehouse,
+            "operator_name": operator_name,
             "status": "Pending",
             "posting_date": frappe.utils.today(),
             "posting_time": frappe.utils.nowtime(),
@@ -1707,17 +1735,22 @@ def create_local_compound_deviation(payload, reference_id):
     try:
         ctx = payload.get("context", {})
         data = ctx.get("compound_deviation_data", {})
+        item_code = ctx.get("item_code") or payload.get("item_code") or data.get("item_code")
+        batch_no = ctx.get("batch_no") or payload.get("batch_no") or data.get("batch_no")
+        spp_batch_no = ctx.get("spp_batch_no") or payload.get("spp_batch_no") or data.get("spp_batch_no")
+        mix_barcode = ctx.get("mix_barcode") or payload.get("mix_barcode") or data.get("mix_barcode")
+        qty = flt(ctx.get("qty") or payload.get("qty") or data.get("qty"))
         
         doc = frappe.get_doc({
             "doctype": "Console Compound Deviation",
-            "item_code": ctx.get("item_code") or data.get("item_code"),
-            "batch_no": ctx.get("batch_no") or data.get("batch_no"),
-            "spp_batch_no": ctx.get("spp_batch_no") or data.get("spp_batch_number"),
-            "mix_barcode": ctx.get("mix_barcode") or data.get("mix_barcode"),
-            "qty": flt(ctx.get("qty") or data.get("qty")),
+            "item_code": item_code,
+            "batch_no": batch_no,
+            "spp_batch_no": spp_batch_no,
+            "mix_barcode": mix_barcode,
+            "qty": qty,
             "deviation_reason": data.get("deviation_reason"),
             "quality_approver": data.get("approver_name") or data.get("approver_id"),
-            "operator_name": ctx.get("operator_name") or data.get("operator_name"),
+            "operator_name": ctx.get("operator_name") or payload.get("operator_name"),
             "status": "Pending",
             "posting_date": frappe.utils.today(),
             "posting_time": frappe.utils.nowtime(),
