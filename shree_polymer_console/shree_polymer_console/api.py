@@ -995,9 +995,16 @@ def initialize_submission(payload: dict) -> dict:
         payload["submitted_by"] = erp_user_identity
         payload["run_as"] = erp_user_identity
 
-        # Create local records for historical tracking
-        if process_code == "COMPOUND_INSPECTION":
-            create_local_compound_inspection(prelim_payload, reference_id)
+        # Create local records for historical tracking.
+        # Phase 3 cutover: if the Process Template has is_inspection_type=1,
+        # route to the unified create_local_inspection (writes to the new
+        # `Console Inspection` doctype). Otherwise fall through to the legacy
+        # per-process functions for non-inspection flows (Mixing, Sheeting, CutBit).
+        is_inspection = bool(frappe.db.get_value(
+            "Console Process Template", process_code, "is_inspection_type"
+        ))
+        if is_inspection:
+            create_local_inspection(prelim_payload, reference_id)
         elif process_code == "MASTER_BATCH_MIXING":
             create_local_master_batch_mixing(prelim_payload, reference_id)
         elif process_code == "FINAL_BATCH_MIXING":
@@ -1006,8 +1013,6 @@ def initialize_submission(payload: dict) -> dict:
             create_local_sheeting_process(prelim_payload, reference_id)
         elif process_code == "CUT_BIT_TRANSFER":
             create_local_cut_bit_transfer(prelim_payload, reference_id)
-        elif process_code == "COMPOUND_DEVIATION":
-            create_local_compound_deviation(prelim_payload, reference_id)
 
         settings = frappe.get_single("Console Device Settings")
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
@@ -2036,17 +2041,418 @@ def create_local_compound_deviation(payload, reference_id):
         "create_local_compound_deviation",
     )
 
+
+# ════════════════════════════════════════════════════════════════════════════
+# Phase 3 — Unified Console Inspection (replaces per-type create_local_*)
+#
+# When a Process Template has is_inspection_type=1, initialize_submission
+# routes to create_local_inspection() instead of the per-type function.
+# This creates a row in the unified `Console Inspection` doctype,
+# discriminated by inspection_type (Link → Console Process Template).
+# ════════════════════════════════════════════════════════════════════════════
+
+# Map of legacy spec name (case-insensitive) → standard reading_type.
+# Drives reading construction when payload sends flat <x>_observed fields
+# (Compound family) instead of a readings[] array.
+_COMPOUND_READING_SPEC_MAP = [
+    # (spec_label, value_field, min_field, max_field, oor_flag, default_unit)
+    ("Hardness",         "hardness_observed", "min_hardness", "max_hardness", "no_enough_hardness", "Shore A"),
+    ("Specific Gravity", "sg_observed",       "sg_min",       "sg_max",       "no_enough_sg",       "g/cm³"),
+    ("TS2",              "ts2_observed",      "ts2_min",      "ts2_max",      "no_enough_ts2",      "min"),
+    ("TC 90",            "tc_90_observed",    "tc_90_min",    "tc_90_max",    "no_enough_tc90",     "min"),
+]
+
+
+def _build_compound_readings_from_payload(ctx):
+    """Build Console Inspection Reading child rows from a Compound family payload.
+
+    Compound payloads send readings as flat fields (hardness_observed, sg_observed,
+    etc.) inside compound_inspection_data. Convert them to the unified shape.
+
+    Returns: list of dicts ready for child_rows={"readings": [...]}.
+    """
+    ci_data = ctx.get("compound_inspection_data") or {}
+    qi_data = ctx.get("quality_inspection_data") or {}
+
+    rows = []
+    sequence = 1
+    for spec_label, val_f, min_f, max_f, oor_f, unit in _COMPOUND_READING_SPEC_MAP:
+        val = ci_data.get(val_f)
+        if val in (None, ""):
+            # Try the readings[] array fallback (older payload shape)
+            for r in qi_data.get("readings", []) or []:
+                spec_lc = str(r.get("specification", "")).lower().strip()
+                if spec_label.lower() in spec_lc or spec_lc in spec_label.lower():
+                    val = r.get("reading_1")
+                    break
+        if val in (None, ""):
+            # Skip readings that have no value — keeps the cache truthful
+            continue
+
+        oor = ci_data.get(oor_f)
+        # If OOR flag missing, derive from min/max comparison
+        if oor is None:
+            try:
+                fv = float(val)
+                fmin = float(ci_data.get(min_f) or 0)
+                fmax = float(ci_data.get(max_f) or 0)
+                oor = 1 if (fmin and fv < fmin) or (fmax and fv > fmax) else 0
+            except (TypeError, ValueError):
+                oor = 0
+
+        rows.append({
+            "specification":  spec_label,
+            "reading_value":  str(val),
+            "numeric":        1,
+            "reading_type":   "Measurement",
+            "min_value":      flt(ci_data.get(min_f) or 0),
+            "max_value":      flt(ci_data.get(max_f) or 0),
+            "unit":           unit,
+            "status":         "Fail" if oor else "Pass",
+            "sequence":       sequence,
+        })
+        sequence += 1
+    return rows
+
+
+def _build_production_readings_from_payload(ctx):
+    """Build Console Inspection Reading child rows from a Production family payload.
+
+    Production payloads (Inspection Entry types) send readings as a defect-row
+    array (typically in items[] or quality_inspection_data.readings[]).
+    """
+    items = (ctx.get("items")
+             or ctx.get("quality_inspection_data", {}).get("readings")
+             or [])
+    rows = []
+    for i, r in enumerate(items, start=1):
+        if not isinstance(r, dict):
+            continue
+        spec = (r.get("specification") or r.get("type_of_defect")
+                or r.get("defect_type") or r.get("item_code") or "")
+        val = (r.get("reading_1") or r.get("rejected_qty")
+               or r.get("rejected_nos") or r.get("qty") or "")
+        if not spec:
+            continue
+        rows.append({
+            "specification":  spec,
+            "reading_value":  str(val) if val not in (None, "") else "",
+            "numeric":        1,
+            "reading_type":   r.get("reading_type") or "Defect Count",
+            "min_value":      flt(r.get("min_value") or 0),
+            "max_value":      flt(r.get("max_value") or 0),
+            "unit":           r.get("unit") or "Nos",
+            "status":         r.get("status") or "Pass",
+            "sequence":       i,
+        })
+    return rows
+
+
+def create_local_inspection(payload, reference_id):
+    """Unified audit-trail write for any inspection type.
+
+    Replaces create_local_compound_inspection / create_local_compound_deviation
+    (and future Production-family per-type functions). Reads inspection_type
+    from payload metadata, looks up the Process Template's inspection_family,
+    and dispatches the right identity + readings extraction.
+
+    The result is one row in `Console Inspection` (regardless of type) with:
+      • inspection_type Link to Process Template (process_code denorm follows)
+      • Family-specific identity (mix_barcode for Compound, lot_no for Production)
+      • Polymorphic readings child rows in standard shape
+      • Standard sync metadata (Bridge fills ops_/legacy_ refs via apply_bridge_result)
+    """
+    ctx = payload.get("context", {})
+    process_code = (
+        _pick(ctx, "metadata.process_code", "process_code")
+        or payload.get("process_code")
+    )
+    if not process_code:
+        frappe.log_error(
+            "create_local_inspection: missing process_code",
+            f"reference_id={reference_id} — cannot route inspection without process_code"
+        )
+        return None
+
+    # Look up the Process Template to determine family
+    template = frappe.db.get_value(
+        "Console Process Template", process_code,
+        ["inspection_family", "is_inspection_type"], as_dict=True,
+    ) or {}
+    family = template.get("inspection_family") or "Compound"
+
+    posting_date, posting_time = _backdate_fields(ctx)
+
+    # Family-specific identity extraction
+    if family == "Compound":
+        identity = {
+            "mix_barcode": _pick(
+                ctx,
+                "compound_inspection_data.mix_barcode",
+                "compound_inspection_data.scan_compound",
+                "compound_deviation_data.mix_barcode",
+                "mix_barcode",
+            ),
+            "spp_batch_no": _pick(
+                ctx,
+                "compound_inspection_data.spp_batch_no",
+                "compound_deviation_data.spp_batch_no",
+                "spp_batch_no",
+            ),
+            "lot_no": "",
+        }
+        readings = _build_compound_readings_from_payload(ctx)
+    elif family == "Production":
+        identity = {
+            "mix_barcode": "",
+            "spp_batch_no": "",
+            "lot_no": _pick(ctx, "lot_no", "compound_inspection_data.lot_no"),
+        }
+        readings = _build_production_readings_from_payload(ctx)
+    else:
+        # Other / future — use whatever fits
+        identity = {
+            "mix_barcode": _pick(ctx, "mix_barcode"),
+            "spp_batch_no": _pick(ctx, "spp_batch_no"),
+            "lot_no": _pick(ctx, "lot_no"),
+        }
+        readings = _build_production_readings_from_payload(ctx)
+
+    # Common identity fields (apply across families)
+    item_code = _pick(
+        ctx,
+        "compound_inspection_data.item_code",
+        "compound_inspection_data.compound_ref",
+        "metadata.produced_item",
+        "item_code",
+    )
+    batch_no = _pick(
+        ctx,
+        "compound_inspection_data.batch_no",
+        "compound_deviation_data.batch_no",
+        "batch_no",
+    )
+
+    # Inspector / approver
+    inspector_id = _pick(
+        ctx,
+        "compound_inspection_data.operator_id",
+        "compound_deviation_data.operator_id",
+        "operator_id",
+    )
+    quality_approver_id = _pick(
+        ctx,
+        "compound_inspection_data.quality_approver_id",
+        "compound_deviation_data.approver_id",
+        "compound_inspection_data.scan_quality_approver",
+        "quality_approver_id",
+    )
+
+    # Quantity
+    total_inspected_qty = flt(_pick(
+        ctx,
+        "compound_inspection_data.transfer_qty",
+        "compound_inspection_data.batch_qty",
+        "compound_deviation_data.qty",
+        "transfer_qty",
+        "qty",
+    ))
+
+    # Status (final disposition)
+    status = _pick(
+        ctx,
+        "compound_deviation_data.status",
+        "compound_inspection_data.status",
+        "status",
+    ) or "Pending"
+
+    # Source inspection (for Deviation linking back to the Rejected CI)
+    source_inspection_name = _pick(ctx, "source_inspection")
+
+    # Remarks: deviation_reason for Deviation, otherwise generic remarks
+    remarks = _pick(
+        ctx,
+        "compound_deviation_data.deviation_reason",
+        "compound_inspection_data.remarks",
+        "remarks",
+    )
+
+    # Warehouses
+    source_warehouse = _pick(ctx, "config.ops_source_warehouse", "from_warehouse",
+                             "compound_inspection_data.source_warehouse")
+    target_warehouse = _pick(ctx, "config.ops_target_warehouse", "to_warehouse")
+
+    return _safe_local_create(
+        "Console Inspection",
+        {
+            "inspection_type":        process_code,  # Link → Process Template
+            "process_code":           process_code,  # denorm for fast filter
+            "inspection_family":      family,
+            "reference_id":           reference_id,
+            "mix_barcode":            identity["mix_barcode"],
+            "spp_batch_no":           identity["spp_batch_no"],
+            "lot_no":                 identity["lot_no"],
+            "item_code":              item_code,
+            "batch_no":               batch_no,
+            "source_inspection":      source_inspection_name,
+            "posting_date":           posting_date,
+            "posting_time":           posting_time,
+            "inspector_id":           inspector_id,
+            "quality_approver_id":    quality_approver_id,
+            "total_inspected_qty":    total_inspected_qty,
+            "source_warehouse":       source_warehouse,
+            "target_warehouse":       target_warehouse,
+            "status":                 status,
+            "remarks":                remarks,
+            "payload_snapshot":       json.dumps(payload, indent=1),
+        },
+        reference_id,
+        "create_local_inspection",
+        child_rows={"readings": readings},
+    )
+
+
+# ───────────────────────────────────────────────────────────────────────────
+# Type-specific business validation (registered on Process Template via
+# validation_dispatch_method). Called from Console Inspection.validate()
+# AFTER the common required-field checks pass.
+# ───────────────────────────────────────────────────────────────────────────
+
+def validate_compound_inspection_business_rules(doc):
+    """Strict business rules for a Compound Inspection record.
+
+    Triggered from Console Inspection.validate() when inspection_type's
+    Process Template has validation_dispatch_method=this function name.
+    Skipped automatically when flags.from_local_cache is set (audit path).
+    """
+    # Mix barcode is the canonical identity for Compound family
+    if not doc.mix_barcode:
+        frappe.throw("Mix Barcode is mandatory for Compound Inspection")
+
+    # Inspector role check (only for Desk-UI path; api path bypasses validate)
+    if doc.inspector_id:
+        designation = frappe.db.get_value(
+            "Console Employee", doc.inspector_id, "designation"
+        )
+        # Soft check — log if unexpected, don't block (designations vary)
+        if designation and designation not in ("R&D Assistant", "Lab Assistant"):
+            frappe.msgprint(
+                f"Note: Inspector designation '{designation}' is unusual for "
+                f"Compound Inspection (expected R&D Assistant or Lab Assistant).",
+                indicator="orange",
+            )
+
+    # All 4 readings must be present (hardness, sg, ts2, tc 90)
+    expected = {"Hardness", "Specific Gravity", "TS2", "TC 90"}
+    received = {r.specification for r in (doc.readings or []) if r.specification}
+    missing = expected - received
+    if missing:
+        frappe.throw(
+            f"Compound Inspection requires all 4 readings. Missing: {', '.join(sorted(missing))}"
+        )
+
+    # Quality approver required when any reading failed
+    any_failed = any(r.status == "Fail" for r in doc.readings or [])
+    if any_failed and not doc.quality_approver_id:
+        frappe.throw(
+            "One or more readings failed. Quality Approver scan required to submit."
+        )
+
+
+def validate_compound_deviation_business_rules(doc):
+    """Strict business rules for a Compound Deviation record.
+
+    A Deviation is a re-disposition of a previously-rejected CI. Required:
+      • source_inspection points to a submitted Rejected Compound Inspection
+      • deviation_reason (in remarks) ≥5 chars
+      • quality_approver_id populated (the QM signoff)
+      • status is one of Accepted, Rejected, Rework
+      • mix_barcode matches the source CI (batch identity continuity)
+    """
+    if not doc.source_inspection:
+        frappe.throw(
+            "Compound Deviation requires source_inspection — link to the Rejected "
+            "Compound Inspection being overridden."
+        )
+
+    src = frappe.db.get_value(
+        "Console Inspection", doc.source_inspection,
+        ["inspection_type", "status", "docstatus", "mix_barcode", "process_code"],
+        as_dict=True,
+    )
+    if not src:
+        frappe.throw(f"Source inspection {doc.source_inspection} not found")
+
+    if src.process_code != "COMPOUND_INSPECTION":
+        frappe.throw(
+            "source_inspection must be a Compound Inspection (got "
+            f"{src.process_code or 'unknown'})"
+        )
+
+    if src.docstatus != 1 or src.status != "Rejected":
+        frappe.throw(
+            "source_inspection must be a SUBMITTED Rejected Compound Inspection. "
+            f"Current state: docstatus={src.docstatus}, status={src.status}"
+        )
+
+    if doc.mix_barcode and src.mix_barcode and doc.mix_barcode != src.mix_barcode:
+        frappe.throw(
+            f"Mix Barcode mismatch: deviation has {doc.mix_barcode!r} but source "
+            f"CI has {src.mix_barcode!r}. Identity must match."
+        )
+
+    if not doc.remarks or len(doc.remarks.strip()) < 5:
+        frappe.throw("Deviation reason (≥5 chars) is mandatory in Remarks")
+
+    if not doc.quality_approver_id:
+        frappe.throw(
+            "Quality Manager scan required to authorize a Compound Deviation"
+        )
+
+    if doc.status not in ("Accepted", "Rejected", "Rework"):
+        frappe.throw(
+            f"Compound Deviation status must be Accepted, Rejected, or Rework "
+            f"(got {doc.status!r})"
+        )
+
+    # Block double-deviation: only one active Deviation per source CI
+    existing = frappe.db.get_value(
+        "Console Inspection",
+        {
+            "source_inspection": doc.source_inspection,
+            "process_code": "COMPOUND_DEVIATION",
+            "docstatus": ["!=", 2],     # not cancelled
+            "name": ["!=", doc.name],
+        },
+        "name",
+    )
+    if existing:
+        frappe.throw(
+            f"A Compound Deviation already exists for {doc.source_inspection}: "
+            f"{existing}"
+        )
+
+
 def update_local_domain_record(process_type, reference_id, status, target, captured_msg, detailed_err_val):
-    doctype_map = {
-        "COMPOUND_INSPECTION": "Console Compound Inspection",
+    """Route a Bridge callback to the right Console doctype's apply_bridge_result.
+
+    Phase 3 cutover: inspection-type process_codes route to the unified
+    `Console Inspection` doctype. Non-inspection process codes use the
+    legacy per-type doctype map.
+    """
+    # Phase 3: route inspection types to the unified doctype.
+    is_inspection = bool(frappe.db.get_value(
+        "Console Process Template", process_type, "is_inspection_type"
+    ))
+
+    legacy_doctype_map = {
         "MASTER_BATCH_MIXING": "Console Master Batch Mixing",
-        "FINAL_BATCH_MIXING": "Console Final Batch Mixing",
-        "SHEETING_PROCESS": "Console Sheeting Process",
-        "CUT_BIT_TRANSFER": "Console Cut Bit Transfer",
-        "COMPOUND_DEVIATION": "Console Compound Deviation"
+        "FINAL_BATCH_MIXING":  "Console Final Batch Mixing",
+        "SHEETING_PROCESS":    "Console Sheeting Process",
+        "CUT_BIT_TRANSFER":    "Console Cut Bit Transfer",
     }
-    
-    doctype = doctype_map.get(process_type)
+
+    doctype = "Console Inspection" if is_inspection else legacy_doctype_map.get(process_type)
     if not doctype:
         return
         
