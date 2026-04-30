@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
+import json
 from frappe import _
 from frappe.utils import flt, cint, now
 
@@ -980,7 +981,6 @@ def initialize_submission(payload: dict) -> dict:
     3. Creates 'Pending' log entries for each target to ensure visibility.
     4. Returns payload and target list for frontend to iterate.
     """
-    import json
     try:
         # 1. Prelim payload to get metadata and reference_id
         prelim_payload = build_transaction_payload(payload)
