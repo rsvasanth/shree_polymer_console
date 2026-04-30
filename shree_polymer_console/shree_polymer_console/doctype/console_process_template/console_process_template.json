@@ -1,227 +1,306 @@
 {
-    "actions": [],
-    "allow_rename": 1,
-    "autoname": "field:process_code",
-    "creation": "2026-01-15 15:18:00.310998",
-    "doctype": "DocType",
-    "editable_grid": 1,
-    "engine": "InnoDB",
-    "field_order": [
-        "process_code",
-        "template_name",
-        "description",
-        "icon",
-        "is_active",
-        "config_section",
-        "source_warehouse",
-        "ops_default_source_warehouse",
-        "target_warehouse",
-        "master_batch_target_warehouse",
-        "final_batch_target_warehouse",
-        "wip_warehouse",
-        "ops_wip_warehouse",
-        "operation",
-        "workstation",
-        "column_break_config",
-        "company",
-        "naming_series_prefix",
-        "warehouses",
-        "steps",
-        "actions",
-        "component_name",
-        "entry_role",
-        "output_doctypes",
-        "sync_strategy"
-    ],
-    "fields": [
-        {
-            "fieldname": "process_code",
-            "fieldtype": "Data",
-            "in_list_view": 1,
-            "label": "Process Code",
-            "reqd": 1,
-            "unique": 1
-        },
-        {
-            "fieldname": "template_name",
-            "fieldtype": "Data",
-            "in_list_view": 1,
-            "label": "Template Name",
-            "reqd": 1
-        },
-        {
-            "fieldname": "description",
-            "fieldtype": "Text",
-            "label": "Description"
-        },
-        {
-            "fieldname": "icon",
-            "fieldtype": "Data",
-            "label": "Icon (Lucide)"
-        },
-        {
-            "default": "1",
-            "fieldname": "is_active",
-            "fieldtype": "Check",
-            "label": "Is Active"
-        },
-        {
-            "fieldname": "config_section",
-            "fieldtype": "Section Break",
-            "label": "Configuration"
-        },
-        {
-            "fieldname": "source_warehouse",
-            "fieldtype": "Data",
-            "label": "Legacy Source Warehouse"
-        },
-        {
-            "fieldname": "ops_default_source_warehouse",
-            "fieldtype": "Data",
-            "label": "Ops Default Source Warehouse"
-        },
-        {
-            "fieldname": "target_warehouse",
-            "fieldtype": "Data",
-            "label": "Legacy Target Warehouse"
-        },
-        {
-            "fieldname": "master_batch_target_warehouse",
-            "fieldtype": "Data",
-            "label": "Ops Master Batch Target Warehouse"
-        },
-        {
-            "fieldname": "final_batch_target_warehouse",
-            "fieldtype": "Data",
-            "label": "Ops Final Batch Target Warehouse"
-        },
-        {
-            "fieldname": "wip_warehouse",
-            "fieldtype": "Data",
-            "label": "Legacy WIP Warehouse"
-        },
-        {
-            "fieldname": "ops_wip_warehouse",
-            "fieldtype": "Data",
-            "label": "Ops WIP Warehouse"
-        },
-        {
-            "fieldname": "operation",
-            "fieldtype": "Data",
-            "label": "Default Operation"
-        },
-        {
-            "fieldname": "workstation",
-            "fieldtype": "Data",
-            "label": "Default Workstation"
-        },
-        {
-            "fieldname": "column_break_config",
-            "fieldtype": "Column Break"
-        },
-        {
-            "fieldname": "company",
-            "fieldtype": "Data",
-            "label": "Company",
-            "default": "SPP"
-        },
-        {
-            "fieldname": "naming_series_prefix",
-            "fieldtype": "Data",
-            "label": "Naming Series Prefix",
-            "description": "E.g., MFG-WO- or MAT-STE-"
-        },
-        {
-            "fieldname": "warehouses",
-            "fieldtype": "Table",
-            "label": "Warehouse Configuration",
-            "options": "Console Process Warehouse"
-        },
-        {
-            "fieldname": "steps",
-            "fieldtype": "Table",
-            "label": "Steps",
-            "options": "Console Process Step"
-        },
-        {
-            "fieldname": "actions",
-            "fieldtype": "Table",
-            "label": "Actions",
-            "options": "Console Payload Action"
-        },
-        {
-            "fieldname": "component_name",
-            "fieldtype": "Data",
-            "label": "Custom Component Name"
-        },
-        {
-            "fieldname": "entry_role",
-            "fieldtype": "Link",
-            "label": "Entry Role",
-            "options": "Role"
-        },
-        {
-            "fieldname": "output_doctypes",
-            "fieldtype": "Small Text",
-            "label": "Output Doctypes"
-        },
-        {
-            "default": "Legacy Bridge Only",
-            "fieldname": "sync_strategy",
-            "fieldtype": "Select",
-            "label": "Sync Strategy",
-            "options": "Legacy Bridge Only\nNew ERP Only\nBoth (Parallel)"
-        }
-    ],
-    "grid_page_length": 50,
-    "index_web_pages_for_search": 1,
-    "links": [],
-    "modified": "2026-01-19 15:28:00.673935",
-    "modified_by": "Administrator",
-    "module": "Shree Polymer Console",
-    "name": "Console Process Template",
-    "naming_rule": "By fieldname",
-    "owner": "Administrator",
-    "permissions": [
-        {
-            "create": 1,
-            "delete": 1,
-            "email": 1,
-            "export": 1,
-            "print": 1,
-            "read": 1,
-            "report": 1,
-            "role": "System Manager",
-            "select": 1,
-            "share": 1,
-            "write": 1
-        },
-        {
-            "create": 1,
-            "delete": 1,
-            "email": 1,
-            "export": 1,
-            "print": 1,
-            "read": 1,
-            "report": 1,
-            "role": "Administrator",
-            "select": 1,
-            "share": 1,
-            "write": 1
-        },
-        {
-            "read": 1,
-            "role": "Production User",
-            "select": 1
-        },
-        {
-            "read": 1,
-            "role": "Mixing Operator",
-            "select": 1
-        }
-    ],
-    "row_format": "Dynamic",
-    "sort_field": "modified",
-    "sort_order": "DESC",
-    "states": []
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:process_code",
+ "creation": "2026-01-15 15:18:00.310998",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "process_code",
+  "template_name",
+  "description",
+  "icon",
+  "is_active",
+  "config_section",
+  "source_warehouse",
+  "ops_default_source_warehouse",
+  "target_warehouse",
+  "master_batch_target_warehouse",
+  "final_batch_target_warehouse",
+  "wip_warehouse",
+  "ops_wip_warehouse",
+  "operation",
+  "workstation",
+  "column_break_config",
+  "company",
+  "naming_series_prefix",
+  "warehouses",
+  "steps",
+  "actions",
+  "component_name",
+  "entry_role",
+  "output_doctypes",
+  "sync_strategy",
+  "inspection_section",
+  "is_inspection_type",
+  "inspection_family",
+  "legacy_target_doctype",
+  "ops_target_doctype",
+  "column_break_inspection",
+  "validation_dispatch_method",
+  "ui_component_name",
+  "inspection_reading_specs_section",
+  "inspection_reading_specs"
+ ],
+ "fields": [
+  {
+   "fieldname": "process_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Process Code",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "template_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Template Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "icon",
+   "fieldtype": "Data",
+   "label": "Icon (Lucide)"
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Is Active"
+  },
+  {
+   "fieldname": "config_section",
+   "fieldtype": "Section Break",
+   "label": "Configuration"
+  },
+  {
+   "fieldname": "source_warehouse",
+   "fieldtype": "Data",
+   "label": "Legacy Source Warehouse"
+  },
+  {
+   "fieldname": "ops_default_source_warehouse",
+   "fieldtype": "Data",
+   "label": "Ops Default Source Warehouse"
+  },
+  {
+   "fieldname": "target_warehouse",
+   "fieldtype": "Data",
+   "label": "Legacy Target Warehouse"
+  },
+  {
+   "fieldname": "master_batch_target_warehouse",
+   "fieldtype": "Data",
+   "label": "Ops Master Batch Target Warehouse"
+  },
+  {
+   "fieldname": "final_batch_target_warehouse",
+   "fieldtype": "Data",
+   "label": "Ops Final Batch Target Warehouse"
+  },
+  {
+   "fieldname": "wip_warehouse",
+   "fieldtype": "Data",
+   "label": "Legacy WIP Warehouse"
+  },
+  {
+   "fieldname": "ops_wip_warehouse",
+   "fieldtype": "Data",
+   "label": "Ops WIP Warehouse"
+  },
+  {
+   "fieldname": "operation",
+   "fieldtype": "Data",
+   "label": "Default Operation"
+  },
+  {
+   "fieldname": "workstation",
+   "fieldtype": "Data",
+   "label": "Default Workstation"
+  },
+  {
+   "fieldname": "column_break_config",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Data",
+   "label": "Company",
+   "default": "SPP"
+  },
+  {
+   "fieldname": "naming_series_prefix",
+   "fieldtype": "Data",
+   "label": "Naming Series Prefix",
+   "description": "E.g., MFG-WO- or MAT-STE-"
+  },
+  {
+   "fieldname": "warehouses",
+   "fieldtype": "Table",
+   "label": "Warehouse Configuration",
+   "options": "Console Process Warehouse"
+  },
+  {
+   "fieldname": "steps",
+   "fieldtype": "Table",
+   "label": "Steps",
+   "options": "Console Process Step"
+  },
+  {
+   "fieldname": "actions",
+   "fieldtype": "Table",
+   "label": "Actions",
+   "options": "Console Payload Action"
+  },
+  {
+   "fieldname": "component_name",
+   "fieldtype": "Data",
+   "label": "Custom Component Name"
+  },
+  {
+   "fieldname": "entry_role",
+   "fieldtype": "Link",
+   "label": "Entry Role",
+   "options": "Role"
+  },
+  {
+   "fieldname": "output_doctypes",
+   "fieldtype": "Small Text",
+   "label": "Output Doctypes"
+  },
+  {
+   "default": "Legacy Bridge Only",
+   "fieldname": "sync_strategy",
+   "fieldtype": "Select",
+   "label": "Sync Strategy",
+   "options": "Legacy Bridge Only\nNew ERP Only\nBoth (Parallel)"
+  },
+  {
+   "fieldname": "inspection_section",
+   "fieldtype": "Section Break",
+   "label": "Inspection Type Configuration",
+   "collapsible": 1,
+   "depends_on": "is_inspection_type"
+  },
+  {
+   "fieldname": "is_inspection_type",
+   "fieldtype": "Check",
+   "label": "Is Inspection Type",
+   "default": "0",
+   "description": "Marks this template as an inspection type. Drives Console Inspection routing."
+  },
+  {
+   "fieldname": "inspection_family",
+   "fieldtype": "Select",
+   "label": "Inspection Family",
+   "options": "\nCompound\nProduction\nOther",
+   "depends_on": "is_inspection_type",
+   "description": "Compound: identity = mix_barcode (Compound Inspection family on Legacy). Production: identity = lot_no (Inspection Entry family on Legacy)."
+  },
+  {
+   "fieldname": "legacy_target_doctype",
+   "fieldtype": "Data",
+   "label": "Legacy Target DocType",
+   "depends_on": "is_inspection_type",
+   "description": "e.g. \"Compound Inspection\" or \"Inspection Entry\""
+  },
+  {
+   "fieldname": "ops_target_doctype",
+   "fieldtype": "Data",
+   "label": "Ops Target DocType",
+   "depends_on": "is_inspection_type",
+   "default": "Quality Inspection"
+  },
+  {
+   "fieldname": "column_break_inspection",
+   "fieldtype": "Column Break",
+   "depends_on": "is_inspection_type"
+  },
+  {
+   "fieldname": "validation_dispatch_method",
+   "fieldtype": "Data",
+   "label": "Validation Dispatch Method",
+   "depends_on": "is_inspection_type",
+   "description": "Name of a function in shree_polymer_console.api called from Console Inspection.validate(). E.g. validate_compound_inspection_business_rules"
+  },
+  {
+   "fieldname": "ui_component_name",
+   "fieldtype": "Data",
+   "label": "Dash UI Component Name",
+   "depends_on": "is_inspection_type",
+   "description": "React component name for processRegistry. E.g. CompoundInspectionEntry"
+  },
+  {
+   "fieldname": "inspection_reading_specs_section",
+   "fieldtype": "Section Break",
+   "label": "Expected Readings",
+   "depends_on": "is_inspection_type"
+  },
+  {
+   "fieldname": "inspection_reading_specs",
+   "fieldtype": "Table",
+   "label": "Reading Specs",
+   "options": "Console Inspection Reading Spec",
+   "depends_on": "is_inspection_type",
+   "description": "Master list of expected readings. The Dash form pre-populates the readings table from these specs."
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-01-19 15:28:00.673935",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console Process Template",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Administrator",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Production User",
+   "select": 1
+  },
+  {
+   "read": 1,
+   "role": "Mixing Operator",
+   "select": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
 }

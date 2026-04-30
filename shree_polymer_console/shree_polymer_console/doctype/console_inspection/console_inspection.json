@@ -1,0 +1,454 @@
+{
+ "actions": [],
+ "autoname": "INSP-.YYYY.-.#####",
+ "creation": "2026-04-30 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "type_section",
+  "inspection_type",
+  "process_code",
+  "inspection_family",
+  "column_break_type",
+  "source_inspection",
+  "reference_id",
+  "identity_section",
+  "mix_barcode",
+  "spp_batch_no",
+  "lot_no",
+  "column_break_identity",
+  "item_code",
+  "batch_no",
+  "header_section",
+  "posting_date",
+  "posting_time",
+  "inspector_id",
+  "inspector_name",
+  "column_break_header",
+  "quality_approver_id",
+  "quality_approver_name",
+  "qty_section",
+  "total_inspected_qty",
+  "total_rejected_qty",
+  "uom",
+  "column_break_qty",
+  "source_warehouse",
+  "target_warehouse",
+  "scrap_warehouse",
+  "disposition_section",
+  "status",
+  "remarks",
+  "attachments",
+  "extra_data",
+  "readings_section",
+  "readings",
+  "sync_section",
+  "sync_status",
+  "target_system",
+  "submitted_by",
+  "ops_sync_status",
+  "ops_reference",
+  "ops_error_message",
+  "column_break_sync",
+  "legacy_sync_status",
+  "legacy_reference",
+  "legacy_error_message",
+  "error_log_summary",
+  "payload_section",
+  "payload_snapshot"
+ ],
+ "fields": [
+  {
+   "fieldname": "type_section",
+   "fieldtype": "Section Break",
+   "label": "Inspection Type"
+  },
+  {
+   "fieldname": "inspection_type",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Inspection Type",
+   "options": "Console Process Template",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "inspection_type.process_code",
+   "fieldname": "process_code",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Process Code",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "inspection_type.inspection_family",
+   "fieldname": "inspection_family",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Family",
+   "options": "\nCompound\nProduction\nOther",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_type",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "For Deviation/Re-inspection chains — links back to the source inspection.",
+   "fieldname": "source_inspection",
+   "fieldtype": "Link",
+   "label": "Source Inspection",
+   "options": "Console Inspection"
+  },
+  {
+   "description": "Orchestration ID matching Console Transaction Log.",
+   "fieldname": "reference_id",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Reference ID",
+   "unique": 1
+  },
+  {
+   "fieldname": "identity_section",
+   "fieldtype": "Section Break",
+   "label": "Batch Identity"
+  },
+  {
+   "depends_on": "eval:doc.inspection_family == 'Compound'",
+   "description": "Compound family identity (e.g. C_26D28X8). Resolves the legacy Stock Entry via SE Detail.mix_barcode lookup.",
+   "fieldname": "mix_barcode",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Mix Barcode",
+   "mandatory_depends_on": "eval:doc.inspection_family == 'Compound'"
+  },
+  {
+   "depends_on": "eval:doc.inspection_family == 'Compound'",
+   "fieldname": "spp_batch_no",
+   "fieldtype": "Data",
+   "label": "SPP Batch No"
+  },
+  {
+   "depends_on": "eval:doc.inspection_family == 'Production'",
+   "description": "Production family identity (Job Card / Lot Number).",
+   "fieldname": "lot_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Lot No",
+   "mandatory_depends_on": "eval:doc.inspection_family == 'Production'"
+  },
+  {
+   "fieldname": "column_break_identity",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Item Code",
+   "options": "Console Item"
+  },
+  {
+   "fieldname": "batch_no",
+   "fieldtype": "Data",
+   "label": "Batch No"
+  },
+  {
+   "fieldname": "header_section",
+   "fieldtype": "Section Break",
+   "label": "Inspection Details"
+  },
+  {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Posting Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "posting_time",
+   "fieldtype": "Time",
+   "label": "Posting Time"
+  },
+  {
+   "fieldname": "inspector_id",
+   "fieldtype": "Link",
+   "label": "Inspector",
+   "options": "Console Employee",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "inspector_id.employee_name",
+   "fieldname": "inspector_name",
+   "fieldtype": "Data",
+   "label": "Inspector Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_header",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "QM/QA signoff. Required for Deviation; required when readings OOR.",
+   "fieldname": "quality_approver_id",
+   "fieldtype": "Link",
+   "label": "Quality Approver",
+   "options": "Console Employee"
+  },
+  {
+   "fetch_from": "quality_approver_id.employee_name",
+   "fieldname": "quality_approver_name",
+   "fieldtype": "Data",
+   "label": "Quality Approver Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "qty_section",
+   "fieldtype": "Section Break",
+   "label": "Quantity"
+  },
+  {
+   "fieldname": "total_inspected_qty",
+   "fieldtype": "Float",
+   "label": "Total Inspected Qty",
+   "precision": "3"
+  },
+  {
+   "fieldname": "total_rejected_qty",
+   "fieldtype": "Float",
+   "label": "Total Rejected Qty",
+   "precision": "3"
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "UOM",
+   "options": "Console UOM"
+  },
+  {
+   "fieldname": "column_break_qty",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "source_warehouse",
+   "fieldtype": "Data",
+   "label": "Source Warehouse"
+  },
+  {
+   "fieldname": "target_warehouse",
+   "fieldtype": "Data",
+   "label": "Target Warehouse"
+  },
+  {
+   "fieldname": "scrap_warehouse",
+   "fieldtype": "Data",
+   "label": "Scrap Warehouse"
+  },
+  {
+   "fieldname": "disposition_section",
+   "fieldtype": "Section Break",
+   "label": "Disposition"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Draft\nPending\nAccepted\nRejected\nRework"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "attachments",
+   "fieldtype": "Long Text",
+   "label": "Attachments (JSON URLs)"
+  },
+  {
+   "description": "Type-specific overflow fields (rare). E.g. vs_pdir_qty, qc_template, custom legacy refs.",
+   "fieldname": "extra_data",
+   "fieldtype": "Long Text",
+   "label": "Extra Data (JSON)"
+  },
+  {
+   "fieldname": "readings_section",
+   "fieldtype": "Section Break",
+   "label": "Readings"
+  },
+  {
+   "fieldname": "readings",
+   "fieldtype": "Table",
+   "label": "Readings",
+   "options": "Console Inspection Reading"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "sync_section",
+   "fieldtype": "Section Break",
+   "label": "Sync Metadata"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "sync_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Sync Status",
+   "options": "Pending\nPartial\nSuccess\nFailed",
+   "read_only": 1
+  },
+  {
+   "default": "Both",
+   "fieldname": "target_system",
+   "fieldtype": "Select",
+   "label": "Target System",
+   "options": "Both\nLegacy\nOps"
+  },
+  {
+   "fieldname": "submitted_by",
+   "fieldtype": "Link",
+   "label": "Submitted By",
+   "options": "Console User",
+   "read_only": 1
+  },
+  {
+   "default": "Pending",
+   "fieldname": "ops_sync_status",
+   "fieldtype": "Select",
+   "label": "Ops Sync Status",
+   "options": "Pending\nSynced\nFailed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ops_reference",
+   "fieldtype": "Data",
+   "label": "Ops Reference",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ops_error_message",
+   "fieldtype": "Small Text",
+   "label": "Ops Error Message",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_sync",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "legacy_sync_status",
+   "fieldtype": "Select",
+   "label": "Legacy Sync Status",
+   "options": "Pending\nSynced\nFailed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "legacy_reference",
+   "fieldtype": "Data",
+   "label": "Legacy Reference",
+   "read_only": 1
+  },
+  {
+   "fieldname": "legacy_error_message",
+   "fieldtype": "Small Text",
+   "label": "Legacy Error Message",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error_log_summary",
+   "fieldtype": "Small Text",
+   "label": "Error Summary",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "payload_section",
+   "fieldtype": "Section Break",
+   "label": "Payload Snapshot"
+  },
+  {
+   "fieldname": "payload_snapshot",
+   "fieldtype": "Long Text",
+   "label": "Payload Snapshot (JSON)",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-04-30 00:00:00",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console Inspection",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Administrator",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Console Operator",
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Quality Inspector",
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Quality Manager",
+   "submit": 1,
+   "write": 1
+  }
+ ],
+ "search_fields": "inspection_type,mix_barcode,lot_no,item_code,reference_id",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "inspection_type",
+ "track_changes": 1
+}

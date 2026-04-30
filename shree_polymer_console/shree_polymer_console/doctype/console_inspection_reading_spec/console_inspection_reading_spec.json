@@ -1,0 +1,82 @@
+{
+ "actions": [],
+ "creation": "2026-04-30 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "specification",
+  "reading_type",
+  "numeric",
+  "default_min",
+  "default_max",
+  "default_unit",
+  "required",
+  "sequence"
+ ],
+ "fields": [
+  {
+   "fieldname": "specification",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Specification",
+   "reqd": 1
+  },
+  {
+   "default": "Measurement",
+   "fieldname": "reading_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Reading Type",
+   "options": "Measurement\nDefect Count\nVisual Check\nDimensional"
+  },
+  {
+   "default": "1",
+   "fieldname": "numeric",
+   "fieldtype": "Check",
+   "label": "Is Numeric"
+  },
+  {
+   "fieldname": "default_min",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Default Min",
+   "precision": "3"
+  },
+  {
+   "fieldname": "default_max",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Default Max",
+   "precision": "3"
+  },
+  {
+   "fieldname": "default_unit",
+   "fieldtype": "Data",
+   "label": "Default Unit"
+  },
+  {
+   "default": "1",
+   "fieldname": "required",
+   "fieldtype": "Check",
+   "label": "Required"
+  },
+  {
+   "fieldname": "sequence",
+   "fieldtype": "Int",
+   "label": "Display Sequence"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-04-30 00:00:00",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console Inspection Reading Spec",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "sequence",
+ "sort_order": "ASC",
+ "states": [],
+ "track_changes": 1
+}
