@@ -1719,13 +1719,17 @@ def apply_bridge_result(reference_id, target, status, remote_name=None, error=No
             frappe.log_error(f"apply_bridge_result: Log update failed for {entry.name}", str(e))
 
     # 2. Update the Parent Record
+    # Phase 3: Console Inspection is the unified inspection doctype; check it first.
+    # Old per-type doctypes (Console Compound Inspection, Console Compound Deviation)
+    # remain in the list to handle pre-cutover records that haven't been re-synced.
     parent_doctypes = [
+        "Console Inspection",
         "Console Master Batch Mixing",
         "Console Final Batch Mixing",
         "Console Sheeting Process",
         "Console Cut Bit Transfer",
         "Console Compound Deviation",
-        "Console Compound Inspection"
+        "Console Compound Inspection",
     ]
     
     found = False
@@ -2471,7 +2475,9 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         # Fallback for older transactions that didn't populate reference_id properly
         if not local_name:
             search_field = "ops_reference" if target == "Ops" else "legacy_reference"
-            if doctype == "Console Compound Inspection" and target == "Legacy":
+            # Legacy quirk: pre-Phase-3 Compound Inspection records used ops_reference
+            # for both legs. Preserved here for old records that haven't migrated.
+            if doctype in ("Console Compound Inspection", "Console Inspection") and target == "Legacy":
                 search_field = "ops_reference"
             local_name = frappe.db.get_value(doctype, {search_field: reference_id}, "name")
             
@@ -3677,40 +3683,84 @@ def bulk_release_clips(barcodes=None):
 
 @frappe.whitelist()
 def get_rejected_compound_inspections():
-	"""
-	Fetches rejected compound Quality Inspections from the local console cache.
-	Ensures the batch is actually present in the Compound Inspection warehouse
-	by checking the local Console Stock Cache.
+	"""Fetches Rejected Compound Inspections eligible for Deviation review.
+
+	Phase 3 unification: queries the new `Console Inspection` doctype (filtered
+	by process_code='COMPOUND_INSPECTION' + status='Rejected') instead of the
+	deprecated `Console Compound Inspection`. Excludes records that already
+	have an active (non-cancelled) Deviation linked via source_inspection.
+
+	Cross-references local Console Stock Cache to ensure the batch is still
+	physically in the Compound Inspection warehouse (only those records are
+	eligible for QM review).
+
+	Returns the same shape as before — Dash component contract unchanged.
 	"""
 	try:
-		# 1. Get all rejected entries from the new dedicated DocType
-		qis = frappe.get_all("Console Compound Inspection", 
-			filters={"status": "Rejected"},
-			fields=["name", "item_code", "batch_no", "spp_batch_no", "mix_barcode", "qty", "status", "creation", "ops_reference"],
-			order_by="creation desc"
+		# 1. All Rejected Compound Inspections in the unified doctype
+		qis = frappe.get_all(
+			"Console Inspection",
+			filters={
+				"process_code": "COMPOUND_INSPECTION",
+				"status": "Rejected",
+				"docstatus": 1,
+			},
+			fields=[
+				"name", "item_code", "batch_no", "spp_batch_no", "mix_barcode",
+				"total_inspected_qty as qty", "status", "creation", "ops_reference",
+			],
+			order_by="creation desc",
 		)
-		
+
+		# 2. Find names that already have an active Deviation (exclude them)
+		deviated_sources = set()
+		if qis:
+			rows = frappe.get_all(
+				"Console Inspection",
+				filters={
+					"process_code": "COMPOUND_DEVIATION",
+					"docstatus": ["!=", 2],  # not cancelled
+					"source_inspection": ["in", [q.name for q in qis]],
+				},
+				fields=["source_inspection"],
+			)
+			deviated_sources = {r.source_inspection for r in rows}
+
 		valid_qis = []
 		for qi in qis:
-			# 2. Cross-reference with local Stock Cache to ensure batch is in the correct warehouse
-			# Warehouse name according to earlier implementation: "Compound Inspection - SPP"
+			# Skip CIs that already have an active deviation
+			if qi.name in deviated_sources:
+				continue
+
+			# 3. Cross-reference with local Stock Cache for warehouse residency
 			stock_data = frappe.db.get_value(
 				"Console Stock Cache",
-				{"batch_no": qi.batch_no, "warehouse": "Compound Inspection - SPP", "actual_qty": (">", 0)},
+				{
+					"batch_no": qi.batch_no,
+					"warehouse": "Compound Inspection - SPP",
+					"actual_qty": (">", 0),
+				},
 				["actual_qty", "available_qty"],
-				as_dict=True
+				as_dict=True,
 			)
-			
 			if not stock_data:
 				continue
 
-			# 3. Add readings and map fields for frontend compatibility
-			qi["readings"] = frappe.get_all("Console Compound Inspection Reading",
+			# 4. Add readings — pull from unified Console Inspection Reading
+			qi["readings"] = frappe.get_all(
+				"Console Inspection Reading",
 				filters={"parent": qi.name},
-				fields=["specification", "min_value", "max_value", "reading_1", "status"]
+				fields=[
+					"specification",
+					"min_value",
+					"max_value",
+					"reading_value as reading_1",
+					"status",
+				],
+				order_by="sequence asc",
 			)
 			qi["qi_name"] = qi.name
-			qi["warehouse"] = "Compound Inspection - SPP" 
+			qi["warehouse"] = "Compound Inspection - SPP"
 			qi["stock_id"] = qi.batch_no
 			qi["compound_ref"] = qi.item_code
 			qi["qty"] = float(stock_data.actual_qty)
@@ -3720,7 +3770,7 @@ def get_rejected_compound_inspections():
 
 		return {"status": "Success", "data": valid_qis}
 	except Exception as e:
-		frappe.log_error("get_rejected_compound_inspections (cached) failed", str(e))
+		frappe.log_error("get_rejected_compound_inspections (unified) failed", frappe.get_traceback())
 		return {"status": "Failed", "message": f"Local cache query error: {str(e)}"}
 
 
