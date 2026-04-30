@@ -403,6 +403,19 @@ def run():
           {"idx": 8, "label": "Enter Observed QC Values", "output_mapping": "hardness_obs,sg_obs,ts2_obs,tc90_obs,oor_hardness,oor_sg,oor_ts2,oor_tc90,param_readings,status"},
           {"idx": 9, "label": "Scan Quality Approver", "method": "validate_operator_role", "validations": "CONDITION:no_enough_hardness OR no_enough_sg OR no_enough_ts2 OR no_enough_tc90", "output_mapping": "quality_approver_id,quality_approver_name,q_hardness_observed,q_sg_observed,q_ts2_observed,q_tc_90_observed"},
           {"idx": 10, "label": "Submit", "output_mapping": ""}
+        ],
+        # ── Phase 2: Unified Console Inspection config ──────────────────
+        "is_inspection_type": 1,
+        "inspection_family": "Compound",
+        "legacy_target_doctype": "Compound Inspection",
+        "ops_target_doctype": "Quality Inspection",
+        "validation_dispatch_method": "validate_compound_inspection_business_rules",
+        "ui_component_name": "CompoundInspectionEntry",
+        "inspection_reading_specs": [
+          {"specification": "Hardness",         "reading_type": "Measurement", "numeric": 1, "default_min": 60,  "default_max": 64,   "default_unit": "Shore A", "required": 1, "sequence": 1},
+          {"specification": "Specific Gravity", "reading_type": "Measurement", "numeric": 1, "default_min": 1.4, "default_max": 1.45, "default_unit": "g/cm³",   "required": 1, "sequence": 2},
+          {"specification": "TS2",              "reading_type": "Measurement", "numeric": 1, "default_min": 0.6, "default_max": 4,    "default_unit": "min",     "required": 1, "sequence": 3},
+          {"specification": "TC 90",            "reading_type": "Measurement", "numeric": 1, "default_min": 4,   "default_max": 8,    "default_unit": "min",     "required": 1, "sequence": 4}
         ]
       },
 
@@ -495,6 +508,24 @@ def run():
           {"idx": 3, "label": "Enter Reason", "validations": "deviation_reason != ''", "output_mapping": "deviation_reason"},
           {"idx": 4, "label": "Scan Approver", "method": "validate_operator_role", "validations": "designation IN ['Quality Inspector', 'Quality Manager']", "output_mapping": "approver_id,approver_name"},
           {"idx": 5, "label": "Submit Deviation", "validations": "status IN ['Accepted', 'Rejected']", "output_mapping": "status"}
+        ],
+        # ── Phase 2: Unified Console Inspection config ──────────────────
+        # Compound Deviation IS a Compound Inspection on Legacy — same
+        # legacy_target_doctype, same family, same readings, same Bridge
+        # populate function (delegates via _resolve_compound_identity).
+        # Differs only in validation rules (deviation_reason mandatory,
+        # source_inspection ref to Rejected CI) and UI component.
+        "is_inspection_type": 1,
+        "inspection_family": "Compound",
+        "legacy_target_doctype": "Compound Inspection",
+        "ops_target_doctype": "Quality Inspection",
+        "validation_dispatch_method": "validate_compound_deviation_business_rules",
+        "ui_component_name": "CompoundDeviationEntry",
+        "inspection_reading_specs": [
+          {"specification": "Hardness",         "reading_type": "Measurement", "numeric": 1, "default_min": 60,  "default_max": 64,   "default_unit": "Shore A", "required": 1, "sequence": 1},
+          {"specification": "Specific Gravity", "reading_type": "Measurement", "numeric": 1, "default_min": 1.4, "default_max": 1.45, "default_unit": "g/cm³",   "required": 1, "sequence": 2},
+          {"specification": "TS2",              "reading_type": "Measurement", "numeric": 1, "default_min": 0.6, "default_max": 4,    "default_unit": "min",     "required": 1, "sequence": 3},
+          {"specification": "TC 90",            "reading_type": "Measurement", "numeric": 1, "default_min": 4,   "default_max": 8,    "default_unit": "min",     "required": 1, "sequence": 4}
         ]
       },
 
@@ -822,10 +853,17 @@ def run():
     print("✅ Console templates setup complete!")
 
 def upsert_template(code, data):
-    """Create or update a Console Process Template with full data."""
+    """Create or update a Console Process Template with full data.
+
+    Pops all child tables from `data` first (since dict.update() can't set
+    Frappe child tables directly), then re-appends them after the parent
+    fields are updated.
+    """
     actions = data.pop("actions", [])
     steps = data.pop("steps", [])
     warehouses = data.pop("warehouses", [])
+    # Phase 2: inspection types declare their expected readings
+    inspection_reading_specs = data.pop("inspection_reading_specs", [])
 
     if frappe.db.exists("Console Process Template", code):
         doc = frappe.get_doc("Console Process Template", code)
@@ -851,6 +889,11 @@ def upsert_template(code, data):
     doc.set("warehouses", [])
     for wh in warehouses:
         doc.append("warehouses", wh)
+
+    # Update Inspection Reading Specs (only inspection-type templates use this)
+    doc.set("inspection_reading_specs", [])
+    for spec in inspection_reading_specs:
+        doc.append("inspection_reading_specs", spec)
 
     doc.flags.ignore_links = True
     doc.save(ignore_permissions=True)
