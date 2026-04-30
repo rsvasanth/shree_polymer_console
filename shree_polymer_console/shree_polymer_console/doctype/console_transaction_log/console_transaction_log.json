@@ -6,7 +6,7 @@
     "editable_grid": 1,
     "engine": "InnoDB",
     "field_order": [
-        "process_type",
+        "process_code",
         "reference_id",
         "target_system",
         "status",
@@ -32,10 +32,10 @@
     ],
     "fields": [
         {
-            "fieldname": "process_type",
+            "fieldname": "process_code",
             "fieldtype": "Data",
             "in_list_view": 1,
-            "label": "Process Type"
+            "label": "Process Code"
         },
         {
             "fieldname": "reference_id",
@@ -48,7 +48,7 @@
             "fieldtype": "Select",
             "in_list_view": 1,
             "label": "Target System",
-            "options": "Legacy\nOps"
+            "options": "Both\nLegacy\nOps"
         },
         {
             "fieldname": "status",

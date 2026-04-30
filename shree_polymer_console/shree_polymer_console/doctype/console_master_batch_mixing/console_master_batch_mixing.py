@@ -26,41 +26,73 @@ class ConsoleMasterBatchMixing(Document):
         if not self.reference_id:
             return
 
-        # Ensure a Transaction Log exists for this submission
-        if not frappe.db.exists("Console Transaction Log", {"reference_id": self.reference_id}):
-            frappe.get_doc({
-                "doctype": "Console Transaction Log",
-                "reference_id": self.reference_id,
-                "process_code": self.process_code,
-                "status": "Pending",
-                "target_system": self.target_system or "Both"
-            }).insert(ignore_permissions=True)
+        # Ensure a Transaction Log exists for this submission using Document API
+        log_name = frappe.db.get_value("Console Transaction Log", {"reference_id": self.reference_id}, "name")
+        if log_name:
+            try:
+                log = frappe.get_doc("Console Transaction Log", log_name)
+                log.process_code = self.process_code
+                log.status = "Pending"
+                log.save(ignore_permissions=True)
+            except Exception:
+                pass
+        else:
+            try:
+                frappe.get_doc({
+                    "doctype": "Console Transaction Log",
+                    "reference_id": self.reference_id,
+                    "process_code": self.process_code,
+                    "status": "Pending",
+                    "target_system": self.target_system or "Both"
+                }).insert(ignore_permissions=True)
+            except Exception:
+                pass
 
     @frappe.whitelist()
     def apply_bridge_result(self, target, status, remote_name=None, error=None):
         """
         Callback used by the Bridge to update sync status and references.
+        Uses the Document API to ensure all hooks and validations are respected.
+        Automatically submits the document if all targets are Synced.
         """
-        if target == "Ops":
-            self.ops_sync_status = "Synced" if status == "Success" else "Failed"
-            self.ops_reference = remote_name
-            self.ops_error_message = error
+        update_fields = {}
+        
+        if target == 'Ops':
+            update_fields['ops_sync_status'] = 'Synced' if status == 'Success' else 'Failed'
+            update_fields['ops_reference'] = remote_name
+            update_fields['ops_error_message'] = error
         else:
-            self.legacy_sync_status = "Synced" if status == "Success" else "Failed"
-            self.legacy_reference = remote_name
-            self.legacy_error_message = error
+            update_fields['legacy_sync_status'] = 'Synced' if status == 'Success' else 'Failed'
+            update_fields['legacy_reference'] = remote_name
+            update_fields['legacy_error_message'] = error
             
+        # Refresh from DB to avoid overwriting a previous leg's success
+        self.reload()
+        
+        # Merge memory updates into refreshed state
+        for k, v in update_fields.items():
+            setattr(self, k, v)
+
         # Unified status summary
-        if self.ops_sync_status == "Synced" and self.legacy_sync_status == "Synced":
-            self.sync_status = "Success"
-        elif self.ops_sync_status == "Failed" or self.legacy_sync_status == "Failed":
-            self.sync_status = "Failed"
-        elif self.ops_sync_status == "Synced" or self.legacy_sync_status == "Synced":
-            self.sync_status = "Partial"
+        if self.ops_sync_status == 'Synced' and self.legacy_sync_status == 'Synced':
+            self.sync_status = 'Success'
+        elif self.ops_sync_status == 'Failed' or self.legacy_sync_status == 'Failed':
+            self.sync_status = 'Failed'
+        elif self.ops_sync_status == 'Synced' or self.legacy_sync_status == 'Synced':
+            self.sync_status = 'Partial'
         else:
-            self.sync_status = "Pending"
+            self.sync_status = 'Pending'
             
         if error:
-            self.error_log_summary = str(error).split("\n")[0][:140]
-            
+            self.error_log_summary = str(error).split('\n')[0][:140]
+
+        # Use Document API for persistence
+        self.flags.ignore_validate_update_after_submit = True
         self.save(ignore_permissions=True)
+
+        # AUTO-SUBMIT: If verified success across all targets, transition from Draft to Submitted
+        if self.sync_status == 'Success' and self.docstatus == 0:
+            try:
+                self.submit()
+            except Exception as e:
+                frappe.log_error(f'Auto-submit failed for {self.name}: {str(e)}', 'apply_bridge_result')

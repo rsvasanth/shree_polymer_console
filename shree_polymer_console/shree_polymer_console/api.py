@@ -1104,6 +1104,8 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
     try:
         if not frappe.db.exists("Console Transaction Log", log_name):
             return {"status": "Failed", "message": f"Log entry {log_name} not found."}
+        # DEBUG: Track step execution
+        frappe.log_error(f"STARTING STEP: {log_name} for target {target_info.get('target')}", "execute_submission_step debug")
             
         log = frappe.get_doc("Console Transaction Log", log_name)
         if log.status == "Success":
@@ -1113,7 +1115,12 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
         ops_headers, ops_auth_method = build_erp_headers_for_user()
         legacy_headers, legacy_auth_method = build_legacy_bridge_headers()
 
-        url = f"{target_info['url']}/api/method/{target_info['method']}"
+        settings = frappe.get_single("Console Device Settings")
+        base_url = target_info.get('url') or log.site_url
+        if not base_url:
+            base_url = settings.legacy_bridge_url if target_info['target'] == "Legacy" else settings.ops_site_url
+
+        url = f"{base_url}/api/method/{target_info['method']}"
         is_legacy = target_info['target'] == "Legacy"
         headers = legacy_headers if is_legacy else ops_headers
         req_params = target_info.get('req_params') or {}
@@ -1201,8 +1208,8 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
             "status": status,
             "response_payload": json.dumps(res, default=str),
             "remote_log_name": captured_msg.get("log_name"),
-            "remote_reference_doctype": captured_msg.get("reference_doctype"),
-            "remote_reference_name": captured_msg.get("reference_name"),
+            "remote_reference_doctype": captured_msg.get("reference_doctype") or ("Shree Polymer MES Log" if target_info.get("target") == "Ops" else "Legacy Transaction Log"),
+            "remote_reference_name": captured_msg.get("reference_name") or captured_msg.get("log_name"),
             "mix_barcode": mix_barcode,
             "fg_item_batch_no": fg_item_batch_no,
             "barcode_image": barcode_image,
@@ -1211,7 +1218,8 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
         })
 
         # Update Local Domain Record tracking
-        update_local_domain_record(log.process_type, log.reference_id, status, target_info['target'], captured_msg, detailed_err_val)
+        # IMPORTANT: Use log.process_code (the correct DB field name)
+        update_local_domain_record(log.process_code, log.reference_id, status, target_info['target'], captured_msg, detailed_err_val)
 
         frappe.db.commit()
         
@@ -1645,15 +1653,85 @@ def _safe_local_create(doctype, fields, reference_id, log_label, child_rows=None
                         doc.append(table_field, clean_row)
 
         doc.insert(ignore_permissions=True)
-        if doc.meta.is_submittable:
-            try:
-                doc.submit()
-            except Exception:
-                frappe.log_error(f"{log_label}: submit failed (record saved as draft)", frappe.get_traceback())
+        
+        # Ensure a Transaction Log exists for the new Draft record using Document API
+        log_name = frappe.db.get_value("Console Transaction Log", {"reference_id": reference_id}, "name")
+        if log_name:
+            log = frappe.get_doc("Console Transaction Log", log_name)
+            log.process_code = doc.process_code
+            log.status = "Pending"
+            log.save(ignore_permissions=True)
+        else:
+            frappe.get_doc({
+                "doctype": "Console Transaction Log",
+                "reference_id": reference_id,
+                "process_code": doc.process_code,
+                "status": "Pending",
+                "target_system": doc.target_system or "Both"
+            }).insert(ignore_permissions=True)
+
         return doc.name
     except Exception:
         frappe.log_error(f"{log_label} error", frappe.get_traceback())
         return None
+
+
+@frappe.whitelist()
+def apply_bridge_result(reference_id, target, status, remote_name=None, error=None):
+    """
+    Global entry point for Bridge callbacks. 
+    Uses the Document API to update both the Transaction Log and the Parent Record.
+    """
+    # 1. Update the Transaction Log(s)
+    log_filters = {"reference_id": reference_id}
+    if target and target != "Both":
+        # Try to find a log specifically for this target first
+        log_filters["target_system"] = target
+    
+    logs = frappe.get_all("Console Transaction Log", filters=log_filters, fields=["name"])
+    if not logs and "target_system" in log_filters:
+        # Fallback to any log for this reference if target-specific one doesn't exist
+        del log_filters["target_system"]
+        logs = frappe.get_all("Console Transaction Log", filters=log_filters, fields=["name"])
+
+    for entry in logs:
+        try:
+            log = frappe.get_doc("Console Transaction Log", entry.name)
+            log.status = status
+            if target and target != "Both":
+                log.target_system = target
+            log.remote_reference_name = remote_name
+            log.error_message = error
+            log.save(ignore_permissions=True)
+        except Exception as e:
+            frappe.log_error(f"apply_bridge_result: Log update failed for {entry.name}", str(e))
+
+    # 2. Update the Parent Record
+    parent_doctypes = [
+        "Console Master Batch Mixing",
+        "Console Final Batch Mixing",
+        "Console Sheeting Process",
+        "Console Cut Bit Transfer",
+        "Console Compound Deviation",
+        "Console Compound Inspection"
+    ]
+    
+    found = False
+    for dt in parent_doctypes:
+        parent_name = frappe.db.get_value(dt, {"reference_id": reference_id}, "name")
+        if parent_name:
+            try:
+                doc = frappe.get_doc(dt, parent_name)
+                # The DocType method will handle parent-specific logic and auto-submission
+                if hasattr(doc, 'apply_bridge_result'):
+                    doc.apply_bridge_result(target, status, remote_name, error)
+                found = True
+                break
+            except Exception as e:
+                frappe.log_error(f"apply_bridge_result: Parent update failed for {dt} {parent_name}", str(e))
+                return {"status": "Failed", "message": str(e)}
+
+    return {"status": "Success", "found": found}
 
 
 def _backdate_fields(ctx):
@@ -1967,50 +2045,53 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         
     try:
         from frappe.utils import now
-        # Both targets store reference_id in ops_reference / legacy_reference temporarily
-        search_field = "ops_reference" if target == "Ops" else "legacy_reference"
-        # For Console Compound Inspection which doesn't have legacy_reference, we fallback to ops_reference lookup since they are the same initially
-        if doctype == "Console Compound Inspection" and target == "Legacy":
-            search_field = "ops_reference"
-            
-        local_name = frappe.db.get_value(doctype, {search_field: reference_id}, "name")
+        # DEBUG: Log incoming params
+        frappe.log_error(f"Updating {doctype} for ref {reference_id} (Type: {type(reference_id)}) target {target} status {status}", "update_local_domain_record debug")
+
+        # Primary lookup: The parent document stores reference_id in its 'reference_id' field.
+        local_name = frappe.db.get_value(doctype, {"reference_id": reference_id}, "name")
+        
         if not local_name:
+            # Try type casting just in case
+            local_name = frappe.db.get_value(doctype, {"reference_id": str(reference_id)}, "name")
+            
+        # Fallback for older transactions that didn't populate reference_id properly
+        if not local_name:
+            search_field = "ops_reference" if target == "Ops" else "legacy_reference"
+            if doctype == "Console Compound Inspection" and target == "Legacy":
+                search_field = "ops_reference"
+            local_name = frappe.db.get_value(doctype, {search_field: reference_id}, "name")
+            
+        if not local_name:
+            # DEBUG: Log if we can't find the parent
+            frappe.log_error(f"Parent not found for {doctype} with ref {reference_id}. Checked reference_id and legacy/ops refs.", "update_local_domain_record")
             return
             
-        update_data = {}
-        if doctype == "Console Compound Inspection":
-            if target == "Ops":
-                update_data = {
-                    "sync_status": "Synced" if status == "Success" else "Failed",
-                    "last_synced": now(),
-                    "ops_reference": captured_msg.get("reference_name") or captured_msg.get("log_name"),
-                    "ops_stock_entry": captured_msg.get("ops_stock_entry"), 
-                    "sync_error": detailed_err_val if status == "Failed" else None
-                }
-            else:
-                update_data = {
-                    "legacy_sync_status": "Synced" if status == "Success" else "Failed",
-                    "legacy_reference": captured_msg.get("reference_name") or captured_msg.get("log_name"),
-                    "legacy_error_message": detailed_err_val if status == "Failed" else None
-                }
+        # Use our robust, unified API method for all parent sync status updates!
+        doc = frappe.get_doc(doctype, local_name)
+        remote_name = captured_msg.get("reference_name") or captured_msg.get("log_name")
+        
+        if hasattr(doc, "apply_bridge_result"):
+            doc.apply_bridge_result(target, status, remote_name, detailed_err_val)
         else:
+            # Absolute worst-case fallback (if a doctype hasn't implemented the new method)
+            update_data = {}
             if target == "Ops":
                 update_data = {
                     "ops_sync_status": "Synced" if status == "Success" else "Failed",
-                    "ops_reference": captured_msg.get("reference_name") or captured_msg.get("log_name"),
+                    "ops_reference": remote_name,
                     "ops_error_message": detailed_err_val if status == "Failed" else None,
                     "status": "Completed" if status == "Success" else "Pending"
                 }
             else:
                 update_data = {
                     "legacy_sync_status": "Synced" if status == "Success" else "Failed",
-                    "legacy_reference": captured_msg.get("reference_name") or captured_msg.get("log_name"),
+                    "legacy_reference": remote_name,
                     "legacy_error_message": detailed_err_val if status == "Failed" else None,
                     "status": "Completed" if status == "Success" else "Pending"
                 }
-                
-        if update_data:
             frappe.db.set_value(doctype, local_name, update_data)
+            
     except Exception:
         frappe.log_error(title="update_local_domain_record error", message=frappe.get_traceback())
 
@@ -2053,7 +2134,7 @@ def log_transaction(process_type, reference_id, status, target_system=None, site
         from frappe.utils import now
         log = frappe.get_doc({
             "doctype": "Console Transaction Log",
-            "process_type": process_type,
+            "process_code": process_type,
             "reference_id": reference_id,
             "target_system": target_system,
             "status": status,
@@ -2223,7 +2304,12 @@ def retry_transaction(log_name: str):
 
     # 3. Execute Request
     method = log.remote_method or ("shree_polymer_legacy_bridge.sync_api.sync_process_transaction" if log.target_system == "Legacy" else "shree_polymer_ops.api.process_transaction")
-    url = f"{log.site_url}/api/method/{method}"
+    
+    target_url = log.site_url
+    if not target_url:
+        target_url = settings.legacy_bridge_url if log.target_system == "Legacy" else settings.ops_site_url
+        
+    url = f"{target_url}/api/method/{method}"
 
     try:
         send_headers = {k: v for k, v in headers.items() if k.lower() != 'content-type'}
@@ -2286,14 +2372,18 @@ def retry_transaction(log_name: str):
         log.status = status
         log.response_payload = json.dumps(res, default=str)
         log.remote_log_name = captured_msg.get("log_name")
-        log.remote_reference_doctype = captured_msg.get("reference_doctype")
-        log.remote_reference_name = captured_msg.get("reference_name")
+        log.remote_reference_doctype = captured_msg.get("reference_doctype") or ("Shree Polymer MES Log" if log.target_system != "Legacy" else "Legacy Transaction Log")
+        log.remote_reference_name = captured_msg.get("reference_name") or captured_msg.get("log_name")
         log.mix_barcode = mix_barcode
         log.fg_item_batch_no = fg_item_batch_no
         log.barcode_image = barcode_image
         log.detailed_error = err or captured_msg.get("sync_error") or captured_msg.get("message")
         log.error_message = (log.detailed_error[:140] if log.detailed_error else None) if status == "Failed" else None
         log.save(ignore_permissions=True)
+        
+        # Propagate the updated state to the Parent Document
+        update_local_domain_record(log.process_code, log.reference_id, status, log.target_system, captured_msg, log.detailed_error)
+        
         frappe.db.commit()
         
         return log.as_dict()
@@ -3219,4 +3309,5 @@ def get_rejected_compound_inspections():
 	except Exception as e:
 		frappe.log_error("get_rejected_compound_inspections (cached) failed", str(e))
 		return {"status": "Failed", "message": f"Local cache query error: {str(e)}"}
+
 
