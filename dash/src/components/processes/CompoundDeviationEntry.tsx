@@ -225,11 +225,18 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             compound_ref: compoundInfo.compound_ref,
             item_code: compoundInfo.item_code,
             batch_no: compoundInfo.batch_no,
+            // Ops sequence templates use both {{qty}} (legacy alias) and {{transfer_qty}}.
+            // Provide both so any template variant resolves cleanly.
+            qty: compoundInfo.available_qty,
             transfer_qty: compoundInfo.available_qty,
+            sample_size: compoundInfo.available_qty,
             from_warehouse: opsSourceWarehouse,
             to_warehouse: opsToWarehouse,
             allow_zero_valuation_rate: 1,
             status,
+            // Ops sequence uses {{operator_id}} for inspected_by; surface it at top level.
+            operator_id: approverEmail || approverId,
+            operator_name: approverName,
             run_as: currentUser as string,
             inspected_by: currentUser as string,
             attachments,

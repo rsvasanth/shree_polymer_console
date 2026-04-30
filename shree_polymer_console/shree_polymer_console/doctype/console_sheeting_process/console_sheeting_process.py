@@ -7,6 +7,10 @@ from frappe.utils import flt
 
 class ConsoleSheetingProcess(Document):
     def validate(self):
+        # Audit-trail writes (api._safe_local_create) skip strict checks so a
+        # partial Dash payload still leaves a diagnostic record.
+        if self.flags.get("from_local_cache"):
+            return
         if not self.item_code:
             frappe.throw("Item Code is mandatory")
         if flt(self.qty) <= 0:
@@ -38,47 +42,77 @@ class ConsoleSheetingProcess(Document):
 
     @frappe.whitelist()
     def apply_bridge_result(self, target, status, remote_name=None, error=None):
-        """
-        Callback used by the Bridge to update sync status and references.
-        """
-        update_fields = {}
-        
-        if target == 'Ops':
-            update_fields['ops_sync_status'] = 'Synced' if status == 'Success' else 'Failed'
-            update_fields['ops_reference'] = remote_name
-            update_fields['ops_error_message'] = error
-        else:
-            update_fields['legacy_sync_status'] = 'Synced' if status == 'Success' else 'Failed'
-            update_fields['legacy_reference'] = remote_name
-            update_fields['legacy_error_message'] = error
-            
-        # Refresh from DB to avoid overwriting a previous leg's success
-        self.reload()
-        
-        # Merge memory updates into refreshed state
-        for k, v in update_fields.items():
-            setattr(self, k, v)
+        """Atomic per-leg update via frappe.db.set_value to avoid race when Ops + Legacy
+        callbacks land near-simultaneously.
 
-        # Unified status summary
-        if self.ops_sync_status == 'Synced' and self.legacy_sync_status == 'Synced':
-            self.sync_status = 'Success'
-        elif self.ops_sync_status == 'Failed' or self.legacy_sync_status == 'Failed':
-            self.sync_status = 'Failed'
-        elif self.ops_sync_status == 'Synced' or self.legacy_sync_status == 'Synced':
-            self.sync_status = 'Partial'
+        Each call writes only its own leg's fields, then re-reads the aggregate state
+        from DB (never from in-memory) to compute sync_status. Auto-submit fetches a
+        fresh Document instance to avoid submitting on a stale memory state.
+        """
+        field_prefix = 'ops' if target == 'Ops' else 'legacy'
+        leg_status = 'Synced' if status == 'Success' else 'Failed'
+
+        # 1. Atomic per-field write for THIS leg
+        frappe.db.set_value(self.doctype, self.name, {
+            f'{field_prefix}_sync_status': leg_status,
+            f'{field_prefix}_reference': remote_name,
+            f'{field_prefix}_error_message': error,
+        }, update_modified=False)
+
+        # 2. Re-read BOTH legs from DB (atomic snapshot)
+        row = frappe.db.get_value(
+            self.doctype, self.name,
+            ['ops_sync_status', 'legacy_sync_status'],
+            as_dict=True
+        ) or {}
+        ops_st = row.get('ops_sync_status')
+        legacy_st = row.get('legacy_sync_status')
+
+        # 3. Aggregate
+        if ops_st == 'Synced' and legacy_st == 'Synced':
+            new_sync = 'Success'
+        elif ops_st == 'Failed' or legacy_st == 'Failed':
+            new_sync = 'Failed'
+        elif ops_st == 'Synced' or legacy_st == 'Synced':
+            new_sync = 'Partial'
         else:
-            self.sync_status = 'Pending'
-            
+            new_sync = 'Pending'
+
+        set_payload = {'sync_status': new_sync}
         if error:
-            self.error_log_summary = str(error).split('\n')[0][:140]
+            set_payload['error_log_summary'] = str(error).split('\n')[0][:140]
+        frappe.db.set_value(self.doctype, self.name, set_payload, update_modified=False)
 
-        # Use Document API for persistence
-        self.flags.ignore_validate_update_after_submit = True
-        self.save(ignore_permissions=True)
+        # 4. Self-heal: re-read final state from DB. If a concurrent callback
+        # regressed sync_status (e.g. wrote 'Partial' AFTER another caller wrote
+        # 'Success'), correct it. This closes the residual race in step 3-4
+        # where the aggregate computation isn't locked.
+        final = frappe.db.get_value(
+            self.doctype, self.name,
+            ['ops_sync_status', 'legacy_sync_status', 'sync_status', 'docstatus'],
+            as_dict=True
+        ) or {}
 
-        # AUTO-SUBMIT: If verified success across all targets, transition from Draft to Submitted
-        if self.sync_status == 'Success' and self.docstatus == 0:
-            try:
-                self.submit()
-            except Exception as e:
-                frappe.log_error(f'Auto-submit failed for {self.name}: {str(e)}', 'apply_bridge_result')
+        if (final.get('ops_sync_status') == 'Synced'
+                and final.get('legacy_sync_status') == 'Synced'
+                and final.get('sync_status') != 'Success'):
+            frappe.db.set_value(
+                self.doctype, self.name,
+                'sync_status', 'Success', update_modified=False
+            )
+            final['sync_status'] = 'Success'
+
+        # 5. Auto-submit when sync_status is Success and doc is still Draft —
+        # fetch FRESH doc, never use self (which has stale memory state).
+        if final.get('sync_status') == 'Success' and final.get('docstatus') == 0:
+            fresh = frappe.get_doc(self.doctype, self.name)
+            if fresh.docstatus == 0:
+                try:
+                    fresh.submit()
+                except Exception as e:
+                    frappe.log_error(
+                        f'Auto-submit failed for {fresh.name}: {e}',
+                        f'apply_bridge_result.{self.doctype}'
+                    )
+
+        frappe.db.commit()
