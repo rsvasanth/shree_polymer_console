@@ -1652,6 +1652,13 @@ def _safe_local_create(doctype, fields, reference_id, log_label, child_rows=None
                     if clean_row:
                         doc.append(table_field, clean_row)
 
+        # Skip strict validate() on the audit-trail write path. The Desk UI
+        # path still runs validate normally; we only bypass it here so a
+        # partial Dash payload (e.g. CutBit with no top-level item_code) can
+        # still leave a record for diagnostics. Controllers may inspect
+        # self.flags.from_local_cache to soften their checks.
+        doc.flags.from_local_cache = True
+        doc.flags.ignore_validate = True
         doc.insert(ignore_permissions=True)
         
         # Ensure a Transaction Log exists for the new Draft record using Document API
@@ -3311,3 +3318,114 @@ def get_rejected_compound_inspections():
 		return {"status": "Failed", "message": f"Local cache query error: {str(e)}"}
 
 
+
+@frappe.whitelist()
+def backfill_drifted_sync_records(dry_run: int = 1, doctype_filter: str = None) -> dict:
+    """One-off repair: re-sync Console parent records that drifted from Console Transaction Log.
+
+    Drift occurs when both Ops + Legacy bridge callbacks land near-simultaneously and one
+    leg's update gets overwritten by the other (race in apply_bridge_result before the
+    atomic-write fix). This function replays the missing legs from the Transaction Log,
+    which IS the source of truth (it's written directly by the Bridge step executor).
+
+    Args:
+        dry_run: 1 = report only (default, safe), 0 = actually call apply_bridge_result
+        doctype_filter: optional doctype name to narrow scope (e.g. "Console Master Batch Mixing")
+
+    Returns:
+        {
+            "scanned": int,
+            "drifted": int,
+            "repaired": int,
+            "errors": [...],
+            "report": [{doctype, name, reference_id, missing_legs, action}, ...]
+        }
+    """
+    target_doctypes = [
+        'Console Master Batch Mixing',
+        'Console Final Batch Mixing',
+        'Console Compound Deviation',
+        'Console Sheeting Process',
+        'Console Cut Bit Transfer',
+    ]
+    if doctype_filter:
+        target_doctypes = [dt for dt in target_doctypes if dt == doctype_filter]
+
+    summary = {
+        'scanned': 0,
+        'drifted': 0,
+        'repaired': 0,
+        'errors': [],
+        'report': [],
+    }
+
+    for doctype in target_doctypes:
+        candidates = frappe.get_all(
+            doctype,
+            filters={
+                'sync_status': ['in', ['Pending', 'Partial']],
+                'docstatus': 0,
+            },
+            fields=['name', 'reference_id', 'ops_sync_status', 'legacy_sync_status',
+                    'ops_reference', 'legacy_reference'],
+        )
+        summary['scanned'] += len(candidates)
+
+        for rec in candidates:
+            if not rec.reference_id:
+                continue
+
+            # Pull Transaction Log entries for this reference_id
+            logs = frappe.get_all(
+                'Console Transaction Log',
+                filters={'reference_id': rec.reference_id, 'status': 'Success'},
+                fields=['name', 'target_system', 'remote_reference_name', 'remote_reference_doctype'],
+            )
+
+            missing_legs = []
+            for log in logs:
+                target = log.target_system  # 'Ops' or 'Legacy' (or 'Bridge')
+                if target == 'Ops' and rec.ops_sync_status != 'Synced':
+                    missing_legs.append(('Ops', log.remote_reference_name))
+                elif target in ('Legacy', 'Bridge') and rec.legacy_sync_status != 'Synced':
+                    missing_legs.append(('Legacy', log.remote_reference_name))
+
+            if not missing_legs:
+                continue
+
+            summary['drifted'] += 1
+            entry = {
+                'doctype': doctype,
+                'name': rec.name,
+                'reference_id': rec.reference_id,
+                'missing_legs': [t for t, _ in missing_legs],
+                'action': 'dry-run',
+            }
+
+            if dry_run:
+                summary['report'].append(entry)
+                continue
+
+            # Replay each missing leg
+            try:
+                doc = frappe.get_doc(doctype, rec.name)
+                for leg_target, remote in missing_legs:
+                    doc.apply_bridge_result(
+                        target=leg_target,
+                        status='Success',
+                        remote_name=remote,
+                        error=None,
+                    )
+                summary['repaired'] += 1
+                entry['action'] = 'repaired'
+                summary['report'].append(entry)
+            except Exception as e:
+                entry['action'] = f'error: {str(e)[:200]}'
+                summary['errors'].append(entry)
+                summary['report'].append(entry)
+                frappe.log_error(
+                    f'backfill_drifted_sync_records: {doctype} {rec.name}',
+                    frappe.get_traceback(),
+                )
+
+    return summary
