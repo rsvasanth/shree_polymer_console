@@ -1506,10 +1506,11 @@ def submit_cut_bit_transfer(payload):
             "allow_zero_valuation_rate": 1,
         })
 
+    posting_date, posting_time = _backdate_fields(payload)
     payload["stock_entry_data"] = {
         "items": se_items,
-        "posting_date": frappe.utils.today(),
-        "posting_time": frappe.utils.nowtime(),
+        "posting_date": posting_date,
+        "posting_time": posting_time,
     }
 
     return submit_process(payload)
@@ -1538,252 +1539,417 @@ def submit_bulk_release_clips(payload):
 # --- Legacy Aliases and Compatibility Bridges ---
 
 def create_local_compound_inspection(payload, reference_id):
-    """
-    Creates a dedicated Console Compound Inspection record locally to track the inspection before sync.
-    """
+    """Mirror the Compound Inspection payload locally. identity = spp_batch_no."""
     try:
         ctx = payload.get("context", {})
+        comp_data = ctx.get("compound_inspection_data", {})
         qi_data = ctx.get("quality_inspection_data", {})
         
         if not qi_data:
             return None
             
+        posting_date, posting_time = _backdate_fields(ctx)
+        
         # Robustly extract identifiers
-        comp_data = ctx.get("compound_inspection_data", {})
-        spp_batch = comp_data.get("spp_batch_no") or comp_data.get("scan_compound") or ctx.get("spp_batch_no")
-        mix_code = comp_data.get("mix_barcode") or comp_data.get("compound_ref") or ctx.get("mix_barcode")
+        spp_batch = _pick(ctx, "compound_inspection_data.spp_batch_no", "compound_inspection_data.scan_compound", "spp_batch_no")
+        mix_code = _pick(ctx, "compound_inspection_data.mix_barcode", "compound_inspection_data.compound_ref", "mix_barcode")
             
-        doc = frappe.get_doc({
-            "doctype": "Console Compound Inspection",
-            "item_code": ctx.get("item_code") or payload.get("item_code"),
-            "batch_no": ctx.get("batch_no") or payload.get("batch_no"),
-            "spp_batch_no": spp_batch,
-            "mix_barcode": mix_code,
-            "qty": flt(ctx.get("transfer_qty")),
-            "warehouse": ctx.get("from_warehouse"),
-            "inspected_by": ctx.get("inspected_by"),
-            "inspector_name": comp_data.get("operator_name"),
-            "status": ctx.get("status") or "Completed",
-            "posting_date": ctx.get("posting_date") or frappe.utils.today(),
-            "posting_time": ctx.get("posting_time") or frappe.utils.nowtime(),
-            "remarks": comp_data.get("remarks"),
-            "process_code": "COMPOUND_INSPECTION",
-            "reference_id": reference_id,
-            "payload_snapshot": json.dumps(payload, indent=1),
-            "submitted_by": frappe.session.user
+        readings = _normalize_items(qi_data.get("readings"), {
+            "specification": "specification",
+            "min_value": "min_value",
+            "max_value": "max_value",
+            "reading_1": "reading_1",
+            "status": "status"
         })
-        
-        # Add readings to child table
-        for reading in qi_data.get("readings", []):
-            doc.append("readings", {
-                "specification": reading.get("specification"),
-                "min_value": reading.get("min_value"),
-                "max_value": reading.get("max_value"),
-                "reading_1": reading.get("reading_1"),
-                "status": reading.get("status")
-            })
-            
-        doc.insert(ignore_permissions=True)
-        doc.submit()
-        return doc.name
-        
-        # Add readings
-        for reading in qi_data.get("readings", []):
-            doc.append("readings", {
-                "specification": reading.get("specification"),
-                "min_value": reading.get("min_value"),
-                "max_value": reading.get("max_value"),
-                "reading_1": reading.get("reading_1"),
-                "status": reading.get("status")
-            })
-            
-        doc.insert(ignore_permissions=True)
-        return doc.name
-    except Exception as e:
+
+        return _safe_local_create(
+            "Console Compound Inspection",
+            {
+                "item_code": _pick(ctx, "item_code", "metadata.produced_item"),
+                "batch_no": _pick(ctx, "batch_no"),
+                "spp_batch_no": spp_batch,
+                "mix_barcode": mix_code,
+                "qty": flt(_pick(ctx, "transfer_qty", "qty")),
+                "warehouse": _pick(ctx, "from_warehouse", "warehouse"),
+                "inspected_by": _pick(ctx, "inspected_by"),
+                "inspector_name": _pick(ctx, "compound_inspection_data.operator_name", "inspector_name"),
+                "status": _pick(ctx, "status", default="Completed"),
+                "posting_date": posting_date,
+                "posting_time": posting_time,
+                "remarks": _pick(ctx, "compound_inspection_data.remarks", "remarks"),
+                "process_code": "COMPOUND_INSPECTION",
+                "payload_snapshot": json.dumps(payload, indent=1),
+            },
+            reference_id,
+            "create_local_compound_inspection",
+            child_rows={"readings": readings}
+        )
+    except Exception:
         frappe.log_error(title="create_local_compound_inspection error", message=frappe.get_traceback())
         return None
 
-def create_local_master_batch_mixing(payload, reference_id):
+def _pick(payload, *paths, default=None):
+    """Walk a dict by trying each dot-path in order; return first non-empty value.
+
+    Each path is a string like "metadata.produced_item" or just "mix_barcode".
+    None and empty string are treated as missing — only meaningful values short-circuit.
+    """
+    for path in paths:
+        node = payload
+        for part in path.split("."):
+            if not isinstance(node, dict):
+                node = None
+                break
+            node = node.get(part)
+            if node is None:
+                break
+        if node not in (None, ""):
+            return node
+    return default
+
+
+def _safe_local_create(doctype, fields, reference_id, log_label, child_rows=None):
+    """Insert a Console * record with graceful failure — never block the orchestration.
+
+    The local cache record is for audit/debugging. If insert fails we log the
+    traceback and return None — the Bridge sync still proceeds. We submit only
+    when the doctype is_submittable=1; otherwise the record stays as a saved draft.
+
+    Args:
+        doctype: target Console DocType name
+        fields: top-level scalar fields dict
+        reference_id: orchestration ID (matches Console Transaction Log)
+        log_label: human-readable label for error logs
+        child_rows: optional dict of {child_table_fieldname: [row_dict, ...]}
+    """
     try:
-        ctx = payload.get("context", {})
-        # Robust fetch: check context, then root payload, then specific data objects
-        item_code = ctx.get("item_code") or payload.get("item_code") or ctx.get("job_card_data", {}).get("production_item")
-        batch_no = ctx.get("batch_no") or payload.get("batch_no")
-        spp_batch_no = ctx.get("spp_batch_no") or payload.get("spp_batch_no") or ctx.get("spp_batch_number")
-        mix_barcode = ctx.get("mix_barcode") or payload.get("mix_barcode")
-        qty = flt(ctx.get("qty") or payload.get("qty"))
-        warehouse = ctx.get("target_warehouse") or payload.get("target_warehouse")
-        workstation = ctx.get("workstation") or payload.get("workstation")
-        operator_name = ctx.get("operator_name") or payload.get("operator_name")
-        
-        doc = frappe.get_doc({
-            "doctype": "Console Master Batch Mixing",
-            "item_code": item_code,
-            "batch_no": batch_no,
-            "spp_batch_no": spp_batch_no,
-            "mix_barcode": mix_barcode,
-            "qty": qty,
-            "warehouse": warehouse,
-            "workstation": workstation,
-            "operator_name": operator_name,
-            "status": "Pending",
-            "posting_date": frappe.utils.today(),
-            "posting_time": frappe.utils.nowtime(),
-            "process_code": "MASTER_BATCH_MIXING",
-            "reference_id": reference_id,
-            "payload_snapshot": json.dumps(payload, indent=1),
-            "submitted_by": frappe.session.user
-        })
+        fields.setdefault("posting_date", frappe.utils.today())
+        fields.setdefault("posting_time", frappe.utils.nowtime())
+        fields.setdefault("status", "Pending")
+        fields["doctype"] = doctype
+        fields["reference_id"] = reference_id
+        fields["submitted_by"] = frappe.session.user
+        # Drop None/empty values so doctype defaults / non-mandatory fields stay clean
+        cleaned = {k: v for k, v in fields.items() if v not in (None, "")}
+        doc = frappe.get_doc(cleaned)
+
+        # Append child rows BEFORE insert so they're persisted atomically
+        if child_rows:
+            for table_field, rows in child_rows.items():
+                if not rows:
+                    continue
+                for row in rows:
+                    # Strip None/empty so child defaults take over
+                    clean_row = {k: v for k, v in (row or {}).items() if v not in (None, "")}
+                    if clean_row:
+                        doc.append(table_field, clean_row)
+
         doc.insert(ignore_permissions=True)
-        doc.submit()
+        if doc.meta.is_submittable:
+            try:
+                doc.submit()
+            except Exception:
+                frappe.log_error(f"{log_label}: submit failed (record saved as draft)", frappe.get_traceback())
         return doc.name
-    except Exception as e:
-        frappe.log_error("create_local_master_batch_mixing error", frappe.get_traceback())
+    except Exception:
+        frappe.log_error(f"{log_label} error", frappe.get_traceback())
         return None
+
+
+def _backdate_fields(ctx):
+    """Pull posting_date / posting_time from the payload context if present.
+
+    Supports backdating for System Manager / Administrator users who set the
+    posting date/time in the Dash form. Falls back to today/now if missing.
+    """
+    posting_date = (
+        _pick(ctx, "metadata.inspection_date", "posting_date",
+              "compound_inspection_data.posting_date",
+              "stock_entry_data.posting_date")
+        or frappe.utils.today()
+    )
+    posting_time = (
+        _pick(ctx, "metadata.inspection_time", "posting_time",
+              "compound_inspection_data.posting_time",
+              "stock_entry_data.posting_time")
+        or frappe.utils.nowtime()
+    )
+    return posting_date, posting_time
+
+
+def _normalize_items(items, key_map):
+    """Normalize a list of raw payload item dicts into Console child-table rows.
+
+    `key_map` is {payload_key: child_field_name} pairs. Unmapped fields are dropped.
+    """
+    out = []
+    for raw in items or []:
+        row = {}
+        for src, dst in key_map.items():
+            v = raw.get(src)
+            if v not in (None, ""):
+                row[dst] = v
+        if row:
+            out.append(row)
+    return out
+
+
+_MIXING_ITEM_KEYMAP = {
+    "item_code": "item_code",
+    "batch_no": "batch_no",
+    "spp_batch_number": "spp_batch_no",
+    "spp_batch_no": "spp_batch_no",
+    "mix_barcode": "mix_barcode",
+    "qty": "qty",
+    "s_warehouse": "s_warehouse",
+    "is_finished_item": "is_finished_item",
+    "allow_zero_valuation_rate": "allow_zero_valuation_rate",
+}
+
+_SHEETING_ITEM_KEYMAP = {
+    "item_code": "item_code",
+    "batch_no": "batch_no",
+    "spp_batch_number": "spp_batch_number",
+    "qty": "qty",
+    "s_warehouse": "s_warehouse",
+    "is_cut_bit_item": "is_cut_bit_item",
+}
+
+_CUT_BIT_ITEM_KEYMAP = {
+    "item_code": "item_code",
+    "batch_no": "batch_no",
+    "native_batch_no": "native_batch_no",
+    "spp_batch_number": "spp_batch_number",
+    "qty": "qty",
+    "asset_id": "asset_id",
+    "asset_type": "asset_type",
+    "clip_name": "clip_name",
+    "mapping_name": "mapping_name",
+    "source_warehouse": "source_warehouse",
+}
+
+
+def create_local_master_batch_mixing(payload, reference_id):
+    """Mirror the MB Mixing payload locally for audit. Identity = mix_barcode."""
+    ctx = payload.get("context", {})
+    posting_date, posting_time = _backdate_fields(ctx)
+    consumption_items = ctx.get("stock_entry_data", {}).get("consumption_items") or []
+    return _safe_local_create(
+        "Console Master Batch Mixing",
+        {
+            "item_code": _pick(
+                ctx,
+                "metadata.produced_item",
+                "stock_entry_data.fg_item",
+                "work_order_data.item_to_manufacture",
+                "item_code",
+            ),
+            "batch_no": _pick(ctx, "batch_no", "stock_entry_data.batch_no"),
+            "spp_batch_no": _pick(ctx, "spp_batch_no", "spp_batch_number", "mix_barcode"),
+            "mix_barcode": _pick(ctx, "mix_barcode", "config.scan_barcode"),
+            "qty": flt(_pick(ctx, "stock_entry_data.fg_qty", "work_order_data.qty_to_manufacture", "qty")),
+            "warehouse": _pick(
+                ctx, "config.ops_target_warehouse", "config.target_warehouse", "target_warehouse"
+            ),
+            "workstation": _pick(
+                ctx, "work_order_data.workstation", "job_card_data.workstation", "workstation"
+            ),
+            "operator_name": _pick(
+                ctx, "job_card_data.employee_code", "operator_name", "metadata.entry_role"
+            ),
+            "posting_date": posting_date,
+            "posting_time": posting_time,
+            "process_code": "MASTER_BATCH_MIXING",
+            "payload_snapshot": json.dumps(payload, indent=1),
+        },
+        reference_id,
+        "create_local_master_batch_mixing",
+        child_rows={"consumption_items": _normalize_items(consumption_items, _MIXING_ITEM_KEYMAP)},
+    )
+
 
 def create_local_final_batch_mixing(payload, reference_id):
-    try:
-        ctx = payload.get("context", {})
-        item_code = ctx.get("item_code") or payload.get("item_code")
-        batch_no = ctx.get("batch_no") or payload.get("batch_no")
-        spp_batch_no = ctx.get("spp_batch_no") or payload.get("spp_batch_no")
-        mix_barcode = ctx.get("mix_barcode") or payload.get("mix_barcode")
-        qty = flt(ctx.get("qty") or payload.get("qty"))
-        warehouse = ctx.get("target_warehouse") or payload.get("target_warehouse")
-        workstation = ctx.get("workstation") or payload.get("workstation")
-        operator_name = ctx.get("operator_name") or payload.get("operator_name")
-
-        doc = frappe.get_doc({
-            "doctype": "Console Final Batch Mixing",
-            "item_code": item_code,
-            "batch_no": batch_no,
-            "spp_batch_no": spp_batch_no,
-            "mix_barcode": mix_barcode,
-            "qty": qty,
-            "warehouse": warehouse,
-            "workstation": workstation,
-            "operator_name": operator_name,
-            "status": "Pending",
-            "posting_date": frappe.utils.today(),
-            "posting_time": frappe.utils.nowtime(),
+    """Mirror the FB Mixing payload locally — same shape as MB."""
+    ctx = payload.get("context", {})
+    posting_date, posting_time = _backdate_fields(ctx)
+    consumption_items = ctx.get("stock_entry_data", {}).get("consumption_items") or []
+    return _safe_local_create(
+        "Console Final Batch Mixing",
+        {
+            "item_code": _pick(
+                ctx,
+                "metadata.produced_item",
+                "stock_entry_data.fg_item",
+                "work_order_data.item_to_manufacture",
+                "item_code",
+            ),
+            "batch_no": _pick(ctx, "batch_no", "stock_entry_data.batch_no"),
+            "spp_batch_no": _pick(ctx, "spp_batch_no", "spp_batch_number", "mix_barcode"),
+            "mix_barcode": _pick(ctx, "mix_barcode", "config.scan_barcode"),
+            "qty": flt(_pick(ctx, "stock_entry_data.fg_qty", "work_order_data.qty_to_manufacture", "qty")),
+            "warehouse": _pick(
+                ctx, "config.ops_target_warehouse", "config.target_warehouse", "target_warehouse"
+            ),
+            "workstation": _pick(
+                ctx, "work_order_data.workstation", "job_card_data.workstation", "workstation"
+            ),
+            "operator_name": _pick(
+                ctx, "job_card_data.employee_code", "operator_name", "metadata.entry_role"
+            ),
+            "posting_date": posting_date,
+            "posting_time": posting_time,
             "process_code": "FINAL_BATCH_MIXING",
-            "reference_id": reference_id,
             "payload_snapshot": json.dumps(payload, indent=1),
-            "submitted_by": frappe.session.user
-        })
-        doc.insert(ignore_permissions=True)
-        doc.submit()
-        return doc.name
-    except Exception as e:
-        frappe.log_error("create_local_final_batch_mixing error", frappe.get_traceback())
-        return None
+        },
+        reference_id,
+        "create_local_final_batch_mixing",
+        child_rows={"consumption_items": _normalize_items(consumption_items, _MIXING_ITEM_KEYMAP)},
+    )
+
 
 def create_local_sheeting_process(payload, reference_id):
-    try:
-        ctx = payload.get("context", {})
-        item_code = ctx.get("item_code") or payload.get("item_code")
-        batch_no = ctx.get("batch_no") or payload.get("batch_no")
-        spp_batch_no = ctx.get("spp_batch_no") or payload.get("spp_batch_no") or ctx.get("spp_batch_number")
-        mix_barcode = ctx.get("mix_barcode") or payload.get("mix_barcode")
-        qty = flt(ctx.get("qty") or payload.get("qty"))
-        from_warehouse = ctx.get("source_warehouse") or ctx.get("from_warehouse")
-        to_warehouse = ctx.get("target_warehouse") or ctx.get("to_warehouse")
-        operator_name = ctx.get("operator_name") or payload.get("operator_name")
-        
-        doc = frappe.get_doc({
-            "doctype": "Console Sheeting Process",
-            "item_code": item_code,
-            "batch_no": batch_no,
-            "spp_batch_no": spp_batch_no,
-            "mix_barcode": mix_barcode,
-            "qty": qty,
-            "from_warehouse": from_warehouse,
-            "to_warehouse": to_warehouse,
-            "operator_name": operator_name,
-            "status": "Pending",
-            "posting_date": frappe.utils.today(),
-            "posting_time": frappe.utils.nowtime(),
+    """Mirror Sheeting payload locally. Identity = mix_barcode of the input compound."""
+    ctx = payload.get("context", {})
+    posting_date, posting_time = _backdate_fields(ctx)
+    items = ctx.get("items") or []
+    return _safe_local_create(
+        "Console Sheeting Process",
+        {
+            "item_code": _pick(
+                ctx, "stock_entry_data.item_code", "metadata.produced_item", "item_code"
+            ),
+            "batch_no": _pick(ctx, "stock_entry_data.batch_no", "batch_no"),
+            "spp_batch_no": _pick(
+                ctx,
+                "stock_entry_data.spp_batch_number",
+                "spp_batch_no",
+                "spp_batch_number",
+                "mix_barcode",
+            ),
+            "mix_barcode": _pick(ctx, "mix_barcode", "stock_entry_data.spp_batch_number"),
+            "qty": flt(_pick(ctx, "stock_entry_data.qty", "qty")),
+            "from_warehouse": _pick(
+                ctx,
+                "config.ops_source_warehouse",
+                "config.source_warehouse",
+                "stock_entry_data.from_warehouse",
+                "from_warehouse",
+            ),
+            "to_warehouse": _pick(
+                ctx,
+                "config.ops_target_warehouse",
+                "config.target_warehouse",
+                "stock_entry_data.to_warehouse",
+                "to_warehouse",
+            ),
+            "operator_name": _pick(ctx, "metadata.run_as", "operator_name"),
+            "posting_date": posting_date,
+            "posting_time": posting_time,
             "process_code": "SHEETING_PROCESS",
-            "reference_id": reference_id,
             "payload_snapshot": json.dumps(payload, indent=1),
-            "submitted_by": frappe.session.user
-        })
-        doc.insert(ignore_permissions=True)
-        doc.submit()
-        return doc.name
-    except Exception as e:
-        frappe.log_error("create_local_sheeting_process error", frappe.get_traceback())
-        return None
+        },
+        reference_id,
+        "create_local_sheeting_process",
+        child_rows={"items": _normalize_items(items, _SHEETING_ITEM_KEYMAP)},
+    )
+
 
 def create_local_cut_bit_transfer(payload, reference_id):
-    try:
-        ctx = payload.get("context", {})
-        item_code = ctx.get("item_code") or payload.get("item_code")
-        batch_no = ctx.get("batch_no") or payload.get("batch_no")
-        spp_batch_no = ctx.get("spp_batch_no") or payload.get("spp_batch_no") or ctx.get("spp_batch_number")
-        qty = flt(ctx.get("qty") or payload.get("qty"))
-        from_warehouse = ctx.get("source_warehouse") or ctx.get("from_warehouse")
-        to_warehouse = ctx.get("target_warehouse") or ctx.get("to_warehouse")
-        operator_name = ctx.get("operator_name") or payload.get("operator_name")
-        
-        doc = frappe.get_doc({
-            "doctype": "Console Cut Bit Transfer",
-            "item_code": item_code,
-            "batch_no": batch_no,
-            "spp_batch_no": spp_batch_no,
-            "qty": qty,
-            "from_warehouse": from_warehouse,
-            "to_warehouse": to_warehouse,
-            "operator_name": operator_name,
-            "status": "Pending",
-            "posting_date": frappe.utils.today(),
-            "posting_time": frappe.utils.nowtime(),
+    """Mirror CutBit Transfer payload locally. Aggregate from items[]."""
+    ctx = payload.get("context", {})
+    posting_date, posting_time = _backdate_fields(ctx)
+    items = ctx.get("items") or []
+    first = items[0] if items else {}
+    total_qty = sum(flt(i.get("qty")) for i in items)
+    return _safe_local_create(
+        "Console Cut Bit Transfer",
+        {
+            "item_code": _pick(first, "item_code") or _pick(ctx, "item_code"),
+            "batch_no": _pick(first, "batch_no", "native_batch_no"),
+            "spp_batch_no": _pick(first, "spp_batch_number"),
+            "qty": total_qty or flt(_pick(ctx, "qty")),
+            "from_warehouse": _pick(first, "source_warehouse")
+            or _pick(ctx, "config.ops_source_warehouse", "config.source_warehouse"),
+            "to_warehouse": _pick(
+                ctx, "config.ops_target_warehouse", "config.target_warehouse", "to_warehouse"
+            ),
+            "operator_name": _pick(ctx, "metadata.run_as", "operator_name"),
+            "posting_date": posting_date,
+            "posting_time": posting_time,
             "process_code": "CUT_BIT_TRANSFER",
-            "reference_id": reference_id,
             "payload_snapshot": json.dumps(payload, indent=1),
-            "submitted_by": frappe.session.user
-        })
-        doc.insert(ignore_permissions=True)
-        doc.submit()
-        return doc.name
-    except Exception as e:
-        frappe.log_error("create_local_cut_bit_transfer error", frappe.get_traceback())
-        return None
+        },
+        reference_id,
+        "create_local_cut_bit_transfer",
+        child_rows={"items": _normalize_items(items, _CUT_BIT_ITEM_KEYMAP)},
+    )
+
 
 def create_local_compound_deviation(payload, reference_id):
-    try:
-        ctx = payload.get("context", {})
-        data = ctx.get("compound_deviation_data", {})
-        item_code = ctx.get("item_code") or payload.get("item_code") or data.get("item_code")
-        batch_no = ctx.get("batch_no") or payload.get("batch_no") or data.get("batch_no")
-        spp_batch_no = ctx.get("spp_batch_no") or payload.get("spp_batch_no") or data.get("spp_batch_no")
-        mix_barcode = ctx.get("mix_barcode") or payload.get("mix_barcode") or data.get("mix_barcode")
-        qty = flt(ctx.get("qty") or payload.get("qty") or data.get("qty"))
-        
-        doc = frappe.get_doc({
-            "doctype": "Console Compound Deviation",
-            "item_code": item_code,
-            "batch_no": batch_no,
-            "spp_batch_no": spp_batch_no,
-            "mix_barcode": mix_barcode,
-            "qty": qty,
-            "deviation_reason": data.get("deviation_reason"),
-            "quality_approver": data.get("approver_name") or data.get("approver_id"),
-            "operator_name": ctx.get("operator_name") or payload.get("operator_name"),
-            "status": "Pending",
-            "posting_date": frappe.utils.today(),
-            "posting_time": frappe.utils.nowtime(),
+    """Mirror Compound Deviation payload locally.
+
+    Today's refactor (commit 458eb5c onwards) emits compound_inspection_data
+    + a thin compound_deviation_data block. Identity comes from the CI block
+    (which now matches an Accepted CI's shape exactly), deviation specifics
+    from the deviation block.
+    """
+    ctx = payload.get("context", {})
+    return _safe_local_create(
+        "Console Compound Deviation",
+        {
+            "item_code": _pick(
+                ctx,
+                "compound_inspection_data.item_code",
+                "compound_deviation_data.item_code",
+                "item_code",
+            ),
+            "batch_no": _pick(
+                ctx,
+                "compound_inspection_data.batch_no",
+                "compound_deviation_data.batch_no",
+                "batch_no",
+            ),
+            "spp_batch_no": _pick(
+                ctx,
+                "compound_inspection_data.spp_batch_no",
+                "compound_deviation_data.spp_batch_no",
+                "spp_batch_no",
+            ),
+            "mix_barcode": _pick(
+                ctx,
+                "compound_inspection_data.mix_barcode",
+                "compound_inspection_data.scan_compound",
+                "compound_deviation_data.mix_barcode",
+                "mix_barcode",
+            ),
+            "qty": flt(
+                _pick(
+                    ctx,
+                    "compound_inspection_data.transfer_qty",
+                    "compound_inspection_data.batch_qty",
+                    "transfer_qty",
+                    "qty",
+                )
+            ),
+            "deviation_reason": _pick(
+                ctx, "compound_deviation_data.deviation_reason", "deviation_reason"
+            ),
+            "quality_approver": _pick(
+                ctx,
+                "compound_deviation_data.approver_name",
+                "compound_deviation_data.approver_id",
+                "compound_inspection_data.quality_approver_name",
+            ),
+            "operator_name": _pick(
+                ctx, "compound_inspection_data.operator_name", "operator_name"
+            ),
+            "status": _pick(ctx, "compound_deviation_data.status", "status") or "Pending",
             "process_code": "COMPOUND_DEVIATION",
-            "reference_id": reference_id,
             "payload_snapshot": json.dumps(payload, indent=1),
-            "submitted_by": frappe.session.user
-        })
-        doc.insert(ignore_permissions=True)
-        doc.submit()
-        return doc.name
-    except Exception as e:
-        frappe.log_error("create_local_compound_deviation error", frappe.get_traceback())
-        return None
+        },
+        reference_id,
+        "create_local_compound_deviation",
+    )
 
 def update_local_domain_record(process_type, reference_id, status, target, captured_msg, detailed_err_val):
     doctype_map = {

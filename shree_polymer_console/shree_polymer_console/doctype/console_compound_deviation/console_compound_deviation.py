@@ -6,6 +6,14 @@ from frappe.model.document import Document
 from frappe.utils import flt
 
 class ConsoleCompoundDeviation(Document):
+    def validate(self):
+        if not self.item_code:
+            frappe.throw("Item Code is mandatory")
+        if flt(self.qty) <= 0:
+            frappe.throw("Deviation Quantity must be greater than zero")
+        if not self.deviation_reason or len(self.deviation_reason.strip()) < 5:
+            frappe.throw("A valid Deviation Reason (min 5 chars) is mandatory")
+
     def before_insert(self):
         self.process_code = "COMPOUND_DEVIATION"
         if not self.submitted_by:

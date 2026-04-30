@@ -203,17 +203,32 @@
   {
    "fieldname": "legacy_reference",
    "fieldtype": "Data",
-   "label": "Legacy Reference"
+   "label": "Legacy Reference",
+   "read_only": 1
   },
   {
    "fieldname": "legacy_error_message",
    "fieldtype": "Small Text",
-   "label": "Legacy Sync Error"
+   "label": "Legacy Sync Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error_log_summary",
+   "fieldtype": "Small Text",
+   "label": "Error Log Summary",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payload_snapshot",
+   "fieldtype": "Long Text",
+   "label": "Payload Snapshot",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
+ "is_submittable": 1,
  "links": [],
- "modified": "2026-04-24 17:00:00.000000",
+ "modified": "2026-04-30 12:00:00",
  "modified_by": "Administrator",
  "module": "Shree Polymer Console",
  "name": "Console Compound Inspection",
@@ -231,9 +246,62 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Administrator",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "cancel": 0,
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Console Operator",
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "cancel": 0,
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Quality Inspector",
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "cancel": 0,
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Quality Manager",
+   "submit": 1,
+   "write": 1
   }
  ],
- "sort_field": "creation",
+ "row_format": "Dynamic",
+ "sort_field": "modified",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "track_changes": 1
 }

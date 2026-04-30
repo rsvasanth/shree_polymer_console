@@ -6,6 +6,14 @@ from frappe.model.document import Document
 from frappe.utils import flt
 
 class ConsoleCutBitTransfer(Document):
+    def validate(self):
+        if not self.item_code:
+            frappe.throw("Item Code is mandatory")
+        if flt(self.qty) <= 0:
+            frappe.throw("Transfer Quantity must be greater than zero")
+        if not self.get("items"):
+            frappe.throw("At least one Cut Bit Item is mandatory")
+
     def before_insert(self):
         self.process_code = "CUT_BIT_TRANSFER"
         if not self.submitted_by:

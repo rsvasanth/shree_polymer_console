@@ -6,6 +6,14 @@ from frappe.model.document import Document
 from frappe.utils import flt
 
 class ConsoleMasterBatchMixing(Document):
+    def validate(self):
+        if not self.item_code:
+            frappe.throw("Item Code is mandatory")
+        if flt(self.qty) <= 0:
+            frappe.throw("Produced Quantity must be greater than zero")
+        if not self.get("consumption_items"):
+            frappe.throw("Consumption Items are mandatory for mixing")
+
     def before_insert(self):
         self.process_code = "MASTER_BATCH_MIXING"
         if not self.submitted_by:

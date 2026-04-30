@@ -6,6 +6,14 @@ from frappe.model.document import Document
 from frappe.utils import flt
 
 class ConsoleSheetingProcess(Document):
+    def validate(self):
+        if not self.item_code:
+            frappe.throw("Item Code is mandatory")
+        if flt(self.qty) <= 0:
+            frappe.throw("Produced Quantity must be greater than zero")
+        if not self.get("items"):
+            frappe.throw("At least one Sheeting Clip/Item is mandatory")
+
     def before_insert(self):
         self.process_code = "SHEETING_PROCESS"
         if not self.submitted_by:

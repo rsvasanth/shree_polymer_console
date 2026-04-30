@@ -1,0 +1,89 @@
+{
+ "actions": [],
+ "creation": "2026-04-30 11:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item_code",
+  "batch_no",
+  "native_batch_no",
+  "spp_batch_number",
+  "qty",
+  "asset_id",
+  "asset_type",
+  "clip_name",
+  "mapping_name",
+  "source_warehouse"
+ ],
+ "fields": [
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Item Code"
+  },
+  {
+   "fieldname": "batch_no",
+   "fieldtype": "Data",
+   "label": "Batch No"
+  },
+  {
+   "fieldname": "native_batch_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Native Batch No"
+  },
+  {
+   "fieldname": "spp_batch_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "SPP Batch Number"
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Qty",
+   "precision": "3"
+  },
+  {
+   "fieldname": "asset_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Asset ID (Clip/Bin)"
+  },
+  {
+   "fieldname": "asset_type",
+   "fieldtype": "Data",
+   "label": "Asset Type"
+  },
+  {
+   "fieldname": "clip_name",
+   "fieldtype": "Data",
+   "label": "Clip Name (Bridge resolution)"
+  },
+  {
+   "fieldname": "mapping_name",
+   "fieldtype": "Data",
+   "label": "Mapping Name"
+  },
+  {
+   "fieldname": "source_warehouse",
+   "fieldtype": "Data",
+   "label": "Source Warehouse"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "is_child_table": 1,
+ "links": [],
+ "modified": "2026-04-30 11:00:00",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console Cut Bit Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
