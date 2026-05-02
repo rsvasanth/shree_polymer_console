@@ -11,7 +11,8 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/shared/IconButton";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { Search, ChevronLeft, ChevronRight, Package, Database, RefreshCw, Barcode } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -49,33 +50,37 @@ export function StockCacheTable() {
                             className="pl-9 h-9"
                         />
                     </div>
-                    <Button variant="outline" size="icon" onClick={() => refresh()} className="h-9 w-9">
+                    <IconButton
+                        aria-label="Refresh stock cache"
+                        variant="outline"
+                        onClick={() => refresh()}
+                    >
                         <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-                    </Button>
+                    </IconButton>
                 </div>
                 <div className="flex items-center gap-2">
                     <span className="text-xs text-muted-foreground font-medium">
                         Showing {page * pageSize + 1} - {Math.min((page + 1) * pageSize, total)} of {total} records
                     </span>
                     <div className="flex items-center gap-1">
-                        <Button
+                        <IconButton
+                            aria-label="Previous page"
                             variant="outline"
-                            size="icon"
+                            size="icon-sm"
                             onClick={() => setPage(p => Math.max(0, p - 1))}
                             disabled={page === 0}
-                            className="h-8 w-8"
                         >
                             <ChevronLeft className="h-4 w-4" />
-                        </Button>
-                        <Button
+                        </IconButton>
+                        <IconButton
+                            aria-label="Next page"
                             variant="outline"
-                            size="icon"
+                            size="icon-sm"
                             onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
                             disabled={page >= totalPages - 1}
-                            className="h-8 w-8"
                         >
                             <ChevronRight className="h-4 w-4" />
-                        </Button>
+                        </IconButton>
                     </div>
                 </div>
             </div>
@@ -104,11 +109,12 @@ export function StockCacheTable() {
                             </TableRow>
                         ) : data.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={6} className="h-24 text-center">
-                                    <div className="flex flex-col items-center justify-center gap-2 opacity-30">
-                                        <Package className="h-8 w-8" />
-                                        <p className="text-xs">No records found in stock cache</p>
-                                    </div>
+                                <TableCell colSpan={6} className="h-24">
+                                    <EmptyState
+                                        icon={Package}
+                                        title="No records found in stock cache"
+                                        description={search ? "Try a different item code." : undefined}
+                                    />
                                 </TableCell>
                             </TableRow>
                         ) : (

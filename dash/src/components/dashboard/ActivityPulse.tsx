@@ -1,7 +1,8 @@
 import { useFrappeGetCall } from "frappe-react-sdk"
-import { CheckCircle2, XCircle, Clock, Activity } from "lucide-react"
+import { CheckCircle2, XCircle, Clock, Activity, Inbox } from "lucide-react"
 import { formatDistanceToNow } from "date-fns"
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
+import { EmptyState } from "@/components/shared/EmptyState"
 
 export function ActivityPulse() {
     const { data, isLoading } = useFrappeGetCall(
@@ -30,7 +31,7 @@ export function ActivityPulse() {
                 {isLoading && !logs.length ? (
                     <div className="p-4 text-xs animate-pulse">Syncing pulse...</div>
                 ) : logs.length === 0 ? (
-                    <div className="p-8 text-center text-xs text-muted-foreground uppercase font-bold">No recent activities</div>
+                    <EmptyState icon={Inbox} title="No recent activities" />
                 ) : (
                     <div className="flex flex-col">
                         {logs.map((log: any, idx: number) => (

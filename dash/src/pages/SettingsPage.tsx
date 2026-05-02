@@ -23,6 +23,7 @@ import {
 import { format } from 'date-fns';
 import { StockCacheTable } from '@/components/shared/StockCacheTable';
 import { ERPAuthBadge } from '@/components/shared/ERPAuthBadge';
+import { IconButton } from '@/components/shared/IconButton';
 
 export default function SettingsPage() {
     const { currentUser } = useFrappeAuth()
@@ -222,7 +223,7 @@ export default function SettingsPage() {
                                     <div className="flex items-center gap-3">
                                         {statusMessage.type === 'success' ? <CheckCircle2 className="h-3.5 w-3.5 text-green-500" /> : <AlertTriangle className="h-3.5 w-3.5 text-red-500" />}
                                         <AlertDescription className="text-xs font-medium text-foreground">{statusMessage.text}</AlertDescription>
-                                        <Button variant="ghost" size="icon" className="h-5 w-5 ml-auto opacity-50 hover:opacity-100" onClick={() => setStatusMessage(null)}>×</Button>
+                                        <IconButton aria-label="Dismiss notification" variant="ghost" className="h-5 w-5 ml-auto opacity-50 hover:opacity-100" onClick={() => setStatusMessage(null)}>×</IconButton>
                                     </div>
                                 </Alert>
                             </div>

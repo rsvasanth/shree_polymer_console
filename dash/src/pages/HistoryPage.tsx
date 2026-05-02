@@ -4,6 +4,8 @@ import { useFrappeGetDocList, useFrappePostCall } from 'frappe-react-sdk';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { IconButton } from "@/components/shared/IconButton";
+import { EmptyState } from "@/components/shared/EmptyState";
 import {
     Table,
     TableBody,
@@ -262,37 +264,40 @@ export default function HistoryPage() {
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex justify-end gap-1 opacity-40 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-                                                <Button
+                                                <IconButton
+                                                    aria-label="View full details"
                                                     variant="ghost"
-                                                    size="icon"
-                                                    className="h-8 w-8 hover:bg-primary/20 hover:text-primary transition-colors"
+                                                    size="icon-sm"
+                                                    className="hover:bg-primary/20 hover:text-primary transition-colors"
                                                     onClick={() => handleOpenDetails(log)}
                                                     title="View Full Details"
                                                 >
                                                     <Eye className="h-4 w-4" />
-                                                </Button>
+                                                </IconButton>
                                                 {log.remote_reference_name && (
-                                                    <Button
+                                                    <IconButton
+                                                        aria-label="Open in Ops ERP"
                                                         variant="ghost"
-                                                        size="icon"
-                                                        className="h-8 w-8 hover:bg-blue-500/20 hover:text-blue-600 transition-colors"
+                                                        size="icon-sm"
+                                                        className="hover:bg-blue-500/20 hover:text-blue-600 transition-colors"
                                                         onClick={() => handleOpenRemote(log.site_url, log.remote_reference_doctype, log.remote_reference_name)}
                                                         title="Open in Ops ERP"
                                                     >
                                                         <ExternalLink className="h-4 w-4" />
-                                                    </Button>
+                                                    </IconButton>
                                                 )}
                                                 {log.status !== 'Success' && (
-                                                    <Button
+                                                    <IconButton
+                                                        aria-label="Retry submission"
                                                         variant="ghost"
-                                                        size="icon"
-                                                        className={`h-8 w-8 hover:bg-orange-500/20 hover:text-orange-600 transition-colors ${isRetrying ? 'animate-spin' : ''}`}
+                                                        size="icon-sm"
+                                                        className={`hover:bg-orange-500/20 hover:text-orange-600 transition-colors ${isRetrying ? 'animate-spin' : ''}`}
                                                         onClick={() => handleRetry(log.name)}
                                                         disabled={isRetrying}
                                                         title="Retry Submission"
                                                     >
                                                         <RefreshCw className="h-4 w-4" />
-                                                    </Button>
+                                                    </IconButton>
                                                 )}
                                             </div>
                                         </TableCell>
@@ -308,11 +313,12 @@ export default function HistoryPage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="h-48 text-center bg-muted/5">
-                                        <div className="flex flex-col items-center justify-center text-muted-foreground opacity-30">
-                                            <AlertCircle className="h-10 w-10 mb-2" />
-                                            <span className="font-bold uppercase tracking-widest text-sm">No transaction logs found</span>
-                                        </div>
+                                    <TableCell colSpan={6} className="h-48 bg-muted/5">
+                                        <EmptyState
+                                            icon={AlertCircle}
+                                            title="No transaction logs found"
+                                            description={search ? "Try a different search term." : undefined}
+                                        />
                                     </TableCell>
                                 </TableRow>
                             )}
