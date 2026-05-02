@@ -65,8 +65,11 @@ export function SearchableSelect({
                         role="combobox"
                         aria-expanded={open}
                         className={cn(
-                            "w-full justify-between font-bold bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-300 hover:border-slate-400",
-                            !value && "text-slate-500",
+                            "w-full h-12 justify-between rounded-none border-2 px-4",
+                            "bg-slate-800/80 border-slate-400 text-white font-black uppercase tracking-tight",
+                            "hover:bg-slate-800 hover:text-white hover:border-slate-300",
+                            "focus-visible:border-emerald-500 focus-visible:ring-emerald-500/30 focus-visible:ring-[3px]",
+                            !value && "text-white/60",
                             error && "border-destructive",
                             className
                         )}
@@ -78,7 +81,7 @@ export function SearchableSelect({
                             : selectedOption
                                 ? selectedOption.label
                                 : placeholder}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-slate-500" />
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-white" />
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white border-2 border-slate-200 shadow-xl" align="start">

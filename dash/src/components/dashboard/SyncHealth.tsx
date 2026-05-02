@@ -10,7 +10,7 @@ export function SyncHealth() {
     const isOnline = settings.connection_status === 'Online'
 
     return (
-        <Card className="border-4 border-primary/20 bg-background/50 rounded-none shadow-none">
+        <Card className="bg-background/50">
             <CardHeader className="border-b-2 border-primary/10 py-3">
                 <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -26,22 +26,22 @@ export function SyncHealth() {
             </CardHeader>
             <CardContent className="p-4 space-y-4">
                 <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase opacity-60">Connection</span>
+                    <span className="text-mini font-bold uppercase opacity-60">Connection</span>
                     <span className={`text-xs font-black uppercase ${isOnline ? 'text-emerald-500' : 'text-rose-500'}`}>
                         {settings.connection_status || 'Unknown'}
                     </span>
                 </div>
                 <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase opacity-60">Last Pulse</span>
+                    <span className="text-mini font-bold uppercase opacity-60">Last Pulse</span>
                     <span className="text-xs font-black uppercase tabular-nums">
                         {settings.last_health_check ? formatDistanceToNow(new Date(settings.last_health_check), { addSuffix: true }) : 'N/A'}
                     </span>
                 </div>
                 <div className="flex flex-col gap-1 border-t border-primary/5 pt-3">
-                    <span className="text-[10px] font-bold uppercase opacity-60">Engine Status</span>
+                    <span className="text-mini font-bold uppercase opacity-60">Engine Status</span>
                     <div className="flex items-center gap-2">
                         <div className={`h-2 w-2 rounded-full ${settings.auto_sync_enabled ? 'bg-emerald-500 animate-pulse' : 'bg-slate-500'}`} />
-                        <span className="text-[10px] font-black uppercase truncate">{settings.background_sync_status || 'IDLE'}</span>
+                        <span className="text-mini font-black uppercase truncate">{settings.background_sync_status || 'IDLE'}</span>
                     </div>
                 </div>
             </CardContent>

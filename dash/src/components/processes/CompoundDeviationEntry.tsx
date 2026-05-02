@@ -22,6 +22,7 @@ import { useUserInfo } from '@/hooks/useUserInfo'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { Clock } from 'lucide-react'
 import { AttachmentSection } from '@/components/shared/AttachmentSection'
+import { ProcessHeader } from '@/components/shared/ProcessHeader'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -469,7 +470,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             
             {isTemplateLoading && (
                  <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">
-                     <p className="text-muted-foreground animate-pulse font-black uppercase tracking-widest text-[10px]">Loading template...</p>
+                     <p className="text-muted-foreground animate-pulse font-black uppercase tracking-widest text-mini">Loading template...</p>
                  </div>
             )}
 
@@ -489,25 +490,11 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 </div>
             )}
 
-            {/* ── Industrial Header ── */}
-            <header className="p-6 rounded-2xl bg-[#2b81b7] shadow-xl border-b-4 border-blue-900/30 space-y-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-3">
-                            <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20">
-                                <AlertTriangle className="h-6 w-6 text-white" />
-                            </div>
-                            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Compound Deviation</h2>
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">
-                            QA Override — Exception Handling Station
-                        </div>
-                    </div>
-                    
-                    {/* Date/Time displays */}
-
-                </div>
-            </header>
+            <ProcessHeader
+                icon={AlertTriangle}
+                title="Compound Deviation"
+                subtitle="QA Override — Exception Handling Station"
+            />
 
             {/* ── Error banner ── */}
             {error && (
@@ -546,24 +533,24 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                     <div className="flex items-center justify-between">
                                         <span className="font-black text-sm">{ci.batch_no}</span>
                                         <div className="flex flex-col items-end">
-                                            <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-black/10">{ci.qty} kg</span>
+                                            <span className="text-mini uppercase font-bold px-1.5 py-0.5 rounded bg-black/10">{ci.qty} kg</span>
                                             {ci.available_qty < ci.qty && (
                                                 <span className="text-[8px] font-black text-red-600 uppercase mt-0.5 animate-pulse">Available: {ci.available_qty}</span>
                                             )}
                                         </div>
                                     </div>
                                     <div className="flex flex-col gap-0.5 mt-1">
-                                        <div className="text-[9px] font-mono font-bold text-blue-600 truncate flex items-center gap-1">
+                                        <div className="text-tiny font-mono font-bold text-blue-600 truncate flex items-center gap-1">
                                             <span className="opacity-50 uppercase text-[8px]">Mix:</span> {ci.mix_barcode}
                                         </div>
                                         {ci.spp_batch_no && (
-                                            <div className="text-[9px] font-black text-emerald-600 truncate flex items-center gap-1">
+                                            <div className="text-tiny font-black text-emerald-600 truncate flex items-center gap-1">
                                                 <span className="opacity-50 uppercase text-[8px]">SPP:</span> {ci.spp_batch_no}
                                             </div>
                                         )}
                                     </div>
                                     <div className="text-xs opacity-80 font-medium truncate mt-1">{ci.item_code}</div>
-                                    <div className="text-[10px] opacity-60 mt-2 border-t border-black/5 pt-1">{ci.creation ? format(new Date(ci.creation), 'dd MMM, HH:mm') : ci.qi_name}</div>
+                                    <div className="text-mini opacity-60 mt-2 border-t border-black/5 pt-1">{ci.creation ? format(new Date(ci.creation), 'dd MMM, HH:mm') : ci.qi_name}</div>
                                 </button>
                             ))
                         )}
@@ -589,7 +576,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                 <Alert className="bg-amber-50 border-amber-500 shadow-md animate-in slide-in-from-top-4">
                                     <AlertTriangle className="h-4 w-4 text-amber-600" />
                                     <AlertDescription className="text-xs text-amber-900 font-bold ml-2">
-                                        <span className="uppercase text-[10px] block mb-1">Stock Availability Alert</span>
+                                        <span className="uppercase text-mini block mb-1">Stock Availability Alert</span>
                                         Only <span className="text-rose-600 font-black">{compoundInfo.available_qty} KG</span> is currently available in the inspection warehouse. 
                                         The remaining <span className="font-black">{(compoundInfo.qty - compoundInfo.available_qty).toFixed(3)} KG</span> may be locked in other transactions. 
                                         The deviation will only process the <span className="underlineDecoration">available</span> quantity.
@@ -607,11 +594,11 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                         <div className="flex flex-col items-end gap-1">
                                             <Badge variant="outline" className="bg-white border-rose-200 text-rose-700 font-black">{compoundInfo.batch_no}</Badge>
                                             <div className="flex flex-col gap-0.5 items-end">
-                                                <div className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 italic">
+                                                <div className="text-mini font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 italic">
                                                     {compoundInfo.mix_barcode}
                                                 </div>
                                                 {compoundInfo.spp_batch_no && (
-                                                    <div className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 uppercase tracking-tighter">
+                                                    <div className="text-mini font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 uppercase tracking-tighter">
                                                         {compoundInfo.spp_batch_no}
                                                     </div>
                                                 )}
@@ -661,7 +648,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                         rows={3}
                                         className="font-medium text-base resize-none border-2 focus-visible:ring-primary shadow-inner"
                                     />
-                                    <p className="text-[10px] text-muted-foreground mt-1 text-right">{reason.length}/500 chars</p>
+                                    <p className="text-mini text-muted-foreground mt-1 text-right">{reason.length}/500 chars</p>
                                     <Separator className="my-3 opacity-50" />
                                     <AttachmentSection 
                                         urls={attachments}
@@ -677,7 +664,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                 <CardContent className="p-4 grid grid-cols-1 md:grid-cols-2 gap-6">
                                     {/* Scan Approver */}
                                     <div className="space-y-2">
-                                        <Label className="text-[10px] uppercase font-black text-slate-500 flex items-center gap-1"><ShieldCheck className="h-3 w-3 text-blue-600"/> Quality Manager Verification</Label>
+                                        <Label className="text-mini uppercase font-black text-slate-500 flex items-center gap-1"><ShieldCheck className="h-3 w-3 text-blue-600"/> Quality Manager Verification</Label>
                                         <div className="flex gap-2">
                                             <Input
                                                 placeholder="Scan QM ID..."

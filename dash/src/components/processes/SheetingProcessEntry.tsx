@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall, useFrappeGetCall } from 'frappe-react-sdk'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/shared/IconButton'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
@@ -37,6 +38,7 @@ import {
     DialogDescription,
 } from "@/components/ui/dialog"
 import { SearchableSelect } from '@/components/ui/searchable-select'
+import { ProcessHeader, ProcessHeaderTimestamp } from '@/components/shared/ProcessHeader'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 interface TaggedClip {
@@ -323,7 +325,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     if (isLoading) {
         return (
             <div className="flex items-center justify-center h-full">
-                <p className="text-muted-foreground animate-pulse font-black uppercase tracking-widest text-[10px]">Loading template...</p>
+                <p className="text-muted-foreground animate-pulse font-black uppercase tracking-widest text-mini">Loading template...</p>
             </div>
         )
     }
@@ -368,46 +370,22 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
     return (
         <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
-            {/* Standardized Industrial Header */}
-            <header className="p-6 rounded-2xl bg-[#2b81b7] shadow-xl border-b-4 border-blue-900/30 space-y-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-3">
-                             <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20 text-white">
-                                <LayoutGrid className="h-6 w-6" />
-                            </div>
-                            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Sheeting Process</h2>
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">
-                            Maturation Prep — Conversion Station
-                        </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-3">
-                        <div className="flex flex-col items-end gap-1">
-                            <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
-                                <Calendar className="h-3 w-3" /> Date
-                            </Label>
-                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg border-0">
-                                {format(new Date(), 'dd-MM-yyyy')}
-                            </Badge>
-                        </div>
-                        <div className="flex flex-col items-end gap-1">
-                            <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
-                                <Clock className="h-3 w-3" /> Time
-                            </Label>
-                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg border-0">
-                                {format(new Date(), 'HH:mm')}
-                            </Badge>
-                        </div>
-                    </div>
-                </div>
-
+            <ProcessHeader
+                icon={LayoutGrid}
+                title="Sheeting Process"
+                subtitle="Maturation Prep — Conversion Station"
+                actions={
+                    <>
+                        <ProcessHeaderTimestamp icon={Calendar} label="Date" value={format(new Date(), 'dd-MM-yyyy')} />
+                        <ProcessHeaderTimestamp icon={Clock} label="Time" value={format(new Date(), 'HH:mm')} />
+                    </>
+                }
+            >
                 <Separator className="bg-slate-800" />
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
                             <User className="h-3 w-3" /> System Operator
                         </Label>
                         <SearchableSelect
@@ -423,7 +401,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                         />
                     </div>
                     <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
                             <Barcode className="h-3 w-3" /> Compound Batch Barcode
                         </Label>
                         <form onSubmit={handleGlobalScan} className="flex gap-2">
@@ -447,7 +425,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                         </form>
                     </div>
                 </div>
-            </header>
+            </ProcessHeader>
 
             {error && (
                 <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 shadow-2xl font-black animate-in zoom-in-95 duration-200">
@@ -488,19 +466,19 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                         <div className="flex-1 flex flex-col gap-4 animate-in fade-in slide-in-from-right-4 overflow-hidden">
                             {/* Scanned Items Section */}
                             <div className="border rounded-2xl overflow-hidden bg-white shadow-sm border-slate-200">
-                                <div className="bg-[#f8fafc] px-4 py-2 border-b border-slate-100 flex items-center justify-between">
-                                    <span className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400">Scanned Items</span>
-                                    <span className="text-[10px] font-black uppercase text-blue-600">Total: {totalQty} Kg</span>
+                                <div className="bg-table-header px-4 py-2 border-b border-slate-100 flex items-center justify-between">
+                                    <span className="text-mini font-black uppercase tracking-[0.15em] text-slate-400">Scanned Items</span>
+                                    <span className="text-mini font-black uppercase text-blue-600">Total: {totalQty} Kg</span>
                                 </div>
                                 <div className="divide-y divide-slate-50">
                                     {scannedItems.map(item => (
                                         <div key={item.barcode} className="flex items-center gap-4 p-3">
-                                            <Badge variant={item.is_cut_bit ? 'secondary' : 'default'} className={`text-[9px] font-black uppercase px-2 py-0.5 ${item.is_cut_bit ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
+                                            <Badge variant={item.is_cut_bit ? 'secondary' : 'default'} className={`text-tiny font-black uppercase px-2 py-0.5 ${item.is_cut_bit ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
                                                 {item.is_cut_bit ? 'Cut Bit' : 'Compound'}
                                             </Badge>
                                             <div className="flex-1">
                                                 <span className="font-bold text-sm">{item.item_code}</span>
-                                                <span className="text-[10px] text-slate-400 ml-2 font-mono">{item.barcode}</span>
+                                                <span className="text-mini text-slate-400 ml-2 font-mono">{item.barcode}</span>
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <Input
@@ -512,11 +490,11 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                                     onChange={(e) => handleItemQtyChange(item.barcode, e.target.value)}
                                                     className="w-28 h-8 text-sm font-black text-blue-600 text-right bg-blue-50 border-blue-200 rounded-lg"
                                                 />
-                                                <span className="text-[10px] text-slate-400 font-bold">/ {item.available_qty} Kg</span>
+                                                <span className="text-mini text-slate-400 font-bold">/ {item.available_qty} Kg</span>
                                                 {item.is_cut_bit && (
-                                                    <Button variant="ghost" size="icon" onClick={() => removeItem(item.barcode)} className="h-7 w-7 text-slate-300 hover:text-red-500">
+                                                    <IconButton aria-label="Remove item" variant="ghost" onClick={() => removeItem(item.barcode)} className="h-7 w-7 text-slate-300 hover:text-red-500">
                                                         <Trash2 className="h-3.5 w-3.5" />
-                                                    </Button>
+                                                    </IconButton>
                                                 )}
                                             </div>
                                         </div>
@@ -546,10 +524,10 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                             <div className="flex-1 border rounded-2xl overflow-hidden bg-white shadow-sm flex flex-col border-slate-200">
                                 <div className="overflow-auto flex-1">
                                     <table className="w-full text-xs">
-                                        <thead className="bg-[#f8fafc] border-b-2 border-slate-100 sticky top-0 z-10">
+                                        <thead className="bg-table-header border-b-2 border-slate-100 sticky top-0 z-10">
                                             <tr>
-                                                <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Clip Name</th>
-                                                <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Parent Batch</th>
+                                                <th className="text-left p-4 font-black uppercase text-mini text-slate-400 tracking-[0.1em]">Clip Name</th>
+                                                <th className="text-left p-4 font-black uppercase text-mini text-slate-400 tracking-[0.1em]">Parent Batch</th>
                                                 <th className="w-10"></th>
                                             </tr>
                                         </thead>
@@ -559,7 +537,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                                     <td colSpan={3} className="p-16 text-center text-slate-300 italic">
                                                         <div className="flex flex-col items-center opacity-40">
                                                             <SearchCheck className="h-10 w-10 mb-2" />
-                                                            <p className="font-black uppercase text-[10px] tracking-widest">Scan clips to tag</p>
+                                                            <p className="font-black uppercase text-mini tracking-widest">Scan clips to tag</p>
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -569,9 +547,9 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                                         <td className="p-4 font-black text-sm text-blue-900 italic tracking-tight">{clip.clip_no}</td>
                                                         <td className="p-4 font-mono text-slate-500 font-bold">{mixBatchBarcode}</td>
                                                         <td className="p-4">
-                                                            <Button variant="ghost" size="icon" onClick={() => removeClip(clip.sheeting_clip)} className="h-8 w-8 text-slate-300 hover:text-red-500 hover:bg-red-50">
+                                                            <IconButton aria-label="Remove clip" variant="ghost" size="icon-sm" onClick={() => removeClip(clip.sheeting_clip)} className="text-slate-300 hover:text-red-500 hover:bg-red-50">
                                                                 <Trash2 className="h-4 w-4" />
-                                                            </Button>
+                                                            </IconButton>
                                                         </td>
                                                     </tr>
                                                 ))
@@ -615,20 +593,20 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     
                     <div className="space-y-4 py-4 px-2">
                         {/* Summary Card */}
-                        <div className="grid grid-cols-2 gap-4 text-xs bg-[#f8fafc] p-5 rounded-2xl border border-slate-100 italic">
+                        <div className="grid grid-cols-2 gap-4 text-xs bg-table-header p-5 rounded-2xl border border-slate-100 italic">
                              <div className="space-y-1">
-                                <span className="text-slate-400 font-black uppercase tracking-widest text-[9px]">Clips Linked</span>
-                                <p className="font-black text-blue-600 text-lg">{taggedClips.length} <span className="text-[10px] text-slate-400 uppercase tracking-tighter font-bold">Units</span></p>
+                                <span className="text-slate-400 font-black uppercase tracking-widest text-tiny">Clips Linked</span>
+                                <p className="font-black text-blue-600 text-lg">{taggedClips.length} <span className="text-mini text-slate-400 uppercase tracking-tighter font-bold">Units</span></p>
                             </div>
                             <div className="space-y-1 text-right">
-                                <span className="text-slate-400 font-black uppercase tracking-widest text-[9px]">Consolidated Wt</span>
-                                <p className="font-black text-blue-600 text-lg">{totalQty} <span className="text-[10px] text-slate-400 uppercase tracking-tighter font-bold">Kg</span></p>
+                                <span className="text-slate-400 font-black uppercase tracking-widest text-tiny">Consolidated Wt</span>
+                                <p className="font-black text-blue-600 text-lg">{totalQty} <span className="text-mini text-slate-400 uppercase tracking-tighter font-bold">Kg</span></p>
                             </div>
                         </div>
 
                         {/* Orchestration Log Style View */}
                         <div className="space-y-2 pt-2">
-                             <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
+                             <Label className="text-mini font-black uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
                                 <Search className="h-3 w-3" />
                                 Orchestration Status
                             </Label>
@@ -648,12 +626,12 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                             </div>
                                             <div>
                                                 <div className="text-xs font-black uppercase tracking-tight italic">{res.target} System</div>
-                                                <div className="text-[10px] text-muted-foreground font-black uppercase tracking-tighter opacity-60">
+                                                <div className="text-mini text-muted-foreground font-black uppercase tracking-tighter opacity-60">
                                                     {res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}
                                                 </div>
                                             </div>
                                         </div>
-                                        <Badge variant="secondary" className={`font-black uppercase tracking-tighter text-[9px] h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}>
+                                        <Badge variant="secondary" className={`font-black uppercase tracking-tighter text-tiny h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}>
                                             {res.status}
                                         </Badge>
                                     </div>

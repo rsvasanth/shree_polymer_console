@@ -32,7 +32,7 @@ export function ERPAuthBadge({ variant = 'compact' }: ERPAuthBadgeProps) {
 
     if (isLoading) {
         return (
-            <Badge variant="outline" className="gap-1.5 h-6 text-[10px]">
+            <Badge variant="outline" className="gap-1.5 h-6 text-mini">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 ERP Auth...
             </Badge>
@@ -46,7 +46,7 @@ export function ERPAuthBadge({ variant = 'compact' }: ERPAuthBadgeProps) {
                     <TooltipTrigger asChild>
                         <Badge
                             variant="outline"
-                            className={`gap-1.5 h-6 text-[10px] cursor-pointer transition-colors ${
+                            className={`gap-1.5 h-6 text-mini cursor-pointer transition-colors ${
                                 isERPAuthenticated
                                     ? 'bg-green-500/10 border-green-500/30 text-green-700 dark:text-green-400'
                                     : 'bg-orange-500/10 border-orange-500/30 text-orange-700 dark:text-orange-400'

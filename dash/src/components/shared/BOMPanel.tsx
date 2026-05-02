@@ -57,13 +57,13 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
 
             <Card className="flex-1 flex flex-col min-h-0 bg-white border-4 border-slate-900 shadow-none py-0 gap-0 rounded-none overflow-hidden">
                 {/* Zero Padding Header - Flat Custom Sky Blue */}
-                <div className="flex flex-col gap-1 bg-[#2184c7] border-b border-[#1a6699] p-3">
+                <div className="flex flex-col gap-1 bg-primary border-b border-secondary p-3">
                     <div className="flex items-center justify-between">
                         <div className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-white">
                             <Package className="h-3.5 w-3.5" />
                             BOM Requirements
                         </div>
-                        <Badge className="text-[9px] h-5 px-2 bg-white/20 text-white border-0 hover:bg-white/30">
+                        <Badge className="text-tiny h-5 px-2 bg-white/20 text-white border-0 hover:bg-white/30">
                             {bomInfo.bom?.name}
                         </Badge>
                     </div>
@@ -94,14 +94,14 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                                         </div>
                                     </div>
                                     {isComplete ? (
-                                        <Badge className="h-5 px-1.5 py-0 text-[9px] bg-emerald-500 text-white border-0 flex items-center gap-1 shrink-0">
+                                        <Badge className="h-5 px-1.5 py-0 text-tiny bg-emerald-500 text-white border-0 flex items-center gap-1 shrink-0">
                                             <CheckCircle2 className="h-2.5 w-2.5" />
                                             COMPLETE
                                         </Badge>
                                     ) : (
                                         <div className="flex flex-col items-end gap-1 shrink-0">
                                             <Badge
-                                                className={`h-5 px-1.5 py-0 text-[9px] flex items-center gap-1 border-0 ${item.available_qty && item.available_qty >= item.qty ? 'bg-blue-500 text-white' : 'bg-red-500 text-white'}`}
+                                                className={`h-5 px-1.5 py-0 text-tiny flex items-center gap-1 border-0 ${item.available_qty && item.available_qty >= item.qty ? 'bg-blue-500 text-white' : 'bg-red-500 text-white'}`}
                                             >
                                                 <Package className="h-2.5 w-2.5" />
                                                 Stock: {item.available_qty?.toFixed(2) || '0.00'}
@@ -132,7 +132,7 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                     })}
 
                 </CardContent>
-                <CardFooter className="p-4 border-t-2 border-[#1a6699] bg-[#2184c7]">
+                <CardFooter className="p-4 border-t-2 border-secondary bg-primary">
                     <div className="w-full flex items-center justify-between text-xs px-1">
                         <span className="text-white font-black uppercase tracking-tight text-sm">Total Items</span>
                         <div className="flex items-center gap-2">

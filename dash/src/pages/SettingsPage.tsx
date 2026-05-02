@@ -18,14 +18,12 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import {
-    Terminal, CheckCircle2, RefreshCw, Save, Settings, Globe, Zap, Key, Loader2, Package, AlertTriangle, ShieldCheck, History, Activity, Database
+    Terminal, CheckCircle2, RefreshCw, Save, Globe, Zap, Key, Loader2, Package, AlertTriangle, ShieldCheck, History, Activity, Database
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { StockCacheTable } from '@/components/shared/StockCacheTable';
 import { ERPAuthBadge } from '@/components/shared/ERPAuthBadge';
-import { ConnectivityStatus } from '@/components/shared/ConnectivityStatus';
-import { UserBadge } from '@/components/shared/UserBadge';
-import { ThemeToggle } from '@/components/theme-toggle';
+import { IconButton } from '@/components/shared/IconButton';
 
 export default function SettingsPage() {
     const { currentUser } = useFrappeAuth()
@@ -190,27 +188,12 @@ export default function SettingsPage() {
 
     return (
         <div className="flex flex-col h-full bg-background text-foreground overflow-hidden">
-            {/* Header */}
-            <header className="flex h-12 shrink-0 items-center justify-between border-b px-6 bg-muted/20">
-                <div className="flex items-center gap-2">
-                    <Settings className="h-4 w-4 text-primary" />
-                    <h1 className="text-sm font-bold uppercase tracking-wider">Console Management</h1>
-                    <Badge variant="outline" className="ml-2 py-0 h-5 text-[10px] bg-primary/5">
-                        Instance: {settings?.instance_id || 'LOCAL-DEV'}
-                    </Badge>
-                </div>
-                <div className="flex items-center gap-4">
-                    <ConnectivityStatus />
-                    <UserBadge />
-                    <ThemeToggle />
-                </div>
-            </header>
-
             {/* Main Content using Tabs */}
             <main className="flex-1 overflow-auto">
                 <Tabs defaultValue="config" className="w-full h-full flex flex-col">
                     <div className="px-6 pt-4 border-b bg-background sticky top-0 z-10">
-                        <TabsList className="bg-muted/50 p-1">
+                        <div className="flex items-center justify-between gap-4">
+                            <TabsList className="bg-muted/50 p-1">
                             <TabsTrigger value="config" className="gap-2 px-4 py-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:border-2 data-[state=active]:border-primary">
                                 <Globe className="h-3.5 w-3.5" />
                                 Configuration
@@ -227,7 +210,11 @@ export default function SettingsPage() {
                                 <Database className="h-3.5 w-3.5" />
                                 Stock Cache
                             </TabsTrigger>
-                        </TabsList>
+                            </TabsList>
+                            <Badge variant="outline" className="py-0 h-5 text-mini bg-primary/5 shrink-0">
+                                Instance: {settings?.instance_id || 'LOCAL-DEV'}
+                            </Badge>
+                        </div>
 
                         {/* Status Alert Overlay - Sticky below header */}
                         {statusMessage && (
@@ -236,7 +223,7 @@ export default function SettingsPage() {
                                     <div className="flex items-center gap-3">
                                         {statusMessage.type === 'success' ? <CheckCircle2 className="h-3.5 w-3.5 text-green-500" /> : <AlertTriangle className="h-3.5 w-3.5 text-red-500" />}
                                         <AlertDescription className="text-xs font-medium text-foreground">{statusMessage.text}</AlertDescription>
-                                        <Button variant="ghost" size="icon" className="h-5 w-5 ml-auto opacity-50 hover:opacity-100" onClick={() => setStatusMessage(null)}>×</Button>
+                                        <IconButton aria-label="Dismiss notification" variant="ghost" className="h-5 w-5 ml-auto opacity-50 hover:opacity-100" onClick={() => setStatusMessage(null)}>×</IconButton>
                                     </div>
                                 </Alert>
                             </div>
@@ -252,7 +239,7 @@ export default function SettingsPage() {
                                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                                     {/* Connection Settings */}
                                     <div className="lg:col-span-2 space-y-6">
-                                        <Card className="border-4 border-primary/20 shadow-none rounded-none">
+                                        <Card>
                                             <CardHeader className="py-4 bg-muted/20 border-b">
                                                 <CardTitle className="text-xs font-bold uppercase tracking-widest flex items-center gap-2">
                                                     <Globe className="h-3.5 w-3.5 text-primary" />
@@ -307,7 +294,7 @@ export default function SettingsPage() {
                                             </CardContent>
                                         </Card>
 
-                                        <Card className="border-4 border-primary/20 shadow-none rounded-none">
+                                        <Card>
                                             <CardHeader className="py-4 bg-muted/20 border-b">
                                                 <CardTitle className="text-xs font-bold uppercase tracking-widest flex items-center gap-2">
                                                     <Package className="h-3.5 w-3.5 text-primary" />
@@ -354,7 +341,7 @@ export default function SettingsPage() {
                                                 <div className="flex items-center justify-between p-3 rounded-md bg-muted/30 border">
                                                     <div className="space-y-0.5">
                                                         <Label className="text-xs font-bold uppercase tracking-wide">Master Sync</Label>
-                                                        <p className="text-[10px] text-muted-foreground">Enabled background data retrieval.</p>
+                                                        <p className="text-mini text-muted-foreground">Enabled background data retrieval.</p>
                                                     </div>
                                                     <Switch
                                                         checked={settings?.is_sync_enabled === 1}
@@ -367,15 +354,15 @@ export default function SettingsPage() {
                                                     <Button variant="outline" size="sm" type="button" onClick={handleSyncMaster} disabled={isSyncingMaster} className="w-full justify-start h-9 gap-3 px-3">
                                                         <Database className={`h-3.5 w-3.5 ${isSyncingMaster ? 'animate-spin' : 'text-primary'}`} />
                                                         <div className="text-left">
-                                                            <div className="text-[10px] font-bold uppercase leading-none">Force Master Sync</div>
-                                                            <div className="text-[9px] text-muted-foreground leading-none mt-1">Items, BOMs, Users</div>
+                                                            <div className="text-mini font-bold uppercase leading-none">Force Master Sync</div>
+                                                            <div className="text-tiny text-muted-foreground leading-none mt-1">Items, BOMs, Users</div>
                                                         </div>
                                                     </Button>
                                                     <Button variant="outline" size="sm" type="button" onClick={handleSyncStock} disabled={isSyncingStock} className="w-full justify-start h-9 gap-3 px-3">
                                                         <RefreshCw className={`h-3.5 w-3.5 ${isSyncingStock ? 'animate-spin' : 'text-orange-500'}`} />
                                                         <div className="text-left">
-                                                            <div className="text-[10px] font-bold uppercase leading-none">Force Stock Sync</div>
-                                                            <div className="text-[9px] text-muted-foreground leading-none mt-1">Balances, Warehouses</div>
+                                                            <div className="text-mini font-bold uppercase leading-none">Force Stock Sync</div>
+                                                            <div className="text-tiny text-muted-foreground leading-none mt-1">Balances, Warehouses</div>
                                                         </div>
                                                     </Button>
                                                 </div>
@@ -383,13 +370,13 @@ export default function SettingsPage() {
                                                 <div className="pt-4 border-t space-y-4">
                                                     <div className="flex justify-between items-center text-[11px]">
                                                         <span className="text-muted-foreground uppercase font-medium">Auto-Interval:</span>
-                                                        <Badge variant="secondary" className="text-[10px] font-mono h-5">{settings?.sync_interval_minutes || 60}m</Badge>
+                                                        <Badge variant="secondary" className="text-mini font-mono h-5">{settings?.sync_interval_minutes || 60}m</Badge>
                                                     </div>
                                                     <div className="flex justify-between items-center text-[11px]">
                                                         <span className="text-muted-foreground uppercase font-medium">Last Sync:</span>
-                                                        <span className="font-mono text-[10px]">{settings?.last_sync_time ? format(new Date(settings.last_sync_time), 'HH:mm:ss') : 'Never'}</span>
+                                                        <span className="font-mono text-mini">{settings?.last_sync_time ? format(new Date(settings.last_sync_time), 'HH:mm:ss') : 'Never'}</span>
                                                     </div>
-                                                    <div className="p-3 bg-muted/40 rounded border border-dashed text-[10px] text-muted-foreground leading-relaxed italic">
+                                                    <div className="p-3 bg-muted/40 rounded border border-dashed text-mini text-muted-foreground leading-relaxed italic">
                                                         Real-time updates are handled via secure webhooks from the Ops site.
                                                     </div>
                                                 </div>
@@ -408,15 +395,15 @@ export default function SettingsPage() {
 
                         {/* Sync Logs Tab */}
                         <TabsContent value="sync" className="m-0 animate-in fade-in duration-300">
-                            <Card className="border-4 border-primary/20 shadow-none rounded-none">
+                            <Card>
                                 <CardHeader className="py-2 bg-muted/20 border-b flex flex-row items-center justify-between">
                                     <div className="space-y-0.5">
-                                        <CardTitle className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
+                                        <CardTitle className="text-mini font-bold uppercase tracking-widest flex items-center gap-2">
                                             <RefreshCw className="h-3 w-3 text-primary" />
                                             Synchronization History
                                         </CardTitle>
                                     </div>
-                                    <Button variant="ghost" size="sm" onClick={() => refreshSyncLogs()} className="h-7 text-[10px] gap-1.5 font-bold">
+                                    <Button variant="ghost" size="sm" onClick={() => refreshSyncLogs()} className="h-7 text-mini gap-1.5 font-bold">
                                         <RefreshCw className="h-3 w-3" /> RELOAD
                                     </Button>
                                 </CardHeader>
@@ -437,7 +424,7 @@ export default function SettingsPage() {
                                                 {syncLogs.length > 0 ? syncLogs.map((log: any) => (
                                                     <TableRow key={log.name} className="h-9 hover:bg-muted/30">
                                                         <TableCell className="font-medium whitespace-nowrap px-4">{format(new Date(log.sync_time), 'yyyy-MM-dd HH:mm:ss')}</TableCell>
-                                                        <TableCell className="px-4"><Badge variant="outline" className="text-[9px] py-0 h-4">{log.sync_type}</Badge></TableCell>
+                                                        <TableCell className="px-4"><Badge variant="outline" className="text-tiny py-0 h-4">{log.sync_type}</Badge></TableCell>
                                                         <TableCell className="px-4 text-muted-foreground">{log.trigger_type}</TableCell>
                                                         <TableCell className="px-4">
                                                             <div className="flex items-center gap-1.5">
@@ -462,15 +449,15 @@ export default function SettingsPage() {
 
                         {/* Transaction Logs Tab */}
                         <TabsContent value="transactions" className="m-0 animate-in fade-in duration-300">
-                            <Card className="border-4 border-primary/20 shadow-none rounded-none">
+                            <Card>
                                 <CardHeader className="py-2 bg-muted/20 border-b flex flex-row items-center justify-between">
                                     <div className="space-y-0.5">
-                                        <CardTitle className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
+                                        <CardTitle className="text-mini font-bold uppercase tracking-widest flex items-center gap-2">
                                             <Activity className="h-3 w-3 text-primary" />
                                             MES Submission Log
                                         </CardTitle>
                                     </div>
-                                    <Button variant="ghost" size="sm" onClick={() => refreshTransactionLogs()} className="h-7 text-[10px] gap-1.5 font-bold">
+                                    <Button variant="ghost" size="sm" onClick={() => refreshTransactionLogs()} className="h-7 text-mini gap-1.5 font-bold">
                                         <RefreshCw className="h-3 w-3" /> RELOAD
                                     </Button>
                                 </CardHeader>
@@ -490,7 +477,7 @@ export default function SettingsPage() {
                                                 {transactionLogs.length > 0 ? transactionLogs.map((log: any) => (
                                                     <TableRow key={log.name} className="h-9 hover:bg-muted/30">
                                                         <TableCell className="font-medium whitespace-nowrap px-4">{format(new Date(log.submission_time), 'yyyy-MM-dd HH:mm:ss')}</TableCell>
-                                                        <TableCell className="px-4 uppercase font-semibold text-[10px]">{log.process_type}</TableCell>
+                                                        <TableCell className="px-4 uppercase font-semibold text-mini">{log.process_type}</TableCell>
                                                         <TableCell className="px-4 font-mono text-primary/70">{log.reference_id}</TableCell>
                                                         <TableCell className="px-4 text-muted-foreground italic">{log.submitted_by}</TableCell>
                                                         <TableCell className="px-4">
@@ -517,13 +504,13 @@ export default function SettingsPage() {
                             <Card className="border shadow-none h-full flex flex-col">
                                 <CardHeader className="py-2 bg-muted/20 border-b flex flex-row items-center justify-between">
                                     <div className="space-y-0.5">
-                                        <CardTitle className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
+                                        <CardTitle className="text-mini font-bold uppercase tracking-widest flex items-center gap-2">
                                             <Database className="h-3 w-3 text-primary" />
                                             Local Stock Explorer
                                         </CardTitle>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                        <Badge variant="outline" className="h-6 text-[9px] bg-primary/5">Source: Console Stock Cache</Badge>
+                                        <Badge variant="outline" className="h-6 text-tiny bg-primary/5">Source: Console Stock Cache</Badge>
                                     </div>
                                 </CardHeader>
                                 <CardContent className="flex-1 overflow-hidden p-4">

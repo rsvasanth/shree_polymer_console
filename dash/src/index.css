@@ -27,6 +27,29 @@
   --color-accent-foreground: hsl(0 0% 9%);
   --color-destructive: hsl(0 84.2% 60.2%);
   --color-destructive-foreground: hsl(0 0% 98%);
+
+  /* Semantic status colors (consistent across light/dark) */
+  --color-success: hsl(152 69% 45%);
+  --color-success-foreground: hsl(0 0% 100%);
+  --color-warning: hsl(38 92% 50%);
+  --color-warning-foreground: hsl(0 0% 0%);
+  --color-info: hsl(203 71% 40%);
+  --color-info-foreground: hsl(0 0% 100%);
+
+  /* MES-specific UI surfaces */
+  --color-process-header: hsl(204 62% 44%);
+  --color-process-header-foreground: hsl(0 0% 100%);
+  --color-table-header: hsl(210 40% 98%);
+
+  /* Mixing-completion state (Final/MasterBatch summary banner) */
+  --color-completion: hsl(214 51% 24%);
+  --color-completion-foreground: hsl(0 0% 100%);
+  --color-completion-accent: hsl(186 100% 35%);
+
+  /* Typography scale extensions (industrial micro-labels) */
+  --text-mini: 0.625rem; /* 10px */
+  --text-tiny: 0.5625rem; /* 9px */
+
   --color-border: hsl(0 0% 89.8%);
   --color-input: hsl(0 0% 89.8%);
   --color-ring: hsl(263 70% 50%);

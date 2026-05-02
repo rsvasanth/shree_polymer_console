@@ -1,7 +1,8 @@
 import { useFrappeGetCall } from "frappe-react-sdk"
-import { CheckCircle2, XCircle, Clock, Activity } from "lucide-react"
+import { CheckCircle2, XCircle, Clock, Activity, Inbox } from "lucide-react"
 import { formatDistanceToNow } from "date-fns"
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
+import { EmptyState } from "@/components/shared/EmptyState"
 
 export function ActivityPulse() {
     const { data, isLoading } = useFrappeGetCall(
@@ -19,7 +20,7 @@ export function ActivityPulse() {
     const logs = data?.message || []
 
     return (
-        <Card className="flex-1 flex flex-col border-4 border-primary/20 bg-background/50 rounded-none shadow-none">
+        <Card className="flex-1 flex flex-col bg-background/50">
             <CardHeader className="border-b-2 border-primary/10 py-3">
                 <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
                     <Activity className="h-4 w-4 text-emerald-500" />
@@ -30,7 +31,7 @@ export function ActivityPulse() {
                 {isLoading && !logs.length ? (
                     <div className="p-4 text-xs animate-pulse">Syncing pulse...</div>
                 ) : logs.length === 0 ? (
-                    <div className="p-8 text-center text-xs text-muted-foreground uppercase font-bold">No recent activities</div>
+                    <EmptyState icon={Inbox} title="No recent activities" />
                 ) : (
                     <div className="flex flex-col">
                         {logs.map((log: any, idx: number) => (
@@ -50,11 +51,11 @@ export function ActivityPulse() {
                                 <div className="flex-1 min-w-0">
                                     <div className="flex justify-between items-start">
                                         <span className="text-xs font-black uppercase truncate">{log.process_type.replace('_', ' ')}</span>
-                                        <span className="text-[10px] font-bold opacity-60 tabular-nums whitespace-nowrap ml-2">
+                                        <span className="text-mini font-bold opacity-60 tabular-nums whitespace-nowrap ml-2">
                                             {formatDistanceToNow(new Date(log.submission_time), { addSuffix: true })}
                                         </span>
                                     </div>
-                                    <div className="text-[10px] font-bold opacity-80 truncate uppercase tracking-tight">
+                                    <div className="text-mini font-bold opacity-80 truncate uppercase tracking-tight">
                                         REF: {log.reference_id}
                                     </div>
                                 </div>
