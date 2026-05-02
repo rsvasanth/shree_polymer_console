@@ -21,6 +21,7 @@ import {
 import { StockCacheTable } from '../shared/StockCacheTable' // For balance comparison
 
 import { SearchableSelect } from '@/components/ui/searchable-select'
+import { ProcessHeader } from '@/components/shared/ProcessHeader'
 import { PayloadPreview } from '../shared/PayloadPreview'
 
 import type { FinalBatchMixingEntryProps } from './types'
@@ -928,16 +929,12 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                 />
             )}
 
-            <header className="p-6 rounded-2xl bg-process-header shadow-xl border-b-4 border-blue-900/30 space-y-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-3">
-                            <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20"><Clock className="h-6 w-6 text-white" /></div>
-                            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Final Batch Mixing</h2>
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">Compound Prep — Factory Floor</div>
-                    </div>
-                    <div className="flex items-center gap-3">
+            <ProcessHeader
+                icon={Clock}
+                title="Final Batch Mixing"
+                subtitle="Compound Prep — Factory Floor"
+                actions={
+                    <>
                         <div className="flex flex-col items-end gap-1">
                             <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Calendar className="h-3 w-3" /> Production Date</Label>
                             {isSystemManager || isAdministrator ? <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-10 w-40 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500" /> : <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">{format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}</Badge>}
@@ -957,8 +954,9 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                                 </Badge>
                             )}
                         </div>
-                    </div>
-                </div>
+                    </>
+                }
+            >
                 <Separator className="bg-slate-800" />
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div className="space-y-2">
@@ -970,7 +968,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                         <SearchableSelect id="produced-item-select" placeholder="SELECT PRODUCED ITEM..." options={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))} value={producedItem} onChange={handleProducedItemSelect} disabled={currentStep !== 'initial'} className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500" />
                     </div>
                 </div>
-            </header>
+            </ProcessHeader>
 
             {error && <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 shadow-2xl font-black animate-in zoom-in-95 duration-200"><AlertCircle className="h-5 w-5 text-white" /><AlertDescription className="text-sm text-white ml-2 uppercase tracking-wide">{error}</AlertDescription></Alert>}
 

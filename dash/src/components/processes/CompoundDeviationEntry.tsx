@@ -22,6 +22,7 @@ import { useUserInfo } from '@/hooks/useUserInfo'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { Clock } from 'lucide-react'
 import { AttachmentSection } from '@/components/shared/AttachmentSection'
+import { ProcessHeader } from '@/components/shared/ProcessHeader'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -489,25 +490,11 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 </div>
             )}
 
-            {/* ── Industrial Header ── */}
-            <header className="p-6 rounded-2xl bg-process-header shadow-xl border-b-4 border-blue-900/30 space-y-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-3">
-                            <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20">
-                                <AlertTriangle className="h-6 w-6 text-white" />
-                            </div>
-                            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Compound Deviation</h2>
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">
-                            QA Override — Exception Handling Station
-                        </div>
-                    </div>
-                    
-                    {/* Date/Time displays */}
-
-                </div>
-            </header>
+            <ProcessHeader
+                icon={AlertTriangle}
+                title="Compound Deviation"
+                subtitle="QA Override — Exception Handling Station"
+            />
 
             {/* ── Error banner ── */}
             {error && (

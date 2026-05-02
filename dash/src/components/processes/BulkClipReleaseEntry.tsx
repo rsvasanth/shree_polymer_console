@@ -33,6 +33,7 @@ import {
     DialogDescription,
 } from "@/components/ui/dialog"
 import { SearchableSelect } from '@/components/ui/searchable-select'
+import { ProcessHeader, ProcessHeaderTimestamp } from '@/components/shared/ProcessHeader'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 interface ScannedClip {
@@ -180,41 +181,17 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
 
     return (
         <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
-            {/* Standardized Industrial Header */}
-            <header className="p-6 rounded-2xl bg-process-header shadow-xl border-b-4 border-blue-900/30 space-y-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-3">
-                             <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20 text-white">
-                                <RotateCcw className="h-6 w-6" />
-                            </div>
-                            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Bulk Clip Release</h2>
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">
-                            Inventory Recovery — Resource Cycle
-                        </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-3">
-                        <div className="flex flex-col items-end gap-1">
-                            <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
-                                <Calendar className="h-3 w-3" /> Date
-                            </Label>
-                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg border-0">
-                                {format(new Date(), 'dd-MM-yyyy')}
-                            </Badge>
-                        </div>
-                        <div className="flex flex-col items-end gap-1">
-                            <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
-                                <Clock className="h-3 w-3" /> Time
-                            </Label>
-                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg border-0">
-                                {format(new Date(), 'HH:mm')}
-                            </Badge>
-                        </div>
-                    </div>
-                </div>
-
+            <ProcessHeader
+                icon={RotateCcw}
+                title="Bulk Clip Release"
+                subtitle="Inventory Recovery — Resource Cycle"
+                actions={
+                    <>
+                        <ProcessHeaderTimestamp icon={Calendar} label="Date" value={format(new Date(), 'dd-MM-yyyy')} />
+                        <ProcessHeaderTimestamp icon={Clock} label="Time" value={format(new Date(), 'HH:mm')} />
+                    </>
+                }
+            >
                 <Separator className="bg-slate-800" />
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -255,7 +232,7 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
                         </form>
                     </div>
                 </div>
-            </header>
+            </ProcessHeader>
 
             {error && (
                 <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 shadow-2xl font-black animate-in zoom-in-95 duration-200">

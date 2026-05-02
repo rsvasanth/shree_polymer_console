@@ -1,56 +1,33 @@
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { Label } from '@/components/ui/label'
-import { 
-    Package, 
-    Clock, 
-    Calendar, 
+import {
+    Package,
+    Clock,
+    Calendar,
     Construction,
     Barcode,
     Layers,
     Warehouse
 } from 'lucide-react'
 import { format } from 'date-fns'
+import { ProcessHeader, ProcessHeaderTimestamp } from '@/components/shared/ProcessHeader'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 export function PackingEntry({ onCancel }: ProcessComponentProps) {
     return (
         <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative font-black italic">
-            {/* Standardized Industrial Header */}
-            <header className="p-6 rounded-2xl bg-process-header shadow-xl border-b-4 border-blue-900/30 space-y-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-3">
-                             <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20 text-white">
-                                <Package className="h-6 w-6" />
-                            </div>
-                            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Finished Goods Packing</h2>
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.2em] pl-14">
-                            Packaging & Labelling — Warehouse Exit
-                        </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-3">
-                        <div className="flex flex-col items-end gap-1 text-slate-400">
-                            <Label className="text-[10px] uppercase font-black tracking-widest flex items-center gap-1 opacity-70">
-                                <Calendar className="h-3 w-3" /> Date
-                            </Label>
-                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg border-0">
-                                {format(new Date(), 'dd-MM-yyyy')}
-                            </Badge>
-                        </div>
-                        <div className="flex flex-col items-end gap-1 text-slate-400">
-                            <Label className="text-[10px] uppercase font-black tracking-widest flex items-center gap-1 opacity-70">
-                                <Clock className="h-3 w-3" /> Time
-                            </Label>
-                            <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg border-0">
-                                {format(new Date(), 'HH:mm')}
-                            </Badge>
-                        </div>
-                    </div>
-                </div>
-
+            <ProcessHeader
+                icon={Package}
+                title="Finished Goods Packing"
+                subtitle="Packaging & Labelling — Warehouse Exit"
+                actions={
+                    <>
+                        <ProcessHeaderTimestamp icon={Calendar} label="Date" value={format(new Date(), 'dd-MM-yyyy')} />
+                        <ProcessHeaderTimestamp icon={Clock} label="Time" value={format(new Date(), 'HH:mm')} />
+                    </>
+                }
+            >
                 <Separator className="bg-slate-800/50" />
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -71,7 +48,7 @@ export function PackingEntry({ onCancel }: ProcessComponentProps) {
                         </div>
                     </div>
                 </div>
-            </header>
+            </ProcessHeader>
 
             {/* Placeholder Content */}
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-6">

@@ -25,6 +25,7 @@ import {
 import { format } from 'date-fns'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { AttachmentSection } from '@/components/shared/AttachmentSection'
+import { ProcessHeader } from '@/components/shared/ProcessHeader'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -728,22 +729,12 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 </div>
             )}
 
-            {/* ── Industrial Header — identical style to MixingProcessEntry ── */}
-            <header className="p-6 rounded-2xl bg-process-header shadow-xl border-b-4 border-blue-900/30 space-y-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-3">
-                            <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20">
-                                <FlaskConical className="h-6 w-6 text-white" />
-                            </div>
-                            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">Compound Inspection</h2>
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">
-                            QC Entry — Lab Testing Station
-                        </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-3">
+            <ProcessHeader
+                icon={FlaskConical}
+                title="Compound Inspection"
+                subtitle="QC Entry — Lab Testing Station"
+                actions={
+                    <>
                         <Sheet open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
                             <SheetTrigger asChild>
                                 <Button variant="ghost" className="bg-slate-800 hover:bg-slate-700 text-blue-400 font-black uppercase tracking-widest text-[10px] gap-2 h-10 border border-slate-700 px-4 rounded-xl shadow-sm transition-all">
@@ -814,11 +805,11 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                             <div className="flex flex-col items-end gap-1">
                                 <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Clock className="h-3 w-3" /> Posting Time</Label>
                                 {isSystemManager || isAdministrator ? (
-                                    <Input 
-                                        type="time" 
-                                        value={postingTime} 
-                                        onChange={(e) => setPostingTime(e.target.value)} 
-                                        className="h-10 w-28 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500" 
+                                    <Input
+                                        type="time"
+                                        value={postingTime}
+                                        onChange={(e) => setPostingTime(e.target.value)}
+                                        className="h-10 w-28 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500"
                                     />
                                 ) : (
                                     <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
@@ -827,9 +818,9 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                 )}
                             </div>
                         </div>
-                    </div>
-                </div>
-
+                    </>
+                }
+            >
                 <Separator className="bg-slate-800" />
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -901,7 +892,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         </div>
                     </div>
                 </div>
-            </header>
+            </ProcessHeader>
 
             {/* ── Error banner ── */}
             {error && (
