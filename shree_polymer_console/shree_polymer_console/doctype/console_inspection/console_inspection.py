@@ -162,21 +162,37 @@ class ConsoleInspection(Document):
             }, update_modified=False,
         )
 
-        # 2. Re-read BOTH legs from DB (atomic snapshot)
+        # 2. Re-read BOTH legs + target_system intent from DB (atomic snapshot)
         row = frappe.db.get_value(
             self.doctype, self.name,
-            ["ops_sync_status", "legacy_sync_status"],
+            ["ops_sync_status", "legacy_sync_status", "target_system"],
             as_dict=True,
         ) or {}
-        ops_st = row.get("ops_sync_status")
+        ops_st    = row.get("ops_sync_status")
         legacy_st = row.get("legacy_sync_status")
+        intent    = row.get("target_system") or "Both"
 
-        # 3. Aggregate
-        if ops_st == "Synced" and legacy_st == "Synced":
+        # 3. Intent-aware aggregate
+        # Only consider legs that were actually attempted per target_system.
+        # For Rejected CIs, target_system="Ops" — Legacy was intentionally
+        # skipped, so its Pending state shouldn't block Success.
+        ops_required    = intent in ("Both", "Ops")
+        legacy_required = intent in ("Both", "Legacy")
+
+        ops_done    = (ops_st    == "Synced") if ops_required    else True
+        legacy_done = (legacy_st == "Synced") if legacy_required else True
+
+        ops_failed    = ops_required    and ops_st    == "Failed"
+        legacy_failed = legacy_required and legacy_st == "Failed"
+
+        ops_partial    = ops_required    and ops_st    == "Synced"
+        legacy_partial = legacy_required and legacy_st == "Synced"
+
+        if ops_done and legacy_done:
             new_sync = "Success"
-        elif ops_st == "Failed" or legacy_st == "Failed":
+        elif ops_failed or legacy_failed:
             new_sync = "Failed"
-        elif ops_st == "Synced" or legacy_st == "Synced":
+        elif ops_partial or legacy_partial:
             new_sync = "Partial"
         else:
             new_sync = "Pending"
@@ -188,16 +204,22 @@ class ConsoleInspection(Document):
 
         # 4. Self-heal: re-read final state from DB. If a concurrent callback
         # regressed sync_status (e.g. wrote 'Partial' AFTER another caller wrote
-        # 'Success'), correct it. Closes the residual race in step 3-4.
+        # 'Success'), correct it. Uses the same intent-aware computation so
+        # Ops-only / Legacy-only intents heal correctly too.
         final = frappe.db.get_value(
             self.doctype, self.name,
-            ["ops_sync_status", "legacy_sync_status", "sync_status", "docstatus"],
+            ["ops_sync_status", "legacy_sync_status", "sync_status",
+             "docstatus", "target_system"],
             as_dict=True,
         ) or {}
 
-        if (final.get("ops_sync_status") == "Synced"
-                and final.get("legacy_sync_status") == "Synced"
-                and final.get("sync_status") != "Success"):
+        intent_f = final.get("target_system") or "Both"
+        ops_f    = final.get("ops_sync_status")
+        legacy_f = final.get("legacy_sync_status")
+        ops_ok    = (ops_f    == "Synced") if intent_f in ("Both", "Ops")    else True
+        legacy_ok = (legacy_f == "Synced") if intent_f in ("Both", "Legacy") else True
+
+        if ops_ok and legacy_ok and final.get("sync_status") != "Success":
             frappe.db.set_value(
                 self.doctype, self.name,
                 "sync_status", "Success", update_modified=False,

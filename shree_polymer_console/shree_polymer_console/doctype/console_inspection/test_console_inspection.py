@@ -201,3 +201,144 @@ class TestConsoleInspection(FrappeTestCase):
         doc.flags.from_local_cache = True
         doc.insert(ignore_permissions=True)
         self.assertTrue(doc.name.startswith("INSP-"))
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# Intent-aware aggregator tests (target_system honesty fix)
+#
+# Bug context: Rejected CIs route to Ops only (factory rule). The earlier
+# aggregator required BOTH legs Synced for sync_status=Success, so Rejected
+# CIs stayed in Partial state and never auto-submitted. The Deviation queue
+# (which filters docstatus=1) was therefore always empty.
+#
+# The fix: target_system on the parent doc declares which legs were intended.
+# apply_bridge_result reads this and computes aggregate based on intent.
+# ════════════════════════════════════════════════════════════════════════════
+
+
+class TestConsoleInspectionIntentAwareAggregator(FrappeTestCase):
+    """Verify target_system drives the apply_bridge_result aggregate."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        _ensure_test_template()
+
+    def setUp(self):
+        for ref in ("TEST-INTENT-OPS-ONLY", "TEST-INTENT-BOTH",
+                    "TEST-INTENT-LEGACY-ONLY", "TEST-INTENT-FAILED"):
+            frappe.db.delete("Console Inspection", {"reference_id": ref})
+            frappe.db.delete("Console Transaction Log", {"reference_id": ref})
+        frappe.db.commit()
+
+    def tearDown(self):
+        for ref in ("TEST-INTENT-OPS-ONLY", "TEST-INTENT-BOTH",
+                    "TEST-INTENT-LEGACY-ONLY", "TEST-INTENT-FAILED"):
+            frappe.db.delete("Console Inspection", {"reference_id": ref})
+            frappe.db.delete("Console Transaction Log", {"reference_id": ref})
+        frappe.db.commit()
+
+    def _new_inspection(self, ref_id, target_system, status="Rejected"):
+        """Helper: create an inspection in Draft state with given intent."""
+        doc = frappe.get_doc({
+            "doctype": "Console Inspection",
+            "inspection_type": TEST_INSPECTION_TYPE,
+            "reference_id": ref_id,
+            "mix_barcode": f"C_INTENT_{ref_id[-4:]}",
+            "posting_date": "2026-05-02",
+            "inspector_id": "_Test Employee",
+            "target_system": target_system,
+            "status": status,
+            "ops_sync_status": "Pending",
+            "legacy_sync_status": "Pending",
+            "sync_status": "Pending",
+        })
+        doc.flags.from_local_cache = True
+        doc.insert(ignore_permissions=True)
+        return doc
+
+    def test_rejected_ci_with_ops_only_intent_auto_submits_when_ops_syncs(self):
+        """The headline fix: Rejected CI (target_system=Ops) reaches Success +
+        docstatus=1 after Ops alone reports Synced. Legacy intentionally never
+        callbacks — its Pending state must NOT block Success."""
+        doc = self._new_inspection("TEST-INTENT-OPS-ONLY", target_system="Ops")
+        doc.apply_bridge_result(target="Ops", status="Success",
+                                remote_name="MES-LOG-INTENT-001")
+
+        final = frappe.db.get_value(
+            "Console Inspection", doc.name,
+            ["sync_status", "docstatus", "ops_sync_status", "legacy_sync_status"],
+            as_dict=True,
+        )
+        self.assertEqual(final.sync_status, "Success",
+                         "Ops-only intent + Ops=Synced should aggregate to Success "
+                         "regardless of Legacy state")
+        self.assertEqual(final.ops_sync_status, "Synced")
+        self.assertEqual(final.legacy_sync_status, "Pending",
+                         "Legacy was never POSTed — should stay Pending")
+        self.assertEqual(final.docstatus, 1,
+                         "Should auto-submit when sync_status reaches Success")
+
+    def test_accepted_ci_with_both_intent_still_requires_both_legs(self):
+        """Regression: target_system=Both (Accepted CI) must still wait for
+        BOTH legs. Ops-only Synced stays Partial until Legacy also Syncs."""
+        doc = self._new_inspection("TEST-INTENT-BOTH", target_system="Both",
+                                   status="Accepted")
+
+        # First leg: Ops only
+        doc.apply_bridge_result(target="Ops", status="Success",
+                                remote_name="MES-LOG-BOTH-001")
+        partial = frappe.db.get_value(
+            "Console Inspection", doc.name,
+            ["sync_status", "docstatus"], as_dict=True,
+        )
+        self.assertEqual(partial.sync_status, "Partial",
+                         "Both-intent + only Ops Synced should stay Partial")
+        self.assertEqual(partial.docstatus, 0, "Should not auto-submit yet")
+
+        # Second leg: Legacy
+        doc.apply_bridge_result(target="Legacy", status="Success",
+                                remote_name="LEGACY-CI-BOTH-001")
+        complete = frappe.db.get_value(
+            "Console Inspection", doc.name,
+            ["sync_status", "docstatus"], as_dict=True,
+        )
+        self.assertEqual(complete.sync_status, "Success")
+        self.assertEqual(complete.docstatus, 1)
+
+    def test_legacy_only_intent_works_symmetrically(self):
+        """target_system=Legacy: Legacy=Synced alone should reach Success +
+        auto-submit. Ops Pending should be ignored. Tests the Legacy-only
+        path of the same intent-aware logic."""
+        doc = self._new_inspection("TEST-INTENT-LEGACY-ONLY",
+                                   target_system="Legacy")
+        doc.apply_bridge_result(target="Legacy", status="Success",
+                                remote_name="LEGACY-CI-ONLY-001")
+
+        final = frappe.db.get_value(
+            "Console Inspection", doc.name,
+            ["sync_status", "docstatus", "ops_sync_status", "legacy_sync_status"],
+            as_dict=True,
+        )
+        self.assertEqual(final.sync_status, "Success")
+        self.assertEqual(final.legacy_sync_status, "Synced")
+        self.assertEqual(final.ops_sync_status, "Pending",
+                         "Ops was never POSTed for Legacy-only intent")
+        self.assertEqual(final.docstatus, 1)
+
+    def test_failed_intended_leg_marks_overall_failed(self):
+        """If an INTENDED leg reports Failed, sync_status=Failed regardless
+        of other legs. Tests the failure path of intent-aware aggregator."""
+        doc = self._new_inspection("TEST-INTENT-FAILED", target_system="Ops")
+        doc.apply_bridge_result(target="Ops", status="Failed",
+                                error="Test-induced Ops failure")
+
+        final = frappe.db.get_value(
+            "Console Inspection", doc.name,
+            ["sync_status", "docstatus", "ops_sync_status", "error_log_summary"],
+            as_dict=True,
+        )
+        self.assertEqual(final.sync_status, "Failed")
+        self.assertEqual(final.ops_sync_status, "Failed")
+        self.assertEqual(final.docstatus, 0, "Should NOT auto-submit on Failed")
+        self.assertIn("Test-induced Ops failure", final.error_log_summary or "")
