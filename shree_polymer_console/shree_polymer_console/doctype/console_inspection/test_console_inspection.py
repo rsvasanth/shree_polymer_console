@@ -359,6 +359,29 @@ class TestConsoleInspectionIntentAwareAggregator(FrappeTestCase):
 # ════════════════════════════════════════════════════════════════════════════
 
 
+_CAV_EMPLOYEE = "_CAV_TEST_EMP"
+_CAV_ITEM = "_CAV_TEST_ITEM"
+
+
+def _ensure_cavity_fixtures():
+    """Create the minimal Console Employee + Console Item rows the cavity
+    tests link against. Idempotent so re-runs and shared sites don't trip."""
+    if not frappe.db.exists("Console Employee", _CAV_EMPLOYEE):
+        frappe.get_doc({
+            "doctype": "Console Employee",
+            "employee_id": _CAV_EMPLOYEE,
+            "employee_name": "Cavity Test Inspector",
+            "status": "Active",
+        }).insert(ignore_permissions=True)
+    if not frappe.db.exists("Console Item", _CAV_ITEM):
+        frappe.get_doc({
+            "doctype": "Console Item",
+            "item_code": _CAV_ITEM,
+            "item_name": "Cavity Test Compound",
+        }).insert(ignore_permissions=True)
+    frappe.db.commit()
+
+
 class TestConsoleInspectionCavityCapture(FrappeTestCase):
     """Pin cavity_no end-to-end on the Console MES audit row."""
 
@@ -366,6 +389,7 @@ class TestConsoleInspectionCavityCapture(FrappeTestCase):
     def setUpClass(cls):
         super().setUpClass()
         _ensure_test_template()
+        _ensure_cavity_fixtures()
 
     def setUp(self):
         for ref in ("TEST-CAV-CI-001", "TEST-CAV-CI-DEV-001"):
@@ -394,9 +418,9 @@ class TestConsoleInspectionCavityCapture(FrappeTestCase):
                 "compound_inspection_data": {
                     "mix_barcode": "C_TEST_CAV_001",
                     "spp_batch_no": "C_TEST_CAV_001",
-                    "item_code": "_Test Item",
+                    "item_code": _CAV_ITEM,
                     "batch_no": "C_TEST_CAV_001",
-                    "operator_id": "_Test Employee",
+                    "operator_id": _CAV_EMPLOYEE,
                     "transfer_qty": 5.0,
                     "cavity_no": 4,
                     "status": "Pending",
@@ -438,7 +462,7 @@ class TestConsoleInspectionCavityCapture(FrappeTestCase):
             "mix_barcode": "C_TEST_CAV_002",
             "spp_batch_no": "C_TEST_CAV_002",
             "posting_date": "2026-05-03",
-            "inspector_id": "_Test Employee",
+            "inspector_id": _CAV_EMPLOYEE,
             "cavity_no": 4,
             "status": "Rejected",
             "readings": [{
@@ -459,9 +483,9 @@ class TestConsoleInspectionCavityCapture(FrappeTestCase):
                 "compound_inspection_data": {
                     "mix_barcode": "C_TEST_CAV_002",
                     "spp_batch_no": "C_TEST_CAV_002",
-                    "item_code": "_Test Item",
+                    "item_code": _CAV_ITEM,
                     "batch_no": "C_TEST_CAV_002",
-                    "operator_id": "_Test Employee",
+                    "operator_id": _CAV_EMPLOYEE,
                     "transfer_qty": 5.0,
                     "cavity_no": 4,
                     "status": "Accepted",
