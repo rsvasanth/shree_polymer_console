@@ -1,19 +1,10 @@
 import { FrappeProvider, useFrappeAuth } from 'frappe-react-sdk'
-import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
-import { Separator } from "@/components/ui/separator"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-} from "@/components/ui/breadcrumb"
+import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/app-sidebar"
-import { ThemeToggle } from "@/components/theme-toggle"
 import { LoginPage } from "@/pages/LoginPage"
 import SettingsPage from "@/pages/SettingsPage"
 import HistoryPage from "@/pages/HistoryPage"
 import InspectionReview from "@/components/processes/InspectionReview"
-import { ConnectivityStatus } from "@/components/shared/ConnectivityStatus"
 import { getProcessComponent } from "@/lib/processRegistry"
 import { QuickActions } from "@/components/dashboard/QuickActions"
 import { ActivityPulse } from "@/components/dashboard/ActivityPulse"
@@ -21,7 +12,7 @@ import { ShiftProgress } from "@/components/dashboard/ShiftProgress"
 import { MaterialWatch } from "@/components/dashboard/MaterialWatch"
 import { SyncHealth } from "@/components/dashboard/SyncHealth"
 import { DashboardStats } from "@/components/dashboard/DashboardStats"
-import { UserBadge } from "@/components/shared/UserBadge"
+import { PageShell, type PageBreadcrumbItem } from "@/components/shared/PageShell"
 import { useEffect, useState } from 'react'
 import { useFrappeGetCall } from 'frappe-react-sdk'
 
@@ -76,71 +67,48 @@ function ProcessComponentLoader({ processCode, onComplete, onCancel }: ProcessCo
 
 function DashboardContent({ onNavigate }: { onNavigate: (page: Page, processCode?: string) => void }) {
   return (
-    <div className="flex flex-1 flex-col h-full bg-slate-950/20">
-      {/* Header with Breadcrumb */}
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-background/50 px-4 backdrop-blur-sm">
-        <div className="flex items-center gap-2 flex-1">
-          <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-2 h-4" />
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem>
-                <BreadcrumbPage className="font-black uppercase tracking-widest text-xs">Command Center</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-        </div>
-        <div className="flex items-center gap-4">
-          <ConnectivityStatus />
-          <UserBadge />
-          <ThemeToggle />
-        </div>
-      </header>
+    <main className="h-full overflow-auto p-4 lg:p-6 bg-slate-950/20 custom-scrollbar">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-[1600px] mx-auto">
 
-      {/* Main Dashboard Grid */}
-      <main className="flex-1 overflow-auto p-4 lg:p-6 custom-scrollbar">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-[1600px] mx-auto">
+        {/* Left Column: Awareness & Pulse (8/12) */}
+        <div className="lg:col-span-8 flex flex-col gap-6">
 
-          {/* Left Column: Awareness & Pulse (8/12) */}
-          <div className="lg:col-span-8 flex flex-col gap-6">
+          {/* Top Row: Numeric Stats (Live Data) */}
+          <DashboardStats />
 
-            {/* Top Row: Numeric Stats (Live Data) */}
-            <DashboardStats />
-
-            {/* Middle Row: Live Pulse & Shift Progress */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <ActivityPulse />
-              <div className="flex flex-col gap-6">
-                <ShiftProgress />
-                <div className="flex-1 p-6 border-4 border-primary/10 bg-primary/5 flex flex-col justify-center">
-                  <h3 className="text-lg font-black uppercase tracking-tighter mb-2">Industrial Policy</h3>
-                  <p className="text-[11px] font-bold opacity-70 leading-relaxed uppercase">
-                    All shopfloor transitions must be logged in real-time. Scan barcodes for 100% accuracy. Zero-shadow mode active for visibility.
-                  </p>
-                </div>
+          {/* Middle Row: Live Pulse & Shift Progress */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <ActivityPulse />
+            <div className="flex flex-col gap-6">
+              <ShiftProgress />
+              <div className="flex-1 p-6 border-4 border-primary/10 bg-primary/5 flex flex-col justify-center">
+                <h3 className="text-lg font-black uppercase tracking-tighter mb-2">Industrial Policy</h3>
+                <p className="text-[11px] font-bold opacity-70 leading-relaxed uppercase">
+                  All shopfloor transitions must be logged in real-time. Scan barcodes for 100% accuracy. Zero-shadow mode active for visibility.
+                </p>
               </div>
             </div>
           </div>
-
-          {/* Right Column: Actions & Alerts (4/12) */}
-          <div className="lg:col-span-4 flex flex-col gap-6">
-
-            {/* Quick Actions Grid */}
-            <section className="flex flex-col gap-3">
-              <h4 className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-50 ml-1">Quick Start Commands</h4>
-              <QuickActions onNavigate={onNavigate} />
-            </section>
-
-            {/* Critical Alerts */}
-            <MaterialWatch />
-
-            {/* System Pulse */}
-            <SyncHealth />
-
-          </div>
         </div>
-      </main>
-    </div>
+
+        {/* Right Column: Actions & Alerts (4/12) */}
+        <div className="lg:col-span-4 flex flex-col gap-6">
+
+          {/* Quick Actions Grid */}
+          <section className="flex flex-col gap-3">
+            <h4 className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-50 ml-1">Quick Start Commands</h4>
+            <QuickActions onNavigate={onNavigate} />
+          </section>
+
+          {/* Critical Alerts */}
+          <MaterialWatch />
+
+          {/* System Pulse */}
+          <SyncHealth />
+
+        </div>
+      </div>
+    </main>
   )
 }
 
@@ -204,130 +172,52 @@ function App() {
     return <LoginPage />
   }
 
+  const backToDashboard: PageBreadcrumbItem = {
+    label: 'Dashboard',
+    onClick: () => handleNavigate('dashboard'),
+  }
+
+  const processLabel = appState.processCode === 'MIXING_PROCESS'
+    ? 'Mixing Process Entry'
+    : 'Process Entry'
+
   // Authenticated - show main app
   return (
     <SidebarProvider>
       <AppSidebar onNavigate={handleNavigate} />
       <SidebarInset>
         {appState.activePage === 'dashboard' && (
-          <DashboardContent onNavigate={handleNavigate} />
+          <PageShell breadcrumb={[{ label: 'Command Center' }]}>
+            <DashboardContent onNavigate={handleNavigate} />
+          </PageShell>
         )}
 
         {appState.activePage === 'review' && (
-          <>
-            {/* Header with Breadcrumb */}
-            <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-background/50 px-4 backdrop-blur-sm">
-              <div className="flex items-center gap-2 flex-1">
-                <SidebarTrigger className="-ml-1" />
-                <Separator orientation="vertical" className="mr-2 h-4" />
-                <Breadcrumb>
-                  <BreadcrumbList>
-                    <BreadcrumbItem>
-                      <button
-                        onClick={() => handleNavigate('dashboard')}
-                        className="text-muted-foreground hover:text-foreground transition-colors"
-                      >
-                        Dashboard
-                      </button>
-                    </BreadcrumbItem>
-                    <BreadcrumbItem>
-                      <BreadcrumbPage className="font-black uppercase tracking-widest text-xs">Inspection Review</BreadcrumbPage>
-                    </BreadcrumbItem>
-                  </BreadcrumbList>
-                </Breadcrumb>
-              </div>
-              <div className="flex items-center gap-4">
-                <ConnectivityStatus />
-                <UserBadge />
-                <ThemeToggle />
-              </div>
-            </header>
-            <div className="flex-1 overflow-hidden">
-               <InspectionReview />
-            </div>
-          </>
+          <PageShell breadcrumb={[backToDashboard, { label: 'Inspection Review' }]}>
+            <InspectionReview />
+          </PageShell>
         )}
 
         {appState.activePage === 'settings' && (
-          <SettingsPage />
+          <PageShell breadcrumb={[backToDashboard, { label: 'Console Management' }]}>
+            <SettingsPage />
+          </PageShell>
         )}
 
         {appState.activePage === 'history' && (
-          <>
-            {/* Header with Breadcrumb */}
-            <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-              <div className="flex items-center gap-2 flex-1">
-                <SidebarTrigger className="-ml-1" />
-                <Separator orientation="vertical" className="mr-2 h-4" />
-                <Breadcrumb>
-                  <BreadcrumbList>
-                    <BreadcrumbItem>
-                      <button
-                        onClick={() => handleNavigate('dashboard')}
-                        className="text-muted-foreground hover:text-foreground transition-colors"
-                      >
-                        Dashboard
-                      </button>
-                    </BreadcrumbItem>
-                    <BreadcrumbItem>
-                      <BreadcrumbPage>Transaction History</BreadcrumbPage>
-                    </BreadcrumbItem>
-                  </BreadcrumbList>
-                </Breadcrumb>
-                <div className="flex items-center gap-4">
-                  <ConnectivityStatus />
-                  <UserBadge />
-                  <ThemeToggle />
-                </div>
-              </div>
-            </header>
-            <div className="flex-1 overflow-hidden">
-              <HistoryPage />
-            </div>
-          </>
+          <PageShell breadcrumb={[backToDashboard, { label: 'Transaction History' }]}>
+            <HistoryPage />
+          </PageShell>
         )}
 
         {appState.activePage === 'process' && appState.processCode && (
-          <>
-            {/* Header with Breadcrumb */}
-            <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-              <div className="flex items-center gap-2 flex-1">
-                <SidebarTrigger className="-ml-1" />
-                <Separator orientation="vertical" className="mr-2 h-4" />
-                <Breadcrumb>
-                  <BreadcrumbList>
-                    <BreadcrumbItem>
-                      <button
-                        onClick={() => handleNavigate('dashboard')}
-                        className="text-muted-foreground hover:text-foreground transition-colors"
-                      >
-                        Dashboard
-                      </button>
-                    </BreadcrumbItem>
-                    <BreadcrumbItem>
-                      <BreadcrumbPage>
-                        {appState.processCode === 'MIXING_PROCESS' ? 'Mixing Process Entry' : 'Process Entry'}
-                      </BreadcrumbPage>
-                    </BreadcrumbItem>
-                  </BreadcrumbList>
-                </Breadcrumb>
-                <div className="flex items-center gap-4">
-                  <ConnectivityStatus />
-                  <UserBadge />
-                  <ThemeToggle />
-                </div>
-              </div>
-            </header>
-
-            {/* Process Content */}
-            <div className="flex-1 p-0 overflow-hidden">
-              <ProcessComponentLoader
-                processCode={appState.processCode}
-                onComplete={handleWorkflowComplete}
-                onCancel={handleWorkflowCancel}
-              />
-            </div>
-          </>
+          <PageShell breadcrumb={[backToDashboard, { label: processLabel }]}>
+            <ProcessComponentLoader
+              processCode={appState.processCode}
+              onComplete={handleWorkflowComplete}
+              onCancel={handleWorkflowCancel}
+            />
+          </PageShell>
         )}
       </SidebarInset>
     </SidebarProvider>

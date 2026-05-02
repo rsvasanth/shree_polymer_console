@@ -18,14 +18,11 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import {
-    Terminal, CheckCircle2, RefreshCw, Save, Settings, Globe, Zap, Key, Loader2, Package, AlertTriangle, ShieldCheck, History, Activity, Database
+    Terminal, CheckCircle2, RefreshCw, Save, Globe, Zap, Key, Loader2, Package, AlertTriangle, ShieldCheck, History, Activity, Database
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { StockCacheTable } from '@/components/shared/StockCacheTable';
 import { ERPAuthBadge } from '@/components/shared/ERPAuthBadge';
-import { ConnectivityStatus } from '@/components/shared/ConnectivityStatus';
-import { UserBadge } from '@/components/shared/UserBadge';
-import { ThemeToggle } from '@/components/theme-toggle';
 
 export default function SettingsPage() {
     const { currentUser } = useFrappeAuth()
@@ -190,27 +187,12 @@ export default function SettingsPage() {
 
     return (
         <div className="flex flex-col h-full bg-background text-foreground overflow-hidden">
-            {/* Header */}
-            <header className="flex h-12 shrink-0 items-center justify-between border-b px-6 bg-muted/20">
-                <div className="flex items-center gap-2">
-                    <Settings className="h-4 w-4 text-primary" />
-                    <h1 className="text-sm font-bold uppercase tracking-wider">Console Management</h1>
-                    <Badge variant="outline" className="ml-2 py-0 h-5 text-[10px] bg-primary/5">
-                        Instance: {settings?.instance_id || 'LOCAL-DEV'}
-                    </Badge>
-                </div>
-                <div className="flex items-center gap-4">
-                    <ConnectivityStatus />
-                    <UserBadge />
-                    <ThemeToggle />
-                </div>
-            </header>
-
             {/* Main Content using Tabs */}
             <main className="flex-1 overflow-auto">
                 <Tabs defaultValue="config" className="w-full h-full flex flex-col">
                     <div className="px-6 pt-4 border-b bg-background sticky top-0 z-10">
-                        <TabsList className="bg-muted/50 p-1">
+                        <div className="flex items-center justify-between gap-4">
+                            <TabsList className="bg-muted/50 p-1">
                             <TabsTrigger value="config" className="gap-2 px-4 py-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:border-2 data-[state=active]:border-primary">
                                 <Globe className="h-3.5 w-3.5" />
                                 Configuration
@@ -227,7 +209,11 @@ export default function SettingsPage() {
                                 <Database className="h-3.5 w-3.5" />
                                 Stock Cache
                             </TabsTrigger>
-                        </TabsList>
+                            </TabsList>
+                            <Badge variant="outline" className="py-0 h-5 text-[10px] bg-primary/5 shrink-0">
+                                Instance: {settings?.instance_id || 'LOCAL-DEV'}
+                            </Badge>
+                        </div>
 
                         {/* Status Alert Overlay - Sticky below header */}
                         {statusMessage && (
