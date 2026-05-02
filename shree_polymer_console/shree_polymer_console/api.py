@@ -1037,6 +1037,31 @@ def initialize_submission(payload: dict) -> dict:
             else:
                 frappe.throw("Ops Site URL not configured")
 
+        # ── Persist actual sync intent on the parent record ──────────────────
+        # Targets array reflects which legs will actually be POSTed (Rejected
+        # CIs get Ops only, etc.). Record this as target_system on the parent
+        # so apply_bridge_result can compute the aggregate based on intent
+        # rather than hardcoding "both legs Synced".
+        target_types = {t["type"] for t in targets}
+        if target_types == {"Ops", "Legacy"}:
+            actual_intent = "Both"
+        elif target_types == {"Ops"}:
+            actual_intent = "Ops"
+        elif target_types == {"Legacy"}:
+            actual_intent = "Legacy"
+        else:
+            actual_intent = None  # no targets — leave whatever default is on the doc
+
+        if actual_intent and is_inspection:
+            parent_name = frappe.db.get_value(
+                "Console Inspection", {"reference_id": reference_id}, "name"
+            )
+            if parent_name:
+                frappe.db.set_value(
+                    "Console Inspection", parent_name,
+                    "target_system", actual_intent, update_modified=False
+                )
+
         # Create 'Pending' logs for all targets
         from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user, build_legacy_bridge_headers
         ops_headers, ops_auth_method = build_erp_headers_for_user()
