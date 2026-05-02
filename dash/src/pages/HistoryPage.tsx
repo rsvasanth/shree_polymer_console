@@ -76,8 +76,8 @@ function JSONViewer({ data, title }: { data: any, title: string }) {
     return (
         <div className="flex flex-col flex-1 min-h-0 overflow-hidden border rounded-lg m-4 bg-muted/5">
             <div className="flex items-center justify-between px-3 py-2 bg-muted/30 border-b">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{title}</span>
-                <Button variant="ghost" size="sm" className="h-7 px-2 text-[9px] uppercase font-bold gap-1.5 hover:bg-primary/10 hover:text-primary transition-colors" onClick={copyToClipboard}>
+                <span className="text-mini font-bold uppercase tracking-widest text-muted-foreground">{title}</span>
+                <Button variant="ghost" size="sm" className="h-7 px-2 text-tiny uppercase font-bold gap-1.5 hover:bg-primary/10 hover:text-primary transition-colors" onClick={copyToClipboard}>
                     {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                     {copied ? 'Copied' : 'Copy JSON'}
                 </Button>
@@ -156,7 +156,7 @@ export default function HistoryPage() {
                             onChange={(e) => setSearch(e.target.value)}
                         />
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => refresh()} className="h-9 gap-2 font-bold uppercase text-[10px]">
+                    <Button variant="outline" size="sm" onClick={() => refresh()} className="h-9 gap-2 font-bold uppercase text-mini">
                         <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
                         Refresh
                     </Button>
@@ -165,7 +165,7 @@ export default function HistoryPage() {
 
             <Card className="flex-1 flex flex-col min-h-0 overflow-hidden bg-background">
                 <CardHeader className="py-3 px-4 border-b bg-muted/10">
-                    <CardTitle className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center justify-between w-full">
+                    <CardTitle className="text-mini font-bold uppercase tracking-widest text-muted-foreground flex items-center justify-between w-full">
                         <span>Recent Submissions</span>
                         <div className="flex items-center gap-4">
                             <div className="flex items-center gap-1.5 opacity-60">
@@ -187,12 +187,12 @@ export default function HistoryPage() {
                     <Table className="text-xs">
                         <TableHeader className="bg-muted/30 sticky top-0 z-20">
                             <TableRow className="hover:bg-transparent border-b">
-                                <TableHead className="w-[180px] font-bold uppercase tracking-tighter text-[10px]">Time / ID</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-[10px]">Process / Reference</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-[10px]">Submission</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-[10px]">Status</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-[10px]">ERP Document</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-[10px] text-right">Actions</TableHead>
+                                <TableHead className="w-[180px] font-bold uppercase tracking-tighter text-mini">Time / ID</TableHead>
+                                <TableHead className="font-bold uppercase tracking-tighter text-mini">Process / Reference</TableHead>
+                                <TableHead className="font-bold uppercase tracking-tighter text-mini">Submission</TableHead>
+                                <TableHead className="font-bold uppercase tracking-tighter text-mini">Status</TableHead>
+                                <TableHead className="font-bold uppercase tracking-tighter text-mini">ERP Document</TableHead>
+                                <TableHead className="font-bold uppercase tracking-tighter text-mini text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -206,7 +206,7 @@ export default function HistoryPage() {
                                         <TableCell className="py-3">
                                             <div className="flex flex-col gap-0.5">
                                                 <span className="font-semibold text-foreground/80">{format(new Date(log.submission_time), 'MMM dd, HH:mm:ss')}</span>
-                                                <span className="text-[10px] text-muted-foreground/60 font-mono tracking-tighter">{log.name}</span>
+                                                <span className="text-mini text-muted-foreground/60 font-mono tracking-tighter">{log.name}</span>
                                             </div>
                                         </TableCell>
                                         <TableCell>
@@ -220,11 +220,11 @@ export default function HistoryPage() {
                                                         </Badge>
                                                     )}
                                                 </div>
-                                                <span className="font-mono text-[10px] text-muted-foreground/80">{log.reference_id}</span>
+                                                <span className="font-mono text-mini text-muted-foreground/80">{log.reference_id}</span>
                                             </div>
                                         </TableCell>
                                         <TableCell>
-                                            <Badge variant="outline" className={`text-[9px] py-0 h-4 flex items-center gap-1 w-fit font-bold border-none ${log.submission_mode === 'Queued' ? 'text-orange-600 bg-orange-500/10' : 'text-blue-600 bg-blue-500/10'}`}>
+                                            <Badge variant="outline" className={`text-tiny py-0 h-4 flex items-center gap-1 w-fit font-bold border-none ${log.submission_mode === 'Queued' ? 'text-orange-600 bg-orange-500/10' : 'text-blue-600 bg-blue-500/10'}`}>
                                                 {log.submission_mode === 'Queued' ? <WifiOff className="h-2 w-2" /> : <Wifi className="h-2 w-2" />}
                                                 {log.submission_mode || 'Direct'}
                                             </Badge>
@@ -236,14 +236,14 @@ export default function HistoryPage() {
                                                         log.status === 'Pending' ? 'bg-orange-400 animate-pulse' :
                                                             'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.4)]'
                                                         }`} />
-                                                    <span className={`font-black uppercase tracking-tighter text-[10px] ${log.status === 'Success' ? 'text-green-600' :
+                                                    <span className={`font-black uppercase tracking-tighter text-mini ${log.status === 'Success' ? 'text-green-600' :
                                                         log.status === 'Pending' ? 'text-orange-500' : 'text-red-500'
                                                         }`}>
                                                         {log.status}
                                                     </span>
                                                 </div>
                                                 {log.detailed_error && log.status === 'Failed' && (
-                                                    <p className="text-[9px] text-red-400 font-medium max-w-[150px] truncate opacity-80" title={log.detailed_error}>
+                                                    <p className="text-tiny text-red-400 font-medium max-w-[150px] truncate opacity-80" title={log.detailed_error}>
                                                         {log.detailed_error}
                                                     </p>
                                                 )}
@@ -252,14 +252,14 @@ export default function HistoryPage() {
                                         <TableCell>
                                             {log.remote_reference_name ? (
                                                 <div className="flex flex-col gap-0.5">
-                                                    <span className="text-[9px] font-bold text-muted-foreground/50 uppercase tracking-widest">{log.remote_reference_doctype}</span>
+                                                    <span className="text-tiny font-bold text-muted-foreground/50 uppercase tracking-widest">{log.remote_reference_doctype}</span>
                                                     <span className="font-mono text-[11px] text-primary/60 font-medium flex items-center gap-1">
                                                         {log.remote_reference_name}
                                                         <ExternalLink className="h-2.5 w-2.5" />
                                                     </span>
                                                 </div>
                                             ) : (
-                                                <span className="text-[10px] text-muted-foreground/30 italic">Unprocessed</span>
+                                                <span className="text-mini text-muted-foreground/30 italic">Unprocessed</span>
                                             )}
                                         </TableCell>
                                         <TableCell className="text-right">
@@ -328,7 +328,7 @@ export default function HistoryPage() {
             </Card>
 
             <footer className="flex items-center justify-between px-2 py-4 border-t">
-                <div className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.2em] opacity-40">
+                <div className="text-mini text-muted-foreground font-black uppercase tracking-[0.2em] opacity-40">
                     Audit Log v1.0 • Page {page}
                 </div>
                 <div className="flex gap-4">
@@ -337,7 +337,7 @@ export default function HistoryPage() {
                         size="sm"
                         onClick={() => setPage(Math.max(1, page - 1))}
                         disabled={page === 1}
-                        className="h-9 px-4 text-[10px] uppercase font-black tracking-widest gap-2"
+                        className="h-9 px-4 text-mini uppercase font-black tracking-widest gap-2"
                     >
                         Previous
                     </Button>
@@ -347,7 +347,7 @@ export default function HistoryPage() {
                         size="sm"
                         onClick={() => setPage(page + 1)}
                         disabled={!transactionLogs || transactionLogs.length < pageSize}
-                        className="h-9 px-4 text-[10px] uppercase font-black tracking-widest gap-2"
+                        className="h-9 px-4 text-mini uppercase font-black tracking-widest gap-2"
                     >
                         Next
                     </Button>
@@ -361,13 +361,13 @@ export default function HistoryPage() {
                         <>
                             <SheetHeader className="p-6 border-b bg-muted/5">
                                 <div className="flex items-center justify-between mb-2">
-                                    <Badge className={`uppercase text-[10px] font-black px-3 py-1 ${selectedLog.status === 'Success' ? 'bg-green-500/10 text-green-600 border-green-500/20' :
+                                    <Badge className={`uppercase text-mini font-black px-3 py-1 ${selectedLog.status === 'Success' ? 'bg-green-500/10 text-green-600 border-green-500/20' :
                                         selectedLog.status === 'Pending' ? 'bg-orange-500/10 text-orange-600 border-orange-500/20 animate-pulse' :
                                             'bg-red-500/10 text-red-600 border-red-500/20'
                                         }`}>
                                         {selectedLog.status}
                                     </Badge>
-                                    <span className="text-[10px] font-mono font-medium text-muted-foreground/60">{selectedLog.name}</span>
+                                    <span className="text-mini font-mono font-medium text-muted-foreground/60">{selectedLog.name}</span>
                                 </div>
                                 <SheetTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
                                     {selectedLog.process_type}
@@ -379,11 +379,11 @@ export default function HistoryPage() {
 
                                 <div className="mt-6 flex flex-wrap gap-3">
                                     <div className="flex items-center gap-2 px-3 py-2 bg-muted/20 rounded-lg border border-border/50">
-                                        <div className="p-1 px-1.5 bg-background rounded text-[10px] font-black text-muted-foreground/70 tracking-widest">USER</div>
+                                        <div className="p-1 px-1.5 bg-background rounded text-mini font-black text-muted-foreground/70 tracking-widest">USER</div>
                                         <span className="text-xs font-bold uppercase tracking-tight">{selectedLog.submitted_by || 'Unknown'}</span>
                                     </div>
                                     <div className="flex items-center gap-2 px-3 py-2 bg-muted/20 rounded-lg border border-border/50">
-                                        <div className="p-1 px-1.5 bg-background rounded text-[10px] font-black text-muted-foreground/70 tracking-widest">MODE</div>
+                                        <div className="p-1 px-1.5 bg-background rounded text-mini font-black text-muted-foreground/70 tracking-widest">MODE</div>
                                         <span className="text-xs font-bold uppercase tracking-tight flex items-center gap-1.5">
                                             {selectedLog.submission_mode === 'Queued' ? <WifiOff className="h-3 w-3 text-orange-500" /> : <Wifi className="h-3 w-3 text-blue-500" />}
                                             {selectedLog.submission_mode || 'Direct'}
@@ -393,7 +393,7 @@ export default function HistoryPage() {
                                         <Button
                                             variant="secondary"
                                             size="sm"
-                                            className="h-10 px-4 font-bold uppercase text-[10px] gap-2 border-2 border-primary/40 hover:bg-primary/10 hover:border-primary/60 transition-all shadow-none"
+                                            className="h-10 px-4 font-bold uppercase text-mini gap-2 border-2 border-primary/40 hover:bg-primary/10 hover:border-primary/60 transition-all shadow-none"
                                             onClick={() => handleOpenRemote(selectedLog.site_url, selectedLog.remote_reference_doctype, selectedLog.remote_reference_name)}
                                         >
                                             <ExternalLink className="h-3.5 w-3.5" />
@@ -406,13 +406,13 @@ export default function HistoryPage() {
                             <div className="flex-1 min-h-0 flex flex-col p-4">
                                 <Tabs defaultValue="summary" className="flex-1 flex flex-col gap-4 min-h-0">
                                     <TabsList className="grid w-full grid-cols-3 h-10 bg-muted/20 p-1 border-none shadow-none">
-                                        <TabsTrigger value="summary" className="font-bold uppercase text-[9px] tracking-widest gap-2 transition-all">
+                                        <TabsTrigger value="summary" className="font-bold uppercase text-tiny tracking-widest gap-2 transition-all">
                                             <Info className="h-3 w-3" /> Summary
                                         </TabsTrigger>
-                                        <TabsTrigger value="payload" className="font-bold uppercase text-[9px] tracking-widest gap-2 transition-all">
+                                        <TabsTrigger value="payload" className="font-bold uppercase text-tiny tracking-widest gap-2 transition-all">
                                             <Terminal className="h-3 w-3" /> Payload
                                         </TabsTrigger>
-                                        <TabsTrigger value="response" className="font-bold uppercase text-[9px] tracking-widest gap-2 transition-all">
+                                        <TabsTrigger value="response" className="font-bold uppercase text-tiny tracking-widest gap-2 transition-all">
                                             <ArrowRight className="h-3 w-3" /> Response
                                         </TabsTrigger>
                                     </TabsList>
@@ -423,7 +423,7 @@ export default function HistoryPage() {
                                                 <div className="p-4 bg-red-500/5 border-2 border-red-500/10 rounded-xl">
                                                     <div className="flex items-center gap-2 mb-2">
                                                         <AlertCircle className="h-4 w-4 text-red-500" />
-                                                        <span className="text-[10px] font-black uppercase tracking-widest text-red-600">Traceback Details</span>
+                                                        <span className="text-mini font-black uppercase tracking-widest text-red-600">Traceback Details</span>
                                                     </div>
                                                     <pre className="text-xs text-red-600/80 font-mono whitespace-pre-wrap leading-relaxed bg-red-50 rounded-lg p-3">
                                                         {selectedLog.detailed_error}
@@ -433,41 +433,41 @@ export default function HistoryPage() {
 
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 <div className="p-4 bg-muted/10 rounded-xl border border-border/50">
-                                                    <span className="text-[10px] font-black text-muted-foreground/50 uppercase tracking-[0.2em] mb-3 block">Operation Details</span>
+                                                    <span className="text-mini font-black text-muted-foreground/50 uppercase tracking-[0.2em] mb-3 block">Operation Details</span>
                                                     <div className="space-y-4">
                                                         <div className="flex justify-between items-end border-b pb-2 border-dashed border-border/70">
-                                                            <span className="text-[10px] font-bold text-muted-foreground uppercase">Process</span>
+                                                            <span className="text-mini font-bold text-muted-foreground uppercase">Process</span>
                                                             <span className="text-sm font-black text-foreground">{selectedLog.process_type}</span>
                                                         </div>
                                                         <div className="flex justify-between items-end border-b pb-2 border-dashed border-border/70">
-                                                            <span className="text-[10px] font-bold text-muted-foreground uppercase">Target System</span>
-                                                            <Badge variant="outline" className={`text-[9px] font-black h-4 px-2 tracking-widest border-none ${selectedLog.target_system === 'Legacy' ? 'bg-amber-500/10 text-amber-600' : 'bg-indigo-500/10 text-indigo-600'
+                                                            <span className="text-mini font-bold text-muted-foreground uppercase">Target System</span>
+                                                            <Badge variant="outline" className={`text-tiny font-black h-4 px-2 tracking-widest border-none ${selectedLog.target_system === 'Legacy' ? 'bg-amber-500/10 text-amber-600' : 'bg-indigo-500/10 text-indigo-600'
                                                                 }`}>
                                                                 {selectedLog.target_system || 'Unspecified'}
                                                             </Badge>
                                                         </div>
                                                         <div className="flex justify-between items-end border-b pb-2 border-dashed border-border/70">
-                                                            <span className="text-[10px] font-bold text-muted-foreground uppercase">Remote Site</span>
-                                                            <span className="text-[10px] font-mono bg-muted/60 px-2 py-0.5 rounded text-muted-foreground/80">{selectedLog.site_url}</span>
+                                                            <span className="text-mini font-bold text-muted-foreground uppercase">Remote Site</span>
+                                                            <span className="text-mini font-mono bg-muted/60 px-2 py-0.5 rounded text-muted-foreground/80">{selectedLog.site_url}</span>
                                                         </div>
                                                         <div className="flex justify-between items-end border-b pb-2 border-dashed border-border/70">
-                                                            <span className="text-[10px] font-bold text-muted-foreground uppercase">Log Reference</span>
-                                                            <span className="text-[10px] font-mono font-bold text-primary/60 tracking-tighter">{selectedLog.name}</span>
+                                                            <span className="text-mini font-bold text-muted-foreground uppercase">Log Reference</span>
+                                                            <span className="text-mini font-mono font-bold text-primary/60 tracking-tighter">{selectedLog.name}</span>
                                                         </div>
                                                     </div>
                                                 </div>
 
                                                 <div className="p-4 bg-muted/10 rounded-xl border border-border/50">
-                                                    <span className="text-[10px] font-black text-muted-foreground/50 uppercase tracking-[0.2em] mb-3 block">Process Status</span>
+                                                    <span className="text-mini font-black text-muted-foreground/50 uppercase tracking-[0.2em] mb-3 block">Process Status</span>
                                                     <div className="space-y-4">
                                                         <div className="p-3 bg-background rounded-lg border border-border/70">
                                                             <div className="flex justify-between items-center mb-1">
-                                                                <span className="text-[9px] font-black text-muted-foreground/40 uppercase">Sync State</span>
-                                                                <div className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${selectedLog.submission_mode === 'Queued' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
+                                                                <span className="text-tiny font-black text-muted-foreground/40 uppercase">Sync State</span>
+                                                                <div className={`text-mini font-bold px-2 py-0.5 rounded-full ${selectedLog.submission_mode === 'Queued' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
                                                                     {selectedLog.submission_mode || 'Direct'}
                                                                 </div>
                                                             </div>
-                                                            <p className="text-[10px] text-muted-foreground/70 leading-relaxed font-medium">
+                                                            <p className="text-mini text-muted-foreground/70 leading-relaxed font-medium">
                                                                 {selectedLog.submission_mode === 'Queued' ?
                                                                     "This transaction was queued during offline period and recovered later." :
                                                                     "This transaction was sent directly to the server in real-time."
@@ -476,7 +476,7 @@ export default function HistoryPage() {
                                                         </div>
                                                         {selectedLog.status !== 'Success' && (
                                                             <Button
-                                                                className="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold uppercase text-[10px] tracking-widest gap-2 py-5"
+                                                                className="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold uppercase text-mini tracking-widest gap-2 py-5"
                                                                 onClick={() => handleRetry(selectedLog.name)}
                                                                 disabled={isRetrying}
                                                             >
@@ -501,10 +501,10 @@ export default function HistoryPage() {
                             </div>
 
                             <div className="p-4 border-t bg-muted/5 flex justify-end items-center gap-4">
-                                <span className="text-[9px] font-black text-muted-foreground/30 flex items-center gap-1.5 grayscale opacity-50">
+                                <span className="text-tiny font-black text-muted-foreground/30 flex items-center gap-1.5 grayscale opacity-50">
                                     <AlertCircle className="h-3 w-3" /> MISSION CRITICAL AUDIT LOG
                                 </span>
-                                <Button variant="outline" size="sm" className="h-9 px-6 font-bold uppercase text-[10px]" onClick={() => setIsSheetOpen(false)}>
+                                <Button variant="outline" size="sm" className="h-9 px-6 font-bold uppercase text-mini" onClick={() => setIsSheetOpen(false)}>
                                     Close Details
                                 </Button>
                             </div>

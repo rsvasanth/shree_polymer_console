@@ -24,6 +24,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/shared/IconButton"
 import { Badge } from "@/components/ui/badge"
 import { 
     Table, 
@@ -124,7 +125,7 @@ export default function InspectionReview() {
                             }}
                         />
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => refresh()} className="h-9 gap-2 font-bold uppercase text-[10px]">
+                    <Button variant="outline" size="sm" onClick={() => refresh()} className="h-9 gap-2 font-bold uppercase text-mini">
                         <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
                         Refresh
                     </Button>
@@ -136,7 +137,7 @@ export default function InspectionReview() {
                     <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground opacity-50" />
                     <Input 
                         placeholder="FILTER BY BATCH..." 
-                        className="pl-9 h-10 font-black text-[10px] rounded-lg border-2 border-primary/5 bg-muted/10 text-foreground placeholder:text-muted-foreground/30 focus:border-primary/30 transition-all uppercase"
+                        className="pl-9 h-10 font-black text-mini rounded-lg border-2 border-primary/5 bg-muted/10 text-foreground placeholder:text-muted-foreground/30 focus:border-primary/30 transition-all uppercase"
                         value={searchBatch}
                         onChange={e => {
                             setSearchBatch(e.target.value)
@@ -149,14 +150,14 @@ export default function InspectionReview() {
                         setStatusFilter(v)
                         setPage(1)
                     }}>
-                        <SelectTrigger className="h-10 font-black text-[10px] rounded-lg border-2 border-primary/5 bg-muted/10 text-foreground focus:border-primary/30 transition-all uppercase">
+                        <SelectTrigger className="h-10 font-black text-mini rounded-lg border-2 border-primary/5 bg-muted/10 text-foreground focus:border-primary/30 transition-all uppercase">
                             <SelectValue placeholder="ALL SYNC STATUS" />
                         </SelectTrigger>
                         <SelectContent className="bg-background border-2 border-primary/10">
-                            <SelectItem value="all" className="font-black text-[10px] uppercase">All Entries</SelectItem>
-                            <SelectItem value="Synced" className="font-black text-[10px] uppercase text-green-600">Synced</SelectItem>
-                            <SelectItem value="Pending" className="font-black text-[10px] uppercase text-orange-500">Pending</SelectItem>
-                            <SelectItem value="Failed" className="font-black text-[10px] uppercase text-red-500">Failed</SelectItem>
+                            <SelectItem value="all" className="font-black text-mini uppercase">All Entries</SelectItem>
+                            <SelectItem value="Synced" className="font-black text-mini uppercase text-green-600">Synced</SelectItem>
+                            <SelectItem value="Pending" className="font-black text-mini uppercase text-orange-500">Pending</SelectItem>
+                            <SelectItem value="Failed" className="font-black text-mini uppercase text-red-500">Failed</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
@@ -168,7 +169,7 @@ export default function InspectionReview() {
                         setStatusFilter('all')
                         setPage(1)
                     }}
-                    className="h-10 text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary"
+                    className="h-10 text-mini font-black uppercase tracking-widest text-muted-foreground hover:text-primary"
                 >
                     RESET FILTERS
                 </Button>
@@ -176,7 +177,7 @@ export default function InspectionReview() {
 
             <Card className="flex-1 flex flex-col min-h-0 overflow-hidden bg-background">
                 <CardHeader className="py-3 px-4 border-b bg-muted/10">
-                    <CardTitle className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center justify-between w-full">
+                    <CardTitle className="text-mini font-bold uppercase tracking-widest text-muted-foreground flex items-center justify-between w-full">
                         <span>Recent Inspections</span>
                         <div className="flex items-center gap-4">
                             <div className="flex items-center gap-1.5 opacity-60">
@@ -198,12 +199,12 @@ export default function InspectionReview() {
                     <Table className="text-xs">
                         <TableHeader className="bg-muted/30 sticky top-0 z-20">
                             <TableRow className="hover:bg-transparent border-b">
-                                <TableHead className="w-[180px] font-bold uppercase tracking-tighter text-[10px] py-4 pl-6">Time / ID</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-[10px]">Batch Traceability</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-[10px]">Material Info</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-[10px]">Operator</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-[10px]">Sync State</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-[10px] text-right pr-6">Action</TableHead>
+                                <TableHead className="w-[180px] font-bold uppercase tracking-tighter text-mini py-4 pl-6">Time / ID</TableHead>
+                                <TableHead className="font-bold uppercase tracking-tighter text-mini">Batch Traceability</TableHead>
+                                <TableHead className="font-bold uppercase tracking-tighter text-mini">Material Info</TableHead>
+                                <TableHead className="font-bold uppercase tracking-tighter text-mini">Operator</TableHead>
+                                <TableHead className="font-bold uppercase tracking-tighter text-mini">Sync State</TableHead>
+                                <TableHead className="font-bold uppercase tracking-tighter text-mini text-right pr-6">Action</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -226,33 +227,33 @@ export default function InspectionReview() {
                                         <TableCell className="py-4 pl-6">
                                             <div className="flex flex-col gap-0.5">
                                                 <span className="font-semibold text-foreground/80">{format(new Date(qi.creation), 'MMM dd, HH:mm:ss')}</span>
-                                                <span className="text-[10px] text-muted-foreground/60 font-mono tracking-tighter">{qi.name}</span>
+                                                <span className="text-mini text-muted-foreground/60 font-mono tracking-tighter">{qi.name}</span>
                                             </div>
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex flex-col gap-1">
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-[8px] font-black text-muted-foreground/50 uppercase tracking-widest w-12">Native:</span>
-                                                    <span className="font-mono text-[10px] text-foreground/80">{qi.batch_no}</span>
+                                                    <span className="font-mono text-mini text-foreground/80">{qi.batch_no}</span>
                                                 </div>
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-[8px] font-black text-primary/50 uppercase tracking-widest w-12">SPP:</span>
-                                                    <span className="font-black text-primary/80 text-[10px] tracking-tight">{qi.spp_batch_no || qi.mix_barcode || '—'}</span>
+                                                    <span className="font-black text-primary/80 text-mini tracking-tight">{qi.spp_batch_no || qi.mix_barcode || '—'}</span>
                                                 </div>
                                             </div>
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex flex-col gap-0.5">
                                                 <span className="font-black text-[11px] uppercase tracking-tight text-foreground/90">{qi.item_code}</span>
-                                                <span className="text-[9px] font-bold text-muted-foreground/60 uppercase">{qi.qty} KG INSP</span>
+                                                <span className="text-tiny font-bold text-muted-foreground/60 uppercase">{qi.qty} KG INSP</span>
                                             </div>
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex items-center gap-2">
-                                                <div className="h-7 w-7 rounded bg-primary/10 flex items-center justify-center font-black text-[9px] text-primary border border-primary/20 uppercase">
+                                                <div className="h-7 w-7 rounded bg-primary/10 flex items-center justify-center font-black text-tiny text-primary border border-primary/20 uppercase">
                                                     {qi.inspected_by?.substring(0, 2).toUpperCase() || '??'}
                                                 </div>
-                                                <span className="font-bold text-[10px] text-foreground/70 uppercase tracking-tight truncate max-w-[100px]">{qi.inspector_name || qi.inspected_by}</span>
+                                                <span className="font-bold text-mini text-foreground/70 uppercase tracking-tight truncate max-w-[100px]">{qi.inspector_name || qi.inspected_by}</span>
                                             </div>
                                         </TableCell>
                                         <TableCell>
@@ -262,23 +263,23 @@ export default function InspectionReview() {
                                                         qi.sync_status === 'Pending' ? 'bg-orange-400 animate-pulse' :
                                                             'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.4)]'
                                                         }`} />
-                                                    <span className={`font-black uppercase tracking-tighter text-[10px] ${qi.sync_status === 'Synced' ? 'text-green-600' :
+                                                    <span className={`font-black uppercase tracking-tighter text-mini ${qi.sync_status === 'Synced' ? 'text-green-600' :
                                                         qi.sync_status === 'Pending' ? 'text-orange-500' : 'text-red-500'
                                                         }`}>
                                                         {qi.sync_status}
                                                     </span>
                                                 </div>
                                                 {qi.ops_reference && qi.sync_status === 'Synced' && (
-                                                    <span className="text-[9px] font-bold text-muted-foreground/40 flex items-center gap-1 uppercase">
+                                                    <span className="text-tiny font-bold text-muted-foreground/40 flex items-center gap-1 uppercase">
                                                         <ArrowUpRight className="h-2 w-2" /> {qi.ops_reference}
                                                     </span>
                                                 )}
                                             </div>
                                         </TableCell>
                                         <TableCell className="text-right pr-6">
-                                            <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-primary/20 hover:text-primary opacity-30 group-hover:opacity-100 transition-all">
+                                            <IconButton aria-label="Open inspection details" variant="ghost" size="icon-sm" className="hover:bg-primary/20 hover:text-primary opacity-30 group-hover:opacity-100 transition-all">
                                                 <ArrowUpRight className="h-4 w-4" />
-                                            </Button>
+                                            </IconButton>
                                         </TableCell>
                                     </TableRow>
                                 ))
@@ -289,7 +290,7 @@ export default function InspectionReview() {
             </Card>
 
             <footer className="flex items-center justify-between px-2 py-4 border-t">
-                <div className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.2em] opacity-40">
+                <div className="text-mini text-muted-foreground font-black uppercase tracking-[0.2em] opacity-40">
                     Audit Log v2.0 • Page {page}
                 </div>
                 <div className="flex gap-4">
@@ -298,7 +299,7 @@ export default function InspectionReview() {
                         size="sm"
                         onClick={() => setPage(Math.max(1, page - 1))}
                         disabled={page === 1}
-                        className="h-9 px-4 text-[10px] uppercase font-black tracking-widest gap-2"
+                        className="h-9 px-4 text-mini uppercase font-black tracking-widest gap-2"
                     >
                         Previous
                     </Button>
@@ -308,7 +309,7 @@ export default function InspectionReview() {
                         size="sm"
                         onClick={() => setPage(page + 1)}
                         disabled={inspections.length < pageSize}
-                        className="h-9 px-4 text-[10px] uppercase font-black tracking-widest gap-2"
+                        className="h-9 px-4 text-mini uppercase font-black tracking-widest gap-2"
                     >
                         Next
                     </Button>
@@ -326,13 +327,13 @@ export default function InspectionReview() {
                         <>
                             <SheetHeader className="p-6 border-b bg-muted/5">
                                 <div className="flex items-center justify-between mb-2">
-                                    <Badge className={`uppercase text-[10px] font-black px-3 py-1 border-none ${selectedRecord.sync_status === 'Synced' ? 'bg-green-500/10 text-green-600' :
+                                    <Badge className={`uppercase text-mini font-black px-3 py-1 border-none ${selectedRecord.sync_status === 'Synced' ? 'bg-green-500/10 text-green-600' :
                                         selectedRecord.sync_status === 'Pending' ? 'bg-orange-500/10 text-orange-600 animate-pulse' :
                                             'bg-red-500/10 text-red-600'
                                         }`}>
                                         {selectedRecord.sync_status}
                                     </Badge>
-                                    <span className="text-[10px] font-mono font-medium text-muted-foreground/60">{selectedRecord.name}</span>
+                                    <span className="text-mini font-mono font-medium text-muted-foreground/60">{selectedRecord.name}</span>
                                 </div>
                                 <SheetTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-3">
                                     <FlaskConical className="h-6 w-6 text-primary" />
@@ -345,18 +346,18 @@ export default function InspectionReview() {
 
                                 <div className="mt-6 flex flex-wrap gap-3">
                                     <div className="flex items-center gap-2 px-3 py-2 bg-muted/20 rounded-lg border border-border/50">
-                                        <div className="p-1 px-1.5 bg-background rounded text-[10px] font-black text-muted-foreground/70 tracking-widest uppercase">Inspector</div>
+                                        <div className="p-1 px-1.5 bg-background rounded text-mini font-black text-muted-foreground/70 tracking-widest uppercase">Inspector</div>
                                         <span className="text-xs font-bold uppercase tracking-tight">{selectedRecord.inspector_name || selectedRecord.inspected_by}</span>
                                     </div>
                                     <div className="flex items-center gap-2 px-3 py-2 bg-muted/20 rounded-lg border border-border/50">
-                                        <div className="p-1 px-1.5 bg-background rounded text-[10px] font-black text-muted-foreground/70 tracking-widest uppercase">Qty</div>
+                                        <div className="p-1 px-1.5 bg-background rounded text-mini font-black text-muted-foreground/70 tracking-widest uppercase">Qty</div>
                                         <span className="text-xs font-bold uppercase tracking-tight">{selectedRecord.qty} KG</span>
                                     </div>
                                     {selectedRecord.ops_reference && (
                                         <Button
                                             variant="secondary"
                                             size="sm"
-                                            className="h-10 px-4 font-bold uppercase text-[10px] gap-2 border-2 border-primary/40 hover:bg-primary/10 hover:border-primary/60 transition-all shadow-none"
+                                            className="h-10 px-4 font-bold uppercase text-mini gap-2 border-2 border-primary/40 hover:bg-primary/10 hover:border-primary/60 transition-all shadow-none"
                                             onClick={() => window.open(`http://25spp.local:8000/app/quality-inspection/${selectedRecord.ops_reference}`, '_blank')}
                                         >
                                             <ExternalLink className="h-3.5 w-3.5" />
@@ -369,10 +370,10 @@ export default function InspectionReview() {
                             <div className="flex-1 min-h-0 flex flex-col p-4">
                                 <Tabs defaultValue="readings" className="flex-1 flex flex-col gap-4 min-h-0">
                                     <TabsList className="grid w-full grid-cols-2 h-10 bg-muted/20 p-1 border-none shadow-none">
-                                        <TabsTrigger value="readings" className="font-bold uppercase text-[9px] tracking-widest gap-2 transition-all">
+                                        <TabsTrigger value="readings" className="font-bold uppercase text-tiny tracking-widest gap-2 transition-all">
                                             <Info className="h-3 w-3" /> Readings
                                         </TabsTrigger>
-                                        <TabsTrigger value="trace" className="font-bold uppercase text-[9px] tracking-widest gap-2 transition-all">
+                                        <TabsTrigger value="trace" className="font-bold uppercase text-tiny tracking-widest gap-2 transition-all">
                                             <Terminal className="h-3 w-3" /> Traceability
                                         </TabsTrigger>
                                     </TabsList>
@@ -383,7 +384,7 @@ export default function InspectionReview() {
                                                 <div className="p-4 bg-primary/5 border-2 border-primary/10 rounded-xl mb-4">
                                                     <div className="flex items-center gap-2 mb-2 text-primary/70">
                                                         <FileText className="h-4 w-4" />
-                                                        <span className="text-[10px] font-black uppercase tracking-widest">Additional Remarks</span>
+                                                        <span className="text-mini font-black uppercase tracking-widest">Additional Remarks</span>
                                                     </div>
                                                     <p className="text-xs font-medium text-foreground/80 italic p-3 bg-white/50 rounded-lg border border-primary/5">
                                                         {selectedRecord.remarks}
@@ -395,16 +396,16 @@ export default function InspectionReview() {
                                                 <Table className="text-xs">
                                                     <TableHeader className="bg-muted/30">
                                                         <TableRow className="border-b">
-                                                            <TableHead className="font-bold uppercase text-[9px] py-3">Specification</TableHead>
-                                                            <TableHead className="font-bold uppercase text-[9px] text-center">Target</TableHead>
-                                                            <TableHead className="font-bold uppercase text-[9px] text-right pr-4">Result</TableHead>
+                                                            <TableHead className="font-bold uppercase text-tiny py-3">Specification</TableHead>
+                                                            <TableHead className="font-bold uppercase text-tiny text-center">Target</TableHead>
+                                                            <TableHead className="font-bold uppercase text-tiny text-right pr-4">Result</TableHead>
                                                         </TableRow>
                                                     </TableHeader>
                                                     <TableBody>
                                                         {selectedRecord.readings?.map((r: any, i: number) => (
                                                             <TableRow key={i} className="border-b border-muted/10 hover:bg-primary/5">
                                                                 <TableCell className="font-bold text-[11px] uppercase tracking-tight py-4">{r.specification}</TableCell>
-                                                                <TableCell className="text-center text-[10px] font-medium text-muted-foreground italic">
+                                                                <TableCell className="text-center text-mini font-medium text-muted-foreground italic">
                                                                     {r.min_value} - {r.max_value}
                                                                 </TableCell>
                                                                 <TableCell className="text-right pr-4">
@@ -428,7 +429,7 @@ export default function InspectionReview() {
                                                 <div className="p-4 bg-red-500/5 border-2 border-red-500/10 rounded-xl">
                                                     <div className="flex items-center gap-2 mb-2 text-red-600">
                                                         <AlertCircle className="h-4 w-4" />
-                                                        <span className="text-[10px] font-black uppercase tracking-widest">Sync Failure Details</span>
+                                                        <span className="text-mini font-black uppercase tracking-widest">Sync Failure Details</span>
                                                     </div>
                                                     <p className="text-xs font-medium text-red-500/80 font-mono italic p-3 bg-red-50/50 rounded-lg">
                                                         {selectedRecord.sync_error}
@@ -448,10 +449,10 @@ export default function InspectionReview() {
                             </div>
 
                             <div className="p-4 border-t bg-muted/5 flex justify-end items-center gap-4">
-                                <span className="text-[9px] font-black text-muted-foreground/30 flex items-center gap-1.5 opacity-40 uppercase tracking-widest">
+                                <span className="text-tiny font-black text-muted-foreground/30 flex items-center gap-1.5 opacity-40 uppercase tracking-widest">
                                     <ShieldCheck className="h-3 w-3" /> Audit Record Locked
                                 </span>
-                                <Button variant="outline" size="sm" className="h-9 px-6 font-bold uppercase text-[10px]" onClick={() => setSelectedName(null)}>
+                                <Button variant="outline" size="sm" className="h-9 px-6 font-bold uppercase text-mini" onClick={() => setSelectedName(null)}>
                                     Dismiss
                                 </Button>
                             </div>
@@ -470,9 +471,9 @@ function TraceCard({ label, value, icon: Icon, subValue }: { label: string, valu
                 <Icon className="h-5 w-5 opacity-60" />
             </div>
             <div className="space-y-0.5">
-                <div className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/50">{label}</div>
+                <div className="text-tiny font-black uppercase tracking-widest text-muted-foreground/50">{label}</div>
                 <div className="text-[13px] font-black text-foreground/90 uppercase tracking-tight">{value || 'UNAVAILABLE'}</div>
-                {subValue && <div className="text-[10px] font-bold text-primary/60 uppercase tracking-tighter">{subValue}</div>}
+                {subValue && <div className="text-mini font-bold text-primary/60 uppercase tracking-tighter">{subValue}</div>}
             </div>
         </div>
     )

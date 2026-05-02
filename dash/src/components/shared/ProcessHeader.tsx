@@ -26,7 +26,7 @@ export function ProcessHeaderTimestamp({
 }: ProcessHeaderTimestampProps) {
   return (
     <div className="flex flex-col items-end gap-1 text-slate-400">
-      <Label className="text-[10px] uppercase font-black tracking-widest flex items-center gap-1 opacity-70">
+      <Label className="text-mini uppercase font-black tracking-widest flex items-center gap-1 opacity-70">
         <Icon className="h-3 w-3" aria-hidden="true" /> {label}
       </Label>
       <Badge
@@ -65,7 +65,7 @@ export function ProcessHeader({
             </h2>
           </div>
           {subtitle && (
-            <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest pl-14">
+            <div className="text-mini text-slate-400 font-bold uppercase tracking-widest pl-14">
               {subtitle}
             </div>
           )}

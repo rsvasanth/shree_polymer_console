@@ -51,11 +51,11 @@ export function ActivityPulse() {
                                 <div className="flex-1 min-w-0">
                                     <div className="flex justify-between items-start">
                                         <span className="text-xs font-black uppercase truncate">{log.process_type.replace('_', ' ')}</span>
-                                        <span className="text-[10px] font-bold opacity-60 tabular-nums whitespace-nowrap ml-2">
+                                        <span className="text-mini font-bold opacity-60 tabular-nums whitespace-nowrap ml-2">
                                             {formatDistanceToNow(new Date(log.submission_time), { addSuffix: true })}
                                         </span>
                                     </div>
-                                    <div className="text-[10px] font-bold opacity-80 truncate uppercase tracking-tight">
+                                    <div className="text-mini font-bold opacity-80 truncate uppercase tracking-tight">
                                         REF: {log.reference_id}
                                     </div>
                                 </div>

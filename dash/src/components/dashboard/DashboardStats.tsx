@@ -83,7 +83,7 @@ export function DashboardStats() {
                     <div className={`text-3xl font-black tabular-nums ${stat.color}`}>
                         {stat.value}
                     </div>
-                    <div className="text-[10px] uppercase font-black tracking-tighter opacity-70 mt-1">
+                    <div className="text-mini uppercase font-black tracking-tighter opacity-70 mt-1">
                         {stat.label}
                     </div>
                 </div>

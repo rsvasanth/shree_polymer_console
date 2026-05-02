@@ -32,7 +32,7 @@ export function MouldingProductionEntry({ onCancel }: ProcessComponentProps) {
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1 opacity-70">
+                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1 opacity-70">
                             Configuration State
                         </Label>
                         <div className="h-12 bg-slate-800/50 rounded-xl border border-slate-700/50 flex items-center px-4 text-slate-500 font-bold text-xs uppercase tracking-tighter italic">
@@ -40,7 +40,7 @@ export function MouldingProductionEntry({ onCancel }: ProcessComponentProps) {
                         </div>
                     </div>
                     <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1 opacity-70">
+                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1 opacity-70">
                             Asset Identity
                         </Label>
                         <div className="h-12 bg-slate-800/50 rounded-xl border border-slate-700/50 flex items-center px-4 text-slate-500 font-bold text-xs uppercase tracking-tighter italic">
@@ -56,7 +56,7 @@ export function MouldingProductionEntry({ onCancel }: ProcessComponentProps) {
                     <div className="absolute inset-0 bg-blue-500/20 blur-3xl rounded-full scale-150 animate-pulse" />
                     <div className="relative h-40 w-40 rounded-3xl bg-white border shadow-2xl flex items-center justify-center transform -rotate-12 transition-transform hover:rotate-0 duration-500">
                         <Construction className="h-20 w-20 text-slate-200" />
-                        <Badge className="absolute -top-3 -right-3 bg-blue-600 text-white font-black px-4 py-1 rounded-lg shadow-xl shadow-blue-500/20 uppercase tracking-widest italic text-[10px]">
+                        <Badge className="absolute -top-3 -right-3 bg-blue-600 text-white font-black px-4 py-1 rounded-lg shadow-xl shadow-blue-500/20 uppercase tracking-widest italic text-mini">
                             Provisioning
                         </Badge>
                     </div>
@@ -71,7 +71,7 @@ export function MouldingProductionEntry({ onCancel }: ProcessComponentProps) {
                     </p>
                     
                     {/* Legay-Derived Field Map (TODO) */}
-                    <div className="grid grid-cols-2 gap-2 text-[10px] font-black uppercase text-left mt-6">
+                    <div className="grid grid-cols-2 gap-2 text-mini font-black uppercase text-left mt-6">
                         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
                             <span className="text-slate-400">Parameter Group A</span>
                             <span className="text-blue-600 italic">No. of Lifts / Curing Time</span>
@@ -91,13 +91,13 @@ export function MouldingProductionEntry({ onCancel }: ProcessComponentProps) {
                     </div>
 
                     <div className="pt-8 flex flex-wrap justify-center gap-3">
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-[9px] uppercase tracking-widest border-0">
+                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
                             <Boxes className="h-3 w-3 mr-2" /> Press Mapping
                         </Badge>
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-[9px] uppercase tracking-widest border-0">
+                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
                             <Clock className="h-3 w-3 mr-2" /> Cycle Timer
                         </Badge>
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-[9px] uppercase tracking-widest border-0">
+                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
                             <AlertCircle className="h-3 w-3 mr-2" /> Scrap Tracking
                         </Badge>
                     </div>
@@ -110,7 +110,7 @@ export function MouldingProductionEntry({ onCancel }: ProcessComponentProps) {
                     >
                         Return to Dashboard
                     </button>
-                    <p className="mt-4 text-[9px] font-black uppercase tracking-[0.3em] text-slate-300 italic">
+                    <p className="mt-4 text-tiny font-black uppercase tracking-[0.3em] text-slate-300 italic">
                         Reference: SPR-MOULD-001
                     </p>
                 </div>

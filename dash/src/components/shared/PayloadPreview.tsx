@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, Copy, Check, Terminal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/shared/IconButton';
 import { useState } from 'react';
 
 interface PayloadPreviewProps {
@@ -26,7 +27,7 @@ export const PayloadPreview = ({ payload, onClose }: PayloadPreviewProps) => {
                     </div>
                     <div>
                         <h3 className="text-lg font-bold uppercase tracking-tight">Full Payload Preview</h3>
-                        <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest leading-none">Developer Transaction Inspection</p>
+                        <p className="text-mini text-muted-foreground font-black uppercase tracking-widest leading-none">Developer Transaction Inspection</p>
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -48,14 +49,14 @@ export const PayloadPreview = ({ payload, onClose }: PayloadPreviewProps) => {
                             </>
                         )}
                     </Button>
-                    <Button 
-                        variant="ghost" 
-                        size="icon" 
+                    <IconButton
+                        aria-label="Close payload preview"
+                        variant="ghost"
                         onClick={onClose}
                         className="hover:bg-red-500/10 hover:text-red-500"
                     >
                         <X className="h-6 w-6" />
-                    </Button>
+                    </IconButton>
                 </div>
             </header>
             <main className="flex-1 overflow-auto p-6 bg-slate-950">
@@ -63,7 +64,7 @@ export const PayloadPreview = ({ payload, onClose }: PayloadPreviewProps) => {
                     {JSON.stringify(payload, null, 2)}
                 </pre>
             </main>
-            <footer className="p-4 border-t bg-muted/30 text-[10px] font-bold text-muted-foreground uppercase tracking-widest text-center">
+            <footer className="p-4 border-t bg-muted/30 text-mini font-bold text-muted-foreground uppercase tracking-widest text-center">
                 This payload represents the exact data structure being dispatched to both Ops and Legacy systems.
             </footer>
         </div>

@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
 import { IconButton } from "@/components/shared/IconButton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Search, ChevronLeft, ChevronRight, Package, Database, RefreshCw, Barcode } from 'lucide-react';
@@ -85,16 +86,16 @@ export function StockCacheTable() {
                 </div>
             </div>
 
-            <div className="border-4 border-primary/20 rounded-none overflow-hidden flex-1 bg-background">
+            <Card className="overflow-hidden flex-1 bg-background py-0">
                 <Table>
                     <TableHeader className="bg-muted/50">
                         <TableRow>
-                            <TableHead className="text-[10px] font-bold uppercase tracking-wider">Item Details</TableHead>
-                            <TableHead className="text-[10px] font-bold uppercase tracking-wider">Warehouse</TableHead>
-                            <TableHead className="text-[10px] font-bold uppercase tracking-wider w-[150px]">Batch Info</TableHead>
-                            <TableHead className="text-[10px] font-bold uppercase tracking-wider">Expiry</TableHead>
-                            <TableHead className="text-[10px] font-bold uppercase tracking-wider text-right">Available Qty</TableHead>
-                            <TableHead className="text-[10px] font-bold uppercase tracking-wider text-right">Last Sync</TableHead>
+                            <TableHead className="text-mini font-bold uppercase tracking-wider">Item Details</TableHead>
+                            <TableHead className="text-mini font-bold uppercase tracking-wider">Warehouse</TableHead>
+                            <TableHead className="text-mini font-bold uppercase tracking-wider w-[150px]">Batch Info</TableHead>
+                            <TableHead className="text-mini font-bold uppercase tracking-wider">Expiry</TableHead>
+                            <TableHead className="text-mini font-bold uppercase tracking-wider text-right">Available Qty</TableHead>
+                            <TableHead className="text-mini font-bold uppercase tracking-wider text-right">Last Sync</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -123,31 +124,31 @@ export function StockCacheTable() {
                                     <TableCell>
                                         <div className="flex flex-col">
                                             <span className="font-bold text-sm tracking-tight">{record.item_code}</span>
-                                            <span className="text-[10px] text-muted-foreground truncate max-w-[200px]">{record.item_name}</span>
+                                            <span className="text-mini text-muted-foreground truncate max-w-[200px]">{record.item_name}</span>
                                         </div>
                                     </TableCell>
                                     <TableCell>
-                                        <Badge variant="secondary" className="text-[10px] py-0 h-5 font-medium whitespace-nowrap">
+                                        <Badge variant="secondary" className="text-mini py-0 h-5 font-medium whitespace-nowrap">
                                             {record.warehouse}
                                         </Badge>
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex flex-col gap-1">
                                             {record.batch_no ? (
-                                                <div className="font-mono text-[10px] bg-muted/50 px-1.5 py-0.5 rounded w-fit border text-blue-600 dark:text-blue-400 font-medium">
+                                                <div className="font-mono text-mini bg-muted/50 px-1.5 py-0.5 rounded w-fit border text-blue-600 dark:text-blue-400 font-medium">
                                                     {record.batch_no}
                                                 </div>
                                             ) : (
                                                 <span className="text-xs text-muted-foreground italic">No Batch</span>
                                             )}
                                             {record.spp_batch_no && (
-                                                <div className="text-[9px] text-primary font-bold flex items-center gap-1">
+                                                <div className="text-tiny text-primary font-bold flex items-center gap-1">
                                                     <span className="text-muted-foreground opacity-50 font-medium">SPP:</span>
                                                     {record.spp_batch_no}
                                                 </div>
                                             )}
                                             {record.barcode && (
-                                                <div className="text-[9px] text-muted-foreground flex items-center gap-1">
+                                                <div className="text-tiny text-muted-foreground flex items-center gap-1">
                                                     <Barcode className="h-2.5 w-2.5 opacity-50" />
                                                     {record.barcode}
                                                 </div>
@@ -161,7 +162,7 @@ export function StockCacheTable() {
                                                     {format(new Date(record.batch_expiry), 'MMM d, yyyy')}
                                                 </span>
                                             ) : (
-                                                <span className="text-[10px] text-muted-foreground italic">N/A</span>
+                                                <span className="text-mini text-muted-foreground italic">N/A</span>
                                             )}
                                         </div>
                                     </TableCell>
@@ -170,13 +171,13 @@ export function StockCacheTable() {
                                             <span className={`font-bold text-sm ${record.available_qty > 0 ? 'text-green-600' : 'text-red-500'}`}>
                                                 {record.available_qty.toFixed(3)}
                                             </span>
-                                            <span className="text-[10px] text-muted-foreground uppercase font-medium">{record.stock_uom || 'Kg'}</span>
+                                            <span className="text-mini text-muted-foreground uppercase font-medium">{record.stock_uom || 'Kg'}</span>
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex flex-col items-end">
                                             <span className="text-xs">{format(new Date(record.modified), 'MMM d, HH:mm')}</span>
-                                            <span className="text-[9px] text-muted-foreground opacity-70">
+                                            <span className="text-tiny text-muted-foreground opacity-70">
                                                 {format(new Date(record.modified), 'yyyy')}
                                             </span>
                                         </div>
@@ -186,7 +187,7 @@ export function StockCacheTable() {
                         )}
                     </TableBody>
                 </Table>
-            </div>
+            </Card>
         </div>
     );
 }

@@ -41,6 +41,15 @@
   --color-process-header-foreground: hsl(0 0% 100%);
   --color-table-header: hsl(210 40% 98%);
 
+  /* Mixing-completion state (Final/MasterBatch summary banner) */
+  --color-completion: hsl(214 51% 24%);
+  --color-completion-foreground: hsl(0 0% 100%);
+  --color-completion-accent: hsl(186 100% 35%);
+
+  /* Typography scale extensions (industrial micro-labels) */
+  --text-mini: 0.625rem; /* 10px */
+  --text-tiny: 0.5625rem; /* 9px */
+
   --color-border: hsl(0 0% 89.8%);
   --color-input: hsl(0 0% 89.8%);
   --color-ring: hsl(263 70% 50%);

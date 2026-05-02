@@ -96,7 +96,7 @@ function DashboardContent({ onNavigate }: { onNavigate: (page: Page, processCode
 
           {/* Quick Actions Grid */}
           <section className="flex flex-col gap-3">
-            <h4 className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-50 ml-1">Quick Start Commands</h4>
+            <h4 className="text-mini font-bold uppercase tracking-[0.2em] opacity-50 ml-1">Quick Start Commands</h4>
             <QuickActions onNavigate={onNavigate} />
           </section>
 

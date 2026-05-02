@@ -17,7 +17,7 @@ export function ConnectivityStatus() {
     return (
         <div className="flex items-center gap-2 mr-4">
             <div className={`w-2 h-2 rounded-full ${isOnline ? 'bg-green-500' : 'bg-red-500'} animate-pulse`} />
-            <span className={`text-[10px] font-black uppercase tracking-tighter ${isOnline ? 'text-green-500' : 'text-red-500'}`}>
+            <span className={`text-mini font-black uppercase tracking-tighter ${isOnline ? 'text-green-500' : 'text-red-500'}`}>
                 {isOnline ? 'Live' : 'Offline'}
             </span>
         </div>

@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/shared/IconButton'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Paperclip, X, FileText, ImageIcon, Loader2, UploadCloud } from 'lucide-react'
@@ -104,7 +105,7 @@ export function AttachmentSection({
     return (
         <div className="space-y-3">
             <div className="flex items-center justify-between">
-                <label className="text-[10px] uppercase tracking-widest text-muted-foreground font-black flex items-center gap-2">
+                <label className="text-mini uppercase tracking-widest text-muted-foreground font-black flex items-center gap-2">
                     <Paperclip className="h-3 w-3" />
                     {title}
                 </label>
@@ -118,7 +119,7 @@ export function AttachmentSection({
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="h-7 text-[10px] font-bold uppercase tracking-tight bg-primary/5 hover:bg-primary/10 text-primary border border-primary/20"
+                    className="h-7 text-mini font-bold uppercase tracking-tight bg-primary/5 hover:bg-primary/10 text-primary border border-primary/20"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={disabled || isUploading}
                 >
@@ -129,7 +130,7 @@ export function AttachmentSection({
 
             {isUploading && (
                 <div className="space-y-1.5 animate-in fade-in zoom-in duration-200">
-                    <div className="flex items-center justify-between text-[9px] font-bold text-primary italic">
+                    <div className="flex items-center justify-between text-tiny font-bold text-primary italic">
                         <span>Uploading to Ops ERP...</span>
                         <span>{uploadProgress}%</span>
                     </div>
@@ -141,7 +142,7 @@ export function AttachmentSection({
                 {urls.length === 0 && !isUploading && (
                     <div className="w-full py-4 border-2 border-dashed border-muted/50 rounded-xl flex flex-col items-center justify-center gap-1 opacity-50">
                         <Paperclip className="h-5 w-5 text-muted-foreground" />
-                        <span className="text-[9px] uppercase tracking-tighter font-bold">No documents attached</span>
+                        <span className="text-tiny uppercase tracking-tighter font-bold">No documents attached</span>
                     </div>
                 )}
                 {urls.map((url, idx) => (
@@ -153,18 +154,18 @@ export function AttachmentSection({
                         <div className="p-1 bg-primary/5 rounded">
                             {getFileIcon(url)}
                         </div>
-                        <span className="text-[10px] font-bold truncate max-w-[120px] text-slate-700">
+                        <span className="text-mini font-bold truncate max-w-[120px] text-slate-700">
                             {getFileName(url)}
                         </span>
-                        <Button
+                        <IconButton
+                            aria-label="Remove attachment"
                             variant="ghost"
-                            size="icon"
                             className="h-5 w-5 rounded-full hover:bg-red-50 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
                             onClick={() => onRemove(url)}
                             disabled={disabled}
                         >
                             <X className="h-3 w-3" />
-                        </Button>
+                        </IconButton>
                     </Badge>
                 ))}
             </div>

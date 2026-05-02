@@ -38,8 +38,8 @@ export function MaterialWatch() {
                                 <div className="flex items-center gap-3 truncate mr-2">
                                     <Package2 className="h-3.5 w-3.5 opacity-40 shrink-0" />
                                     <div className="flex flex-col truncate">
-                                        <span className="text-[10px] font-black uppercase truncate">{item.item_name || item.item_code}</span>
-                                        <span className="text-[9px] font-bold opacity-50 uppercase">{item.item_code}</span>
+                                        <span className="text-mini font-black uppercase truncate">{item.item_name || item.item_code}</span>
+                                        <span className="text-tiny font-bold opacity-50 uppercase">{item.item_code}</span>
                                     </div>
                                 </div>
                                 <div className="flex flex-col items-end shrink-0">

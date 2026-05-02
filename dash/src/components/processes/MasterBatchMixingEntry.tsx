@@ -831,7 +831,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                     <div className="space-y-6 py-4">
                         <div className="grid grid-cols-2 gap-4">
                             <div className="p-4 rounded-xl bg-muted/30 border">
-                                <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Produced</Label>
+                                <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Produced</Label>
                                 <div className="flex items-baseline gap-2">
                                     <span className="text-2xl font-black">{producedQty}</span>
                                     <span className="text-sm font-bold text-muted-foreground uppercase">{bomInfo?.bom.uom || 'Kg'}</span>
@@ -839,7 +839,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                                 <div className="text-xs font-medium mt-1 truncate">{producedItem}</div>
                             </div>
                             <div className="p-4 rounded-xl bg-muted/30 border">
-                                <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Consumed</Label>
+                                <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Consumed</Label>
                                 <div className="flex items-baseline gap-2">
                                     <span className="text-2xl font-black text-orange-600">{scannedItems.length}</span>
                                     <span className="text-sm font-bold text-muted-foreground uppercase">Items</span>
@@ -848,7 +848,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                             </div>
                         </div>
                         <div className="space-y-3">
-                            <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2"><Search className="h-3 w-3" />Orchestration Status</Label>
+                            <Label className="text-mini font-black uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2"><Search className="h-3 w-3" />Orchestration Status</Label>
                             <div className="grid grid-cols-1 gap-2">
                                 {(submissionResult?.results || []).map((res: SubmissionStepResult, idx: number) => (
                                     <div key={idx} className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' : res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' : res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'}`}>
@@ -856,25 +856,25 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                                             <div className={`h-10 w-10 rounded-xl flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' : res.status === 'Processing' ? 'bg-orange-500/10 border-orange-500/20 text-orange-600' : res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'}`}>{res.target === 'Legacy' ? <Database className="h-5 w-5" /> : <Package className="h-5 w-5" />}</div>
                                             <div>
                                                 <div className="text-xs font-black uppercase tracking-tight italic">{res.target} System</div>
-                                                <div className="text-[10px] text-muted-foreground font-black uppercase tracking-tighter opacity-60">{res.status === 'Processing' ? 'Synchronizing payload...' : res.status === 'Pending' ? 'Queued for delivery' : res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}</div>
+                                                <div className="text-mini text-muted-foreground font-black uppercase tracking-tighter opacity-60">{res.status === 'Processing' ? 'Synchronizing payload...' : res.status === 'Pending' ? 'Queued for delivery' : res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}</div>
                                             </div>
                                         </div>
-                                        <Badge variant="secondary" className={`font-black uppercase tracking-tighter text-[9px] h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' : res.status === 'Processing' ? 'bg-orange-500 text-white animate-pulse' : res.status === 'Pending' ? 'bg-slate-500 text-white' : 'bg-red-500 text-white'}`}>{res.status}</Badge>
+                                        <Badge variant="secondary" className={`font-black uppercase tracking-tighter text-tiny h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' : res.status === 'Processing' ? 'bg-orange-500 text-white animate-pulse' : res.status === 'Pending' ? 'bg-slate-500 text-white' : 'bg-red-500 text-white'}`}>{res.status}</Badge>
                                     </div>
                                 ))}
                             </div>
                         </div>
                         <div className="space-y-3">
-                            <Label className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-2"><Database className="h-3 w-3" />Updated Local Stock Balances</Label>
+                            <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-2"><Database className="h-3 w-3" />Updated Local Stock Balances</Label>
                             <div className="border rounded-xl overflow-hidden">
                                 <table className="w-full text-xs">
-                                    <thead className="bg-muted/50 border-b"><tr><th className="p-3 text-left font-bold uppercase tracking-tighter text-[9px]">Item / Warehouse</th><th className="p-3 text-left font-bold uppercase tracking-tighter text-[9px]">Batch</th><th className="p-3 text-right font-bold uppercase tracking-tighter text-[9px]">New Balance</th></tr></thead>
+                                    <thead className="bg-muted/50 border-b"><tr><th className="p-3 text-left font-bold uppercase tracking-tighter text-tiny">Item / Warehouse</th><th className="p-3 text-left font-bold uppercase tracking-tighter text-tiny">Batch</th><th className="p-3 text-right font-bold uppercase tracking-tighter text-tiny">New Balance</th></tr></thead>
                                     <tbody className="divide-y">
                                         {(submissionResult?.impacted_balances || []).map((balance: ImpactedBalance, idx: number) => (
                                             <tr key={idx} className="hover:bg-muted/30">
-                                                <td className="p-3"><div className="font-bold">{balance.item_code}</div><div className="text-[9px] text-muted-foreground opacity-70 uppercase">{balance.warehouse}</div></td>
-                                                <td className="p-3"><div className="font-mono text-[10px]">{balance.batch_no || 'No Batch'}</div></td>
-                                                <td className="p-3 text-right"><div className="font-black text-primary text-sm">{(balance.actual_qty || 0).toFixed(3)}</div><div className="text-[9px] text-muted-foreground uppercase font-medium">{balance.stock_uom}</div></td>
+                                                <td className="p-3"><div className="font-bold">{balance.item_code}</div><div className="text-tiny text-muted-foreground opacity-70 uppercase">{balance.warehouse}</div></td>
+                                                <td className="p-3"><div className="font-mono text-mini">{balance.batch_no || 'No Batch'}</div></td>
+                                                <td className="p-3 text-right"><div className="font-black text-primary text-sm">{(balance.actual_qty || 0).toFixed(3)}</div><div className="text-tiny text-muted-foreground uppercase font-medium">{balance.stock_uom}</div></td>
                                             </tr>
                                         ))}
                                     </tbody>
@@ -915,11 +915,11 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                 actions={
                     <>
                         <div className="flex flex-col items-end gap-1">
-                            <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Calendar className="h-3 w-3" /> Production Date</Label>
+                            <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Calendar className="h-3 w-3" /> Production Date</Label>
                             {isSystemManager || isAdministrator ? <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-10 w-40 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500" /> : <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">{format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}</Badge>}
                         </div>
                         <div className="flex flex-col items-end gap-1">
-                            <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Clock className="h-3 w-3" /> Shift Time</Label>
+                            <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Clock className="h-3 w-3" /> Shift Time</Label>
                             {isSystemManager || isAdministrator ? (
                                 <Input
                                     type="time"
@@ -939,11 +939,11 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                 <Separator className="bg-slate-800" />
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><User className="h-3 w-3" /> Operator</Label>
+                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><User className="h-3 w-3" /> Operator</Label>
                         <SearchableSelect placeholder="SELECT OPERATOR..." options={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` }))} value={operator} onChange={handleOperatorSelect} disabled={currentStep !== 'initial'} className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500" />
                     </div>
                     <div className="space-y-2">
-                        <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Package className="h-3 w-3" /> Produced Item</Label>
+                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Package className="h-3 w-3" /> Produced Item</Label>
                         <SearchableSelect id="produced-item-select" placeholder="SELECT PRODUCED ITEM..." options={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))} value={producedItem} onChange={handleProducedItemSelect} disabled={currentStep !== 'initial'} className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500" />
                     </div>
                 </div>
@@ -976,7 +976,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                                             <Button onClick={handleBarcodeScan} disabled={isScanning || !barcode} className="h-14 px-6 font-bold bg-gray-500 hover:bg-gray-600 text-white disabled:bg-slate-300">{isScanning ? "ADDING..." : "ADD RAW"}</Button>
                                             <Separator orientation="vertical" className="h-10 bg-slate-300" />
                                             <div className="text-center">
-                                                <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Produced Qty</div>
+                                                <div className="text-mini uppercase font-bold text-slate-500 tracking-wider mb-1">Produced Qty</div>
                                                 <div className="flex items-center gap-1"><Input type="number" step="0.001" placeholder="0.000" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} className="h-10 w-28 text-center font-bold text-lg border-2 border-blue-500 focus:border-blue-600 bg-white text-slate-800" /><span className="text-sm font-bold text-slate-600">Kg</span></div>
                                             </div>
                                         </div>
@@ -985,7 +985,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                                 <div className="flex-1 overflow-y-auto">
                                     {scannedItems.length > 0 ? (
                                         <table className="w-full text-sm">
-                                            <thead className="bg-muted/50 sticky top-0 backdrop-blur-sm"><tr className="border-b"><th className="p-4 text-left font-bold uppercase tracking-tighter text-[10px]">Material</th><th className="p-4 text-left font-bold uppercase tracking-tighter text-[10px]">Batch Info</th><th className="p-4 text-right font-bold uppercase tracking-tighter text-[10px]">Quantity</th></tr></thead>
+                                            <thead className="bg-muted/50 sticky top-0 backdrop-blur-sm"><tr className="border-b"><th className="p-4 text-left font-bold uppercase tracking-tighter text-mini">Material</th><th className="p-4 text-left font-bold uppercase tracking-tighter text-mini">Batch Info</th><th className="p-4 text-right font-bold uppercase tracking-tighter text-mini">Quantity</th></tr></thead>
                                             <tbody className="divide-y">{scannedItems.map((item, idx) => (
                                                 <tr key={idx} className="hover:bg-muted/30 transition-colors">
                                                     <td className="p-4"><div className="font-bold text-lg text-slate-900">{item.item_code}</div><div className="text-sm text-slate-700 max-w-[300px] truncate">{item.item_name}</div></td>
@@ -1021,7 +1021,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                     )}
                 </div>
                 <div className="lg:col-span-4 flex flex-col gap-4 overflow-hidden">
-                    {currentStep === 'complete' && <div className="p-4 rounded-lg bg-[#1e3a5f] text-white shadow-lg flex items-center justify-between"><div className="flex items-center gap-2"><Clock className="h-5 w-5 text-[#00a0b0]" /><span className="text-sm font-bold uppercase tracking-wide">Total Duration</span></div><span className="text-2xl font-black text-[#00a0b0]">{duration} min</span></div>}
+                    {currentStep === 'complete' && <div className="p-4 rounded-lg bg-completion text-white shadow-lg flex items-center justify-between"><div className="flex items-center gap-2"><Clock className="h-5 w-5 text-completion-accent" /><span className="text-sm font-bold uppercase tracking-wide">Total Duration</span></div><span className="text-2xl font-black text-completion-accent">{duration} min</span></div>}
                     <BOMPanel bomInfo={bomInfo} scannedItems={scannedItems} />
                 </div>
             </div>
@@ -1052,27 +1052,27 @@ interface PrintableLabelProps { data: { batch_no: string; mix_barcode?: string; 
 const PrintableLabel = ({ data }: PrintableLabelProps) => {
     return (
         <div className="w-[75mm] h-[75mm] bg-white text-black p-4 border-2 border-black flex flex-col justify-between overflow-hidden">
-            <div className="border-b-2 border-black pb-1 flex justify-between items-center text-[10px] font-black tracking-tighter"><span>MASTER BATCH AGGREGATION</span><span>{format(new Date(), 'dd-MM-yyyy')}</span></div>
+            <div className="border-b-2 border-black pb-1 flex justify-between items-center text-mini font-black tracking-tighter"><span>MASTER BATCH AGGREGATION</span><span>{format(new Date(), 'dd-MM-yyyy')}</span></div>
             <div className="flex flex-col items-center justify-center py-2 flex-1">
                 {data.barcode_image ? <img src={data.barcode_image.startsWith('http') ? data.barcode_image : `${window.location.origin}${data.barcode_image}`} alt="Barcode" className="w-full h-auto object-contain max-h-[25mm]" /> : <div className="w-full border-2 border-black p-2 text-center text-xl font-black font-mono">{data.batch_no}</div>}
             </div>
             <div className="space-y-1 py-2 border-t-2 border-black">
-                <div className="flex items-baseline leading-none"><span className="w-20 font-black text-[9px] uppercase tracking-tight">Mix Formula</span><span className="text-[11px] font-bold">: {data.item_code}</span></div>
-                <div className="flex items-baseline leading-none"><span className="w-20 font-black text-[9px] uppercase tracking-tight">Mix Center</span><span className="text-[10px] font-bold truncate">: {data.mix_center}</span></div>
-                <div className="flex items-center bg-gray-100 p-1 rounded"><span className="w-20 font-black text-[12px] uppercase tracking-tighter">Cum WT</span><span className="text-[18px] font-black">: {data.qty.toFixed(3)} <span className="text-[10px]">{data.uom}</span></span></div>
-                <div className="flex items-baseline leading-none"><span className="w-20 font-black text-[9px] uppercase tracking-tight">Mix Barcode</span><span className="text-[10px] font-mono font-black">: {data.mix_barcode || data.batch_no}</span></div>
+                <div className="flex items-baseline leading-none"><span className="w-20 font-black text-tiny uppercase tracking-tight">Mix Formula</span><span className="text-[11px] font-bold">: {data.item_code}</span></div>
+                <div className="flex items-baseline leading-none"><span className="w-20 font-black text-tiny uppercase tracking-tight">Mix Center</span><span className="text-mini font-bold truncate">: {data.mix_center}</span></div>
+                <div className="flex items-center bg-gray-100 p-1 rounded"><span className="w-20 font-black text-[12px] uppercase tracking-tighter">Cum WT</span><span className="text-[18px] font-black">: {data.qty.toFixed(3)} <span className="text-mini">{data.uom}</span></span></div>
+                <div className="flex items-baseline leading-none"><span className="w-20 font-black text-tiny uppercase tracking-tight">Mix Barcode</span><span className="text-mini font-mono font-black">: {data.mix_barcode || data.batch_no}</span></div>
                 <div className="flex justify-between items-end pt-2">
                     <div className="flex flex-col">
                         <span className="text-[7px] font-black tracking-widest text-gray-600">EXPIRY DATE</span>
-                        <span className="text-[9px] font-black">{data.expiry_date ? (data.expiry_date.split(' ')[0].split('-').length === 3 && data.expiry_date.split(' ')[0].split('-')[0].length === 4 ? data.expiry_date.split(' ')[0].split('-').reverse().join('-') : data.expiry_date) : format(new Date(), 'dd-MM-yyyy')}</span>
+                        <span className="text-tiny font-black">{data.expiry_date ? (data.expiry_date.split(' ')[0].split('-').length === 3 && data.expiry_date.split(' ')[0].split('-')[0].length === 4 ? data.expiry_date.split(' ')[0].split('-').reverse().join('-') : data.expiry_date) : format(new Date(), 'dd-MM-yyyy')}</span>
                     </div>
                     <div className="flex flex-col text-right">
                         <span className="text-[7px] font-black tracking-widest text-gray-600">PRINTED AT</span>
-                        <span className="text-[9px] font-black">{format(new Date(), 'HH:mm:ss')}</span>
+                        <span className="text-tiny font-black">{format(new Date(), 'HH:mm:ss')}</span>
                     </div>
                 </div>
             </div>
-            <div className="border-t border-black pt-1 text-center font-black text-[10px] uppercase tracking-[0.1em] bg-black text-white py-0.5">SHREE POLYMER PRODUCTS</div>
+            <div className="border-t border-black pt-1 text-center font-black text-mini uppercase tracking-[0.1em] bg-black text-white py-0.5">SHREE POLYMER PRODUCTS</div>
         </div>
     )
 }

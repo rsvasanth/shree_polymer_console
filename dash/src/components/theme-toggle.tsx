@@ -1,10 +1,9 @@
 import { Moon, Sun } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/shared/IconButton"
 import { useEffect, useState } from "react"
 
 export function ThemeToggle() {
     const [theme, setTheme] = useState<"light" | "dark">(() => {
-        // Initialize from localStorage or default to dark
         if (typeof window !== 'undefined') {
             return (localStorage.getItem('theme') as "light" | "dark") || "dark"
         }
@@ -13,14 +12,8 @@ export function ThemeToggle() {
 
     useEffect(() => {
         const root = window.document.documentElement
-
-        // Remove both classes first
         root.classList.remove("light", "dark")
-
-        // Add the current theme
         root.classList.add(theme)
-
-        // Persist to localStorage
         localStorage.setItem('theme', theme)
     }, [theme])
 
@@ -28,19 +21,21 @@ export function ThemeToggle() {
         setTheme(prevTheme => prevTheme === "dark" ? "light" : "dark")
     }
 
+    const label = theme === "dark" ? "Switch to day mode" : "Switch to night mode"
+
     return (
-        <Button
+        <IconButton
+            aria-label={label}
             variant="ghost"
-            size="icon"
             onClick={toggleTheme}
             className="text-white hover:bg-white/20"
-            title={theme === "dark" ? "Switch to Day Mode" : "Switch to Night Mode"}
+            title={label}
         >
             {theme === "dark" ? (
                 <Sun className="h-5 w-5" />
             ) : (
                 <Moon className="h-5 w-5" />
             )}
-        </Button>
+        </IconButton>
     )
 }

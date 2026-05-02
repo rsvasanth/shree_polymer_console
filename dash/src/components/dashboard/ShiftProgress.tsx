@@ -36,12 +36,12 @@ export function ShiftProgress() {
                 <div className="flex items-center justify-between mb-4">
                     <div className="flex flex-col">
                         <span className="text-3xl font-black tabular-nums">{count}</span>
-                        <span className="text-[10px] font-bold uppercase opacity-60">Actual Batches</span>
+                        <span className="text-mini font-bold uppercase opacity-60">Actual Batches</span>
                     </div>
                     <TrendingUp className="h-8 w-8 text-primary/20" />
                     <div className="flex flex-col items-end">
                         <span className="text-3xl font-black tabular-nums">{target}</span>
-                        <span className="text-[10px] font-bold uppercase opacity-60">Daily Target</span>
+                        <span className="text-mini font-bold uppercase opacity-60">Daily Target</span>
                     </div>
                 </div>
                 <Progress value={percentage} className="h-6 rounded-none border-2 border-primary/20 bg-primary/5" />
