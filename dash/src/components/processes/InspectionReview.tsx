@@ -174,7 +174,7 @@ export default function InspectionReview() {
                 </Button>
             </section>
 
-            <Card className="flex-1 flex flex-col min-h-0 border-4 border-primary/20 shadow-none overflow-hidden bg-background">
+            <Card className="flex-1 flex flex-col min-h-0 overflow-hidden bg-background">
                 <CardHeader className="py-3 px-4 border-b bg-muted/10">
                     <CardTitle className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center justify-between w-full">
                         <span>Recent Inspections</span>

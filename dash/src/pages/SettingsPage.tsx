@@ -238,7 +238,7 @@ export default function SettingsPage() {
                                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                                     {/* Connection Settings */}
                                     <div className="lg:col-span-2 space-y-6">
-                                        <Card className="border-4 border-primary/20 shadow-none rounded-none">
+                                        <Card>
                                             <CardHeader className="py-4 bg-muted/20 border-b">
                                                 <CardTitle className="text-xs font-bold uppercase tracking-widest flex items-center gap-2">
                                                     <Globe className="h-3.5 w-3.5 text-primary" />
@@ -293,7 +293,7 @@ export default function SettingsPage() {
                                             </CardContent>
                                         </Card>
 
-                                        <Card className="border-4 border-primary/20 shadow-none rounded-none">
+                                        <Card>
                                             <CardHeader className="py-4 bg-muted/20 border-b">
                                                 <CardTitle className="text-xs font-bold uppercase tracking-widest flex items-center gap-2">
                                                     <Package className="h-3.5 w-3.5 text-primary" />
@@ -394,7 +394,7 @@ export default function SettingsPage() {
 
                         {/* Sync Logs Tab */}
                         <TabsContent value="sync" className="m-0 animate-in fade-in duration-300">
-                            <Card className="border-4 border-primary/20 shadow-none rounded-none">
+                            <Card>
                                 <CardHeader className="py-2 bg-muted/20 border-b flex flex-row items-center justify-between">
                                     <div className="space-y-0.5">
                                         <CardTitle className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
@@ -448,7 +448,7 @@ export default function SettingsPage() {
 
                         {/* Transaction Logs Tab */}
                         <TabsContent value="transactions" className="m-0 animate-in fade-in duration-300">
-                            <Card className="border-4 border-primary/20 shadow-none rounded-none">
+                            <Card>
                                 <CardHeader className="py-2 bg-muted/20 border-b flex flex-row items-center justify-between">
                                     <div className="space-y-0.5">
                                         <CardTitle className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">

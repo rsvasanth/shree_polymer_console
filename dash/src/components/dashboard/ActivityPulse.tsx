@@ -19,7 +19,7 @@ export function ActivityPulse() {
     const logs = data?.message || []
 
     return (
-        <Card className="flex-1 flex flex-col border-4 border-primary/20 bg-background/50 rounded-none shadow-none">
+        <Card className="flex-1 flex flex-col bg-background/50">
             <CardHeader className="border-b-2 border-primary/10 py-3">
                 <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
                     <Activity className="h-4 w-4 text-emerald-500" />

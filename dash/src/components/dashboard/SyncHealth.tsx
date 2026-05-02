@@ -10,7 +10,7 @@ export function SyncHealth() {
     const isOnline = settings.connection_status === 'Online'
 
     return (
-        <Card className="border-4 border-primary/20 bg-background/50 rounded-none shadow-none">
+        <Card className="bg-background/50">
             <CardHeader className="border-b-2 border-primary/10 py-3">
                 <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center justify-between">
                     <div className="flex items-center gap-2">
