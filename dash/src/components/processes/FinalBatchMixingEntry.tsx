@@ -928,7 +928,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                 />
             )}
 
-            <header className="p-6 rounded-2xl bg-[#2b81b7] shadow-xl border-b-4 border-blue-900/30 space-y-6">
+            <header className="p-6 rounded-2xl bg-process-header shadow-xl border-b-4 border-blue-900/30 space-y-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="space-y-1">
                         <div className="flex items-center gap-3">
@@ -1025,7 +1025,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                                     )}
                                 </div>
                             </CardContent>
-                            <CardFooter className="p-4 border-t-2 border-[#1a6699] bg-[#2184c7] flex flex-col gap-4">
+                            <CardFooter className="p-4 border-t-2 border-secondary bg-primary flex flex-col gap-4">
                                 <div className="w-full flex justify-between items-center">
                                     <Button onClick={handleReset} variant="ghost" className="text-white font-bold hover:text-red-200 hover:bg-white/10 text-sm">Reset Process</Button>
                                     <div className="flex gap-3">
@@ -1040,7 +1040,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                                                 } else { setShowPreview(false); setFullPayload(null); }
                                             }} variant="outline" size="lg" className="font-bold border-white/20 bg-slate-800/40 text-white hover:bg-slate-800/60" disabled={isPreviewLoading}>{isPreviewLoading ? 'GENERATING...' : 'PREVIEW PAYLOAD'}</Button>
                                         )}
-                                        {currentStep === 'scanning' && <Button onClick={handleMixingComplete} size="lg" className="px-8 bg-white text-[#2184c7] hover:bg-white/90 shadow-lg font-black" disabled={!isBOMSatisfied()}><CheckCircle2 className="mr-2 h-5 w-5" />COMPLETE MIXING</Button>}
+                                        {currentStep === 'scanning' && <Button onClick={handleMixingComplete} size="lg" className="px-8 bg-white text-primary hover:bg-white/90 shadow-lg font-black" disabled={!isBOMSatisfied()}><CheckCircle2 className="mr-2 h-5 w-5" />COMPLETE MIXING</Button>}
                                         {currentStep === 'complete' && <Button onClick={handleSubmit} size="lg" className="px-8 bg-green-600 hover:bg-green-700 shadow-green-200 shadow-lg font-bold"><CheckCircle2 className="mr-2 h-5 w-5" />SUBMIT TO ERP</Button>}
                                     </div>
                                 </div>

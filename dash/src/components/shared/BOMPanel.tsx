@@ -57,7 +57,7 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
 
             <Card className="flex-1 flex flex-col min-h-0 bg-white border-4 border-slate-900 shadow-none py-0 gap-0 rounded-none overflow-hidden">
                 {/* Zero Padding Header - Flat Custom Sky Blue */}
-                <div className="flex flex-col gap-1 bg-[#2184c7] border-b border-[#1a6699] p-3">
+                <div className="flex flex-col gap-1 bg-primary border-b border-secondary p-3">
                     <div className="flex items-center justify-between">
                         <div className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-white">
                             <Package className="h-3.5 w-3.5" />
@@ -132,7 +132,7 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                     })}
 
                 </CardContent>
-                <CardFooter className="p-4 border-t-2 border-[#1a6699] bg-[#2184c7]">
+                <CardFooter className="p-4 border-t-2 border-secondary bg-primary">
                     <div className="w-full flex items-center justify-between text-xs px-1">
                         <span className="text-white font-black uppercase tracking-tight text-sm">Total Items</span>
                         <div className="flex items-center gap-2">

@@ -369,7 +369,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     return (
         <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
             {/* Standardized Industrial Header */}
-            <header className="p-6 rounded-2xl bg-[#2b81b7] shadow-xl border-b-4 border-blue-900/30 space-y-6">
+            <header className="p-6 rounded-2xl bg-process-header shadow-xl border-b-4 border-blue-900/30 space-y-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="space-y-1">
                         <div className="flex items-center gap-3">
@@ -488,7 +488,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                         <div className="flex-1 flex flex-col gap-4 animate-in fade-in slide-in-from-right-4 overflow-hidden">
                             {/* Scanned Items Section */}
                             <div className="border rounded-2xl overflow-hidden bg-white shadow-sm border-slate-200">
-                                <div className="bg-[#f8fafc] px-4 py-2 border-b border-slate-100 flex items-center justify-between">
+                                <div className="bg-table-header px-4 py-2 border-b border-slate-100 flex items-center justify-between">
                                     <span className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400">Scanned Items</span>
                                     <span className="text-[10px] font-black uppercase text-blue-600">Total: {totalQty} Kg</span>
                                 </div>
@@ -546,7 +546,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                             <div className="flex-1 border rounded-2xl overflow-hidden bg-white shadow-sm flex flex-col border-slate-200">
                                 <div className="overflow-auto flex-1">
                                     <table className="w-full text-xs">
-                                        <thead className="bg-[#f8fafc] border-b-2 border-slate-100 sticky top-0 z-10">
+                                        <thead className="bg-table-header border-b-2 border-slate-100 sticky top-0 z-10">
                                             <tr>
                                                 <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Clip Name</th>
                                                 <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Parent Batch</th>
@@ -615,7 +615,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     
                     <div className="space-y-4 py-4 px-2">
                         {/* Summary Card */}
-                        <div className="grid grid-cols-2 gap-4 text-xs bg-[#f8fafc] p-5 rounded-2xl border border-slate-100 italic">
+                        <div className="grid grid-cols-2 gap-4 text-xs bg-table-header p-5 rounded-2xl border border-slate-100 italic">
                              <div className="space-y-1">
                                 <span className="text-slate-400 font-black uppercase tracking-widest text-[9px]">Clips Linked</span>
                                 <p className="font-black text-blue-600 text-lg">{taggedClips.length} <span className="text-[10px] text-slate-400 uppercase tracking-tighter font-bold">Units</span></p>

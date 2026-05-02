@@ -101,7 +101,7 @@ export function LoginForm({
             window.location.href = "/api/method/shree_polymer_console.shree_polymer_console.oauth_client.initiate_frappe_login?redirect_to=/dash"
           }}
         >
-          <ShieldCheck className="h-4 w-4 text-[#2184c7]" />
+          <ShieldCheck className="h-4 w-4 text-primary" />
           Login with Frappe
         </Button>
       </FieldGroup>

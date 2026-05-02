@@ -223,7 +223,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
     return (
         <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
             {/* Standardized Industrial Header */}
-            <header className="p-6 rounded-2xl bg-[#2b81b7] shadow-xl border-b-4 border-blue-900/30 space-y-6">
+            <header className="p-6 rounded-2xl bg-process-header shadow-xl border-b-4 border-blue-900/30 space-y-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="space-y-1">
                         <div className="flex items-center gap-3">
@@ -329,7 +329,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                 <div className="flex-1 border rounded-2xl overflow-hidden bg-white shadow-sm flex flex-col border-slate-200">
                     <div className="overflow-auto flex-1">
                         <table className="w-full text-xs">
-                            <thead className="bg-[#f8fafc] border-b-2 border-slate-100 sticky top-0 z-10">
+                            <thead className="bg-table-header border-b-2 border-slate-100 sticky top-0 z-10">
                                 <tr>
                                     <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Asset / Type</th>
                                     <th className="text-left p-4 font-black uppercase text-[10px] text-slate-400 tracking-[0.1em]">Material / Batch</th>
@@ -432,7 +432,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
 
                     <div className="space-y-4 py-4 px-2">
                         {/* Summary Metrics */}
-                        <div className="bg-[#f8fafc] p-6 rounded-2xl border border-slate-100 flex items-center justify-between italic">
+                        <div className="bg-table-header p-6 rounded-2xl border border-slate-100 flex items-center justify-between italic">
                             <div className="space-y-1">
                                 <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1">Transfer Metric</Label>
                                 <p className="font-black text-2xl text-blue-600 leading-none">{completedAssetCount} <span className="text-xs text-slate-400 uppercase tracking-tighter ml-1">Assets Moved</span></p>
