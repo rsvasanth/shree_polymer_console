@@ -51,6 +51,8 @@ interface CompoundInfo {
     mix_barcode?: string
     /** SPP batch number — used by Bridge to resolve Legacy batch_no via SE Detail */
     spp_batch_no?: string
+    /** Moulding-station cavity captured on the source CI — carried forward verbatim */
+    cavity_no?: number
 }
 
 // ─── Spec → Legacy field mapping (mirrors CompoundInspectionEntry) ────────────
@@ -255,6 +257,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 dc_receipt_id: compoundInfo.dc_receipt_id || '',
                 batch_qty: compoundInfo.qty,
                 transfer_qty: compoundInfo.available_qty,
+                cavity_no: compoundInfo.cavity_no || 0,   // carried forward from source CI
                 qc_template: '',
                 operator_id: approverId,            // QA acts as operator on the deviation entry
                 operator_name: approverName,
@@ -615,6 +618,11 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                                         {compoundInfo.spp_batch_no}
                                                     </div>
                                                 )}
+                                                {compoundInfo.cavity_no ? (
+                                                    <div className="text-[10px] font-black text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-100 uppercase tracking-tighter">
+                                                        Cavity {compoundInfo.cavity_no}
+                                                    </div>
+                                                ) : null}
                                             </div>
                                         </div>
                                     </div>
