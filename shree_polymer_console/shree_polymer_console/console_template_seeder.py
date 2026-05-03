@@ -28,20 +28,20 @@ def run():
         "warehouses": [
           {
             "purpose": "Source",
-            "legacy_warehouse": "Compound - SPP",
+            "legacy_warehouse": "U3-Store - SPP INDIA",
             "ops_warehouse": "Mixing - SPP"
           },
           {
             "purpose": "Target",
             "condition": "is_master_batch",
             "ops_warehouse": "Mixing - SPP",
-            "legacy_warehouse": "Compound - SPP"
+            "legacy_warehouse": "U3-Store - SPP INDIA"
           },
           {
             "purpose": "Target",
             "condition": "not is_master_batch",
             "ops_warehouse": "Mixing - SPP",
-            "legacy_warehouse": "Compound - SPP"
+            "legacy_warehouse": "U3-Store - SPP INDIA"
           },
           {
             "purpose": "WIP",
