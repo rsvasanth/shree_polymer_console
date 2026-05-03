@@ -2287,6 +2287,19 @@ def create_local_inspection(payload, reference_id):
         "qty",
     ))
 
+    # Cavity number — moulding-station scan-time field for Compound family.
+    # Carried forward from source CI on Deviation; absent on Production family.
+    cavity_no_raw = _pick(
+        ctx,
+        "compound_inspection_data.cavity_no",
+        "compound_deviation_data.cavity_no",
+        "cavity_no",
+    )
+    try:
+        cavity_no = int(cavity_no_raw) if cavity_no_raw not in (None, "") else 0
+    except (TypeError, ValueError):
+        cavity_no = 0
+
     # Status (final disposition)
     status = _pick(
         ctx,
@@ -2329,6 +2342,7 @@ def create_local_inspection(payload, reference_id):
             "inspector_id":           inspector_id,
             "quality_approver_id":    quality_approver_id,
             "total_inspected_qty":    total_inspected_qty,
+            "cavity_no":              cavity_no,
             "source_warehouse":       source_warehouse,
             "target_warehouse":       target_warehouse,
             "status":                 status,
@@ -3732,7 +3746,8 @@ def get_rejected_compound_inspections():
 			},
 			fields=[
 				"name", "item_code", "batch_no", "spp_batch_no", "mix_barcode",
-				"total_inspected_qty as qty", "status", "creation", "ops_reference",
+				"total_inspected_qty as qty", "cavity_no",
+				"status", "creation", "ops_reference",
 			],
 			order_by="creation desc",
 		)

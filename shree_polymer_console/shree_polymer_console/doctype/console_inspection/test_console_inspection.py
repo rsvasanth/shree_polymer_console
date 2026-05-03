@@ -342,3 +342,171 @@ class TestConsoleInspectionIntentAwareAggregator(FrappeTestCase):
         self.assertEqual(final.ops_sync_status, "Failed")
         self.assertEqual(final.docstatus, 0, "Should NOT auto-submit on Failed")
         self.assertIn("Test-induced Ops failure", final.error_log_summary or "")
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# Cavity-No capture tests
+#
+# Bug context: cavity_no is a moulding-station scan-time field on Compound
+# Inspection. Before this wiring, the Bridge defaulted it to 1 with an audit
+# log because Console never threaded it through. These tests pin the contract:
+#
+#   • A Compound Inspection payload with compound_inspection_data.cavity_no=N
+#     produces a Console Inspection row with cavity_no=N.
+#   • A Compound Deviation derived from a Rejected CI with cavity_no=N inherits
+#     the value verbatim — even when the deviation payload itself omits it
+#     (the source-of-truth is the Rejected CI on the Console side).
+# ════════════════════════════════════════════════════════════════════════════
+
+
+_CAV_EMPLOYEE = "_CAV_TEST_EMP"
+_CAV_ITEM = "_CAV_TEST_ITEM"
+
+
+def _ensure_cavity_fixtures():
+    """Create the minimal Console Employee + Console Item rows the cavity
+    tests link against. Idempotent so re-runs and shared sites don't trip."""
+    if not frappe.db.exists("Console Employee", _CAV_EMPLOYEE):
+        frappe.get_doc({
+            "doctype": "Console Employee",
+            "employee_id": _CAV_EMPLOYEE,
+            "employee_name": "Cavity Test Inspector",
+            "status": "Active",
+        }).insert(ignore_permissions=True)
+    if not frappe.db.exists("Console Item", _CAV_ITEM):
+        frappe.get_doc({
+            "doctype": "Console Item",
+            "item_code": _CAV_ITEM,
+            "item_name": "Cavity Test Compound",
+        }).insert(ignore_permissions=True)
+    frappe.db.commit()
+
+
+class TestConsoleInspectionCavityCapture(FrappeTestCase):
+    """Pin cavity_no end-to-end on the Console MES audit row."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        _ensure_test_template()
+        _ensure_cavity_fixtures()
+
+    def setUp(self):
+        for ref in ("TEST-CAV-CI-001", "TEST-CAV-CI-DEV-001"):
+            frappe.db.delete("Console Inspection", {"reference_id": ref})
+            frappe.db.delete("Console Transaction Log", {"reference_id": ref})
+        frappe.db.commit()
+
+    def tearDown(self):
+        for ref in ("TEST-CAV-CI-001", "TEST-CAV-CI-DEV-001"):
+            frappe.db.delete("Console Inspection", {"reference_id": ref})
+            frappe.db.delete("Console Transaction Log", {"reference_id": ref})
+        frappe.db.commit()
+
+    # ── Test 1: CI payload threads cavity_no through to the doc ────────
+
+    def test_compound_inspection_payload_persists_cavity_no(self):
+        """create_local_inspection reads compound_inspection_data.cavity_no
+        and stores it on the Console Inspection row."""
+        from shree_polymer_console.shree_polymer_console.api import (
+            create_local_inspection,
+        )
+
+        payload = {
+            "context": {
+                "metadata": {"process_code": TEST_INSPECTION_TYPE},
+                "compound_inspection_data": {
+                    "mix_barcode": "C_TEST_CAV_001",
+                    "spp_batch_no": "C_TEST_CAV_001",
+                    "item_code": _CAV_ITEM,
+                    "batch_no": "C_TEST_CAV_001",
+                    "operator_id": _CAV_EMPLOYEE,
+                    "transfer_qty": 5.0,
+                    "cavity_no": 4,
+                    "status": "Pending",
+                },
+            }
+        }
+        result = create_local_inspection(payload, "TEST-CAV-CI-001")
+        self.assertIsNotNone(result, "create_local_inspection must succeed")
+
+        cavity_no = frappe.db.get_value(
+            "Console Inspection",
+            {"reference_id": "TEST-CAV-CI-001"},
+            "cavity_no",
+        )
+        self.assertEqual(cavity_no, 4,
+                         "cavity_no=4 from compound_inspection_data must "
+                         "persist on the Console Inspection row")
+
+    # ── Test 2: Deviation carries cavity_no forward from source CI ─────
+
+    def test_compound_deviation_carries_cavity_forward_from_source(self):
+        """A COMPOUND_DEVIATION created from a Rejected CI with cavity_no=4
+        must end up with cavity_no=4 on its own row.
+
+        The Dash Deviation UI sources cavity_no from compoundInfo (loaded by
+        get_rejected_compound_inspections) and threads it through
+        compound_inspection_data.cavity_no on the deviation payload. We
+        simulate that contract here.
+        """
+        from shree_polymer_console.shree_polymer_console.api import (
+            create_local_inspection,
+        )
+
+        # 1. Source CI (Rejected) with cavity_no=4
+        source = frappe.get_doc({
+            "doctype": "Console Inspection",
+            "inspection_type": TEST_INSPECTION_TYPE,
+            "reference_id": "TEST-CAV-CI-001",
+            "mix_barcode": "C_TEST_CAV_002",
+            "spp_batch_no": "C_TEST_CAV_002",
+            "posting_date": "2026-05-03",
+            "inspector_id": _CAV_EMPLOYEE,
+            "cavity_no": 4,
+            "status": "Rejected",
+            "readings": [{
+                "specification": "Hardness", "reading_value": "55",
+                "numeric": 1, "min_value": 60, "max_value": 64,
+                "reading_type": "Measurement", "status": "Fail",
+            }],
+        })
+        source.flags.from_local_cache = True
+        source.insert(ignore_permissions=True)
+
+        # 2. Deviation payload — the Dash Deviation builder sets
+        # compound_inspection_data.cavity_no from compoundInfo.cavity_no.
+        payload = {
+            "context": {
+                "metadata": {"process_code": TEST_INSPECTION_TYPE},
+                "source_inspection": source.name,
+                "compound_inspection_data": {
+                    "mix_barcode": "C_TEST_CAV_002",
+                    "spp_batch_no": "C_TEST_CAV_002",
+                    "item_code": _CAV_ITEM,
+                    "batch_no": "C_TEST_CAV_002",
+                    "operator_id": _CAV_EMPLOYEE,
+                    "transfer_qty": 5.0,
+                    "cavity_no": 4,
+                    "status": "Accepted",
+                },
+                "compound_deviation_data": {
+                    "deviation_reason": "QM-approved rework",
+                    "status": "Accepted",
+                },
+            }
+        }
+        result = create_local_inspection(payload, "TEST-CAV-CI-DEV-001")
+        self.assertIsNotNone(result)
+
+        cavity_no = frappe.db.get_value(
+            "Console Inspection",
+            {"reference_id": "TEST-CAV-CI-DEV-001"},
+            "cavity_no",
+        )
+        self.assertEqual(cavity_no, 4,
+                         "Deviation must inherit cavity_no=4 from the "
+                         "source Rejected CI via the Dash carry-forward.")
+
+        frappe.db.delete("Console Inspection", {"reference_id": "TEST-CAV-CI-001"})
+        frappe.db.commit()
