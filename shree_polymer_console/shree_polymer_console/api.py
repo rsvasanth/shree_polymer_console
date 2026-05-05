@@ -1574,6 +1574,73 @@ def submit_bulk_release_clips(payload):
         strategy="Both (Parallel)"
     )
 
+
+@frappe.whitelist()
+def validate_clip_barcode(barcode, draft_barcodes=None):
+    """Per-scan instant-feedback validator for Bulk Clip Release.
+
+    Called by the Dash UI on every clip scan, BEFORE appending the row to
+    the operator's draft list. Reads the local Console Item Clip Mapping
+    mirror — no Bridge round-trip — so the operator gets immediate feedback.
+
+    Args:
+      barcode: the scanned barcode text (matches Console Sheeting Clip.barcode_text)
+      draft_barcodes: JSON-encoded list of barcodes already in the current
+                      release's draft list, used to reject same-doc duplicates
+
+    Returns dict:
+      Success: {ok: True, source_clip, item_code, batch_no, spp_batch_no, qty, mapping_name}
+      Failure: {ok: False, error: "<human-readable reason>"}
+    """
+    # Parse the draft list. Accept either a JSON string (from frappe.call)
+    # or a Python list (when called in-process from tests).
+    if draft_barcodes is None:
+        draft = set()
+    elif isinstance(draft_barcodes, str):
+        try:
+            draft = set(json.loads(draft_barcodes))
+        except (ValueError, TypeError):
+            draft = set()
+    elif isinstance(draft_barcodes, (list, tuple, set)):
+        draft = set(draft_barcodes)
+    else:
+        draft = set()
+
+    if not barcode:
+        return {"ok": False, "error": "Barcode is empty."}
+
+    # 1. Already-in-this-release guard
+    if barcode in draft:
+        return {"ok": False, "error": f"Clip {barcode} already scanned in this release."}
+
+    # 2. Resolve barcode → Console Sheeting Clip
+    sc_name = frappe.db.get_value(
+        "Console Sheeting Clip", {"barcode_text": barcode}, "name"
+    )
+    if not sc_name:
+        return {"ok": False, "error": f"Invalid clip barcode: {barcode}"}
+
+    # 3. Active mapping on the Console Item Clip Mapping mirror
+    mapping = frappe.db.get_value(
+        "Console Item Clip Mapping",
+        {"sheeting_clip": sc_name, "is_retired": 0},
+        ["name", "compound", "spp_batch_number", "qty"],
+        as_dict=True,
+    )
+    if not mapping:
+        return {"ok": False, "error": f"Clip {barcode} is already released."}
+
+    return {
+        "ok":            True,
+        "source_clip":   sc_name,
+        "item_code":     mapping.compound,
+        "batch_no":      mapping.spp_batch_number,
+        "spp_batch_no":  mapping.spp_batch_number,
+        "qty":           flt(mapping.qty),
+        "mapping_name":  mapping.name,
+    }
+
+
 # --- Legacy Aliases and Compatibility Bridges ---
 
 def create_local_compound_inspection(payload, reference_id):
