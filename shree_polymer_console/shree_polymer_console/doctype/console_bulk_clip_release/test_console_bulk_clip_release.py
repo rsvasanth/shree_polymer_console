@@ -53,6 +53,7 @@ def _make_clip_with_mapping(barcode, *, retired=False, qty=10.0):
     if not clip_name:
         clip = frappe.get_doc({
             "doctype": "Console Sheeting Clip",
+            "clip_name": barcode,         # autoname=field:clip_name
             "barcode_text": barcode,
         }).insert(ignore_permissions=True)
         clip_name = clip.name
