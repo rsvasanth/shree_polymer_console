@@ -11,6 +11,7 @@ import { CompoundDeviationEntry } from '@/components/processes/CompoundDeviation
 import { SheetingProcessEntry } from '@/components/processes/SheetingProcessEntry';
 import { BulkClipReleaseEntry } from '@/components/processes/BulkClipReleaseEntry';
 import { CutBitTransferEntry } from '@/components/processes/CutBitTransferEntry';
+import { BlankingDCEntry } from '@/components/processes/BlankingDCEntry';
 import { MouldingProductionEntry } from '@/components/processes/MouldingProductionEntry';
 import { DeflashingEntry } from '@/components/processes/DeflashingEntry';
 import { QualityControlEntry } from '@/components/processes/QualityControlEntry';
@@ -58,6 +59,8 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'BulkClipReleaseEntry': BulkClipReleaseEntry,
     'CUT_BIT_TRANSFER': CutBitTransferEntry,
     'CutBitTransferEntry': CutBitTransferEntry,
+    'BLANKING_DC_ENTRY': BlankingDCEntry,
+    'BlankingDCEntry': BlankingDCEntry,
 
     // Newly Provisioned Processes
     'MOULDING_PRODUCTION': MouldingProductionEntry,

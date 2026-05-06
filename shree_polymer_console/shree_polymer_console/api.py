@@ -1056,6 +1056,8 @@ def initialize_submission(payload: dict) -> dict:
             create_local_sheeting_process(prelim_payload, reference_id)
         elif process_code == "CUT_BIT_TRANSFER":
             create_local_cut_bit_transfer(prelim_payload, reference_id)
+        elif process_code == "BLANKING_DC_ENTRY":
+            create_local_blanking_dc_entry(prelim_payload, reference_id)
 
         settings = frappe.get_single("Console Device Settings")
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
@@ -1714,6 +1716,85 @@ def validate_clip_barcode(barcode, draft_barcodes=None):
     }
 
 
+@frappe.whitelist()
+def validate_blanking_clip_barcode(barcode, item_to_produce):
+    """
+    Validates a sheeting clip scan for Blanking DC Entry.
+    Returns the mapped compound and SPP batch number.
+    """
+    if not barcode:
+        return {"ok": False, "error": "Barcode is empty."}
+
+    sc_name = frappe.db.get_value(
+        "Console Sheeting Clip", {"barcode_text": barcode}, "name"
+    )
+    if not sc_name:
+        return {"ok": False, "error": f"Invalid clip barcode: {barcode}"}
+
+    mapping = frappe.db.get_value(
+        "Console Item Clip Mapping",
+        {"sheeting_clip": sc_name, "is_retired": 0},
+        ["name", "compound", "spp_batch_number", "qty"],
+        as_dict=True,
+    )
+
+    if not mapping:
+        return {"ok": False, "error": f"Clip {barcode} has no available quantity or is already retired."}
+
+    if flt(mapping.qty) <= 0:
+        return {"ok": False, "error": f"Clip {barcode} has zero quantity."}
+
+    return {
+        "ok": True,
+        "sheeting_clip": sc_name,
+        "compound": mapping.compound,
+        "spp_batch_number": mapping.spp_batch_number,
+        "qty": mapping.qty,
+        "mapping_name": mapping.name,
+    }
+
+
+@frappe.whitelist()
+def validate_blanking_bin_barcode(barcode):
+    """
+    Validates an asset bin scan for Blanking DC Entry.
+    Returns the bin asset ID and its tare weight.
+    """
+    if not barcode:
+        return {"ok": False, "error": "Barcode is empty."}
+
+    bin_doc = frappe.db.get_value(
+        "Console Blanking Bin",
+        {"barcode_text": barcode},
+        ["name", "bin_weight", "is_active"],
+        as_dict=True
+    )
+
+    if not bin_doc:
+        return {"ok": False, "error": f"Invalid bin barcode: {barcode}"}
+
+    if not bin_doc.is_active:
+        return {"ok": False, "error": f"Bin {barcode} is disabled."}
+
+    if not flt(bin_doc.bin_weight) > 0:
+        return {"ok": False, "error": f"Bin {barcode} has no tare weight configured."}
+
+    # Check if the bin is already currently in use (not retired)
+    in_use = frappe.db.get_value(
+        "Console Item Bin Mapping", 
+        {"blanking__bin": bin_doc.name, "is_retired": 0}, 
+        "name"
+    )
+    if in_use:
+        return {"ok": False, "error": f"Bin {barcode} is already in use and not yet released."}
+
+    return {
+        "ok": True,
+        "bin_code": bin_doc.name,
+        "bin_weight": bin_doc.bin_weight,
+    }
+
+
 # --- Legacy Aliases and Compatibility Bridges ---
 
 def create_local_compound_inspection(payload, reference_id):
@@ -1895,6 +1976,7 @@ def apply_bridge_result(reference_id, target, status, remote_name=None, error=No
         "Console Cut Bit Transfer",
         "Console Compound Deviation",
         "Console Compound Inspection",
+        "Console Blanking DC Entry",
     ]
     
     found = False
@@ -1985,6 +2067,19 @@ _CUT_BIT_ITEM_KEYMAP = {
     "clip_name": "clip_name",
     "mapping_name": "mapping_name",
     "source_warehouse": "source_warehouse",
+}
+
+_BLANKING_DC_ITEM_KEYMAP = {
+    "sheeting_clip": "sheeting_clip",
+    "compound": "compound",
+    "spp_batch_number": "spp_batch_number",
+    "batch_no": "batch_no",
+    "bin_code": "bin_code",
+    "bin_weight": "bin_weight",
+    "gross_weight": "gross_weight",
+    "net_weight": "net_weight",
+    "item_to_produce": "item_to_produce",
+    "mix_barcode": "mix_barcode"
 }
 
 
@@ -2273,6 +2368,96 @@ def create_local_cut_bit_transfer(payload, reference_id):
         )
 
     return local_doc
+
+
+def create_local_blanking_dc_entry(payload, reference_id):
+    """Mirror Blanking DC Entry payload locally."""
+    ctx = payload.get("context", {})
+    posting_date, posting_time = _backdate_fields(ctx)
+    items = ctx.get("items") or []
+
+    local_doc = _safe_local_create(
+        "Console Blanking DC Entry",
+        {
+            "entry_date": posting_date or nowdate(),
+            "posting_date": posting_date,
+            "posting_time": posting_time,
+            "operator_id": _pick(ctx, "operator_id", "metadata.run_as"),
+            "item_to_produce": _pick(ctx, "item_to_produce"),
+            "process_code": "BLANKING_DC_ENTRY",
+            "payload_snapshot": json.dumps(payload, indent=1),
+        },
+        reference_id,
+        "create_local_blanking_dc_entry",
+        child_rows={"items": _normalize_items(items, _BLANKING_DC_ITEM_KEYMAP)},
+    )
+    
+    # Write bin mappings to the native master and clip consumptions
+    try:
+        _write_bin_mappings_for_blanking_dc(payload, reference_id)
+        _consume_clips_for_blanking_dc(payload, reference_id)
+    except Exception:
+        frappe.log_error(
+            title="create_local_blanking_dc_entry.write_mappings",
+            message=frappe.get_traceback(),
+        )
+
+    return local_doc
+
+
+def _write_bin_mappings_for_blanking_dc(payload, reference_id):
+    """Write Console Item Bin Mapping rows immediately on submit."""
+    ctx = payload.get("context", {})
+    for row in ctx.get("items", []):
+        bin_code = row.get("bin_code")
+        spp_batch = row.get("spp_batch_number")
+        compound = row.get("compound")
+        net_weight = flt(row.get("net_weight"))
+        
+        if not bin_code or not spp_batch or not compound:
+            continue
+
+        existing = frappe.db.get_value(
+            "Console Item Bin Mapping",
+            {"blanking__bin": bin_code, "is_retired": 0},
+            "name",
+        )
+        if existing:
+            continue
+
+        doc = frappe.get_doc({
+            "doctype": "Console Item Bin Mapping",
+            "compound": compound,
+            "spp_batch_number": spp_batch,
+            "blanking__bin": bin_code,
+            "qty": net_weight,
+            "is_retired": 0,
+            "reference_id": reference_id,
+        })
+        doc.insert(ignore_permissions=True, ignore_links=True)
+
+
+def _consume_clips_for_blanking_dc(payload, reference_id):
+    """Deduct net_weight from Console Item Clip Mapping without retiring them."""
+    ctx = payload.get("context", {})
+    for row in ctx.get("items", []):
+        sheeting_clip = row.get("sheeting_clip")
+        net_weight = flt(row.get("net_weight"))
+        
+        if not sheeting_clip or net_weight <= 0:
+            continue
+            
+        mapping = frappe.db.get_value(
+            "Console Item Clip Mapping",
+            {"sheeting_clip": sheeting_clip, "is_retired": 0},
+            ["name", "qty"],
+            as_dict=True
+        )
+        if mapping:
+            # We don't retire it here (BCR does that later). We just reduce available qty.
+            new_qty = max(0, flt(mapping.qty) - net_weight)
+            frappe.db.set_value("Console Item Clip Mapping", mapping.name, "qty", new_qty)
+            frappe.db.commit()
 
 
 def create_local_compound_deviation(payload, reference_id):

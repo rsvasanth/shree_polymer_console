@@ -1,0 +1,74 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:barcode_text",
+ "creation": "2026-05-06 10:00:00.000000",
+ "doctype": "DocType",
+ "document_type": "Document",
+ "engine": "InnoDB",
+ "field_order": [
+  "barcode_text",
+  "bin_weight",
+  "is_active",
+  "synced_at",
+  "ops_name"
+ ],
+ "fields": [
+  {
+   "fieldname": "barcode_text",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Barcode Text",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "bin_weight",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Bin Weight (Kgs)",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Is Active"
+  },
+  {
+   "fieldname": "synced_at",
+   "fieldtype": "Datetime",
+   "label": "Synced At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ops_name",
+   "fieldtype": "Data",
+   "label": "Original Name (Ops)",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-05-06 10:00:00.000000",
+ "module": "Shree Polymer Console",
+ "name": "Console Blanking Bin",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "quick_entry": 1,
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

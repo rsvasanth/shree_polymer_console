@@ -700,6 +700,54 @@ def run():
           {"idx": 4, "label": "Save and Submit", "method": "Click button", "output_mapping": "t_warehouse = \"Cutbit warehouse\"", "settings": "{\"trigger\": \"submit\"}"}
         ]
       },
+      "BLANKING_DC_ENTRY": {
+        "process_code": "BLANKING_DC_ENTRY",
+        "template_name": "Blanking DC Entry",
+        "description": "Transfer mixed compound to blanking bins",
+        "icon": "box",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "BlankingDCEntry",
+        "entry_role": "Blanker",
+        "output_doctypes": "Stock Entry",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+            "action_id": "ops_blanking_mt",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "purpose": "Material Transfer",
+              "stock_entry_type": "Material Transfer",
+              "company": "{{config.company}}",
+              "posting_date": "{{stock_entry_data.posting_date}}",
+              "posting_time": "{{stock_entry_data.posting_time}}",
+              "items": "{{stock_entry_data.items}}",
+              "__submit": True
+            })
+          },
+          {
+            "action_id": "legacy_blanking_dc",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+               "process_type": "BLANKING_DC_ENTRY",
+               "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Employee", "method": "Scan Employee code", "output_mapping": "employee", "reference_data": "Employee List", "settings": "{\"input_type\": \"scan\", \"description\": \"Scan Employee ID\"}"},
+          {"idx": 2, "label": "Item To Produce", "method": "Select Item", "output_mapping": "item_to_produce", "settings": "{\"input_type\": \"select\"}"},
+          {"idx": 3, "label": "Scan clip", "method": "Scan Clip", "output_mapping": "sheeting_clip, compound, spp_batch_number, qty"},
+          {"idx": 4, "label": "Scan bin", "method": "Scan Bin", "output_mapping": "bin_code, bin_weight"},
+          {"idx": 5, "label": "Bin Gross Weight", "method": "Manual Entry", "output_mapping": "gross_weight", "settings": "{\"input_type\": \"number\"}"},
+          {"idx": 6, "label": "Save and Submit", "method": "Click button", "settings": "{\"trigger\": \"submit\"}"}
+        ]
+      },
       "MOULDING_PRODUCTION": {
         "process_code": "MOULDING_PRODUCTION",
         "template_name": "Moulding Production",

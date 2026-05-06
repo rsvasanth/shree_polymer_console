@@ -1,0 +1,110 @@
+{
+ "actions": [],
+ "creation": "2026-05-06 10:00:00.000000",
+ "doctype": "DocType",
+ "document_type": "Document",
+ "engine": "InnoDB",
+ "field_order": [
+  "sheeting_clip",
+  "compound",
+  "column_break_1",
+  "spp_batch_number",
+  "batch_no",
+  "section_break_bin",
+  "bin_code",
+  "bin_weight",
+  "column_break_bin",
+  "gross_weight",
+  "net_weight",
+  "section_break_item",
+  "item_to_produce",
+  "mix_barcode"
+ ],
+ "fields": [
+  {
+   "fieldname": "sheeting_clip",
+   "fieldtype": "Data",
+   "label": "Sheeting Clip",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "compound",
+   "fieldtype": "Link",
+   "label": "Compound",
+   "options": "Console Item",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "spp_batch_number",
+   "fieldtype": "Data",
+   "label": "SPP Batch Number",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "batch_no",
+   "fieldtype": "Data",
+   "label": "Batch No"
+  },
+  {
+   "fieldname": "section_break_bin",
+   "fieldtype": "Section Break",
+   "label": "Bin Details"
+  },
+  {
+   "fieldname": "bin_code",
+   "fieldtype": "Data",
+   "label": "Bin Code",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "bin_weight",
+   "fieldtype": "Float",
+   "label": "Bin Weight (Kgs)"
+  },
+  {
+   "fieldname": "column_break_bin",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "gross_weight",
+   "fieldtype": "Float",
+   "label": "Gross Weight (Kgs)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "net_weight",
+   "fieldtype": "Float",
+   "label": "Net Weight (Kgs)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_item",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "item_to_produce",
+   "fieldtype": "Link",
+   "label": "Item To Produce",
+   "options": "Console Item"
+  },
+  {
+   "fieldname": "mix_barcode",
+   "fieldtype": "Data",
+   "label": "Mix Barcode"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-05-06 10:00:00.000000",
+ "module": "Shree Polymer Console",
+ "name": "Console Blanking DC Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

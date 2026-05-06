@@ -28,7 +28,7 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Blanking Bin",
-   "options": "Console Asset",
+   "options": "Console Blanking Bin",
    "reqd": 1
   },
   {

@@ -27,6 +27,7 @@ def run():
     seed_compound_deviation_mapping()
     seed_sheeting_process_mapping()
     seed_cut_bit_transfer_mapping()
+    seed_blanking_dc_entry_mapping()
     seed_bulk_clip_release_mapping()
     seed_ops_action_templates()
     seed_process_warehouses()
@@ -257,6 +258,38 @@ def seed_cut_bit_transfer_mapping():
 
     _upsert_mapping("CUT_BIT_TRANSFER", "Cut Bit Transfer", field_mappings)
     print("  ✅ CUT_BIT_TRANSFER mapping seeded")
+
+
+def seed_blanking_dc_entry_mapping():
+    """BLANKING_DC_ENTRY → Blanking DC Entry (legacy)"""
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "reference_id", "legacy_field": "stock_entry_reference"},
+        {"console_field": "employee", "legacy_field": "employee"},
+        {"console_field": "item_to_produce", "legacy_field": "item_to_produce"},
+
+        # --- Child table: items (Blanking DC Item) ---
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.sheeting_clip", "legacy_field": "scan_clip"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.compound", "legacy_field": "compound"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.spp_batch_number", "legacy_field": "spp_batch_number"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.qty", "legacy_field": "qty"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.bin_code", "legacy_field": "bin_code"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.bin_weight", "legacy_field": "bin_weight"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.gross_weight", "legacy_field": "gross_weight"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.net_weight", "legacy_field": "net_weight"},
+    ]
+
+    _upsert_mapping("BLANKING_DC_ENTRY", "Blanking DC Entry", field_mappings)
+    print("  ✅ BLANKING_DC_ENTRY mapping seeded")
 
 
 def seed_bulk_clip_release_mapping():

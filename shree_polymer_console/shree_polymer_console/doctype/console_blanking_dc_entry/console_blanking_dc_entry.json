@@ -1,0 +1,204 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "naming_series:",
+ "creation": "2026-05-06 10:00:00.000000",
+ "doctype": "DocType",
+ "document_type": "Document",
+ "engine": "InnoDB",
+ "field_order": [
+  "process_code",
+  "reference_id",
+  "naming_series",
+  "section_break_meta",
+  "entry_date",
+  "operator_id",
+  "column_break_meta",
+  "item_to_produce",
+  "submitted_by",
+  "posting_date",
+  "posting_time",
+  "section_break_items",
+  "items",
+  "section_break_sync",
+  "ops_sync_status",
+  "ops_reference",
+  "ops_error_message",
+  "column_break_sync",
+  "legacy_sync_status",
+  "legacy_reference",
+  "legacy_error_message",
+  "section_break_audit",
+  "error_log_summary",
+  "payload_snapshot",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "process_code",
+   "fieldtype": "Data",
+   "label": "Process Code",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reference_id",
+   "fieldtype": "Data",
+   "label": "Reference ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Naming Series",
+   "options": "BDC-.YYYY.-"
+  },
+  {
+   "fieldname": "section_break_meta",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "entry_date",
+   "fieldtype": "Date",
+   "label": "Entry Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "operator_id",
+   "fieldtype": "Link",
+   "label": "Operator",
+   "options": "Console Employee",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_meta",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "item_to_produce",
+   "fieldtype": "Link",
+   "label": "Item To Produce",
+   "options": "Console Item"
+  },
+  {
+   "fieldname": "submitted_by",
+   "fieldtype": "Link",
+   "label": "Submitted By",
+   "options": "Console User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Posting Date"
+  },
+  {
+   "fieldname": "posting_time",
+   "fieldtype": "Time",
+   "label": "Posting Time"
+  },
+  {
+   "fieldname": "section_break_items",
+   "fieldtype": "Section Break",
+   "label": "Blanking Items"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Console Blanking DC Item"
+  },
+  {
+   "fieldname": "section_break_sync",
+   "fieldtype": "Section Break",
+   "label": "Sync Status"
+  },
+  {
+   "fieldname": "ops_sync_status",
+   "fieldtype": "Select",
+   "label": "Ops Sync Status",
+   "options": "\nPending\nSuccess\nFailed"
+  },
+  {
+   "fieldname": "ops_reference",
+   "fieldtype": "Data",
+   "label": "Ops Reference",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ops_error_message",
+   "fieldtype": "Small Text",
+   "label": "Ops Error Message",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_sync",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "legacy_sync_status",
+   "fieldtype": "Select",
+   "label": "Legacy Sync Status",
+   "options": "\nPending\nSuccess\nFailed"
+  },
+  {
+   "fieldname": "legacy_reference",
+   "fieldtype": "Data",
+   "label": "Legacy Reference",
+   "read_only": 1
+  },
+  {
+   "fieldname": "legacy_error_message",
+   "fieldtype": "Small Text",
+   "label": "Legacy Error Message",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_audit",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "error_log_summary",
+   "fieldtype": "Small Text",
+   "label": "Error Log Summary",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payload_snapshot",
+   "fieldtype": "Code",
+   "label": "Payload Snapshot",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "options": "Console Blanking DC Entry",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-05-06 10:00:00.000000",
+ "module": "Shree Polymer Console",
+ "name": "Console Blanking DC Entry",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}
