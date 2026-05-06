@@ -78,25 +78,32 @@
   {
    "fieldname": "release_date",
    "fieldtype": "Date",
-   "label": "Release Date"
+   "label": "Release Date",
+   "reqd": 1
   },
   {
+   "description": "Console-namespaced master. Source warehouse the clips are leaving (release pool).",
    "fieldname": "released_from_warehouse",
    "fieldtype": "Link",
    "label": "Released From Warehouse",
-   "options": "Warehouse"
+   "options": "Console Warehouse",
+   "reqd": 1
   },
   {
+   "description": "Console-namespaced master. Target warehouse the clips are heading into (Blanking source).",
    "fieldname": "released_to_warehouse",
    "fieldtype": "Link",
    "label": "Released To Warehouse",
-   "options": "Warehouse"
+   "options": "Console Warehouse",
+   "reqd": 1
   },
   {
+   "description": "Console-namespaced master. The Mixing Operator scanning the clips.",
    "fieldname": "operator_id",
    "fieldtype": "Link",
    "label": "Operator ID",
-   "options": "Employee"
+   "options": "Console Employee",
+   "reqd": 1
   },
   {
    "fieldname": "column_break_11",
@@ -112,7 +119,8 @@
    "fieldname": "submitted_by",
    "fieldtype": "Link",
    "label": "Submitted By",
-   "options": "User"
+   "options": "Console User",
+   "read_only": 1
   },
   {
    "fieldname": "posting_date",
@@ -133,7 +141,8 @@
    "fieldname": "released_clips",
    "fieldtype": "Table",
    "label": "Released Clips",
-   "options": "Console Clip Release Item"
+   "options": "Console Clip Release Item",
+   "reqd": 1
   },
   {
    "fieldname": "section_break_18",

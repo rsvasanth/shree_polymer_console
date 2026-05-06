@@ -77,11 +77,17 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     const [submissionResult, setSubmissionResult] = useState<any>(null)
 
     // API Hooks
+    // fallback_to_active=1: keep the dropdown populated when role-data drift
+    // (Console User.roles missing the literal "Mill Operator" string OR
+    // Console Employee.user_id unpopulated) would otherwise leave it empty.
+    // Function logs a server-side warning when the fallback fires, so the
+    // data gap is diagnosable. See Obsidian: Wave 1 / 02 Sheeting Process / S0.
     const { data: availableEmployees } = useFrappeGetCall<any[]>(
         'shree_polymer_console.shree_polymer_console.api.get_available_employees',
-        { required_role: 'Mill Operator' }
+        { required_role: 'Mill Operator', fallback_to_active: 1 }
     )
     const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
+    const operatorListEmpty = availableEmployees !== undefined && employeesList.length === 0
 
     const { call: validateStock } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_mix_batch_for_sheeting')
     const { call: validateClip } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_sheeting_clip')
@@ -399,6 +405,14 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                             disabled={currentStep !== 'operator'}
                             className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500"
                         />
+                        {operatorListEmpty ? (
+                            <p className="text-[10px] text-amber-300 mt-1">
+                                No operators found. Likely cause: Console Employee rows
+                                without <code>user_id</code> set, or Console User.roles
+                                missing &quot;Mill Operator&quot;. Ask admin to fix
+                                Console Employee &lt;-&gt; Console User mapping.
+                            </p>
+                        ) : null}
                     </div>
                     <div className="space-y-2">
                         <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">

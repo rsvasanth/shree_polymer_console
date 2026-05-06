@@ -561,35 +561,78 @@ def validate_operator_role(employee_id: str, required_role: str) -> dict:
 
 
 @frappe.whitelist()
-def get_available_employees(required_role: str = None) -> list:
-    """
-    Get active employees, optionally filtered by role.
+def get_available_employees(required_role: str = None, fallback_to_active=0) -> list:
+    """Active employees, optionally filtered by role.
+
+    Three-gate filter chain (each silently dropped rows in earlier versions —
+    now logged on empty result so the failure is debuggable):
+      1. `Console Employee.is_active = 1`
+      2. `Console Employee.user_id` is populated (link to Console User)
+      3. The matched `Console User.roles` string contains `required_role`
+
+    If `fallback_to_active=1` and the role filter excludes every row, returns
+    active+user-linked employees regardless of role and logs a warning. Dash
+    callers should opt into this so the operator dropdown stays usable while
+    Console Employee sync / Console User role assignments are being fixed.
+
+    Without `fallback_to_active=1` the behaviour is unchanged: strict role
+    filter, empty list when no employee matches.
+
+    Args:
+        required_role: a role label (or comma-separated labels). If None, all
+            active employees are returned regardless of user_id / roles.
+        fallback_to_active: pass 1 (truthy) to unblock the UI when role data
+            is missing. Defaults to 0 to preserve existing behaviour.
     """
     try:
-        filters = {"is_active": 1}
-        employees = frappe.get_all(
+        active_employees = frappe.get_all(
             "Console Employee",
-            filters=filters,
-            fields=["name", "employee_id", "employee_name", "user_id"]
+            filters={"is_active": 1},
+            fields=["name", "employee_id", "employee_name", "user_id"],
         )
+        active_count = len(active_employees)
+        with_user = [e for e in active_employees if e.user_id]
+        with_user_count = len(with_user)
 
-        if required_role:
-            filtered = []
-            required_roles_list = [r.strip() for r in required_role.split(",") if r.strip()]
-            
-            # Fetch all user roles for the employees in one go if possible, but for now simple loop
-            for emp in employees:
-                if not emp.user_id:
-                    continue
-                user_roles = frappe.db.get_value("Console User", emp.user_id, "roles") or ""
-                roles_list = [r.strip() for r in user_roles.split(",") if r.strip()]
-                if any(r in roles_list for r in required_roles_list):
-                    filtered.append(emp)
+        if not required_role:
+            return active_employees
+
+        required_roles_list = [r.strip() for r in required_role.split(",") if r.strip()]
+        filtered = []
+        for emp in with_user:
+            user_roles = frappe.db.get_value("Console User", emp.user_id, "roles") or ""
+            roles_list = [r.strip() for r in user_roles.split(",") if r.strip()]
+            if any(r in roles_list for r in required_roles_list):
+                filtered.append(emp)
+
+        if filtered:
             return filtered
 
-        return employees
-    except Exception as e:
-        frappe.log_error(title="get_available_employees", message=str(e))
+        # Empty result. Surface the gate that excluded everyone so the next
+        # staging triage doesn't need to read source.
+        frappe.logger().warning(
+            f"get_available_employees(role={required_role!r}) returned 0 rows. "
+            f"Filter chain: total_active={active_count}, with_user_id={with_user_count}, "
+            f"matched_role=0. Check Console Employee.user_id population AND "
+            f"Console User.roles for the literal role string."
+        )
+
+        try:
+            fallback_flag = int(fallback_to_active or 0)
+        except (TypeError, ValueError):
+            fallback_flag = 0
+
+        if fallback_flag and with_user:
+            frappe.logger().warning(
+                f"get_available_employees: returning {with_user_count} active "
+                f"user-linked employees (fallback) since role filter excluded all. "
+                f"Dash should show a banner explaining role-data drift to the operator."
+            )
+            return with_user
+
+        return []
+    except Exception:
+        frappe.log_error(title="get_available_employees", message=frappe.get_traceback())
         return []
 
 
@@ -1573,6 +1616,73 @@ def submit_bulk_release_clips(payload):
         payload=payload,
         strategy="Both (Parallel)"
     )
+
+
+@frappe.whitelist()
+def validate_clip_barcode(barcode, draft_barcodes=None):
+    """Per-scan instant-feedback validator for Bulk Clip Release.
+
+    Called by the Dash UI on every clip scan, BEFORE appending the row to
+    the operator's draft list. Reads the local Console Item Clip Mapping
+    mirror — no Bridge round-trip — so the operator gets immediate feedback.
+
+    Args:
+      barcode: the scanned barcode text (matches Console Sheeting Clip.barcode_text)
+      draft_barcodes: JSON-encoded list of barcodes already in the current
+                      release's draft list, used to reject same-doc duplicates
+
+    Returns dict:
+      Success: {ok: True, source_clip, item_code, batch_no, spp_batch_no, qty, mapping_name}
+      Failure: {ok: False, error: "<human-readable reason>"}
+    """
+    # Parse the draft list. Accept either a JSON string (from frappe.call)
+    # or a Python list (when called in-process from tests).
+    if draft_barcodes is None:
+        draft = set()
+    elif isinstance(draft_barcodes, str):
+        try:
+            draft = set(json.loads(draft_barcodes))
+        except (ValueError, TypeError):
+            draft = set()
+    elif isinstance(draft_barcodes, (list, tuple, set)):
+        draft = set(draft_barcodes)
+    else:
+        draft = set()
+
+    if not barcode:
+        return {"ok": False, "error": "Barcode is empty."}
+
+    # 1. Already-in-this-release guard
+    if barcode in draft:
+        return {"ok": False, "error": f"Clip {barcode} already scanned in this release."}
+
+    # 2. Resolve barcode → Console Sheeting Clip
+    sc_name = frappe.db.get_value(
+        "Console Sheeting Clip", {"barcode_text": barcode}, "name"
+    )
+    if not sc_name:
+        return {"ok": False, "error": f"Invalid clip barcode: {barcode}"}
+
+    # 3. Active mapping on the Console Item Clip Mapping mirror
+    mapping = frappe.db.get_value(
+        "Console Item Clip Mapping",
+        {"sheeting_clip": sc_name, "is_retired": 0},
+        ["name", "compound", "spp_batch_number", "qty"],
+        as_dict=True,
+    )
+    if not mapping:
+        return {"ok": False, "error": f"Clip {barcode} is already released."}
+
+    return {
+        "ok":            True,
+        "source_clip":   sc_name,
+        "item_code":     mapping.compound,
+        "batch_no":      mapping.spp_batch_number,
+        "spp_batch_no":  mapping.spp_batch_number,
+        "qty":           flt(mapping.qty),
+        "mapping_name":  mapping.name,
+    }
+
 
 # --- Legacy Aliases and Compatibility Bridges ---
 
