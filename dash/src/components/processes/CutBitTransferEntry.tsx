@@ -69,11 +69,17 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
     const inputRef = useRef<HTMLInputElement>(null)
 
     // API Hooks
+    // fallback_to_active=1: keep the dropdown populated when role-data drift
+    // (Console User.roles missing the literal "Blanker" string OR Console
+    // Employee.user_id unpopulated) would otherwise leave it empty. Function
+    // logs a server-side warning when the fallback fires, so the data gap is
+    // diagnosable. See Obsidian: Wave 1 / 03 Cut Bit Transfer / C1.0.
     const { data: availableEmployees } = useFrappeGetCall<any[]>(
         'shree_polymer_console.shree_polymer_console.api.get_available_employees',
-        { required_role: 'Blanker' }
+        { required_role: 'Blanker', fallback_to_active: 1 }
     )
     const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
+    const operatorListEmpty = availableEmployees !== undefined && employeesList.length === 0
 
     const { call: validateAsset } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_cut_bit_asset')
     const { call: submitTransfer } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.submit_cut_bit_transfer')
@@ -274,6 +280,14 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                             onChange={handleOperatorSelect}
                             className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500"
                         />
+                        {operatorListEmpty ? (
+                            <p className="text-[10px] text-amber-300 mt-1">
+                                No operators found. Likely cause: Console Employee rows
+                                without <code>user_id</code> set, or Console User.roles
+                                missing &quot;Blanker&quot;. Ask admin to fix Console
+                                Employee &lt;-&gt; Console User mapping.
+                            </p>
+                        ) : null}
                     </div>
                     <div className="space-y-2">
                         <Label className="text-[10px] uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
