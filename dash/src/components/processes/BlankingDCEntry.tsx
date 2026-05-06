@@ -286,8 +286,9 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
     return (
         <div className="flex flex-col h-full bg-slate-50/50">
             <ProcessHeader
+                icon={Box}
                 title="Blanking DC Entry"
-                icon={<Box className="w-5 h-5 text-indigo-500" />}
+                subtitle="Consolidate Clips into Blanking Bins"
                 onClose={onCancel}
             />
 
@@ -555,7 +556,10 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
                         
                         {/* Footer / Submit */}
                         <div className="shrink-0 p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-4 z-10">
-                            <ProcessHeaderTimestamp now={now} />
+                            <div className="flex gap-4">
+                                <ProcessHeaderTimestamp icon={Calendar} label="Date" value={format(now, 'dd-MM-yyyy')} />
+                                <ProcessHeaderTimestamp icon={Clock} label="Time" value={format(now, 'HH:mm')} />
+                            </div>
                             
                             <div className="flex gap-3">
                                 <Button
