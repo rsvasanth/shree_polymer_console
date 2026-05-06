@@ -23,7 +23,8 @@ import {
     Calendar,
     Clock,
     PlusCircle,
-    SearchCheck
+    SearchCheck,
+    LayoutGrid
 } from 'lucide-react'
 import { format } from 'date-fns'
 import {

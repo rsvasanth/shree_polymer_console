@@ -1586,7 +1586,9 @@ def submit_cut_bit_transfer(payload):
             payload["reference_id"] = ref
 
     # 3. Build stock_entry_data.items: one source row + one target row per item
-    #    so the Ops template placeholder {{stock_entry_data.items}} resolves correctly.
+    spp_settings = frappe.get_single("SPP Settings")
+    cutbit_warehouse = spp_settings.default_cut_bit_warehouse or "Cutbit - SPP"
+    
     raw_items = payload.get("items", [])
     se_items = []
     for it in raw_items:
@@ -1595,7 +1597,7 @@ def submit_cut_bit_transfer(payload):
         qty       = it.get("qty", 0)
         s_wh      = it.get("source_warehouse", "Sheeting - SPP")
 
-        # Consumption row (source → cut-bit warehouse)
+        # Consumption row (source -> cut-bit warehouse)
         se_items.append({
             "item_code": item_code,
             "s_warehouse": s_wh,
@@ -1612,7 +1614,7 @@ def submit_cut_bit_transfer(payload):
         # Production row (into Cut-bit warehouse)
         se_items.append({
             "item_code": item_code,
-            "t_warehouse": "Cutbit - SPP",
+            "t_warehouse": cutbit_warehouse,
             "qty": qty,
             "batch_no": f"Cutbit_{item_code}",
             "is_finished_item": 1,
@@ -1630,7 +1632,48 @@ def submit_cut_bit_transfer(payload):
 
 @frappe.whitelist()
 def validate_cut_bit_asset(barcode):
-    """Relays Cut Bit validation to the Ops site."""
+    """
+    Validates an asset barcode (Clip or Bin) for Cut Bit Transfer.
+    Checks local Console mappings first, falls back to Ops relay if not found.
+    """
+    # 1. Check local Console Item Clip Mapping
+    clip_mapping = frappe.db.get_all("Console Item Clip Mapping",
+        filters={"sheeting_clip": barcode, "is_retired": 0},
+        fields=["name", "compound as item_code", "spp_batch_number", "qty"],
+        limit=1
+    )
+    
+    # 2. Check local Console Item Bin Mapping
+    bin_mapping = None
+    if not clip_mapping:
+        bin_mapping = frappe.db.get_all("Console Item Bin Mapping",
+            filters={"blanking__bin": barcode, "is_retired": 0},
+            fields=["name", "compound as item_code", "spp_batch_number", "qty"],
+            limit=1
+        )
+
+    # 3. If found locally, return success with metadata
+    mapping = clip_mapping[0] if clip_mapping else (bin_mapping[0] if bin_mapping else None)
+    if mapping:
+        asset_type = "Clip" if clip_mapping else "Bin"
+        spp_settings = frappe.get_single("SPP Settings")
+        source_warehouse = spp_settings.default_sheeting_warehouse if asset_type == "Clip" else spp_settings.unit_2_warehouse
+        
+        return {
+            "status": "Success",
+            "asset_type": asset_type,
+            "asset_id": barcode,
+            "mapping_name": mapping.name,
+            "item_code": mapping.item_code,
+            "item_name": frappe.db.get_value("Item", mapping.item_code, "item_name"),
+            "spp_batch_number": mapping.spp_batch_number,
+            "qty": mapping.qty,
+            "available_qty": mapping.qty,
+            "source_warehouse": source_warehouse,
+            "native_batch_no": "" # Resolved by Ops during submission
+        }
+
+    # 4. Fallback to Ops relay (for backwards compatibility)
     from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
     try:
         return call_ops_api("shree_polymer_ops.api.validate_cut_bit_asset", barcode=barcode)
@@ -2224,8 +2267,8 @@ def _write_clip_mappings_for_sheeting(payload, reference_id):
 
 def _write_clip_mappings_for_cut_bit(payload, reference_id):
     """
-    Console-native Item Clip Mapping writer for Cut Bit.
-    Maps scanned clips to their batches in the local Console database.
+    Console-native Item Clip/Bin Mapping writer for Cut Bit.
+    Retires scanned assets in the local Console database (Consumption).
     """
     ctx = payload.get("context", {})
     items = ctx.get("items") or []
@@ -2233,46 +2276,34 @@ def _write_clip_mappings_for_cut_bit(payload, reference_id):
         return
 
     for it in items:
-        # Only create mappings for Clips (skip Bins)
-        if it.get("asset_type") != "Clip":
-            continue
-
-        clip_id = it.get("asset_id") or it.get("clip_name")
-        compound = it.get("item_code")
-        spp_batch_number = it.get("spp_batch_number")
+        asset_type = it.get("asset_type", "Clip")
+        barcode = it.get("asset_id") or it.get("clip_name")
         qty = flt(it.get("qty"))
 
-        if not clip_id or not spp_batch_number:
+        if not barcode:
             continue
 
-        # Upsert with is_retired=0 and ops_reference=None (to be backfilled later)
-        existing = frappe.db.get_value(
-            "Console Item Clip Mapping",
-            {"sheeting_clip": clip_id, "spp_batch_number": spp_batch_number},
-            "name",
-        )
+        doctype = "Console Item Clip Mapping" if asset_type == "Clip" else "Console Item Bin Mapping"
+        filter_field = "sheeting_clip" if asset_type == "Clip" else "blanking__bin"
+
+        # Find the active mapping for this barcode
+        existing = frappe.db.get_value(doctype, {filter_field: barcode, "is_retired": 0}, "name")
 
         if existing:
-            frappe.db.set_value(
-                "Console Item Clip Mapping",
-                existing,
-                {"compound": compound, "qty": qty, "is_retired": 0, "reference_id": reference_id},
-                update_modified=False,
-            )
-        else:
-            doc = frappe.get_doc(
-                {
-                    "doctype": "Console Item Clip Mapping",
-                    "sheeting_clip": clip_id,
-                    "compound": compound,
-                    "spp_batch_number": spp_batch_number,
-                    "qty": qty,
-                    "is_retired": 0,
+            current_qty = flt(frappe.db.get_value(doctype, existing, "qty"))
+            if qty >= current_qty:
+                # Fully consumed
+                frappe.db.set_value(doctype, existing, {
+                    "is_retired": 1,
                     "reference_id": reference_id,
-                    "ops_reference": None,
-                }
-            )
-            doc.insert(ignore_permissions=True, ignore_links=True)
+                    "qty": 0
+                })
+            else:
+                # Partially consumed
+                frappe.db.set_value(doctype, existing, {
+                    "qty": current_qty - qty,
+                    "reference_id": reference_id
+                })
 
 
 def create_local_sheeting_process(payload, reference_id):
