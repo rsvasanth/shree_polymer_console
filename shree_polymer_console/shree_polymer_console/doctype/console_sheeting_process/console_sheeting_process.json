@@ -11,6 +11,7 @@
   "item_code",
   "batch_no",
   "spp_batch_no",
+  "legacy_spp_batch_no",
   "mix_barcode",
   "qty",
   "from_warehouse",
@@ -62,6 +63,13 @@
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "SPP Batch No"
+  },
+  {
+   "fieldname": "legacy_spp_batch_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Legacy SPP Batch No",
+   "read_only": 1
   },
   {
    "fieldname": "mix_barcode",

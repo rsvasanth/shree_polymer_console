@@ -1304,7 +1304,12 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
             
             # G25: Sync impacted clips locally
             if captured_msg.get("impacted_clips"):
-                apply_clip_updates(captured_msg.get("impacted_clips"))
+                if log.process_code == "SHEETING_PROCESS":
+                    # BCR-1: Backfill ops_reference instead of re-creating
+                    _backfill_ops_reference_for_sheeting(log.reference_id, captured_msg.get("impacted_clips"))
+                else:
+                    apply_clip_updates(captured_msg.get("impacted_clips"))
+
             
             if captured_msg.get("impacted_bins"):
                 apply_bin_updates(captured_msg.get("impacted_bins"))
@@ -1403,7 +1408,28 @@ def apply_stock_updates(impacted_balances: list):
 
 
 
+def _backfill_ops_reference_for_sheeting(reference_id, impacted_clips):
+    """
+    Callback handler for Sheeting Process success on Ops.
+    Links the Console-native mapping rows to their corresponding Ops Transaction Log entry.
+    """
+    for clip in impacted_clips:
+        clip_id = clip.get("sheeting_clip")
+        ops_ref = clip.get("ops_reference") or clip.get("name")
+        if clip_id and ops_ref:
+            # Update all rows for this clip linked to this submission
+            frappe.db.sql(
+                """
+                UPDATE `tabConsole Item Clip Mapping`
+                SET ops_reference = %s, synced_at = %s
+                WHERE sheeting_clip = %s AND reference_id = %s AND ops_reference IS NULL
+            """,
+                (ops_ref, now(), clip_id, reference_id),
+            )
+
+
 def apply_clip_updates(mappings: list):
+
     """
     Instantly updates local clip mappings from the success response of a transaction.
     """
@@ -1824,7 +1850,7 @@ def _safe_local_create(doctype, fields, reference_id, log_label, child_rows=None
 
 
 @frappe.whitelist()
-def apply_bridge_result(reference_id, target, status, remote_name=None, error=None):
+def apply_bridge_result(reference_id, target, status, remote_name=None, error=None, **kwargs):
     """
     Global entry point for Bridge callbacks. 
     Uses the Document API to update both the Transaction Log and the Parent Record.
@@ -1875,7 +1901,7 @@ def apply_bridge_result(reference_id, target, status, remote_name=None, error=No
                 doc = frappe.get_doc(dt, parent_name)
                 # The DocType method will handle parent-specific logic and auto-submission
                 if hasattr(doc, 'apply_bridge_result'):
-                    doc.apply_bridge_result(target, status, remote_name, error)
+                    doc.apply_bridge_result(target, status, remote_name, error, **kwargs)
                 found = True
                 break
             except Exception as e:
@@ -2036,12 +2062,74 @@ def create_local_final_batch_mixing(payload, reference_id):
     )
 
 
+def _write_clip_mappings_for_sheeting(payload, reference_id):
+    """
+    Console-native Item Clip Mapping writer.
+    Ensures clips are mapped to the batch on Console immediately after submission,
+    unblocking Bulk Clip Release without waiting for Ops.
+    """
+    ctx = payload.get("context", {})
+    clips = ctx.get("tagged_clips") or []
+    if not clips:
+        return
+
+    # 1. Resolve identifiers (must match what create_local_sheeting_process uses)
+    compound = _pick(ctx, "stock_entry_data.item_code", "metadata.produced_item", "item_code")
+    spp_batch_number = _pick(
+        ctx,
+        "stock_entry_data.spp_batch_number",
+        "spp_batch_no",
+        "spp_batch_number",
+        "mix_barcode",
+    )
+
+    for c in clips:
+        clip_id = c.get("sheeting_clip")
+        qty = flt(c.get("qty"))
+
+        if not clip_id:
+            continue
+
+        # 2. Upsert with is_retired=0 and ops_reference=None (to be backfilled later)
+        # Idempotency key: (sheeting_clip, spp_batch_number) per Q1
+        existing = frappe.db.get_value(
+            "Console Item Clip Mapping",
+            {"sheeting_clip": clip_id, "spp_batch_number": spp_batch_number},
+            "name",
+        )
+
+        if existing:
+            # Update existing row if found (e.g. on retry)
+            frappe.db.set_value(
+                "Console Item Clip Mapping",
+                existing,
+                {"compound": compound, "qty": qty, "is_retired": 0, "reference_id": reference_id},
+                update_modified=False,
+            )
+        else:
+            # Create new row
+            doc = frappe.get_doc(
+                {
+                    "doctype": "Console Item Clip Mapping",
+                    "sheeting_clip": clip_id,
+                    "compound": compound,
+                    "spp_batch_number": spp_batch_number,
+                    "qty": qty,
+                    "is_retired": 0,
+                    "reference_id": reference_id,
+                    "ops_reference": None,  # Explicitly None until callback
+                }
+            )
+            doc.insert(ignore_permissions=True)
+
+
 def create_local_sheeting_process(payload, reference_id):
+
     """Mirror Sheeting payload locally. Identity = mix_barcode of the input compound."""
     ctx = payload.get("context", {})
     posting_date, posting_time = _backdate_fields(ctx)
     items = ctx.get("items") or []
-    return _safe_local_create(
+    res = _safe_local_create(
         "Console Sheeting Process",
         {
             "item_code": _pick(
@@ -2081,6 +2169,11 @@ def create_local_sheeting_process(payload, reference_id):
         "create_local_sheeting_process",
         child_rows={"items": _normalize_items(items, _SHEETING_ITEM_KEYMAP)},
     )
+    # BCR-1: Write clip mappings immediately on Console
+    _write_clip_mappings_for_sheeting(payload, reference_id)
+    return res
+
+
 
 
 def create_local_cut_bit_transfer(payload, reference_id):
@@ -3793,36 +3886,69 @@ def get_available_clips() -> dict:
 
 @frappe.whitelist()
 def validate_clip_for_release(barcode):
-	"""Relays clip validation for release to the Ops site."""
-	from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
-	try:
-		return call_ops_api("shree_polymer_ops.api.validate_clip_for_release", barcode=barcode)
-	except Exception as e:
-		return {"status": "Failed", "message": f"Relay error: {str(e)}"}
+    """Native Console validator for Bulk Clip Release. 
+    Eliminates Ops round-trip by reading the local mapping mirror.
+    """
+    res = validate_clip_barcode(barcode)
+    if res.get("ok"):
+        return {
+            "status": "Success",
+            "clip_name": barcode,
+            "material": {
+                "compound": res.get("item_code"),
+                "spp_batch_no": res.get("spp_batch_no"),
+                "qty": res.get("qty")
+            },
+            "mapping_name": res.get("mapping_name")
+        }
+    else:
+        return {"status": "Failed", "message": res.get("error")}
+
 
 @frappe.whitelist()
 def bulk_release_clips(barcodes=None):
-	"""Relays bulk clip release to the Ops site and Legacy Bridge."""
-	from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api, call_legacy_bridge_api
-	try:
-		res = call_ops_api("shree_polymer_ops.api.bulk_release_clips", barcodes=barcodes)
-		
-		# If successful, sync local cache for impacted clips
-		if res and res.get("status") == "Success" and res.get("impacted_clips"):
-			apply_clip_updates(res.get("impacted_clips"))
-			
-			# RELAY TO LEGACY: Clear mappings in spp15.local
-			try:
-				call_legacy_bridge_api(
-					"shree_polymer_legacy_bridge.sync_api.bulk_release_clips", 
-					barcodes=barcodes
-				)
-			except Exception as bridge_err:
-				frappe.log_error("Legacy Bridge Release Failed", str(bridge_err))
-			
-		return res
-	except Exception as e:
-		return {"status": "Failed", "message": f"Relay error: {str(e)}"}
+    """Relays bulk clip release to the Ops site and Legacy Bridge, 
+    while performing atomic local retirement of clip mappings.
+    """
+    import json
+    if isinstance(barcodes, str):
+        barcodes = json.loads(barcodes)
+    if not barcodes:
+        return {"status": "Failed", "message": "No barcodes provided"}
+
+    # 1. Local retirement (Three-Layer Architecture: Console owns its mirror)
+    impacted_local = []
+    for barcode in barcodes:
+        # Resolve barcode -> Console Sheeting Clip
+        sc_name = frappe.db.get_value("Console Sheeting Clip", {"barcode_text": barcode}, "name")
+        if sc_name:
+            # Retire active mappings
+            frappe.db.sql("""
+                UPDATE `tabConsole Item Clip Mapping`
+                SET is_retired = 1, synced_at = %s
+                WHERE sheeting_clip = %s AND is_retired = 0
+            """, (frappe.utils.now(), sc_name))
+            impacted_local.append(sc_name)
+
+    # 2. Relay to Ops (for backward compatibility / Ops Stock Entries)
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api, call_legacy_bridge_api
+    try:
+        res = call_ops_api("shree_polymer_ops.api.bulk_release_clips", barcodes=barcodes)
+        
+        # 3. Relay to Legacy (spp15.local)
+        if res and res.get("status") == "Success":
+            try:
+                call_legacy_bridge_api(
+                    "shree_polymer_legacy_bridge.sync_api.bulk_release_clips", 
+                    barcodes=barcodes
+                )
+            except Exception as bridge_err:
+                frappe.log_error("Legacy Bridge Release Failed", str(bridge_err))
+            
+        return res
+    except Exception as e:
+        return {"status": "Failed", "message": f"Relay error: {str(e)}"}
+
 
 
 

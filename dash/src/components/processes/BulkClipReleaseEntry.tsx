@@ -63,7 +63,7 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
     )
     const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
 
-    const { call: validateClip } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_clip_for_release')
+    const { call: validateClip } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_clip_barcode')
     const { call: initializeSubmission } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
     const { call: executeSubmissionStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
 
@@ -82,21 +82,25 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
         setError('')
 
         try {
-            const res = await validateClip({ barcode })
+            // Pass the current scanned barcodes to avoid duplicates in the same batch
+            const res = await validateClip({ 
+                barcode, 
+                draft_barcodes: JSON.stringify(scannedClips.map(c => c.clip_name)) 
+            })
             const result = res?.message || res
 
-            if (result?.status === 'Success') {
+            if (result?.ok) {
                 const newClip: ScannedClip = {
-                    clip_name: result.clip_name,
-                    compound: result.material.compound,
-                    spp_batch_number: result.material.spp_batch_no,
-                    qty: result.material.qty
+                    clip_name: barcode,
+                    compound: result.item_code,
+                    spp_batch_number: result.spp_batch_no,
+                    qty: result.qty
                 }
                 setScannedClips(prev => [newClip, ...prev])
                 setBarcodeInput('')
                 inputRef.current?.focus()
             } else {
-                setError(result?.message || 'Invalid clip or already available')
+                setError(result?.error || 'Invalid clip or already released')
             }
         } catch (err: any) {
             setError(err.message || 'Validation failed')
@@ -104,6 +108,7 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
             setIsValidating(false)
         }
     }
+
 
     const removeClip = (clipName: string) => {
         setScannedClips(prev => prev.filter(c => c.clip_name !== clipName))

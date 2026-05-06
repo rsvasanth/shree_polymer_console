@@ -41,7 +41,7 @@ class ConsoleSheetingProcess(Document):
             }).insert(ignore_permissions=True)
 
     @frappe.whitelist()
-    def apply_bridge_result(self, target, status, remote_name=None, error=None):
+    def apply_bridge_result(self, target, status, remote_name=None, error=None, **kwargs):
         """Atomic per-leg update via frappe.db.set_value to avoid race when Ops + Legacy
         callbacks land near-simultaneously.
 
@@ -53,11 +53,22 @@ class ConsoleSheetingProcess(Document):
         leg_status = 'Synced' if status == 'Success' else 'Failed'
 
         # 1. Atomic per-field write for THIS leg
-        frappe.db.set_value(self.doctype, self.name, {
+        payload = {
             f'{field_prefix}_sync_status': leg_status,
             f'{field_prefix}_reference': remote_name,
             f'{field_prefix}_error_message': error,
-        }, update_modified=False)
+        }
+        
+        if target == 'Legacy' and kwargs.get('legacy_spp_batch_no'):
+            payload['legacy_spp_batch_no'] = kwargs.get('legacy_spp_batch_no')
+
+        # BCR-1: Backfill clip mappings if this is Ops success
+        if target == 'Ops' and status == 'Success' and kwargs.get('impacted_clips'):
+            from shree_polymer_console.shree_polymer_console.api import _backfill_ops_reference_for_sheeting
+            _backfill_ops_reference_for_sheeting(self.reference_id, kwargs.get('impacted_clips'))
+
+        frappe.db.set_value(self.doctype, self.name, payload, update_modified=False)
+
 
         # 2. Re-read BOTH legs from DB (atomic snapshot)
         row = frappe.db.get_value(

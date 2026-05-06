@@ -593,18 +593,6 @@ def run():
             "error_handling": "Halt"
           },
           {
-            "action_id": "ops_map_clips",
-            "action_type": "create_bulk_clip_mappings",
-            "target_doctype": "Item Clip Mapping",
-            "condition": "target_system == 'Ops'",
-            "payload_template": json.dumps({
-              "clips": "{{tagged_clips}}",
-              "compound": "{{stock_entry_data.item_code}}",
-              "spp_batch_number": "{{ops_sheeting_entry.items[1].spp_batch_number}}"
-            }),
-            "error_handling": "Halt"
-          },
-          {
             "action_id": "legacy_material_transfer",
             "action_type": "call_method",
             "target_doctype": "Stock Entry",

@@ -27,6 +27,7 @@ def run():
     seed_compound_deviation_mapping()
     seed_sheeting_process_mapping()
     seed_cut_bit_transfer_mapping()
+    seed_bulk_clip_release_mapping()
     seed_ops_action_templates()
     seed_process_warehouses()
 
@@ -258,6 +259,26 @@ def seed_cut_bit_transfer_mapping():
     print("  ✅ CUT_BIT_TRANSFER mapping seeded")
 
 
+def seed_bulk_clip_release_mapping():
+    """BULK_CLIP_RELEASE → Bulk Clip Release (legacy)"""
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "metadata.reference_id", "legacy_field": "reference_id"},
+        {"console_field": "metadata.run_as", "legacy_field": "employee"},
+        {"console_field": "posting_date", "legacy_field": "release_date"},
+
+        # --- Child table: items (Bulk Clip Release Item) ---
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "release_data.clips", "legacy_field": "sheeting_clip"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "release_data.clips", "legacy_field": "barcode"},
+    ]
+
+    _upsert_mapping("BULK_CLIP_RELEASE", "Bulk Clip Release", field_mappings)
+    print("  ✅ BULK_CLIP_RELEASE mapping seeded")
+
+
 def seed_compound_deviation_mapping():
     """COMPOUND_DEVIATION → Compound Inspection (legacy doctype)
 
@@ -406,3 +427,56 @@ def seed_ops_action_templates():
             doc.payload_template = tpl["payload_template"]
             doc.save(ignore_permissions=True)
             print(f"  🆕 Created deviation action: {tpl['action_id']}")
+
+    # ── BULK_CLIP_RELEASE actions ──
+    bcr_actions = [
+        {
+            "action_id": "ops_release",
+            "condition": "target_system == 'Ops'",
+            "action_type": "call_method",
+            "target_doctype": "Console Sheeting Clip",
+            "payload_template": json.dumps({
+                "barcodes": "{{release_data.clips}}"
+            }),
+            "method": "shree_polymer_ops.api.bulk_release_clips"
+        },
+        {
+            "action_id": "legacy_sync",
+            "condition": "target_system == 'Legacy'",
+            "action_type": "call_method",
+            "target_doctype": "Console Sheeting Clip",
+            "payload_template": json.dumps({
+                "process_type": "BULK_CLIP_RELEASE"
+            })
+        }
+    ]
+
+    for tpl in bcr_actions:
+        rows = frappe.db.get_all(
+            "Console Payload Action",
+            filters={"parent": "BULK_CLIP_RELEASE", "action_id": tpl["action_id"]},
+            pluck="name"
+        )
+        if rows:
+            frappe.db.set_value("Console Payload Action", rows[0], {
+                "payload_template": tpl["payload_template"],
+                "condition": tpl["condition"],
+                "method": tpl.get("method")
+            }, update_modified=False)
+            print(f"  ✅ Updated BCR action: {tpl['action_id']}")
+        else:
+            doc = frappe.new_doc("Console Payload Action")
+            doc.parent = "BULK_CLIP_RELEASE"
+            doc.parenttype = "Console Process Template"
+            doc.parentfield = "actions"
+            doc.action_id = tpl["action_id"]
+            doc.action_type = tpl["action_type"]
+            doc.target_doctype = tpl["target_doctype"]
+            doc.condition = tpl["condition"]
+            doc.payload_template = tpl["payload_template"]
+            doc.method = tpl.get("method")
+            doc.save(ignore_permissions=True)
+            print(f"  🆕 Created BCR action: {tpl['action_id']}")
+
+    # Clean up the old placeholder action if it exists
+    frappe.db.sql("DELETE FROM `tabConsole Payload Action` WHERE parent='BULK_CLIP_RELEASE' AND action_id='bulk_release_clips'")
