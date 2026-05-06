@@ -12,20 +12,45 @@ class TestConsoleCutBitTransfer(FrappeTestCase):
     CutBit payload is unique — no top-level item_code; identity comes from the
     first asset in items[]. _safe_local_create aggregates qty across items[].
     """
-
     def setUp(self):
         self.reference_id = "TEST-CBT-DOD-001"
         self.partial_ref = "TEST-CBT-PARTIAL-001"
-        for ref in (self.reference_id, self.partial_ref):
+        self.mapping_ref = "TEST-CBT-MAPPING-001"
+        for ref in (self.reference_id, self.partial_ref, self.mapping_ref):
             frappe.db.delete("Console Cut Bit Transfer", {"reference_id": ref})
             frappe.db.delete("Console Transaction Log", {"reference_id": ref})
+        frappe.db.delete("Console Item Clip Mapping", {"sheeting_clip": ["in", ["TC_CLIP_A", "TC_CLIP_B"]]})
         frappe.db.commit()
 
     def tearDown(self):
-        for ref in (self.reference_id, self.partial_ref):
+        for ref in (self.reference_id, self.partial_ref, self.mapping_ref):
             frappe.db.delete("Console Cut Bit Transfer", {"reference_id": ref})
             frappe.db.delete("Console Transaction Log", {"reference_id": ref})
+        frappe.db.delete("Console Item Clip Mapping", {"sheeting_clip": ["in", ["TC_CLIP_A", "TC_CLIP_B"]]})
         frappe.db.commit()
+
+    def _make_clip_payload(self, ref):
+        return {
+            "context": {
+                "metadata": {"process_code": "CUT_BIT_TRANSFER", "run_as": "QA Tester"},
+                "items": [
+                    {"item_code": "M209", "batch_no": "B-CB-1", "native_batch_no": "NB-1",
+                     "spp_batch_number": "SPP-CBT-TEST-01", "qty": 30, "asset_id": "TC_CLIP_A",
+                     "asset_type": "Clip", "clip_name": "TC_CLIP_A",
+                     "source_warehouse": "Sheeting - SPP"},
+                    {"item_code": "M209", "batch_no": "B-CB-2", "native_batch_no": "NB-2",
+                     "spp_batch_number": "SPP-CBT-TEST-02", "qty": 20, "asset_id": "TC_CLIP_B",
+                     "asset_type": "Clip", "clip_name": "TC_CLIP_B",
+                     "source_warehouse": "Sheeting - SPP"},
+                    # A Bin — should NOT create a mapping row
+                    {"item_code": "M209", "batch_no": "B-BIN-1", "native_batch_no": "NB-3",
+                     "spp_batch_number": "SPP-CBT-TEST-03", "qty": 50, "asset_id": "TC_BIN_A",
+                     "asset_type": "Bin", "clip_name": "TC_BIN_A",
+                     "source_warehouse": "Cutbit - SPP"},
+                ],
+                "config": {"ops_source_warehouse": "Sheeting - SPP", "ops_target_warehouse": "Cut Bit - SPP"},
+            }
+        }
 
     def test_aggregate_qty_from_items(self):
         """CutBit identity comes from items[0]; total qty is sum of items[].qty."""
@@ -80,3 +105,55 @@ class TestConsoleCutBitTransfer(FrappeTestCase):
             }).insert(ignore_permissions=True)
         frappe.db.delete("Console Cut Bit Transfer", {"reference_id": "TEST-CBT-STRICT"})
         frappe.db.commit()
+
+    # --- W1-C3: Native Clip Mapping Tests ---
+
+    def test_cut_bit_creates_clip_mappings(self):
+        """W1-C3: Submitting a Cut Bit Transfer with 2 clips creates 2 mapping rows."""
+        payload = self._make_clip_payload(self.mapping_ref)
+        create_local_cut_bit_transfer(payload, self.mapping_ref)
+
+        clip_a = frappe.db.get_value(
+            "Console Item Clip Mapping",
+            {"sheeting_clip": "TC_CLIP_A", "spp_batch_number": "SPP-CBT-TEST-01"},
+            ["name", "is_retired", "qty"],
+            as_dict=True,
+        )
+        clip_b = frappe.db.get_value(
+            "Console Item Clip Mapping",
+            {"sheeting_clip": "TC_CLIP_B", "spp_batch_number": "SPP-CBT-TEST-02"},
+            ["name", "is_retired", "qty"],
+            as_dict=True,
+        )
+
+        self.assertIsNotNone(clip_a, "Clip A mapping not created")
+        self.assertIsNotNone(clip_b, "Clip B mapping not created")
+        self.assertEqual(clip_a.is_retired, 0)
+        self.assertEqual(clip_b.is_retired, 0)
+        self.assertEqual(clip_a.qty, 30)
+        self.assertEqual(clip_b.qty, 20)
+
+    def test_bins_are_skipped_during_mapping(self):
+        """W1-C3: Bins scanned during Cut Bit Transfer do NOT create mapping rows."""
+        payload = self._make_clip_payload(self.mapping_ref)
+        create_local_cut_bit_transfer(payload, self.mapping_ref)
+
+        bin_mapping = frappe.db.get_value(
+            "Console Item Clip Mapping",
+            {"sheeting_clip": "TC_BIN_A"},
+            "name",
+        )
+        self.assertIsNone(bin_mapping, "Bin should NOT create a clip mapping row")
+
+    def test_cut_bit_mapping_is_idempotent(self):
+        """W1-C3: Retrying the same Cut Bit Transfer does not create duplicate mappings."""
+        payload = self._make_clip_payload(self.mapping_ref)
+        create_local_cut_bit_transfer(payload, self.mapping_ref)
+        # Retry with same reference (idempotency)
+        create_local_cut_bit_transfer(payload, self.mapping_ref)
+
+        count = frappe.db.count(
+            "Console Item Clip Mapping",
+            {"sheeting_clip": "TC_CLIP_A", "spp_batch_number": "SPP-CBT-TEST-01"},
+        )
+        self.assertEqual(count, 1, "Idempotency violated: duplicate mapping rows found")

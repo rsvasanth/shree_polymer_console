@@ -1304,9 +1304,9 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
             
             # G25: Sync impacted clips locally
             if captured_msg.get("impacted_clips"):
-                if log.process_code == "SHEETING_PROCESS":
-                    # BCR-1: Backfill ops_reference instead of re-creating
-                    _backfill_ops_reference_for_sheeting(log.reference_id, captured_msg.get("impacted_clips"))
+                if log.process_code in ["SHEETING_PROCESS", "CUT_BIT_TRANSFER"]:
+                    # BCR-1 / W1-C3: Backfill ops_reference instead of re-creating
+                    _backfill_ops_reference_for_clips(log.reference_id, captured_msg.get("impacted_clips"))
                 else:
                     apply_clip_updates(captured_msg.get("impacted_clips"))
 
@@ -1408,7 +1408,11 @@ def apply_stock_updates(impacted_balances: list):
 
 
 
-def _backfill_ops_reference_for_sheeting(reference_id, impacted_clips):
+def _backfill_ops_reference_for_clips(reference_id, impacted_clips):
+    """
+    Console-native: backfills the 'ops_reference' field on existing mapping rows
+    once the Ops site returns the successful Stock Entry name.
+    """
     """
     Callback handler for Sheeting Process success on Ops.
     Links the Console-native mapping rows to their corresponding Ops Transaction Log entry.
@@ -2123,6 +2127,59 @@ def _write_clip_mappings_for_sheeting(payload, reference_id):
             doc.insert(ignore_permissions=True)
 
 
+def _write_clip_mappings_for_cut_bit(payload, reference_id):
+    """
+    Console-native Item Clip Mapping writer for Cut Bit.
+    Maps scanned clips to their batches in the local Console database.
+    """
+    ctx = payload.get("context", {})
+    items = ctx.get("items") or []
+    if not items:
+        return
+
+    for it in items:
+        # Only create mappings for Clips (skip Bins)
+        if it.get("asset_type") != "Clip":
+            continue
+
+        clip_id = it.get("asset_id") or it.get("clip_name")
+        compound = it.get("item_code")
+        spp_batch_number = it.get("spp_batch_number")
+        qty = flt(it.get("qty"))
+
+        if not clip_id or not spp_batch_number:
+            continue
+
+        # Upsert with is_retired=0 and ops_reference=None (to be backfilled later)
+        existing = frappe.db.get_value(
+            "Console Item Clip Mapping",
+            {"sheeting_clip": clip_id, "spp_batch_number": spp_batch_number},
+            "name",
+        )
+
+        if existing:
+            frappe.db.set_value(
+                "Console Item Clip Mapping",
+                existing,
+                {"compound": compound, "qty": qty, "is_retired": 0, "reference_id": reference_id},
+                update_modified=False,
+            )
+        else:
+            doc = frappe.get_doc(
+                {
+                    "doctype": "Console Item Clip Mapping",
+                    "sheeting_clip": clip_id,
+                    "compound": compound,
+                    "spp_batch_number": spp_batch_number,
+                    "qty": qty,
+                    "is_retired": 0,
+                    "reference_id": reference_id,
+                    "ops_reference": None,
+                }
+            )
+            doc.insert(ignore_permissions=True, ignore_links=True)
+
+
 def create_local_sheeting_process(payload, reference_id):
 
     """Mirror Sheeting payload locally. Identity = mix_barcode of the input compound."""
@@ -2183,7 +2240,7 @@ def create_local_cut_bit_transfer(payload, reference_id):
     items = ctx.get("items") or []
     first = items[0] if items else {}
     total_qty = sum(flt(i.get("qty")) for i in items)
-    return _safe_local_create(
+    local_doc = _safe_local_create(
         "Console Cut Bit Transfer",
         {
             "item_code": _pick(first, "item_code") or _pick(ctx, "item_code"),
@@ -2205,6 +2262,17 @@ def create_local_cut_bit_transfer(payload, reference_id):
         "create_local_cut_bit_transfer",
         child_rows={"items": _normalize_items(items, _CUT_BIT_ITEM_KEYMAP)},
     )
+
+    # W1-C3: Native Clip Mapping for Cut Bit
+    try:
+        _write_clip_mappings_for_cut_bit(payload, reference_id)
+    except Exception:
+        frappe.log_error(
+            title="create_local_cut_bit_transfer.write_clip_mappings",
+            message=frappe.get_traceback(),
+        )
+
+    return local_doc
 
 
 def create_local_compound_deviation(payload, reference_id):
