@@ -39,6 +39,7 @@ def _ensure_users_and_employees():
     if not frappe.db.exists("Console User", _TEST_USER_WITH_ROLE):
         frappe.get_doc({
             "doctype": "Console User",
+            "username": _TEST_USER_WITH_ROLE,
             "email": _TEST_USER_WITH_ROLE,
             "full_name": "GAE Test User With Role",
             "roles": _TEST_ROLE,
@@ -46,6 +47,7 @@ def _ensure_users_and_employees():
     if not frappe.db.exists("Console User", _TEST_USER_NO_ROLE):
         frappe.get_doc({
             "doctype": "Console User",
+            "username": _TEST_USER_NO_ROLE,
             "email": _TEST_USER_NO_ROLE,
             "full_name": "GAE Test User Without Role",
             "roles": "Some Other Role,Another Role",
@@ -82,7 +84,7 @@ def _cleanup():
     for emp_id in (_TEST_EMP_OK, _TEST_EMP_NO_ROLE, _TEST_EMP_NO_USER, _TEST_EMP_INACTIVE):
         frappe.db.delete("Console Employee", {"employee_id": emp_id})
     for user_id in (_TEST_USER_WITH_ROLE, _TEST_USER_NO_ROLE):
-        frappe.db.delete("Console User", {"email": user_id})
+        frappe.db.delete("Console User", {"username": user_id})
     frappe.db.commit()
 
 
