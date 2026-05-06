@@ -1809,7 +1809,7 @@ def validate_blanking_bin_barcode(barcode):
     bin_doc = frappe.db.get_value(
         "Console Blanking Bin",
         {"barcode_text": barcode},
-        ["name", "bin_weight", "is_active"],
+        ["name", "barcode_text", "bin_weight", "is_active"],
         as_dict=True
     )
 

@@ -1,0 +1,97 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-05-06 17:54:36.079200",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "blank_type",
+  "blank_width_mm",
+  "blank_length_mm",
+  "blank_thickness_mm",
+  "no_of_piece",
+  "wtpiece_min_gms",
+  "wtpiece_max_gms",
+  "wtpiece_avg_gms",
+  "wtlift_min_gms",
+  "wtlift_max_gms",
+  "wtlift_avg_gms"
+ ],
+ "fields": [
+  {
+   "fieldname": "blank_type",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Blank Type"
+  },
+  {
+   "fieldname": "blank_width_mm",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Width (mm)"
+  },
+  {
+   "fieldname": "blank_length_mm",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Length (mm)"
+  },
+  {
+   "fieldname": "blank_thickness_mm",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Thickness (mm)"
+  },
+  {
+   "fieldname": "no_of_piece",
+   "fieldtype": "Float",
+   "label": "No of Piece"
+  },
+  {
+   "fieldname": "wtpiece_min_gms",
+   "fieldtype": "Float",
+   "label": "Wt/Piece Min"
+  },
+  {
+   "fieldname": "wtpiece_max_gms",
+   "fieldtype": "Float",
+   "label": "Wt/Piece Max"
+  },
+  {
+   "fieldname": "wtpiece_avg_gms",
+   "fieldtype": "Float",
+   "label": "Wt/Piece Avg"
+  },
+  {
+   "fieldname": "wtlift_min_gms",
+   "fieldtype": "Float",
+   "label": "Wt/Lift Min"
+  },
+  {
+   "fieldname": "wtlift_max_gms",
+   "fieldtype": "Float",
+   "label": "Wt/Lift Max"
+  },
+  {
+   "fieldname": "wtlift_avg_gms",
+   "fieldtype": "Float",
+   "label": "Wt/Lift Avg"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-05-06 17:55:21.264860",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console Mould Blank Specification",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
