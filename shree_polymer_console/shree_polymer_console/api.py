@@ -1586,11 +1586,14 @@ def submit_cut_bit_transfer(payload):
             payload["reference_id"] = ref
 
     # 3. Build stock_entry_data.items: one source row + one target row per item
+    cutbit_warehouse = "Cutbit - SPP"
     try:
-        spp_settings = frappe.get_single("SPP Settings")
-        cutbit_warehouse = spp_settings.default_cut_bit_warehouse or "Cutbit - SPP"
+        _tmpl = frappe.get_doc("Console Process Template", "CUT_BIT_TRANSFER")
+        _wh = resolve_warehouse_config("Target", _tmpl, {})
+        if _wh and _wh.ops_warehouse:
+            cutbit_warehouse = _wh.ops_warehouse
     except Exception:
-        cutbit_warehouse = "Cutbit - SPP"
+        pass
     
     raw_items = payload.get("items", [])
     se_items = []
@@ -1659,12 +1662,30 @@ def validate_cut_bit_asset(barcode):
     mapping = clip_mapping[0] if clip_mapping else (bin_mapping[0] if bin_mapping else None)
     if mapping:
         asset_type = "Clip" if clip_mapping else "Bin"
+
+        # Resolve source warehouse from Console Process Template (no SPP Settings)
+        item_group = frappe.db.get_value("Console Item", mapping.item_code, "item_group") or (
+            "Compound" if asset_type == "Clip" else ""
+        )
+        source_warehouse = "Sheeting - SPP" if asset_type == "Clip" else "PreForming - SPP"
         try:
-            spp_settings = frappe.get_single("SPP Settings")
-            source_warehouse = spp_settings.default_sheeting_warehouse if asset_type == "Clip" else spp_settings.unit_2_warehouse
+            template = frappe.get_doc("Console Process Template", "CUT_BIT_TRANSFER")
+            wh_row = resolve_warehouse_config("Source", template, {"item_group": item_group})
+            if wh_row and wh_row.ops_warehouse:
+                source_warehouse = wh_row.ops_warehouse
         except Exception:
-            source_warehouse = "Sheeting - SPP" if asset_type == "Clip" else "PreForming - SPP"
-        
+            pass
+
+        # Relay to Ops for native_batch_no (Ops resolves from ERPNext batch stock)
+        native_batch_no = ""
+        try:
+            from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+            ops_result = call_ops_api("shree_polymer_ops.api.validate_cut_bit_asset", barcode=barcode)
+            if ops_result and ops_result.get("status") == "Success":
+                native_batch_no = ops_result.get("native_batch_no", "")
+        except Exception:
+            pass
+
         return {
             "status": "Success",
             "asset_type": asset_type,
@@ -1676,7 +1697,7 @@ def validate_cut_bit_asset(barcode):
             "qty": mapping.qty,
             "available_qty": mapping.qty,
             "source_warehouse": source_warehouse,
-            "native_batch_no": "" # Resolved by Ops during submission
+            "native_batch_no": native_batch_no
         }
 
     # 4. Fallback to Ops relay (for backwards compatibility)
@@ -2286,11 +2307,16 @@ def _write_clip_mappings_for_cut_bit(payload, reference_id):
         barcode = it.get("asset_id") or it.get("clip_name")
         qty = flt(it.get("qty"))
 
+        # Clips are retired at Blanking DC Entry, not at Cut Bit Transfer.
+        # The clip still holds remaining compound for the next Blanking DC cycle.
+        if asset_type == "Clip":
+            continue
+
         if not barcode:
             continue
 
-        doctype = "Console Item Clip Mapping" if asset_type == "Clip" else "Console Item Bin Mapping"
-        filter_field = "sheeting_clip" if asset_type == "Clip" else "blanking__bin"
+        doctype = "Console Item Bin Mapping"
+        filter_field = "blanking__bin"
 
         # Find the active mapping for this barcode
         existing = frappe.db.get_value(doctype, {filter_field: barcode, "is_retired": 0}, "name")

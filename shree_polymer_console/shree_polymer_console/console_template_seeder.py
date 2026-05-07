@@ -665,6 +665,25 @@ def run():
         "entry_role": "Blanker",
         "output_doctypes": "Stock Entry",
         "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "condition": "item_group == 'Compound'",
+            "ops_warehouse": "Sheeting - SPP",
+            "legacy_warehouse": "Sheeting Warehouse - SPP INDIA"
+          },
+          {
+            "purpose": "Source",
+            "condition": "item_group != 'Compound'",
+            "ops_warehouse": "PreForming - SPP",
+            "legacy_warehouse": "Blanking Warehouse - SPP INDIA"
+          },
+          {
+            "purpose": "Target",
+            "ops_warehouse": "Cutbit - SPP",
+            "legacy_warehouse": "Cutbit Warehouse - SPP INDIA"
+          }
+        ],
         "actions": [
           {
             "action_id": "ops_cutbit_entry",
