@@ -436,60 +436,6 @@ def get_stock_cache_data(start=0, page_length=20, filters=None):
     }
 
 
-@frappe.whitelist()
-def get_process_config(process_template: str, material_type: str = None) -> dict:
-    """
-    Get configuration for a process template.
-    
-    Returns warehouse mappings, workstation settings based on material type.
-    """
-    try:
-        config = frappe.db.get_value(
-            "Console Process Config",
-            {"process_template": process_template, "enabled": 1},
-            ["name", "config_name"],
-            as_dict=True
-        )
-        
-        if not config:
-            return {
-                "status": "Failed",
-                "message": f"No active config found for template {process_template}"
-            }
-        
-        # Get warehouse mappings
-        warehouse_mappings = frappe.get_all(
-            "Console Warehouse Mapping",
-            filters={"parent": config.name},
-            fields=["item_group", "source_type", "source_warehouse", "target_warehouse", "auto_apply"]
-        )
-        
-        # Get workstation mappings, optionally filtered by material type
-        workstation_filters = {"parent": config.name}
-        if material_type:
-            workstation_filters["material_type"] = material_type
-            
-        workstation_mappings = frappe.get_all(
-            "Console Workstation Mapping",
-            filters=workstation_filters,
-            fields=["material_type", "item_group", "workstation", "operation", "duration_mins"]
-        )
-        
-        return {
-            "status": "Success",
-            "config": config,
-            "warehouse_mappings": warehouse_mappings,
-            "workstation_mappings": workstation_mappings
-        }
-        
-    except Exception as e:
-        frappe.log_error(
-            title="get_process_config",
-            message=frappe.get_traceback()
-        )
-        return {"status": "Failed", "message": str(e)}
-
-
 @frappe.whitelist(allow_guest=True)
 def get_available_items(item_groups=None):
     """
@@ -794,16 +740,9 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     operation = payload.get("work_order_data", {}).get("operation") or payload.get("job_card_data", {}).get("operation") or ""
     is_master_batch = operation == "Master Batch Mixing" or item_group == "Master Batch"
     
-    # Try getting the specific target warehouse based on type, fallback to template's general target_warehouse, then hardcoded value
-    target_warehouse = template.target_warehouse
-    if is_master_batch and getattr(template, "master_batch_target_warehouse", None):
-        target_warehouse = template.master_batch_target_warehouse
-    elif getattr(template, "final_batch_target_warehouse", None):
-        target_warehouse = template.final_batch_target_warehouse
-        
     workstation = payload.get("work_order_data", {}).get("workstation") or payload.get("job_card_data", {}).get("workstation") or ""
 
-    # 2. Resolve warehouses via child table or fallback to static fields
+    # 2. Resolve warehouses via child table
     # Build a context dict that includes the derived flags so that
     # safe_eval can evaluate conditions like "is_master_batch" or "is_compound"
     wh_context = dict(payload)
@@ -819,14 +758,14 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     wip_wh_row = resolve_warehouse_config("WIP", template, wh_context)
 
     # Determine legacy values
-    legacy_source = (source_wh_row.legacy_warehouse if source_wh_row else None) or template.source_warehouse
-    legacy_target = (target_wh_row.legacy_warehouse if target_wh_row else None) or template.target_warehouse or ""
-    legacy_wip = (wip_wh_row.legacy_warehouse if wip_wh_row else None) or template.wip_warehouse
+    legacy_source = source_wh_row.legacy_warehouse if source_wh_row else None
+    legacy_target = (target_wh_row.legacy_warehouse if target_wh_row else None) or ""
+    legacy_wip = wip_wh_row.legacy_warehouse if wip_wh_row else None
 
     # Determine ops values
-    ops_source = (source_wh_row.ops_warehouse if source_wh_row else None) or template.ops_default_source_warehouse or template.source_warehouse
-    ops_target = (target_wh_row.ops_warehouse if target_wh_row else None) or target_warehouse
-    ops_wip = (wip_wh_row.ops_warehouse if wip_wh_row else None) or template.ops_wip_warehouse or template.wip_warehouse
+    ops_source = source_wh_row.ops_warehouse if source_wh_row else None
+    ops_target = target_wh_row.ops_warehouse if target_wh_row else None
+    ops_wip = wip_wh_row.ops_warehouse if wip_wh_row else None
 
     # Get config from resolved values
     config = {
@@ -1586,11 +1525,7 @@ def submit_cut_bit_transfer(payload):
             payload["reference_id"] = ref
 
     # 3. Build stock_entry_data.items: one source row + one target row per item
-    try:
-        spp_settings = frappe.get_single("SPP Settings")
-        cutbit_warehouse = spp_settings.default_cut_bit_warehouse or "Cutbit - SPP"
-    except Exception:
-        cutbit_warehouse = "Cutbit - SPP"
+    cutbit_warehouse = "Cutbit - SPP"
     
     raw_items = payload.get("items", [])
     se_items = []
@@ -1638,13 +1573,18 @@ def validate_cut_bit_asset(barcode):
     """
     Validates an asset barcode (Clip or Bin) for Cut Bit Transfer.
     Checks local Console mappings first, falls back to Ops relay if not found.
+
+    Console Sheeting Clip uses autoname=field:clip_name, so doc.name = "Clip 138"
+    whereas the physical barcode the operator scans is barcode_text = "LAZTZ9A2".
+    We must resolve barcode_text → clip_name before querying Console Item Clip Mapping.
     """
-    # 1. Check local Console Item Clip Mapping
+    # 1. Check local Console Item Clip Mapping (two-step: barcode_text → clip_name → mapping)
+    sc_name = frappe.db.get_value("Console Sheeting Clip", {"barcode_text": barcode}, "name")
     clip_mapping = frappe.db.get_all("Console Item Clip Mapping",
-        filters={"sheeting_clip": barcode, "is_retired": 0},
+        filters={"sheeting_clip": sc_name or barcode, "is_retired": 0},
         fields=["name", "compound as item_code", "spp_batch_number", "qty"],
         limit=1
-    )
+    ) if sc_name else []
     
     # 2. Check local Console Item Bin Mapping
     bin_mapping = None
@@ -1659,11 +1599,7 @@ def validate_cut_bit_asset(barcode):
     mapping = clip_mapping[0] if clip_mapping else (bin_mapping[0] if bin_mapping else None)
     if mapping:
         asset_type = "Clip" if clip_mapping else "Bin"
-        try:
-            spp_settings = frappe.get_single("SPP Settings")
-            source_warehouse = spp_settings.default_sheeting_warehouse if asset_type == "Clip" else spp_settings.unit_2_warehouse
-        except Exception:
-            source_warehouse = "Sheeting - SPP" if asset_type == "Clip" else "PreForming - SPP"
+        source_warehouse = "Sheeting - SPP" if asset_type == "Clip" else "PreForming - SPP"
         
         return {
             "status": "Success",
@@ -1671,7 +1607,7 @@ def validate_cut_bit_asset(barcode):
             "asset_id": barcode,
             "mapping_name": mapping.name,
             "item_code": mapping.item_code,
-            "item_name": frappe.db.get_value("Item", mapping.item_code, "item_name"),
+            "item_name": frappe.db.get_value("Console Item", mapping.item_code, "item_name"),
             "spp_batch_number": mapping.spp_batch_number,
             "qty": mapping.qty,
             "available_qty": mapping.qty,
@@ -1680,9 +1616,14 @@ def validate_cut_bit_asset(barcode):
         }
 
     # 4. Fallback to Ops relay (for backwards compatibility)
-    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api, call_legacy_bridge_api
     try:
-        return call_ops_api("shree_polymer_ops.api.validate_cut_bit_asset", barcode=barcode)
+        res = call_ops_api("shree_polymer_ops.api.validate_cut_bit_asset", barcode=barcode)
+        if res and res.get("status") == "Success":
+            return res
+            
+        # 5. Final fallback to Legacy Bridge
+        return call_legacy_bridge_api("shree_polymer_legacy_bridge.sync_api.validate_cut_bit_asset", barcode=barcode)
     except Exception as e:
         return {"status": "Failed", "message": f"Relay error: {str(e)}"}
 
@@ -2273,8 +2214,12 @@ def _write_clip_mappings_for_sheeting(payload, reference_id):
 
 def _write_clip_mappings_for_cut_bit(payload, reference_id):
     """
-    Console-native Item Clip/Bin Mapping writer for Cut Bit.
-    Retires scanned assets in the local Console database (Consumption).
+    Console-native Bin Mapping writer for Cut Bit Transfer.
+    Retires scanned Bins in the local Console database (Consumption).
+
+    Clips are intentionally skipped here — they are retired at Blanking DC Entry,
+    not at Cut Bit Transfer (business rule: a Clip can span multiple CBT batches
+    until the compound is fully consumed into blanking).
     """
     ctx = payload.get("context", {})
     items = ctx.get("items") or []
@@ -2283,14 +2228,21 @@ def _write_clip_mappings_for_cut_bit(payload, reference_id):
 
     for it in items:
         asset_type = it.get("asset_type", "Clip")
+
+        # Clips are retired at Blanking DC Entry, not here.
+        if asset_type == "Clip":
+            continue
+
         barcode = it.get("asset_id") or it.get("clip_name")
         qty = flt(it.get("qty"))
 
         if not barcode:
             continue
 
-        doctype = "Console Item Clip Mapping" if asset_type == "Clip" else "Console Item Bin Mapping"
-        filter_field = "sheeting_clip" if asset_type == "Clip" else "blanking__bin"
+        # Bin path: Console Blanking Bin uses autoname=field:barcode_text,
+        # so blanking__bin stores the barcode text directly (no two-step lookup needed).
+        doctype = "Console Item Bin Mapping"
+        filter_field = "blanking__bin"
 
         # Find the active mapping for this barcode
         existing = frappe.db.get_value(doctype, {filter_field: barcode, "is_retired": 0}, "name")
@@ -2301,15 +2253,13 @@ def _write_clip_mappings_for_cut_bit(payload, reference_id):
                 # Fully consumed
                 frappe.db.set_value(doctype, existing, {
                     "is_retired": 1,
-                    "reference_id": reference_id,
-                    "qty": 0
-                })
+                    "qty": 0,
+                }, update_modified=False)
             else:
                 # Partially consumed
                 frappe.db.set_value(doctype, existing, {
                     "qty": current_qty - qty,
-                    "reference_id": reference_id
-                })
+                }, update_modified=False)
 
 
 def create_local_sheeting_process(payload, reference_id):
