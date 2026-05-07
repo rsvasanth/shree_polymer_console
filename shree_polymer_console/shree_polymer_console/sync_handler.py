@@ -399,6 +399,8 @@ def sync_master_data(is_background=False, force=False):
 			"Quality Template Parameter": _sync_quality_config_template_params,
 			"Batch": _sync_batches,
 			"Sheeting Clip": _sync_sheeting_clips,
+			"Blanking Bin": _sync_blanking_bins,
+			"Mould Specification": _sync_mould_specifications,
 			"Quality Inspection": lambda d: _sync_quality_inspections(d, data.get("quality_inspection_readings", []))
 		}
 		
@@ -803,6 +805,64 @@ def _sync_quality_config_template_params(template_params):
 		except Exception as e:
 			print(f"   ❌ Error syncing parameters for {template_name}: {str(e)}")
 			frappe.log_error(title="QI Template Parameters Sync Error", message=f"Template: {template_name}\nError: {str(e)}")
+
+def _sync_blanking_bins(bins):
+	print(f"- Blanking Bins ({len(bins)})")
+	for b in bins:
+		_upsert_doc("Console Blanking Bin", b["name"], {
+			"barcode_text": b["bin_code"],
+			"bin_weight": flt(b["bin_weight"]),
+			"is_active": 1,
+			"synced_at": now(),
+			"ops_name": b["name"]
+		})
+
+
+def _sync_mould_specifications(specs):
+	print(f"- Mould Specifications ({len(specs)})")
+	for s in specs:
+		_upsert_doc("Console Mould Specification", s["name"], {
+			"naming_id": s["naming_id"],
+			"mould_ref": s["mould_ref"],
+			"compound_code": s["compound_code"],
+			"spp_ref": s["spp_ref"],
+			"mould_status": s["mould_status"],
+			"noof_cavities": s["noof_cavities"],
+			"no_of_piece": s["no_of_piece"],
+			"no_of_cavity_per_blank": flt(s["no_of_cavity_per_blank"]),
+			"shell_weight": flt(s["shell_weight"]),
+			"pot_residue": flt(s["pot_residue"]),
+			"avg_blank_wtproduct_gms": flt(s["avg_blank_wtproduct_gms"]),
+			"wtpiece_avg_gms": flt(s["wtpiece_avg_gms"]),
+			"wtlift_avg_gms": flt(s["wtlift_avg_gms"]),
+			"ops_name": s["name"],
+			"synced_at": now()
+		})
+		
+		# Sync child table: Blank Specifications
+		blank_specs = s.get("blank_specifications", [])
+		if blank_specs:
+			# Clear existing child rows
+			frappe.db.delete("Console Mould Blank Specification", {"parent": s["name"]})
+			for idx, row in enumerate(blank_specs):
+				frappe.get_doc({
+					"doctype": "Console Mould Blank Specification",
+					"parent": s["name"],
+					"parenttype": "Console Mould Specification",
+					"parentfield": "blank_specifications",
+					"idx": idx + 1,
+					"blank_type": row.get("blank_type"),
+					"blank_width_mm": flt(row.get("blank_width_mm")),
+					"blank_length_mm": flt(row.get("blank_length_mm")),
+					"blank_thickness_mm": flt(row.get("blank_thickness_mm")),
+					"no_of_piece": flt(row.get("no_of_piece")),
+					"wtpiece_min_gms": flt(row.get("wtpiece_min_gms")),
+					"wtpiece_max_gms": flt(row.get("wtpiece_max_gms")),
+					"wtpiece_avg_gms": flt(row.get("wtpiece_avg_gms")),
+					"wtlift_min_gms": flt(row.get("wtlift_min_gms")),
+					"wtlift_max_gms": flt(row.get("wtlift_max_gms")),
+					"wtlift_avg_gms": flt(row.get("wtlift_avg_gms"))
+				}).insert(ignore_permissions=True)
 
 # Removed _update_config_timestamps as it is now integrated into sync_master_data to prevent conflicts
 

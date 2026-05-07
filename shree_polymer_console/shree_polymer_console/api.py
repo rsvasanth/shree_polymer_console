@@ -1586,8 +1586,11 @@ def submit_cut_bit_transfer(payload):
             payload["reference_id"] = ref
 
     # 3. Build stock_entry_data.items: one source row + one target row per item
-    spp_settings = frappe.get_single("SPP Settings")
-    cutbit_warehouse = spp_settings.default_cut_bit_warehouse or "Cutbit - SPP"
+    try:
+        spp_settings = frappe.get_single("SPP Settings")
+        cutbit_warehouse = spp_settings.default_cut_bit_warehouse or "Cutbit - SPP"
+    except Exception:
+        cutbit_warehouse = "Cutbit - SPP"
     
     raw_items = payload.get("items", [])
     se_items = []
@@ -1656,8 +1659,11 @@ def validate_cut_bit_asset(barcode):
     mapping = clip_mapping[0] if clip_mapping else (bin_mapping[0] if bin_mapping else None)
     if mapping:
         asset_type = "Clip" if clip_mapping else "Bin"
-        spp_settings = frappe.get_single("SPP Settings")
-        source_warehouse = spp_settings.default_sheeting_warehouse if asset_type == "Clip" else spp_settings.unit_2_warehouse
+        try:
+            spp_settings = frappe.get_single("SPP Settings")
+            source_warehouse = spp_settings.default_sheeting_warehouse if asset_type == "Clip" else spp_settings.unit_2_warehouse
+        except Exception:
+            source_warehouse = "Sheeting - SPP" if asset_type == "Clip" else "PreForming - SPP"
         
         return {
             "status": "Success",
@@ -1809,7 +1815,7 @@ def validate_blanking_bin_barcode(barcode):
     bin_doc = frappe.db.get_value(
         "Console Blanking Bin",
         {"barcode_text": barcode},
-        ["name", "bin_weight", "is_active"],
+        ["name", "barcode_text", "bin_weight", "is_active"],
         as_dict=True
     )
 

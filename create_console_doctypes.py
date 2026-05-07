@@ -4,6 +4,7 @@ Run via: bench --site smartscreen.local console < create_console_doctypes.py
 """
 
 import frappe
+import sys
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 def create_console_device_settings():
@@ -251,6 +252,66 @@ def create_console_process_instance():
     instance_data.insert()
     print("✅ Created Console Instance Data")
 
+def create_console_mould_specification():
+    """Create Console Mould Specification and its child table"""
+    if frappe.db.exists("DocType", "Console Mould Specification"):
+        print("Console Mould Specification already exists")
+        return
+    
+    # 1. Child Table: Console Mould Blank Specification
+    blank_spec = frappe.get_doc({
+        "doctype": "DocType",
+        "name": "Console Mould Blank Specification",
+        "module": "Shree Polymer Console",
+        "istable": 1,
+        "fields": [
+            {"fieldname": "blank_type", "fieldtype": "Data", "label": "Blank Type", "in_list_view": 1},
+            {"fieldname": "blank_width_mm", "fieldtype": "Float", "label": "Width (mm)", "in_list_view": 1},
+            {"fieldname": "blank_length_mm", "fieldtype": "Float", "label": "Length (mm)", "in_list_view": 1},
+            {"fieldname": "blank_thickness_mm", "fieldtype": "Float", "label": "Thickness (mm)", "in_list_view": 1},
+            {"fieldname": "no_of_piece", "fieldtype": "Float", "label": "No of Piece"},
+            {"fieldname": "wtpiece_min_gms", "fieldtype": "Float", "label": "Wt/Piece Min"},
+            {"fieldname": "wtpiece_max_gms", "fieldtype": "Float", "label": "Wt/Piece Max"},
+            {"fieldname": "wtpiece_avg_gms", "fieldtype": "Float", "label": "Wt/Piece Avg"},
+            {"fieldname": "wtlift_min_gms", "fieldtype": "Float", "label": "Wt/Lift Min"},
+            {"fieldname": "wtlift_max_gms", "fieldtype": "Float", "label": "Wt/Lift Max"},
+            {"fieldname": "wtlift_avg_gms", "fieldtype": "Float", "label": "Wt/Lift Avg"},
+        ]
+    })
+    blank_spec.insert()
+    print("✅ Created Console Mould Blank Specification")
+
+    # 2. Main DocType: Console Mould Specification
+    doc = frappe.get_doc({
+        "doctype": "DocType",
+        "name": "Console Mould Specification",
+        "module": "Shree Polymer Console",
+        "autoname": "field:naming_id",
+        "track_changes": 1,
+        "fields": [
+            {"fieldname": "naming_id", "fieldtype": "Data", "label": "Naming ID", "unique": 1},
+            {"fieldname": "mould_ref", "fieldtype": "Data", "label": "Mould Ref", "in_list_view": 1},
+            {"fieldname": "compound_code", "fieldtype": "Data", "label": "Compound Code", "in_list_view": 1},
+            {"fieldname": "spp_ref", "fieldtype": "Data", "label": "SPP Ref", "in_list_view": 1},
+            {"fieldname": "mould_status", "fieldtype": "Data", "label": "Mould Status"},
+            {"fieldname": "noof_cavities", "fieldtype": "Data", "label": "No of Cavities"},
+            {"fieldname": "no_of_piece", "fieldtype": "Data", "label": "No of Piece"},
+            {"fieldname": "no_of_cavity_per_blank", "fieldtype": "Float", "label": "Cavities per Blank"},
+            {"fieldname": "shell_weight", "fieldtype": "Float", "label": "Shell Weight (Gms)"},
+            {"fieldname": "pot_residue", "fieldtype": "Float", "label": "Pot Residue (Gms)"},
+            {"fieldname": "avg_blank_wtproduct_gms", "fieldtype": "Float", "label": "Avg Blank Wt"},
+            {"fieldname": "wtpiece_avg_gms", "fieldtype": "Float", "label": "Wt/Piece Avg"},
+            {"fieldname": "wtlift_avg_gms", "fieldtype": "Float", "label": "Wt/Lift Avg"},
+            {"fieldname": "ops_name", "fieldtype": "Data", "label": "Original Name (Ops)", "read_only": 1},
+            {"fieldname": "synced_at", "fieldtype": "Datetime", "label": "Synced At", "read_only": 1},
+            
+            {"fieldname": "blank_specs_section", "fieldtype": "Section Break", "label": "Blank Specifications"},
+            {"fieldname": "blank_specifications", "fieldtype": "Table", "label": "Blank Specifications", "options": "Console Mould Blank Specification"},
+        ]
+    })
+    doc.insert()
+    print("✅ Created Console Mould Specification")
+
 def create_console_master_data():
     """Create Console Master Data"""
     if frappe.db.exists("DocType", "Console Master Data"):
@@ -299,7 +360,10 @@ def apply_permissions():
         "Console UOM",
         "Console Item Group",
         "Console Workstation",
-        "Console Operation"
+        "Console Operation",
+        "Console Blanking Bin",
+        "Console Mould Specification",
+        "Console Mould Blank Specification"
     ]
     
     for dt in console_doctypes:
@@ -318,7 +382,11 @@ def apply_permissions():
                 print(f"✅ Applied permissions to {dt}")
 
 if __name__ == "__main__":
-    frappe.init(site="smartscreen.local")
+    # Use current site from context
+    if not frappe.local.site:
+        print("Please run this via: bench --site [sitename] execute ...")
+        sys.exit(1)
+    
     frappe.connect()
     
     try:
@@ -329,6 +397,7 @@ if __name__ == "__main__":
         create_console_process_config()
         create_console_process_instance()
         create_console_master_data()
+        create_console_mould_specification()
         apply_permissions()
         
         frappe.db.commit()
