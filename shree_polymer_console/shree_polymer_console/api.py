@@ -1524,14 +1524,33 @@ def submit_cut_bit_transfer(payload):
         if ref:
             payload["reference_id"] = ref
 
-    # 3. Build stock_entry_data.items: one source row + one target row per item
-    cutbit_warehouse = "Cutbit - SPP"
-    
+    # 3. Resolve native_batch_no for each item (Ops relay at submit time).
+    #    Ops submit_cut_bit_transfer validates: native_batch_no or batch_no must be present.
+    #    validate_cut_bit_asset returns "" for Console-local clips (deferred to here).
+    #    We relay now so the real ERPNext batch name flows into context.items before dispatch.
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
     raw_items = payload.get("items", [])
+    for it in raw_items:
+        if not it.get("native_batch_no") and not it.get("batch_no"):
+            barcode = it.get("clip_name") or it.get("asset_id", "")
+            if barcode:
+                try:
+                    ops_res = call_ops_api(
+                        "shree_polymer_ops.api.validate_cut_bit_asset",
+                        barcode=barcode
+                    )
+                    if ops_res and ops_res.get("status") == "Success":
+                        it["native_batch_no"] = ops_res.get("native_batch_no", "")
+                except Exception:
+                    pass
+
+    # 4. Build stock_entry_data.items: one source row + one target row per item
+    cutbit_warehouse = "Cutbit - SPP"
+
     se_items = []
     for it in raw_items:
         item_code = it.get("item_code", "")
-        batch_no  = it.get("batch_no") or it.get("native_batch_no", "")
+        batch_no  = it.get("native_batch_no") or it.get("batch_no", "")
         qty       = it.get("qty", 0)
         s_wh      = it.get("source_warehouse", "Sheeting - SPP")
 
