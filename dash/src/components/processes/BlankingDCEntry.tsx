@@ -105,7 +105,8 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
 
     const { call: validateClip } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_blanking_clip_barcode')
     const { call: validateBin } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_blanking_bin_barcode')
-    const { call: submitEntry } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
+    const { call: initializeSubmission } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
+    const { call: executeSubmissionStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
 
     const handleClipScan = async (e?: React.FormEvent) => {
         e?.preventDefault()
@@ -232,18 +233,19 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
 
     const handleSubmit = async () => {
         if (draftItems.length === 0 || !operator || !itemToProduce) return
-        
+
         setIsSubmitting(true)
         setError('')
-        
+
         try {
-            const res = await submitEntry({
-                process_code: 'BLANKING_PROCESS',
+            const payload = {
                 metadata: {
+                    process_code: 'BLANKING_DC_ENTRY',
+                    reference_id: `BDC-${Date.now()}`,
                     run_as: operator,
                     produced_item: itemToProduce,
-                    submission_time: format(new Date(), 'yyyy-MM-dd HH:mm:ss')
                 },
+                item_to_produce: itemToProduce,
                 items: draftItems.map(d => ({
                     sheeting_clip: d.sheeting_clip,
                     compound: d.compound,
@@ -251,17 +253,61 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
                     bin_code: d.bin_code,
                     bin_weight: d.bin_weight,
                     gross_weight: d.gross_weight,
-                    net_weight: d.net_weight
-                }))
-            })
-            
-            const result = res?.message || res
-            if (result?.status === 'Success') {
-                setSubmissionResult(result)
-                setShowSuccessModal(true)
-            } else {
-                setError(result?.message || 'Submission failed')
+                    net_weight: d.net_weight,
+                    item_to_produce: d.item_to_produce,
+                })),
             }
+
+            // Step 1: Initialize — creates Console audit record + pending sync logs
+            const initRes = await initializeSubmission({ payload })
+            const initResult = initRes?.message || initRes
+            if (initResult?.status !== 'Success') {
+                throw new Error(initResult?.message || 'Initialization failed')
+            }
+
+            const { target_logs, reference_id } = initResult
+            setSubmissionResult({
+                status: 'Processing',
+                reference_id,
+                results: target_logs.map((tl: any) => ({ target: tl.target, status: 'Pending' })),
+            })
+            setShowSuccessModal(true)
+
+            // Step 2: Execute each sync target (Bridge + Ops) concurrently
+            await Promise.all(
+                target_logs.map(async (logInfo: any) => {
+                    setSubmissionResult((prev: any) => ({
+                        ...prev,
+                        results: prev.results.map((r: any) =>
+                            r.target === logInfo.target ? { ...r, status: 'Processing' } : r
+                        ),
+                    }))
+                    try {
+                        const stepRes = await executeSubmissionStep({
+                            log_name: logInfo.log_name,
+                            target_info: logInfo,
+                        })
+                        const stepResult = stepRes?.message || stepRes
+                        setSubmissionResult((prev: any) => ({
+                            ...prev,
+                            results: prev.results.map((r: any) =>
+                                r.target === logInfo.target
+                                    ? { ...r, status: stepResult?.status || 'Failed' }
+                                    : r
+                            ),
+                        }))
+                    } catch (e: any) {
+                        setSubmissionResult((prev: any) => ({
+                            ...prev,
+                            results: prev.results.map((r: any) =>
+                                r.target === logInfo.target ? { ...r, status: 'Failed' } : r
+                            ),
+                        }))
+                    }
+                })
+            )
+
+            setSubmissionResult((prev: any) => ({ ...prev, status: 'Completed' }))
         } catch (err: any) {
             setError(err.message || 'Submission failed')
         } finally {

@@ -2389,7 +2389,7 @@ def create_local_blanking_dc_entry(payload, reference_id):
             "posting_date": posting_date,
             "posting_time": posting_time,
             "operator_id": _pick(ctx, "operator_id", "metadata.run_as"),
-            "item_to_produce": _pick(ctx, "item_to_produce"),
+            "item_to_produce": _pick(ctx, "item_to_produce", "metadata.produced_item"),
             "process_code": "BLANKING_DC_ENTRY",
             "payload_snapshot": json.dumps(payload, indent=1),
         },
@@ -2460,9 +2460,14 @@ def _consume_clips_for_blanking_dc(payload, reference_id):
             as_dict=True
         )
         if mapping:
-            # We don't retire it here (BCR does that later). We just reduce available qty.
+            # Deduct net_weight. If fully consumed, retire the clip mapping.
+            # Clip retirement at BDC is the business rule (a clip spans multiple
+            # CBT batches but is fully consumed when it enters a blanking bin).
             new_qty = max(0, flt(mapping.qty) - net_weight)
-            frappe.db.set_value("Console Item Clip Mapping", mapping.name, "qty", new_qty)
+            update_vals = {"qty": new_qty}
+            if new_qty == 0:
+                update_vals["is_retired"] = 1
+            frappe.db.set_value("Console Item Clip Mapping", mapping.name, update_vals)
             frappe.db.commit()
 
 
