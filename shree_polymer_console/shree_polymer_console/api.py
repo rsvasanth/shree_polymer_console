@@ -4272,19 +4272,29 @@ def get_rejected_compound_inspections():
 			if qi.name in deviated_sources:
 				continue
 
-			# 3. Cross-reference with local Stock Cache for warehouse residency
-			stock_data = frappe.db.get_value(
-				"Console Stock Cache",
-				{
-					"batch_no": qi.batch_no,
-					"warehouse": "Compound Inspection - SPP",
-					"actual_qty": (">", 0),
-				},
-				["actual_qty", "available_qty"],
-				as_dict=True,
-			)
-			if not stock_data:
-				continue
+			# 3. Cross-reference with local Stock Cache for warehouse residency.
+			# Rejected compound batches can be in either:
+			#   a) "Compound Inspection - SPP"  — if the process template routes them there
+			#   b) "Compound - SPP"             — most common: inspection done in-place
+			# Try both; if neither has stock, still show the CI so the operator can
+			# raise a deviation (the batch may just be momentarily unlisted in cache).
+			_CI_WAREHOUSES = ["Compound Inspection - SPP", "Compound - SPP"]
+			stock_data = None
+			found_warehouse = "Compound Inspection - SPP"
+			for wh in _CI_WAREHOUSES:
+				stock_data = frappe.db.get_value(
+					"Console Stock Cache",
+					{
+						"batch_no": qi.batch_no,
+						"warehouse": wh,
+						"actual_qty": (">", 0),
+					},
+					["actual_qty", "available_qty"],
+					as_dict=True,
+				)
+				if stock_data:
+					found_warehouse = wh
+					break
 
 			# 4. Add readings — pull from unified Console Inspection Reading
 			qi["readings"] = frappe.get_all(
@@ -4300,11 +4310,12 @@ def get_rejected_compound_inspections():
 				order_by="sequence asc",
 			)
 			qi["qi_name"] = qi.name
-			qi["warehouse"] = "Compound Inspection - SPP"
+			qi["warehouse"] = found_warehouse
 			qi["stock_id"] = qi.batch_no
 			qi["compound_ref"] = qi.item_code
-			qi["qty"] = float(stock_data.actual_qty)
-			qi["available_qty"] = float(stock_data.available_qty)
+			# Use cache qty if available; fall back to inspection qty so record is never hidden
+			qi["qty"] = float(stock_data.actual_qty) if stock_data else float(qi.get("qty") or 0)
+			qi["available_qty"] = float(stock_data.available_qty) if stock_data else float(qi.get("qty") or 0)
 
 			valid_qis.append(qi)
 
