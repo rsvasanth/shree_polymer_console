@@ -96,7 +96,7 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
         'frappe.client.get_list',
         {
             doctype: 'Console Item',
-            filters: { is_stock_item: 1, has_batch_no: 1 },
+            filters: { item_group: 'Compound' },
             fields: ['name', 'item_name'],
             limit: 1000
         }

@@ -186,14 +186,6 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         }
     )
 
-    // Fetch Process Config for default workstation/operation
-    const { data: processConfig } = useFrappeGetCall<any>(
-        'shree_polymer_console.shree_polymer_console.api.get_process_config',
-        {
-            process_template: processCode
-        }
-    )
-
     // Handle operator selection
     const handleOperatorSelect = (employeeId: string) => {
         setOperator(employeeId)
@@ -230,12 +222,10 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                 // Set default workstation and operation
                 const finalWorkstation = result.bom.workstation ||
                     getStepSetting('Workstation', 'default') ||
-                    processConfig?.workstation_mappings?.[0]?.workstation ||
                     'Mixing Station'
 
                 const finalOperation = result.bom.operation ||
                     getStepSetting('Operation', 'default') ||
-                    processConfig?.workstation_mappings?.[0]?.operation ||
                     'Final Batch Mixing'
 
                 setWorkstation(finalWorkstation)

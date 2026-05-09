@@ -693,6 +693,23 @@ def run():
             })
           }
         ],
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Sheeting Warehouse - SPP INDIA",
+            "ops_warehouse": "Sheeting - SPP"
+          },
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Blanking Warehouse - SPP INDIA",
+            "ops_warehouse": "PreForming - SPP"
+          },
+          {
+            "purpose": "Target",
+            "legacy_warehouse": "Cutbit Warehouse - SPP INDIA",
+            "ops_warehouse": "Cutbit - SPP"
+          }
+        ],
         "steps": [
           {"idx": 1, "label": "Employee", "method": "Scan Employee code", "output_mapping": "employee", "reference_data": "Employee List", "settings": "{\"input_type\": \"scan\", \"description\": \"Scan Employee ID\"}"},
           {"idx": 2, "label": "Scan clip", "method": "Scan Clip", "output_mapping": "item_code, batch_no, qty, item_name, spp_batch_no, qty_uom", "reference_data": "Item clip mapping"},
@@ -737,6 +754,18 @@ def run():
                "process_type": "BLANKING_DC_ENTRY",
                "reference_id": "{{reference_id}}"
             })
+          }
+        ],
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Sheeting Warehouse - SPP INDIA",
+            "ops_warehouse": "Sheeting - SPP"
+          },
+          {
+            "purpose": "Target",
+            "legacy_warehouse": "Blanking Warehouse - SPP INDIA",
+            "ops_warehouse": "PreForming - SPP"
           }
         ],
         "steps": [
@@ -889,26 +918,23 @@ def run():
     print("✅ Console templates setup complete!")
 
 def upsert_template(code, data):
-    """Create or update a Console Process Template with full data.
-
-    Pops all child tables from `data` first (since dict.update() can't set
-    Frappe child tables directly), then re-appends them after the parent
-    fields are updated.
-    """
-    actions = data.pop("actions", [])
-    steps = data.pop("steps", [])
-    warehouses = data.pop("warehouses", [])
+    """Create or update a Console Process Template with full data."""
+    actions = data.get("actions", [])
+    steps = data.get("steps", [])
+    warehouses = data.get("warehouses", [])
     # Phase 2: inspection types declare their expected readings
-    inspection_reading_specs = data.pop("inspection_reading_specs", [])
+    inspection_reading_specs = data.get("inspection_reading_specs", [])
+
+    template_fields = {k: v for k, v in data.items() if k not in ["actions", "steps", "warehouses", "inspection_reading_specs"]}
 
     if frappe.db.exists("Console Process Template", code):
         doc = frappe.get_doc("Console Process Template", code)
-        doc.update(data)
+        doc.update(template_fields)
         print(f"  ~ Updating {code}...")
     else:
         doc = frappe.new_doc("Console Process Template")
         doc.name = code
-        doc.update(data)
+        doc.update(template_fields)
         print(f"  + Creating {code}...")
 
     # Update Actions

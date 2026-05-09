@@ -1919,7 +1919,7 @@ def _safe_local_create(doctype, fields, reference_id, log_label, child_rows=None
         # self.flags.from_local_cache to soften their checks.
         doc.flags.from_local_cache = True
         doc.flags.ignore_validate = True
-        doc.insert(ignore_permissions=True)
+        doc.insert(ignore_permissions=True, ignore_links=True)
         
         # Ensure a Transaction Log exists for the new Draft record using Document API
         log_name = frappe.db.get_value("Console Transaction Log", {"reference_id": reference_id}, "name")
