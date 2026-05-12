@@ -520,16 +520,24 @@ def seed_work_planning_mapping():
     """WORK_PLANNING → Work Planning (legacy doctype on spp15.local)"""
 
     field_mappings = [
-        {"source_field": "date",               "target_field": "date"},
-        {"source_field": "shift_type",         "target_field": "shift_type"},
-        {"source_field": "shift_series",       "target_field": "shift_series"},
-        {"source_field": "shift_time",         "target_field": "shift_time"},
-        {"source_field": "scan_supervisor",    "target_field": "scan_supervisor"},
-        {"source_field": "supervisor_id",      "target_field": "supervisor_id"},
-        {"source_field": "supervisor_name",    "target_field": "supervisor_name"},
-        {"source_field": "is_add_on",          "target_field": "is_add_on"},
-        # Child table fields mapped via child sync (Console Work Plan Item → Work Plan Item)
-        {"source_field": "items",              "target_field": "items", "is_child": 1},
+        # Header fields
+        {"console_field": "date",            "legacy_field": "date"},
+        {"console_field": "shift_type",        "legacy_field": "shift_type"},
+        {"console_field": "shift_series",      "legacy_field": "shift_series"},
+        {"console_field": "shift_time",        "legacy_field": "shift_time"},
+        {"console_field": "scan_supervisor",   "legacy_field": "scan_supervisor"},
+        {"console_field": "supervisor_id",     "legacy_field": "supervisor_id"},
+        {"console_field": "supervisor_name",   "legacy_field": "supervisor_name"},
+        {"console_field": "is_add_on",         "legacy_field": "is_add_on"},
+        # Child table: Console Work Plan Item → Work Plan Item
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.item",          "legacy_field": "item_code"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.work_station",   "legacy_field": "workstation"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.mould",          "legacy_field": "mould"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.bom",           "legacy_field": "bom"},
     ]
 
     _upsert_mapping("WORK_PLANNING", "Work Planning", field_mappings)
