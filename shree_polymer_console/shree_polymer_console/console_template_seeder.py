@@ -901,6 +901,63 @@ def run():
            {"idx": 1, "label": "Vehicle No", "settings": "{\"input_type\": \"text\"}"},
            {"idx": 2, "label": "Manifest Scan", "settings": "{\"input_type\": \"barcode_list\"}"}
         ]
+      },
+
+      # ── Work Planning ─────────────────────────────────────────────────────
+      "WORK_PLANNING": {
+        "process_code": "WORK_PLANNING",
+        "template_name": "Work Planning",
+        "description": "Official shift production plan — creates Work Orders and Job Cards with Lot #",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "WorkPlanningEntry",
+        "sync_strategy": "Both (Parallel)",
+        "is_inspection_type": 0,
+        "inspection_family": "Production",
+        "legacy_target_doctype": "Work Planning",
+        "ops_target_doctype": "Work Order",
+        "validation_dispatch_method": "validate_work_planning_business_rules",
+        "ui_component_name": "WorkPlanningEntry",
+        "actions": [
+          {
+            "action_id": "create_local_work_planning",
+            "action_type": "call_method",
+            "target_doctype": "Console Work Planning",
+            "payload_template": json.dumps({
+              "doctype": "Console Work Planning",
+              "inspection_type": "{{inspection_type}}",
+              "reference_id": "{{reference_id}}",
+              "date": "{{date}}",
+              "shift_type": "{{shift_type}}",
+              "shift_series": "{{shift_series}}",
+              "shift_time": "{{shift_time}}",
+              "scan_supervisor": "{{scan_supervisor}}",
+              "supervisor_id": "{{supervisor_id}}",
+              "supervisor_name": "{{supervisor_name}}",
+              "is_add_on": "{{is_add_on}}",
+              "__submit": True,
+              "items": "{{items}}"
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "WORK_PLANNING",
+              "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Date", "validations": "date <= today AND date >= today-1", "output_mapping": "date"},
+          {"idx": 2, "label": "Shift Type", "output_mapping": "shift_type,shift_series,shift_time"},
+          {"idx": 3, "label": "Scan Supervisor", "method": "validate_operator_role", "validations": "designation IN ['Moulding Supervisor', 'Shift Engineer']", "is_primary_input": 1, "output_mapping": "supervisor_id,supervisor_name"},
+          {"idx": 4, "label": "Add Items", "output_mapping": "items"},
+          {"idx": 5, "label": "Submit", "output_mapping": ""}
+        ]
       }
     }
 

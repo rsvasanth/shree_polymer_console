@@ -16,7 +16,8 @@ import { MouldingProductionEntry } from '@/components/processes/MouldingProducti
 import { DeflashingEntry } from '@/components/processes/DeflashingEntry';
 import { QualityControlEntry } from '@/components/processes/QualityControlEntry';
 import { PackingEntry } from '@/components/processes/PackingEntry';
-import { DespatchEntry } from '@/components/processes/DespatchEntry';
+import { DespatchEntry } from '@/components/processes/DespatchEntry'
+import { WorkPlanningEntry } from '@/components/processes/WorkPlanningEntry';
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -73,6 +74,8 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'PackingEntry': PackingEntry,
     'DESPATCH': DespatchEntry,
     'DespatchEntry': DespatchEntry,
+    'WORK_PLANNING': WorkPlanningEntry,
+    'WorkPlanningEntry': WorkPlanningEntry,
 };
 
 /**

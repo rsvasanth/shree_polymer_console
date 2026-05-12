@@ -4436,3 +4436,388 @@ def backfill_drifted_sync_records(dry_run: int = 1, doctype_filter: str = None) 
                 )
 
     return summary
+
+
+# ── Work Planning ──────────────────────────────────────────────────────────────
+
+
+@frappe.whitelist()
+def validate_work_planning_business_rules(payload: dict) -> dict:
+    """Validate Work Planning business rules before submission.
+
+    Checks:
+    - Shift uniqueness (date + shift_series) — only for non-add-on
+    - Supervisor designation
+    - Target qty exists for each item + shift_time
+    - No duplicate workstation/mould in same plan
+    - BOM exists for each item
+    """
+    try:
+        from frappe.utils import getdate, now, add_to_date, flt
+        from shree_polymer_custom_app.shree_polymer_custom_app.doctype.work_planning.work_planning import get_spp_batch_date
+
+        date = payload.get("date")
+        shift_series = payload.get("shift_series")
+        shift_type = payload.get("shift_type")
+        shift_time = payload.get("shift_time")
+        scan_supervisor = payload.get("scan_supervisor")
+        is_add_on = payload.get("is_add_on")
+        items = payload.get("items", [])
+
+        errors = []
+
+        # 1. Shift uniqueness — only for non-add-on Work Planning
+        if not is_add_on and date and shift_series:
+            existing = frappe.db.get_value(
+                "Console Work Planning",
+                {"date": getdate(date), "shift_series": shift_series, "docstatus": 1},
+                "name"
+            )
+            if existing:
+                errors.append(f"Work Planning already exists for this shift: {existing}")
+
+        # 2. Supervisor validation
+        if scan_supervisor:
+            emp = frappe.db.get_value(
+                "Employee", scan_supervisor,
+                ["name", "designation", "employee_name"], as_dict=1
+            )
+            if not emp:
+                errors.append(f"Supervisor scan not found: {scan_supervisor}")
+            elif emp.designation not in ["Moulding Supervisor", "Shift Engineer"]:
+                errors.append(
+                    f"Supervisor {emp.employee_name} must have designation "
+                    "'Moulding Supervisor' or 'Shift Engineer', got '{emp.designation}'"
+                )
+
+        # 3. At least one item
+        if not items:
+            errors.append("At least one item row is required")
+
+        # 4. Item-level validations
+        workstations_seen = set()
+        moulds_seen = set()
+
+        for idx, row in enumerate(items, 1):
+            item_code = row.get("item")
+            workstation = row.get("work_station")
+            mould = row.get("mould")
+            bom = row.get("bom")
+
+            # Duplicate workstation check
+            if workstation:
+                if workstation in workstations_seen:
+                    errors.append(f"Row {idx}: Workstation '{workstation}' is duplicated in this plan")
+                workstations_seen.add(workstation)
+
+            # Duplicate mould check
+            if mould:
+                if mould in moulds_seen:
+                    errors.append(f"Row {idx}: Mould '{mould}' is duplicated in this plan")
+                moulds_seen.add(mould)
+
+            # BOM check
+            if not bom and item_code:
+                default_bom = frappe.db.get_value(
+                    "BOM", {"item": item_code, "is_default": 1, "is_active": 1}, "name"
+                )
+                if not default_bom:
+                    errors.append(f"Row {idx}: No default BOM found for item '{item_code}'")
+
+            # Target qty check from Work Plan Item Target
+            if item_code and shift_time:
+                target_row = frappe.db.get_value(
+                    "Work Plan Item Target",
+                    {"item": item_code, "shift_time": shift_time},
+                    "target_qty", as_dict=1
+                )
+                if not target_row:
+                    errors.append(
+                        f"Row {idx}: Target qty not found for item '{item_code}' "
+                        f"and shift time '{shift_time}'"
+                    )
+
+        if errors:
+            return {"status": "Invalid", "errors": errors}
+
+        return {"status": "Valid"}
+
+    except Exception as e:
+        frappe.log_error("validate_work_planning_business_rules", frappe.get_traceback())
+        return {"status": "Error", "errors": [str(e)]}
+
+
+def create_local_work_planning(payload: dict, reference_id: str):
+    """Create a Console Work Planning document locally (before bridge sync)."""
+    try:
+        from frappe.utils import getdate
+
+        doc = frappe.new_doc("Console Work Planning")
+        doc.inspection_type = payload.get("inspection_type")
+        doc.reference_id = reference_id
+        doc.date = getdate(payload.get("date")) if payload.get("date") else None
+        doc.shift_type = payload.get("shift_type")
+        doc.shift_series = payload.get("shift_series")
+        doc.shift_time = payload.get("shift_time")
+        doc.scan_supervisor = payload.get("scan_supervisor")
+        doc.supervisor_id = payload.get("supervisor_id")
+        doc.supervisor_name = payload.get("supervisor_name")
+        doc.is_add_on = payload.get("is_add_on", 0)
+
+        # Add child rows
+        for row in payload.get("items", []):
+            doc.append("items", {
+                "item": row.get("item"),
+                "work_station": row.get("work_station"),
+                "mould": row.get("mould"),
+                "bom": row.get("bom"),
+                "target_qty": row.get("target_qty"),
+                "planned_qty": row.get("planned_qty"),
+            })
+
+        doc.insert(ignore_permissions=True)
+
+        return {
+            "name": doc.name,
+            "reference_id": reference_id,
+            "status": "Created"
+        }
+    except Exception as e:
+        frappe.log_error("create_local_work_planning", frappe.get_traceback())
+        return {"status": "Error", "error": str(e)}
+
+
+@frappe.whitelist()
+def submit_work_planning(reference_id_or_name: str) -> dict:
+    """Submit a Console Work Planning: creates Work Orders + Job Cards + Lot #.
+
+    Mirrors legacy WorkPlanning.on_submit_value() + create_work_order() + update_job_cards().
+    Uses get_spp_batch_date() from shree_polymer_custom_app for Lot # generation.
+    """
+    try:
+        from frappe.utils import getdate, now, add_to_date, flt
+        from shree_polymer_custom_app.shree_polymer_custom_app.doctype.work_planning.work_planning import (
+            get_spp_batch_date, generate_barcode
+        )
+
+        # Resolve to docname
+        if frappe.db.exists("Console Work Planning", reference_id_or_name):
+            doc_name = reference_id_or_name
+        else:
+            doc_name = frappe.db.get_value(
+                "Console Work Planning", {"reference_id": reference_id_or_name}, "name"
+            )
+        if not doc_name:
+            return {"status": "Error", "error": f"Console Work Planning not found: {reference_id_or_name}"}
+
+        doc = frappe.get_doc("Console Work Planning", doc_name)
+
+        # Only draft docs can be submitted
+        if doc.docstatus != 0:
+            return {"status": "Error", "error": f"Docstatus must be 0, got {doc.docstatus}"}
+
+        # Build doc_info object (mirrors legacy pattern)
+        doc_info = frappe._dict({
+            "doctype": doc.doctype,
+            "name": doc.name,
+            "date": doc.date,
+            "shift_type": doc.shift_type,
+            "shift_series": doc.shift_series,
+            "shift_time": doc.shift_time,
+            "supervisor_id": doc.supervisor_id,
+            "items": doc.items,
+        })
+
+        # 1. Validate BOM for each item
+        spp_settings = frappe.get_single("SPP Settings")
+        for item in doc.items:
+            bom = item.bom or frappe.db.get_value(
+                "BOM", {"item": item.item, "is_default": 1, "is_active": 1}, "name"
+            )
+            if not bom:
+                frappe.throw(f"BOM not found for item '{item.item}'")
+            item.bom = bom
+
+        # 2. Create Work Order per item row
+        for item in doc.items:
+            bom = item.bom
+            bom_item = frappe.db.get_value("BOM", bom, "item")
+
+            # Target qty lookup
+            target_row = frappe.db.get_value(
+                "Work Plan Item Target",
+                {"item": item.item, "shift_time": doc.shift_time},
+                "target_qty", as_dict=1
+            )
+            target_qty = target_row.target_qty if target_row else 0
+            actual_weight = flt(spp_settings.target_qty, 3) * flt(target_qty, 3)
+
+            # Create Work Order
+            wo = frappe.new_doc("Work Order")
+            wo.naming_series = "MFG-WO-.YYYY.-"
+            wo.company = "SPP"
+            wo.fg_warehouse = spp_settings.unit_2_warehouse
+            wo.use_multi_level_bom = 0
+            wo.skip_transfer = 1
+            wo.source_warehouse = spp_settings.default_sheeting_warehouse
+            wo.wip_warehouse = spp_settings.wip_warehouse
+            wo.transfer_material_against = "Work Order"
+            wo.bom_no = bom
+            wo.append("operations", {
+                "operation": "Moulding",
+                "bom": bom,
+                "workstation": item.work_station,
+                "time_in_mins": spp_settings.default_time,
+            })
+            wo.production_item = bom_item
+            wo.qty = actual_weight
+            wo.planned_start_date = getdate(doc.date)
+            wo.docstatus = 1
+            wo.save(ignore_permissions=True)
+
+            # Update Job Card with batch_code (Lot #), shift info
+            job_cards = frappe.db.get_all("Job Card", filters={"work_order": wo.name})
+            lot_number = get_spp_batch_date(doc_info)
+
+            for jc_name in job_cards:
+                jc = frappe.get_doc("Job Card", jc_name.name)
+                barcode = generate_barcode(lot_number)
+
+                jc.append("time_logs", {
+                    "employee": doc.supervisor_id,
+                    "from_time": now(),
+                    "to_time": add_to_date(now(), minutes=int(spp_settings.default_time)),
+                    "completed_qty": flt(actual_weight, 3),
+                    "time_in_mins": spp_settings.default_time,
+                })
+                jc.total_completed_qty = flt(actual_weight, 3)
+                jc.for_quantity = flt(actual_weight, 3)
+                jc.batch_code = lot_number
+                jc.barcode_image_url = barcode.get("barcode")
+                jc.barcode_text = barcode.get("barcode_text")
+                jc.shift_type = doc.shift_type
+
+                # Mould reference
+                mould_val = item.mould
+                resolved_mould = frappe.db.get_value("Asset", mould_val, "asset_name") or mould_val
+                jc.mould_reference = resolved_mould
+
+                jc.save(ignore_permissions=True)
+
+                # Write back job_card + lot_number to Console Work Plan Item row
+                item.job_card = jc.name
+                item.lot_number = lot_number
+
+                # Create Moulding Serial No entry
+                serial_no = frappe.new_doc("Moulding Serial No")
+                serial_no.posted_date = getdate(doc.date)
+                serial_no.compound_code = item.item
+                serial_no.shift_series = doc.shift_series
+                serial_no.job_card_reference = jc.name
+                serial_no.insert(ignore_permissions=True)
+
+        doc.job_card_wo = 1
+        doc.save(ignore_permissions=True)
+        doc.submit()
+        frappe.db.commit()
+
+        return {
+            "status": "Submitted",
+            "name": doc.name,
+            "job_cards": [item.job_card for item in doc.items if item.job_card],
+            "lot_numbers": [item.lot_number for item in doc.items if item.lot_number],
+        }
+
+    except Exception as e:
+        frappe.db.rollback()
+        frappe.log_error("submit_work_planning", frappe.get_traceback())
+        return {"status": "Error", "error": str(e)}
+
+
+@frappe.whitelist()
+def cancel_work_planning(reference_id_or_name: str) -> dict:
+    """Cancel a Console Work Planning: checks BBI/MPE guard, then cancels WO/JC.
+
+    Cancel is blocked if any Job Card batch_code (Lot #) is used in a submitted
+    Blank Bin Issue or Moulding Production Entry.
+    """
+    try:
+        # Resolve to docname
+        if frappe.db.exists("Console Work Planning", reference_id_or_name):
+            doc_name = reference_id_or_name
+        else:
+            doc_name = frappe.db.get_value(
+                "Console Work Planning", {"reference_id": reference_id_or_name}, "name"
+            )
+        if not doc_name:
+            return {"status": "Error", "error": f"Console Work Planning not found: {reference_id_or_name}"}
+
+        doc = frappe.get_doc("Console Work Planning", doc_name)
+
+        if doc.docstatus != 1:
+            return {"status": "Error", "error": f"Docstatus must be 1, got {doc.docstatus}"}
+
+        # Cancel guard: check each Job Card's batch_code in BBI and MPE
+        for item in doc.items:
+            if not item.job_card:
+                continue
+
+            batch_code = item.lot_number or frappe.db.get_value("Job Card", item.job_card, "batch_code")
+            if not batch_code:
+                continue
+
+            # Check Blank Bin Issue
+            bbi = frappe.db.get_value(
+                "Blank Bin Issue",
+                {"scan_production_lot": batch_code, "docstatus": 1},
+                "name"
+            )
+            if bbi:
+                return {
+                    "status": "Blocked",
+                    "error": f"Not allowed to cancel. Blank Bin Issue '{bbi}' exists for Job Card '{item.job_card}'"
+                }
+
+            # Check Moulding Production Entry
+            mpe = frappe.db.get_value(
+                "Moulding Production Entry",
+                {"scan_lot_number": batch_code, "docstatus": 1},
+                "name"
+            )
+            if mpe:
+                return {
+                    "status": "Blocked",
+                    "error": f"Not allowed to cancel. Moulding Production Entry '{mpe}' exists for Job Card '{item.job_card}'"
+                }
+
+        # Proceed with cancellation
+        for item in doc.items:
+            if not item.job_card:
+                continue
+
+            jc_name = item.job_card
+            jc_exists = frappe.db.get_value("Job Card", jc_name)
+            if jc_exists:
+                jc = frappe.get_doc("Job Card", jc_name)
+                if jc.docstatus == 1:
+                    jc.cancel()
+                frappe.delete_doc("Job Card", jc_name, force=True)
+
+                # Delete associated Moulding Serial No
+                frappe.db.delete("Moulding Serial No", {"job_card_reference": jc_name})
+
+            # Clear child row fields
+            item.job_card = None
+            item.lot_number = None
+
+        doc.job_card_wo = 0
+        doc.save(ignore_permissions=True)
+        doc.cancel()
+        frappe.db.commit()
+
+        return {"status": "Cancelled", "name": doc.name}
+
+    except Exception as e:
+        frappe.db.rollback()
+        frappe.log_error("cancel_work_planning", frappe.get_traceback())
+        return {"status": "Error", "error": str(e)}

@@ -29,6 +29,7 @@ def run():
     seed_cut_bit_transfer_mapping()
     seed_blanking_dc_entry_mapping()
     seed_bulk_clip_release_mapping()
+    seed_work_planning_mapping()
     seed_ops_action_templates()
     seed_process_warehouses()
 
@@ -513,3 +514,23 @@ def seed_ops_action_templates():
 
     # Clean up the old placeholder action if it exists
     frappe.db.sql("DELETE FROM `tabConsole Payload Action` WHERE parent='BULK_CLIP_RELEASE' AND action_id='bulk_release_clips'")
+
+
+def seed_work_planning_mapping():
+    """WORK_PLANNING → Work Planning (legacy doctype on spp15.local)"""
+
+    field_mappings = [
+        {"source_field": "date",               "target_field": "date"},
+        {"source_field": "shift_type",         "target_field": "shift_type"},
+        {"source_field": "shift_series",       "target_field": "shift_series"},
+        {"source_field": "shift_time",         "target_field": "shift_time"},
+        {"source_field": "scan_supervisor",    "target_field": "scan_supervisor"},
+        {"source_field": "supervisor_id",      "target_field": "supervisor_id"},
+        {"source_field": "supervisor_name",    "target_field": "supervisor_name"},
+        {"source_field": "is_add_on",          "target_field": "is_add_on"},
+        # Child table fields mapped via child sync (Console Work Plan Item → Work Plan Item)
+        {"source_field": "items",              "target_field": "items", "is_child": 1},
+    ]
+
+    _upsert_mapping("WORK_PLANNING", "Work Planning", field_mappings)
+    print("  ✅ WORK_PLANNING mapping seeded")
