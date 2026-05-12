@@ -642,8 +642,7 @@ def run():
         "actions": [
           {
             "action_id": "bulk_release_clips",
-            "action_type": "call_method",
-            "target_doctype": "Console Sheeting Clip",
+            "action_type": "retire_mappings",
             "payload_template": json.dumps({
               "barcodes": "{{scanned_barcodes}}"
             })
@@ -673,13 +672,40 @@ def run():
             "condition": "target_system == 'Ops'",
             "payload_template": json.dumps({
               "doctype": "Stock Entry",
-              "purpose": "Manufacture",
-              "stock_entry_type": "Manufacture",
+              "purpose": "Repack",
+              "stock_entry_type": "Repack",
               "company": "{{config.company}}",
               "posting_date": "{{stock_entry_data.posting_date}}",
               "posting_time": "{{stock_entry_data.posting_time}}",
-              "items": "{{stock_entry_data.items}}",
+              "items": [
+                {
+                  "item_code": "{{item_code}}",
+                  "s_warehouse": "{{source_warehouse}}",
+                  "qty": "{{transfer_qty}}",
+                  "batch_no": "{{batch_no}}",
+                  "use_serial_batch_fields": 1,
+                  "is_finished_item": 0,
+                  "allow_zero_valuation_rate": 1
+                },
+                {
+                  "item_code": "{{item_code}}",
+                  "t_warehouse": "{{target_warehouse}}",
+                  "qty": "{{transfer_qty}}",
+                  "batch_no": "Cutbit_{{item_code}}",
+                  "use_serial_batch_fields": 1,
+                  "is_finished_item": 1,
+                  "mix_barcode": "CB_{{item_code}}",
+                  "allow_zero_valuation_rate": 1
+                }
+              ],
               "__submit": True
+            })
+          },
+          {
+            "action_id": "retire_source_mapping",
+            "action_type": "retire_mappings",
+            "payload_template": json.dumps({
+              "barcodes": ["{{mapping_name}}", "{{clip_name}}", "{{asset_id}}"]
             })
           },
           {
