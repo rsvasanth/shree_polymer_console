@@ -558,7 +558,7 @@ def validate_operator_role(employee_id: str, required_role: str) -> dict:
         # 1. Get user_id from Console Employee
         user_id = frappe.db.get_value(
             "Console Employee", 
-            {"employee_id": emplosyee_id, "is_active": 1}, 
+            {"employee_id": employee_id, "is_active": 1},
             "user_id"
         )
         
