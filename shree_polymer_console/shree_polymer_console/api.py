@@ -1232,7 +1232,7 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
                 # Legacy expects: {payload: "...", process_type: "...", reference_id: "..."}
                 req_params = {
                     "payload": json.dumps(stored_payload, default=str),
-                    "process_type": log.process_type or "",
+                    "process_type": log.process_code or log.get("process_type") or "",
                     "reference_id": log.reference_id or ""
                 }
             else:
@@ -4722,10 +4722,11 @@ def create_local_work_planning(payload: dict, reference_id: str):
 
 @frappe.whitelist()
 def submit_work_planning(reference_id_or_name: str) -> dict:
-    """Submit a Console Work Planning locally.
+    """Submit a Console Work Planning locally and orchestrate sync.
     
-    Marks the document as submitted and sets sync status to 'Pending'.
-    ERPNext transactions are created on the Ops site during sync.
+    1. Marks the document as submitted.
+    2. Creates Console Transaction Log entries for Legacy and Ops.
+    3. Attempts immediate sync.
     """
     try:
         # Resolve to docname
@@ -4740,20 +4741,138 @@ def submit_work_planning(reference_id_or_name: str) -> dict:
         if doc.docstatus != 0:
             return {"status": "Error", "error": f"Document status must be Draft (0), got {doc.docstatus}"}
 
+        # 1. Update status and submit locally
         doc.ops_sync_status = "Pending"
+        doc.legacy_sync_status = "Pending"
         doc.sync_status = "Pending"
         doc.submit()
+        
+        # 2. Orchestrate Sync
+        res = orchestrate_work_planning_sync(doc)
         
         return {
             "status": "Success",
             "name": doc.name,
             "reference_id": doc.reference_id,
-            "message": "Work Planning submitted locally and queued for sync."
+            "orchestration": res,
+            "message": "Work Planning submitted locally and synchronization triggered."
         }
 
     except Exception as e:
         frappe.log_error("submit_work_planning", frappe.get_traceback())
         return {"status": "Error", "error": str(e)}
+
+
+def orchestrate_work_planning_sync(doc):
+    """Start transaction log legs for Work Planning."""
+    import json
+    
+    process_code = "WORK_PLANNING"
+    settings = frappe.get_single("Console Device Settings")
+    sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Both (Parallel)"
+    
+    # Build payload
+    items = []
+    for item in doc.items:
+        items.append({
+            "item": item.item,
+            "work_station": item.work_station,
+            "mould": item.mould,
+            "bom": item.bom,
+            "target_qty": item.target_qty,
+            "planned_qty": item.planned_qty
+        })
+        
+    # Legacy-specific shift mapping
+    legacy_shift_type = doc.shift_type
+    legacy_shift_series = doc.shift_series
+    legacy_shift_time = str(doc.shift_time)
+
+    if doc.shift_type == "Shift A":
+        legacy_shift_type = "8 Hours - 1"
+        legacy_shift_series = "X"
+        legacy_shift_time = "8:00:00"
+    elif doc.shift_type == "Shift B":
+        legacy_shift_type = "8 Hours  - 2"
+        legacy_shift_series = "Y"
+        legacy_shift_time = "8:00:00"
+    elif doc.shift_type == "Shift C":
+        legacy_shift_type = "8 hours - 3"
+        legacy_shift_series = "Z"
+        legacy_shift_time = "8:00:00"
+
+    legacy_payload = {
+        "date": str(doc.date),
+        "shift_type": legacy_shift_type,
+        "shift_series": legacy_shift_series,
+        "shift_time": legacy_shift_time,
+        "scan_supervisor": doc.scan_supervisor,
+        "supervisor_id": doc.supervisor_id,
+        "supervisor_name": doc.supervisor_name,
+        "items": items
+    }
+    
+    # Ops payload (standard)
+    ops_payload = {
+        "doctype": "Work Planning",
+        "reference_id": doc.reference_id,
+        "date": str(doc.date),
+        "shift_type": doc.shift_type,
+        "shift_series": doc.shift_series,
+        "shift_time": str(doc.shift_time),
+        "scan_supervisor": doc.scan_supervisor,
+        "supervisor_id": doc.supervisor_id,
+        "supervisor_name": doc.supervisor_name,
+        "is_add_on": doc.is_add_on,
+        "items": items
+    }
+    
+    targets = []
+    if sync_strategy in ["Legacy Bridge Only", "Both (Parallel)"]:
+        targets.append({
+            "url": settings.legacy_bridge_url,
+            "type": "Legacy",
+            "method": "shree_polymer_legacy_bridge.sync_api.sync_process_transaction"
+        })
+        
+    if sync_strategy in ["New ERP Only", "Both (Parallel)"]:
+        targets.append({
+            "url": settings.ops_site_url,
+            "type": "Ops",
+            "method": "shree_polymer_ops.api.process_transaction"
+        })
+        
+    results = []
+    for target in targets:
+        # Use target-specific payload
+        current_payload = legacy_payload if target["type"] == "Legacy" else ops_payload
+        
+        # Create Log
+        log_name = log_transaction(
+            process_type=process_code,
+            reference_id=doc.reference_id,
+            status="Pending",
+            target_system=target["type"],
+            site_url=target["url"],
+            remote_method=target["method"],
+            request_payload=current_payload,
+            submission_mode="Direct"
+        )
+        
+        if log_name:
+            # Attempt immediate sync
+            sync_res = execute_submission_step(log_name, {
+                "url": target["url"], 
+                "target": target["type"], 
+                "method": target["method"]
+            })
+            results.append({
+                "target": target["type"],
+                "status": sync_res.get("status"),
+                "log": log_name
+            })
+            
+    return results
 
 
 @frappe.whitelist()

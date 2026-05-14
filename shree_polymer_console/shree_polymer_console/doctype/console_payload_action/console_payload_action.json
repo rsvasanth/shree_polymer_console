@@ -55,6 +55,11 @@
             "fieldtype": "Select",
             "label": "Error Handling",
             "options": "Halt\nContinue\nRetry"
+        },
+        {
+            "fieldname": "method",
+            "fieldtype": "Data",
+            "label": "Method"
         }
     ],
     "grid_page_length": 50,

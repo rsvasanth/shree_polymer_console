@@ -531,9 +531,9 @@ def seed_work_planning_mapping():
         {"console_field": "is_add_on",         "legacy_field": "is_add_on"},
         # Child table: Console Work Plan Item → Work Plan Item
         {"is_child_table": 1, "child_table_fieldname": "items",
-         "console_field": "items.item",          "legacy_field": "item_code"},
+         "console_field": "items.item",          "legacy_field": "item"},
         {"is_child_table": 1, "child_table_fieldname": "items",
-         "console_field": "items.work_station",   "legacy_field": "workstation"},
+         "console_field": "items.work_station",   "legacy_field": "work_station"},
         {"is_child_table": 1, "child_table_fieldname": "items",
          "console_field": "items.mould",          "legacy_field": "mould"},
         {"is_child_table": 1, "child_table_fieldname": "items",
