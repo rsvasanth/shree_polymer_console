@@ -401,7 +401,8 @@ def sync_master_data(is_background=False, force=False):
 			"Sheeting Clip": _sync_sheeting_clips,
 			"Blanking Bin": _sync_blanking_bins,
 			"Mould Specification": _sync_mould_specifications,
-			"Quality Inspection": lambda d: _sync_quality_inspections(d, data.get("quality_inspection_readings", []))
+			"Quality Inspection": lambda d: _sync_quality_inspections(d, data.get("quality_inspection_readings", [])),
+			"Shift Type": _sync_shift_types
 		}
 		
 		for config in sync_configs:
@@ -838,6 +839,18 @@ def _sync_mould_specifications(specs):
 			"ops_name": s["name"],
 			"synced_at": now()
 		})
+
+		# Also ensure the mould exists as a Console Asset so it appears in dropdowns
+		# Use spp_ref as item_code so moulds can be filtered by the production item they produce
+		if s.get("mould_ref"):
+			_upsert_doc("Console Asset", s["mould_ref"], {
+				"asset_name": s["mould_ref"],
+				"item_code": s.get("spp_ref"),  # spp_ref = production item this mould produces
+				"item_name": s.get("asset_item_name"),
+				"is_active": 1 if s.get("mould_status") == "ACTIVE" else 0,
+				"ops_name": s["mould_ref"],
+				"synced_at": now()
+			})
 		
 		# Sync child table: Blank Specifications
 		blank_specs = s.get("blank_specifications", [])
@@ -885,7 +898,7 @@ def _upsert_doc(doctype, name, values):
             doc = frappe.get_doc(doctype, name)
 
     if doc:
-        if doc.sync_hash != sync_hash:
+        if getattr(doc, 'sync_hash', None) != sync_hash:
             doc.update(values)
             doc.flags.ignore_links = True
             doc.save(ignore_permissions=True)
@@ -899,7 +912,7 @@ def _upsert_doc(doctype, name, values):
         except frappe.DuplicateEntryError:
             # Race condition recovery: If it was created between check and insert, update it
             doc = frappe.get_doc(doctype, name)
-            if doc.sync_hash != sync_hash:
+            if getattr(doc, 'sync_hash', None) != sync_hash:
                 doc.update(values)
                 doc.save(ignore_permissions=True)
             return doc
@@ -921,3 +934,14 @@ def _ensure_qi_sync_config(settings):
 		settings.save(ignore_permissions=True)
 		frappe.db.commit()
 		print("✅ [SYNC] Auto-added 'Quality Inspection' to Device Settings")
+
+def _sync_shift_types(shift_types):
+	print(f"- Shift Types ({len(shift_types)})")
+	for s in shift_types:
+		_upsert_doc("Console Shift Type", s["name"], {
+			"ops_name": s["name"],
+			"start_time": s.get("start_time"),
+			"end_time": s.get("end_time"),
+			"shift_series": s.get("shift_series"),
+			"is_active": 1
+		})

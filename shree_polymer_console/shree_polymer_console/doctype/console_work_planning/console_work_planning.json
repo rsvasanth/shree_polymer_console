@@ -99,7 +99,7 @@
             "in_list_view": 1,
             "in_standard_filter": 1,
             "label": "Shift Type",
-            "options": "Shift Type",
+            "options": "Console Shift Type",
             "reqd": 1
         },
         {
@@ -130,7 +130,7 @@
             "fieldname": "supervisor_id",
             "fieldtype": "Link",
             "label": "Supervisor",
-            "options": "Employee"
+            "options": "Console Employee"
         },
         {
             "fieldname": "supervisor_name",

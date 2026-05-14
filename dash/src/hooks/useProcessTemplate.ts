@@ -41,6 +41,7 @@ interface ProcessTemplate {
     ops_wip_warehouse?: string;
     master_batch_target_warehouse?: string;
     final_batch_target_warehouse?: string;
+    custom_config?: string;
 }
 
 export function useProcessTemplate(processCode: string) {

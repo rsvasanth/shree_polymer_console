@@ -31,6 +31,7 @@ def seed_sync_configurations():
         {"doctype": "Quality Inspection Template", "priority": 50},
         {"doctype": "Quality Template Parameter", "priority": 45},
         {"doctype": "Batch", "priority": 40},
+        {"doctype": "Shift Type", "priority": 35},
     ]
     
     existing_doctypes = [d.sync_doctype for d in settings.sync_configurations]

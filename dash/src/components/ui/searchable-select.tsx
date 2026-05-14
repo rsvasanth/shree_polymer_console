@@ -61,15 +61,14 @@ export function SearchableSelect({
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
                     <Button
-                        variant="outline"
                         role="combobox"
                         aria-expanded={open}
                         className={cn(
-                            "w-full h-12 justify-between rounded-none border-2 px-4",
-                            "bg-slate-800/80 border-slate-400 text-white font-black uppercase tracking-tight",
-                            "hover:bg-slate-800 hover:text-white hover:border-slate-300",
+                            "w-full h-12 justify-between rounded-none border-2 px-4 transition-all",
+                            "bg-slate-900 border-slate-700 text-white font-black uppercase tracking-tight",
+                            "hover:bg-slate-800 hover:text-white hover:border-slate-600",
                             "focus-visible:border-emerald-500 focus-visible:ring-emerald-500/30 focus-visible:ring-[3px]",
-                            !value && "text-white/60",
+                            !value && "text-slate-400",
                             error && "border-destructive",
                             className
                         )}

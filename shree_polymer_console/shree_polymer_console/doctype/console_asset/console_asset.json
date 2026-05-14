@@ -25,6 +25,18 @@
    "unique": 1
   },
   {
+   "fieldname": "item_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Item Code"
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Item Name"
+  },
+  {
    "fieldname": "barcode_text",
    "fieldtype": "Data",
    "in_list_view": 1,

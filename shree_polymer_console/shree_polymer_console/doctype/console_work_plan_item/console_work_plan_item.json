@@ -21,7 +21,7 @@
             "fieldtype": "Link",
             "in_list_view": 1,
             "label": "Item",
-            "options": "Item",
+            "options": "Console Item",
             "reqd": 1
         },
         {
@@ -29,7 +29,7 @@
             "fieldtype": "Link",
             "in_list_view": 1,
             "label": "Workstation",
-            "options": "Workstation",
+            "options": "Console Workstation",
             "reqd": 1
         },
         {
@@ -37,7 +37,7 @@
             "fieldtype": "Link",
             "in_list_view": 1,
             "label": "Mould",
-            "options": "Asset",
+            "options": "Console Asset",
             "reqd": 1
         },
         {
@@ -45,7 +45,7 @@
             "fieldtype": "Link",
             "in_list_view": 1,
             "label": "BOM",
-            "options": "BOM",
+            "options": "Console BOM",
             "reqd": 1
         },
         {
@@ -62,9 +62,8 @@
         },
         {
             "fieldname": "job_card",
-            "fieldtype": "Link",
+            "fieldtype": "Data",
             "label": "Job Card",
-            "options": "Job Card",
             "read_only": 1
         },
         {

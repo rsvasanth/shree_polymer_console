@@ -18,6 +18,7 @@
   "column_break_config",
   "company",
   "naming_series_prefix",
+  "custom_config",
   "warehouses",
   "steps",
   "actions",
@@ -98,6 +99,12 @@
    "fieldtype": "Data",
    "label": "Naming Series Prefix",
    "description": "E.g., MFG-WO- or MAT-STE-"
+  },
+  {
+   "fieldname": "custom_config",
+   "fieldtype": "Code",
+   "label": "Custom Configuration",
+   "options": "JSON"
   },
   {
    "fieldname": "warehouses",

@@ -944,6 +944,10 @@ def run():
         "ops_target_doctype": "Work Order",
         "validation_dispatch_method": "validate_work_planning_business_rules",
         "ui_component_name": "WorkPlanningEntry",
+        "custom_config": json.dumps({
+          "item_groups": ["Mat"],
+          "mould_item_group": "MOULD"
+        }),
         "actions": [
           {
             "action_id": "create_local_work_planning",
