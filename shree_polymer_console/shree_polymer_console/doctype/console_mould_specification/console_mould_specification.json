@@ -13,6 +13,7 @@
   "spp_ref",
   "mould_status",
   "noof_cavities",
+  "cure_time",
   "no_of_piece",
   "no_of_cavity_per_blank",
   "shell_weight",
@@ -21,7 +22,9 @@
   "wtpiece_avg_gms",
   "wtlift_avg_gms",
   "ops_name",
-  "synced_at",
+  "sync_hash",
+  "last_synced",
+  "is_active",
   "blank_specs_section",
   "blank_specifications"
  ],
@@ -59,6 +62,11 @@
    "fieldname": "noof_cavities",
    "fieldtype": "Data",
    "label": "No of Cavities"
+  },
+  {
+   "fieldname": "cure_time",
+   "fieldtype": "Int",
+   "label": "Cure Time (Secs)"
   },
   {
    "fieldname": "no_of_piece",
@@ -99,12 +107,6 @@
    "fieldname": "ops_name",
    "fieldtype": "Data",
    "label": "Original Name (Ops)",
-   "read_only": 1
-  },
-  {
-   "fieldname": "synced_at",
-   "fieldtype": "Datetime",
-   "label": "Synced At",
    "read_only": 1
   },
   {

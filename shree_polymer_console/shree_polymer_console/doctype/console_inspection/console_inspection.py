@@ -140,7 +140,7 @@ class ConsoleInspection(Document):
     # ───────────────────────────────────────────────────────────────────
 
     @frappe.whitelist()
-    def apply_bridge_result(self, target, status, remote_name=None, error=None):
+    def apply_bridge_result(self, target, status, remote_name=None, error=None, *args, **kwargs):
         """Atomic per-leg update via frappe.db.set_value to avoid race when
         Ops + Legacy callbacks land near-simultaneously.
 

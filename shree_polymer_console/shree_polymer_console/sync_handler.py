@@ -401,6 +401,7 @@ def sync_master_data(is_background=False, force=False):
 			"Sheeting Clip": _sync_sheeting_clips,
 			"Blanking Bin": _sync_blanking_bins,
 			"Mould Specification": _sync_mould_specifications,
+			"Press Mould Specification": _sync_press_mould_specifications,
 			"Quality Inspection": lambda d: _sync_quality_inspections(d, data.get("quality_inspection_readings", [])),
 			"Shift Type": _sync_shift_types
 		}
@@ -828,7 +829,8 @@ def _sync_mould_specifications(specs):
 			"compound_code": s["compound_code"],
 			"spp_ref": s["spp_ref"],
 			"mould_status": s["mould_status"],
-			"noof_cavities": s["noof_cavities"],
+			"noof_cavities": s.get("noof_cavities"),
+			"cure_time": s.get("cure_time"),
 			"no_of_piece": s["no_of_piece"],
 			"no_of_cavity_per_blank": flt(s["no_of_cavity_per_blank"]),
 			"shell_weight": flt(s["shell_weight"]),
@@ -944,4 +946,17 @@ def _sync_shift_types(shift_types):
 			"end_time": s.get("end_time"),
 			"shift_series": s.get("shift_series"),
 			"is_active": 1
+		})
+
+def _sync_press_mould_specifications(specs):
+	print(f"- Press Mould Specifications ({len(specs)})")
+	for s in specs:
+		_upsert_doc("Console Press Mould Specification", s["name"], {
+			"ops_name": s["name"],
+			"press": s.get("press"),
+			"mould": s.get("mould"),
+			"bottom_plate_temp": s.get("bottom_plate_temp"),
+			"top_plate_temp": s.get("top_plate_temp"),
+			"low_pressure_setting": s.get("low_pressure_setting"),
+			"high_pressure_setting": s.get("high_pressure_setting")
 		})
