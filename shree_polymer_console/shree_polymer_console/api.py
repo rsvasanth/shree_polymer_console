@@ -3427,8 +3427,23 @@ def get_inspection_payload(payload: dict) -> dict:
         return {"status": "Error", "message": str(e)}
 
 
+def _compound_mix_barcode_exists(mix_barcode: str) -> bool:
+    """Return True if a Console-side record already uses this mix barcode."""
+    checks = [
+        ("Console Final Batch Mixing", "mix_barcode"),
+        ("Console Master Batch Mixing", "mix_barcode"),
+        ("Console Transaction Log", "mix_barcode"),
+        ("Console Mixing Label", "mix_barcode"),
+        ("Console Stock Cache", "mix_barcode"),
+    ]
+    for doctype, fieldname in checks:
+        if frappe.db.exists("DocType", doctype) and frappe.db.exists(doctype, {fieldname: mix_barcode}):
+            return True
+    return False
+
+
 @frappe.whitelist()
-def generate_compound_mix_barcode() -> dict:
+def generate_compound_mix_barcode(posting_date=None) -> dict:
     """
     Generate the next unique compound mix barcode (e.g. C_26C03X1).
 
@@ -3438,6 +3453,10 @@ def generate_compound_mix_barcode() -> dict:
     the parallel-run transition phase. Legacy DCR will use
     this barcode via the bridge_mix_barcode field — skipping its own
     auto-generation when reference_id is present.
+
+    If posting_date is supplied, its date drives the barcode date part and
+    serial bucket. This keeps admin backdated postings aligned with their
+    printed/scan identity.
 
     Returns:
         { "status": "Success", "mix_barcode": "C_26C03X1" }
@@ -3451,39 +3470,51 @@ def generate_compound_mix_barcode() -> dict:
     }
 
     try:
-        today = getdate()
-        today_str = str(today)           # "2026-03-04"
-        yy  = today_str[2:4]             # "26"
-        mm  = today_str[5:7]             # "03"
-        dd  = today_str[8:10]            # "04"
+        barcode_date = getdate(posting_date) if posting_date else getdate()
+        date_str = str(barcode_date)     # "2026-03-04"
+        yy  = date_str[2:4]              # "26"
+        mm  = date_str[5:7]              # "03"
+        dd  = date_str[8:10]             # "04"
         month_letter = month_map.get(mm, mm)
+        prefix = f"C_{yy}{month_letter}{dd}X"
 
         # Console-local daily serial counter
         # Uses a lightweight custom doctype "Console Batch Serial"
         # (same structure as Legacy's SPP Batch Serial):
         #   posted_date (Date), serial_no (Int), compound_code (Data)
         if not frappe.db.exists("DocType", "Console Batch Serial"):
-            # Fallback: use a simple counter in Console Settings if doctype missing
             serial_no = 1
+            while _compound_mix_barcode_exists(f"{prefix}{serial_no}"):
+                serial_no += 1
         else:
-            serial_nos = frappe.db.get_all(
-                "Console Batch Serial",
-                filters={"posted_date": today},
-                fields=["serial_no"],
-                order_by="serial_no desc",
-                limit=1
-            )
-            serial_no = (serial_nos[0].serial_no + 1) if serial_nos else 1
+            lock_name = f"console_mix_barcode_{date_str}"
+            lock_result = frappe.db.sql("SELECT GET_LOCK(%s, 10)", (lock_name,))
+            if not lock_result or lock_result[0][0] != 1:
+                return {"status": "Error", "message": "Could not reserve compound barcode serial"}
 
-            # Reserve the serial number immediately to prevent duplicate on concurrent calls
-            sl = frappe.new_doc("Console Batch Serial")
-            sl.posted_date = today
-            sl.serial_no = serial_no
-            sl.compound_code = "CONSOLE"
-            sl.insert(ignore_permissions=True)
-            frappe.db.commit()
+            try:
+                serial_nos = frappe.db.get_all(
+                    "Console Batch Serial",
+                    filters={"posted_date": barcode_date},
+                    fields=["serial_no"],
+                    order_by="serial_no desc",
+                    limit=1
+                )
+                serial_no = (serial_nos[0].serial_no + 1) if serial_nos else 1
+                while _compound_mix_barcode_exists(f"{prefix}{serial_no}"):
+                    serial_no += 1
 
-        mix_barcode = f"C_{yy}{month_letter}{dd}X{serial_no}"
+                # Reserve the serial number immediately to prevent duplicate on concurrent calls
+                sl = frappe.new_doc("Console Batch Serial")
+                sl.posted_date = barcode_date
+                sl.serial_no = serial_no
+                sl.compound_code = "CONSOLE"
+                sl.insert(ignore_permissions=True)
+                frappe.db.commit()
+            finally:
+                frappe.db.sql("SELECT RELEASE_LOCK(%s)", (lock_name,))
+
+        mix_barcode = f"{prefix}{serial_no}"
         return {"status": "Success", "mix_barcode": mix_barcode}
 
     except Exception:
