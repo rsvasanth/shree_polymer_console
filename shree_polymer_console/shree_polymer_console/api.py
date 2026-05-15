@@ -3045,6 +3045,7 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         "FINAL_BATCH_MIXING":  "Console Final Batch Mixing",
         "SHEETING_PROCESS":    "Console Sheeting Process",
         "CUT_BIT_TRANSFER":    "Console Cut Bit Transfer",
+        "WORK_PLANNING":       "Console Work Planning",
     }
 
     doctype = "Console Inspection" if is_inspection else legacy_doctype_map.get(process_type)
@@ -3082,7 +3083,7 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         remote_name = captured_msg.get("reference_name") or captured_msg.get("log_name")
         
         if hasattr(doc, "apply_bridge_result"):
-            doc.apply_bridge_result(target, status, remote_name, detailed_err_val)
+            doc.apply_bridge_result(target, status, remote_name, detailed_err_val, captured_msg)
         else:
             # Absolute worst-case fallback (if a doctype hasn't implemented the new method)
             update_data = {}
@@ -3520,6 +3521,68 @@ def generate_compound_mix_barcode(posting_date=None) -> dict:
     except Exception:
         frappe.log_error(title="generate_compound_mix_barcode", message=frappe.get_traceback())
         return {"status": "Error", "message": "Failed to generate compound barcode"}
+
+
+@frappe.whitelist()
+def get_console_lot_number(date: str, shift_series: str) -> str:
+    """
+    Generates a unique Lot Number (Batch Code) for Work Planning.
+    
+    Algorithm: {YY}{MonthLetter}{DD}{ShiftSeries}{Serial:02d}
+    Continuity: If no Console-local serial exists for this date/shift, 
+               it queries Legacy (Moulding Serial No) to start from where 
+               Legacy left off.
+    """
+    from frappe.utils import getdate
+    
+    month_map = {
+        "01": "A", "02": "B", "03": "C", "04": "D",
+        "05": "E", "06": "F", "07": "G", "08": "H",
+        "09": "I", "10": "J", "11": "K", "12": "L"
+    }
+    
+    dt = getdate(date)
+    dt_str = str(dt)
+    yy = dt_str[2:4]
+    mm = dt_str[5:7]
+    dd = dt_str[8:10]
+    month_letter = month_map.get(mm, mm)
+    
+    # 1. Check Console local serial
+    serial_no = 0
+    existing = frappe.db.get_all(
+        "Console Batch Serial",
+        filters={"posted_date": dt, "shift_series": shift_series},
+        fields=["serial_no"],
+        order_by="serial_no desc",
+        limit=1
+    )
+    
+    if existing:
+        serial_no = existing[0].serial_no + 1
+    else:
+        # 2. First time today/shift for Console -> Peek at Legacy for continuity
+        legacy_serial = 0
+        if frappe.db.exists("DocType", "Moulding Serial No"):
+            legacy_serial = frappe.db.get_value(
+                "Moulding Serial No",
+                {"posted_date": dt, "shift_series": shift_series},
+                "max(serial_no)"
+            ) or 0
+        
+        serial_no = int(legacy_serial) + 1
+        
+    # 3. Reserve serial in Console
+    sl = frappe.new_doc("Console Batch Serial")
+    sl.posted_date = dt
+    sl.shift_series = shift_series
+    sl.serial_no = serial_no
+    sl.insert(ignore_permissions=True)
+    frappe.db.commit()
+    
+    # 4. Format: {YY}{MonthLetter}{DD}{ShiftSeries}{Serial:02d}
+    lot_number = f"{yy}{month_letter}{dd}{shift_series}{serial_no:02d}"
+    return lot_number
 
 
 @frappe.whitelist()
@@ -4776,6 +4839,13 @@ def submit_work_planning(reference_id_or_name: str) -> dict:
         doc.ops_sync_status = "Pending"
         doc.legacy_sync_status = "Pending"
         doc.sync_status = "Pending"
+        
+        # 1.1 Generate Lot Numbers for items if missing (Identity Authority)
+        for item in doc.items:
+            if not item.lot_number:
+                item.lot_number = get_console_lot_number(doc.date, doc.shift_series)
+                item.db_update()
+
         doc.submit()
         
         # 2. Orchestrate Sync
@@ -4802,19 +4872,60 @@ def orchestrate_work_planning_sync(doc):
     settings = frappe.get_single("Console Device Settings")
     sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Both (Parallel)"
     
-    # Build payload
+    # Ensure lot numbers exist (should have been generated in submit_work_planning)
+    for item in doc.items:
+        if not item.lot_number:
+            item.lot_number = get_console_lot_number(doc.date, doc.shift_series)
+            item.db_update()
+
+    # Build base items payload with technical enrichment
     items = []
     for item in doc.items:
+        # Fetch technical parameters from Console master data
+        cure_time = 0
+        noof_cavities = 0
+        bottom_plate_temp = ""
+        top_plate_temp = ""
+        low_pressure_setting = ""
+        high_pressure_setting = ""
+
+        # 1. Mould Specs (Cure Time, Cavities)
+        mould_spec = frappe.db.get_all("Console Mould Specification", 
+            filters={"mould_ref": item.mould, "compound_code": item.item}, 
+            fields=["cure_time", "noof_cavities"])
+        
+        if mould_spec:
+            cure_time = mould_spec[0].cure_time
+            noof_cavities = mould_spec[0].noof_cavities
+
+        # 2. Press Specs (Temps, Pressures)
+        press_spec = frappe.db.get_all("Console Press Mould Specification",
+            filters={"mould": item.mould, "press": item.work_station},
+            fields=["bottom_plate_temp", "top_plate_temp", "low_pressure_setting", "high_pressure_setting"])
+        
+        if press_spec:
+            bottom_plate_temp = press_spec[0].bottom_plate_temp
+            top_plate_temp = press_spec[0].top_plate_temp
+            low_pressure_setting = press_spec[0].low_pressure_setting
+            high_pressure_setting = press_spec[0].high_pressure_setting
+
         items.append({
             "item": item.item,
             "work_station": item.work_station,
             "mould": item.mould,
             "bom": item.bom,
+            "lot_number": item.lot_number,
             "target_qty": item.target_qty,
-            "planned_qty": item.planned_qty
+            "planned_qty": item.planned_qty,
+            "cure_time": cure_time,
+            "no_of_running_cavities": noof_cavities,
+            "bottom_plate_temp": bottom_plate_temp,
+            "top_plate_temp": top_plate_temp,
+            "low_pressure_setting": low_pressure_setting,
+            "high_pressure_setting": high_pressure_setting
         })
         
-    # Legacy-specific shift mapping
+    # Mapping for Legacy/Ops shift differences
     legacy_shift_type = doc.shift_type
     legacy_shift_series = doc.shift_series
     legacy_shift_time = str(doc.shift_time)
@@ -4832,52 +4943,70 @@ def orchestrate_work_planning_sync(doc):
         legacy_shift_series = "Z"
         legacy_shift_time = "8:00:00"
 
+    # 1. LEGACY PAYLOAD
     legacy_payload = {
         "date": str(doc.date),
         "shift_type": legacy_shift_type,
         "shift_series": legacy_shift_series,
         "shift_time": legacy_shift_time,
         "scan_supervisor": doc.scan_supervisor,
-        "supervisor_id": doc.supervisor_id,
-        "supervisor_name": doc.supervisor_name,
-        "items": items
-    }
-    
-    # Ops payload (standard)
-    ops_payload = {
-        "doctype": "Work Planning",
         "reference_id": doc.reference_id,
-        "date": str(doc.date),
-        "shift_type": doc.shift_type,
-        "shift_series": doc.shift_series,
-        "shift_time": str(doc.shift_time),
-        "scan_supervisor": doc.scan_supervisor,
-        "supervisor_id": doc.supervisor_id,
-        "supervisor_name": doc.supervisor_name,
-        "is_add_on": doc.is_add_on,
         "items": items
     }
-    
+
+    # 2. OPS PAYLOAD (TransactionEngine Sequence)
+    ops_payload = {
+        "context": {
+            "date": str(doc.date),
+            "shift_type": doc.shift_type,
+            "shift_series": doc.shift_series,
+            "shift_time": str(doc.shift_time),
+            "supervisor_id": doc.supervisor_id,
+            "scan_supervisor": doc.scan_supervisor,
+            "items": items
+        },
+        "sequence": [
+            {
+                "step_id": "create_work_planning",
+                "action": "create_doc",
+                "params": {
+                    "doctype": "Work Planning",
+                    "__submit": True,
+                    "date": "{{context.date}}",
+                    "shift_type": "{{context.shift_type}}",
+                    "shift_series": "{{context.shift_series}}",
+                    "shift_time": "{{context.shift_time}}",
+                    "supervisor_id": "{{context.supervisor_id}}",
+                    "scan_supervisor": "{{context.scan_supervisor}}",
+                    "items": "{{context.items}}"
+                }
+            }
+        ],
+        "metadata": {
+            "process_code": process_code,
+            "reference_id": doc.reference_id
+        }
+    }
+
     targets = []
     if sync_strategy in ["Legacy Bridge Only", "Both (Parallel)"]:
         targets.append({
             "url": settings.legacy_bridge_url,
             "type": "Legacy",
-            "method": "shree_polymer_legacy_bridge.sync_api.sync_process_transaction"
+            "method": "shree_polymer_legacy_bridge.sync_api.sync_process_transaction",
+            "payload": legacy_payload
         })
         
     if sync_strategy in ["New ERP Only", "Both (Parallel)"]:
         targets.append({
             "url": settings.ops_site_url,
             "type": "Ops",
-            "method": "shree_polymer_ops.api.process_transaction"
+            "method": "shree_polymer_ops.api.process_transaction",
+            "payload": ops_payload
         })
         
     results = []
     for target in targets:
-        # Use target-specific payload
-        current_payload = legacy_payload if target["type"] == "Legacy" else ops_payload
-        
         # Create Log
         log_name = log_transaction(
             process_type=process_code,
@@ -4886,7 +5015,7 @@ def orchestrate_work_planning_sync(doc):
             target_system=target["type"],
             site_url=target["url"],
             remote_method=target["method"],
-            request_payload=current_payload,
+            request_payload=target["payload"],
             submission_mode="Direct"
         )
         

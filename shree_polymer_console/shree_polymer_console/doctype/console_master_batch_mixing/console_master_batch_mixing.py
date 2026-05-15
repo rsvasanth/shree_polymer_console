@@ -54,7 +54,7 @@ class ConsoleMasterBatchMixing(Document):
                 pass
 
     @frappe.whitelist()
-    def apply_bridge_result(self, target, status, remote_name=None, error=None):
+    def apply_bridge_result(self, target, status, remote_name, detailed_err_val, captured_msg=None):
         """Atomic per-leg update via frappe.db.set_value to avoid race when Ops + Legacy
         callbacks land near-simultaneously.
 
@@ -69,7 +69,7 @@ class ConsoleMasterBatchMixing(Document):
         frappe.db.set_value(self.doctype, self.name, {
             f'{field_prefix}_sync_status': leg_status,
             f'{field_prefix}_reference': remote_name,
-            f'{field_prefix}_error_message': error,
+            f'{field_prefix}_error_message': detailed_err_val,
         }, update_modified=False)
 
         # 2. Re-read BOTH legs from DB (atomic snapshot)
@@ -92,8 +92,8 @@ class ConsoleMasterBatchMixing(Document):
             new_sync = 'Pending'
 
         set_payload = {'sync_status': new_sync}
-        if error:
-            set_payload['error_log_summary'] = str(error).split('\n')[0][:140]
+        if detailed_err_val:
+            set_payload['error_log_summary'] = str(detailed_err_val).split('\n')[0][:140]
         frappe.db.set_value(self.doctype, self.name, set_payload, update_modified=False)
 
         # 4. Self-heal: re-read final state from DB. If a concurrent callback

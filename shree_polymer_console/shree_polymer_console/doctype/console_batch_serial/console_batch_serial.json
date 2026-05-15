@@ -1,89 +1,83 @@
 {
-    "actions": [],
-    "allow_rename": 1,
-    "creation": "2026-03-07 11:15:00.000000",
-    "doctype": "DocType",
-    "editable_grid": 1,
-    "engine": "InnoDB",
-    "field_order": [
-        "posted_date",
-        "serial_no",
-        "compound_code",
-        "ops_name",
-        "last_synced",
-        "sync_hash",
-        "is_active"
-    ],
-    "fields": [
-        {
-            "fieldname": "posted_date",
-            "fieldtype": "Date",
-            "in_list_view": 1,
-            "label": "Posted Date",
-            "reqd": 1
-        },
-        {
-            "fieldname": "serial_no",
-            "fieldtype": "Int",
-            "in_list_view": 1,
-            "label": "Serial No",
-            "reqd": 1
-        },
-        {
-            "fieldname": "compound_code",
-            "fieldtype": "Data",
-            "in_list_view": 1,
-            "label": "Compound Code"
-        },
-        {
-            "fieldname": "ops_name",
-            "fieldtype": "Data",
-            "in_list_view": 1,
-            "label": "Original Name (Ops)",
-            "unique": 1
-        },
-        {
-            "fieldname": "last_synced",
-            "fieldtype": "Datetime",
-            "label": "Last Synced",
-            "read_only": 1
-        },
-        {
-            "fieldname": "sync_hash",
-            "fieldtype": "Data",
-            "label": "Sync Hash",
-            "read_only": 1
-        },
-        {
-            "default": "1",
-            "fieldname": "is_active",
-            "fieldtype": "Check",
-            "label": "Is Active"
-        }
-    ],
-    "index_web_pages_for_search": 1,
-    "links": [],
-    "modified": "2026-03-07 11:15:00.000000",
-    "modified_by": "Administrator",
-    "module": "Shree Polymer Console",
-    "name": "Console Batch Serial",
-    "naming_rule": "Random",
-    "owner": "Administrator",
-    "permissions": [
-        {
-            "create": 1,
-            "delete": 1,
-            "email": 1,
-            "export": 1,
-            "print": 1,
-            "read": 1,
-            "report": 1,
-            "role": "System Manager",
-            "share": 1,
-            "write": 1
-        }
-    ],
-    "sort_field": "modified",
-    "sort_order": "DESC",
-    "states": []
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-05-14 13:10:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "posted_date",
+  "shift_series",
+  "serial_no",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "posted_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Posted Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "shift_series",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Shift Series",
+   "reqd": 1
+  },
+  {
+   "fieldname": "serial_no",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Serial No",
+   "reqd": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "options": "Console Batch Serial",
+   "print_hide": 1,
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-05-14 13:10:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console Batch Serial",
+ "naming_rule": "Expression",
+ "autoname": "format:CBS-{posted_date}-{shift_series}-{###}",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Administrator",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
 }

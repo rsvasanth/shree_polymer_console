@@ -145,7 +145,7 @@ class ConsoleBulkClipRelease(Document):
     # ───────────────────────────────────────────────────────────────────
 
     @frappe.whitelist()
-    def apply_bridge_result(self, target, status, remote_name=None, error=None):
+    def apply_bridge_result(self, target, status, remote_name=None, error=None, *args, **kwargs):
         """Atomic per-leg update; aggregator is intent-aware (target_system
         decides which legs are required). BCR-specific: when Legacy ack lands
         Synced, flip is_retired=1 on each released clip's Console Item Clip

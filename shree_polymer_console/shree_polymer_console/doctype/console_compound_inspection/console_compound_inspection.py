@@ -37,7 +37,7 @@ class ConsoleCompoundInspection(Document):
             }).insert(ignore_permissions=True)
 
     @frappe.whitelist()
-    def apply_bridge_result(self, target, status, remote_name=None, error=None):
+    def apply_bridge_result(self, target, status, remote_name=None, error=None, *args, **kwargs):
         """
         Callback used by the Bridge to update sync status and references.
         """
