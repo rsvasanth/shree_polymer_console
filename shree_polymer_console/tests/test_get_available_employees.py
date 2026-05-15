@@ -14,7 +14,10 @@ role data is being fixed.
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from shree_polymer_console.shree_polymer_console.api import get_available_employees
+from shree_polymer_console.shree_polymer_console.api import (
+    get_available_employees,
+    validate_operator_role,
+)
 
 
 _TEST_USER_WITH_ROLE = "_TEST_GAE_USER_OK@example.com"
@@ -181,3 +184,23 @@ class TestGetAvailableEmployeesFallback(FrappeTestCase):
             fallback_to_active="1",
         )
         self.assertGreater(len(rows), 0)
+
+
+class TestValidateOperatorRole(FrappeTestCase):
+    """Pins the direct scanner validation path used by process entry screens."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        _ensure_users_and_employees()
+
+    @classmethod
+    def tearDownClass(cls):
+        _cleanup()
+        super().tearDownClass()
+
+    def test_active_employee_with_required_role_validates(self):
+        result = validate_operator_role(_TEST_EMP_OK, _TEST_ROLE)
+
+        self.assertEqual(result.get("status"), "Success")
+        self.assertEqual(result.get("user_id"), _TEST_USER_WITH_ROLE)

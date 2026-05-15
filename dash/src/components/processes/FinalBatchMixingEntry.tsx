@@ -649,7 +649,9 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         try {
             let generatedBarcode = mixBarcode
             if (!generatedBarcode) {
-                const barcodeResult = await generateCompoundMixBarcode({})
+                const barcodeResult = await generateCompoundMixBarcode({
+                    posting_date: endDate || startDate
+                })
                 const barcodeData = barcodeResult?.message || barcodeResult
                 if (barcodeData?.status === 'Success' && barcodeData.mix_barcode) {
                     generatedBarcode = barcodeData.mix_barcode
