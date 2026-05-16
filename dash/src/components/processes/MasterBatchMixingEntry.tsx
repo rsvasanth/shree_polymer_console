@@ -252,8 +252,6 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
             const updatedItems = [...scannedItems]
             updatedItems[index].qty = item.available_qty
             setScannedItems(updatedItems)
-            const total = updatedItems.reduce((sum, si) => sum + (si.qty || 0), 0)
-            setProducedQty(total.toFixed(3))
             return
         }
 
@@ -261,8 +259,12 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
         updatedItems[index].qty = val
         setScannedItems(updatedItems)
         setError('')
-        const total = updatedItems.reduce((sum, si) => sum + (si.qty || 0), 0)
-        setProducedQty(total.toFixed(3))
+    }
+
+    const toggleEditQty = (index: number, checked: boolean) => {
+        const updatedItems = [...scannedItems]
+        updatedItems[index].isEditingQty = checked
+        setScannedItems(updatedItems)
     }
 
     const handleBarcodeScan = async () => {
@@ -306,13 +308,12 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
 
                 const scannedItem = {
                     ...stockItem,
-                    qty: stockItem.available_qty || 0
+                    qty: stockItem.available_qty || 0,
+                    isEditingQty: false
                 }
 
                 setScannedItems(prev => [...prev, scannedItem])
                 setError('')
-                const totalQty = [...scannedItems, scannedItem].reduce((sum, item) => sum + (item.qty || 0), 0)
-                setProducedQty(totalQty.toFixed(3))
             } else {
                 setError(result?.message || 'Invalid barcode')
             }
@@ -337,6 +338,11 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                 .map(req => req.item_code)
                 .join(', ');
             setError(`MANDATORY ITEMS MISSING: Please scan ${missingItems} before completing.`);
+            return;
+        }
+
+        if (!producedQty || isNaN(parseFloat(producedQty)) || parseFloat(producedQty) <= 0) {
+            setError("MANDATORY FIELD: Please enter the final Produced Qty manually before completing mixing.");
             return;
         }
 
@@ -980,7 +986,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                                                 <tr key={idx} className="hover:bg-muted/30 transition-colors">
                                                     <td className="p-4"><div className="font-bold text-lg text-slate-900">{item.item_code}</div><div className="text-sm text-slate-700 max-w-[300px] truncate">{item.item_name}</div></td>
                                                     <td className="p-4"><div className="font-mono text-base font-bold text-slate-800">{item.batch_no}</div></td>
-                                                    <td className="p-4 text-right"><div className="flex flex-col items-end gap-1"><Input type="number" step="0.001" value={item.qty} onChange={(e) => updateScannedItemQty(idx, e.target.value)} className="h-10 w-32 text-right font-black text-2xl border-2 border-blue-500/30 focus:border-blue-700 bg-blue-50/50 text-blue-700" /><div className="text-xs text-slate-700 uppercase font-bold tracking-wider">{item.uom || 'Kg'}</div></div></td>
+                                                    <td className="p-4 text-right"><div className="flex flex-col items-end gap-1"><Input type="number" step="0.001" value={item.qty} onChange={(e) => updateScannedItemQty(idx, e.target.value)} disabled={!item.isEditingQty} className="h-10 w-32 text-right font-black text-2xl border-2 border-blue-500/30 focus:border-blue-700 bg-blue-50/50 text-blue-700 disabled:opacity-70 disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300" /><div className="flex items-center gap-2 justify-end w-full mt-1"><label className="flex items-center gap-1 cursor-pointer group"><input type="checkbox" checked={item.isEditingQty || false} onChange={(e) => toggleEditQty(idx, e.target.checked)} className="h-3 w-3 accent-blue-600 cursor-pointer" /><span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider group-hover:text-blue-600">Change Weight</span></label><span className="text-[10px] text-slate-400">|</span><span className="text-[11px] text-slate-700 uppercase font-bold tracking-wider">{item.uom || 'Kg'}</span></div></div></td>
                                                 </tr>
                                             ))}</tbody>
                                         </table>
