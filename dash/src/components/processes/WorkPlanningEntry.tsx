@@ -19,7 +19,7 @@ import {
 import {
     Calendar, User, Package, ChevronRight, CheckCircle2,
     AlertCircle, Loader2, ArrowRight, Clock, Plus, Trash2,
-    Hammer, Settings2, Info
+    Hammer, Settings2, Info, Edit2, Play
 } from 'lucide-react'
 import { format } from 'date-fns'
 import {
@@ -39,7 +39,7 @@ import { useUserInfo } from '@/hooks/useUserInfo'
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface WorkPlanItemRow {
-    id: string // Client-side unique ID
+    id: string
     item: string
     item_name?: string
     work_station: string
@@ -58,6 +58,8 @@ interface ShiftType {
     end_time: string
 }
 
+type ViewState = 'list' | 'form'
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function WorkPlanningEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
@@ -72,13 +74,46 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
         }
     }, [template])
 
-    // ─── Row editor state (must be declared before the moulds API hook that reads editingItem) ───
+    // View State
+    const [view, setView] = useState<ViewState>('list')
+    const [editingPlanName, setEditingPlanName] = useState<string | null>(null)
+    const [referenceId, setReferenceId] = useState<string>('')
 
+    // Row editor state
     const [editingItem, setEditingItem] = useState<string>('')
     const [editingWorkstation, setEditingWorkstation] = useState<string>('')
     const [editingMould, setEditingMould] = useState<string>('')
 
+    // Form state
+    const [date, setDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'))
+    const [selectedShift, setSelectedShift] = useState<string>('')
+    const [supervisor, setSupervisor] = useState<string>('')
+    const [isAddOn, setIsAddOn] = useState<boolean>(false)
+    const [planItems, setPlanItems] = useState<WorkPlanItemRow[]>([])
+
+    // UI state
+    const [error, setError] = useState<string>('')
+    const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
+    const [isSaving, setIsSaving] = useState<boolean>(false)
+    const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
+    const [submissionResult, setSubmissionResult] = useState<any>(null)
+    const [actionType, setActionType] = useState<'save' | 'submit'>('save')
+
     // ─── APIs ──────────────────────────────────────────────────────────────────
+
+    const { data: draftPlans, mutate: refreshDrafts } = useFrappeGetCall<any>(
+        'frappe.client.get_list',
+        {
+            doctype: 'Console Work Planning',
+            filters: JSON.stringify({ docstatus: 0 }),
+            fields: JSON.stringify(['name', 'reference_id', 'date', 'shift_series', 'supervisor_name', 'modified']),
+            order_by: 'modified desc'
+        },
+        view === 'list' ? 'draft_work_plans' : null,
+        { revalidateOnFocus: true }
+    )
+
+    const { call: getDoc } = useFrappePostCall('frappe.client.get')
 
     const { data: shiftTypes } = useFrappeGetCall<ShiftType[]>(
         'shree_polymer_console.shree_polymer_console.api.get_shift_types',
@@ -101,10 +136,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
         'shree_polymer_console.shree_polymer_console.api.get_available_items',
         { item_groups: JSON.stringify(processConfig.item_groups || ['Mat']) },
         `items_${processCode}_${JSON.stringify(processConfig.item_groups || ['Mat'])}`,
-        {
-            revalidateOnFocus: false,
-            revalidateOnMount: true
-        }
+        { revalidateOnFocus: false, revalidateOnMount: true }
     )
 
     const { data: workstations } = useFrappeGetCall<any[]>(
@@ -116,57 +148,87 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
 
     const { data: moulds } = useFrappeGetCall<any[]>(
         'shree_polymer_console.shree_polymer_console.api.get_available_moulds',
-        editingItem ? { item_code: editingItem } : {}, // filter by item via mould spec JOIN
-        `moulds_${processCode}_${editingItem || 'all'}`, // key changes → refetch on item change
-        {
-            revalidateOnFocus: false,
-            revalidateOnMount: true
-        }
+        editingItem ? { item_code: editingItem } : {},
+        `moulds_${processCode}_${editingItem || 'all'}`,
+        { revalidateOnFocus: false, revalidateOnMount: true }
     )
 
     const { call: validateRules } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.validate_work_planning_business_rules'
     )
 
-    const { call: createLocalPlan } = useFrappePostCall(
-        'shree_polymer_console.shree_polymer_console.api.create_local_work_planning'
+    const { call: saveLocalPlan } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.save_local_work_planning'
     )
 
     const { call: submitPlan } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.submit_work_planning'
     )
 
-    // ─── State ──────────────────────────────────────────────────────────────
-
-    const [date, setDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'))
-    const [selectedShift, setSelectedShift] = useState<string>('')
-    const [supervisor, setSupervisor] = useState<string>('')
-    const [isAddOn, setIsAddOn] = useState<boolean>(false)
-    const [planItems, setPlanItems] = useState<WorkPlanItemRow[]>([])
-
-    // Reset mould selection whenever item changes to prevent stale/invalid selection
+    // Reset mould selection whenever item changes
     useEffect(() => {
         setEditingMould('')
     }, [editingItem])
 
-    // UI state
-    const [error, setError] = useState<string>('')
-    const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
-    const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
-    const [submissionResult, setSubmissionResult] = useState<any>(null)
-
-    // ─── Derived (Normalized Arrays) ─────────────────────────────────────────
-
+    // Derived Data
     const normalizedShiftTypes = (shiftTypes as any)?.message || (Array.isArray(shiftTypes) ? shiftTypes : [])
     const normalizedEmployees = (employees as any)?.message || (Array.isArray(employees) ? employees : [])
     const normalizedItems = (itemsList as any)?.message || (Array.isArray(itemsList) ? itemsList : [])
     const normalizedWorkstations = (workstations as any)?.message || (Array.isArray(workstations) ? workstations : [])
     const normalizedMoulds = (moulds as any)?.message || (Array.isArray(moulds) ? moulds : [])
+    const drafts = draftPlans?.message || []
 
     const currentShiftData = normalizedShiftTypes.find((s: any) => s.name === selectedShift)
     const selectedSupervisorData = normalizedEmployees.find((e: any) => e.employee_id === supervisor || e.name === supervisor)
 
     // ─── Handlers ───────────────────────────────────────────────────────────
+
+    const handleCreateNew = () => {
+        setEditingPlanName(null)
+        setReferenceId(`WP-${Date.now()}`)
+        setDate(format(new Date(), 'yyyy-MM-dd'))
+        setSelectedShift('')
+        setSupervisor('')
+        setIsAddOn(false)
+        setPlanItems([])
+        setError('')
+        setView('form')
+    }
+
+    const handleEditPlan = async (name: string) => {
+        try {
+            const res = await getDoc({ doctype: 'Console Work Planning', name })
+            const doc = res.message || res
+            
+            setEditingPlanName(name)
+            setReferenceId(doc.reference_id)
+            setDate(doc.date)
+            
+            // Re-map Shift
+            const shift = normalizedShiftTypes.find((s: any) => s.shift_series === doc.shift_series)
+            if (shift) setSelectedShift(shift.name)
+            else setSelectedShift(doc.shift_type) // fallback
+
+            setSupervisor(doc.supervisor_id || doc.supervisor_name)
+            setIsAddOn(doc.is_add_on === 1)
+
+            setPlanItems(doc.items.map((i: any) => ({
+                id: i.name || Math.random().toString(36).substr(2, 9),
+                item: i.item,
+                item_name: i.item, // Note: ideally we'd look up the real name
+                work_station: i.work_station,
+                workstation_name: i.work_station,
+                mould: i.mould,
+                mould_name: i.mould,
+                bom: i.bom
+            })))
+            
+            setError('')
+            setView('form')
+        } catch (err: any) {
+            console.error("Failed to load plan", err)
+        }
+    }
 
     const handleAddItem = () => {
         if (!editingItem || !editingWorkstation || !editingMould) {
@@ -174,7 +236,6 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
             return
         }
 
-        // Prevent duplicate workstation or mould in same plan
         if (planItems.some(i => i.work_station === editingWorkstation)) {
             setError(`Workstation ${editingWorkstation} is already in the plan`)
             return
@@ -191,11 +252,11 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
         const newRow: WorkPlanItemRow = {
             id: Math.random().toString(36).substr(2, 9),
             item: editingItem,
-            item_name: itemData?.item_name,
+            item_name: itemData?.item_name || editingItem,
             work_station: editingWorkstation,
-            workstation_name: wsData?.workstation_name,
+            workstation_name: wsData?.workstation_name || editingWorkstation,
             mould: editingMould,
-            mould_name: mData?.asset_name,
+            mould_name: mData?.asset_name || editingMould,
             bom: itemData?.default_bom
         }
 
@@ -210,13 +271,13 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
         setPlanItems(planItems.filter(i => i.id !== id))
     }
 
-    const handleSubmit = async () => {
+    const handleSaveDraft = async () => {
         if (!selectedShift || !supervisor || planItems.length === 0) {
             setError('Missing required fields: Shift, Supervisor, or Items')
             return
         }
 
-        setIsSubmitting(true)
+        setIsSaving(true)
         setError('')
 
         try {
@@ -237,45 +298,153 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                 }))
             }
 
-            // 1. Validate
             const valRes = await validateRules({ payload })
             const valData = valRes?.message || valRes
             if (valData?.status !== 'Valid') {
                 setError(valData?.errors?.join(', ') || 'Validation failed')
-                setIsSubmitting(false)
+                setIsSaving(false)
                 return
             }
 
-            // 2. Create Local Doc
-            const referenceId = `WP-${Date.now()}`
-            const createRes = await createLocalPlan({ payload, reference_id: referenceId })
-            const createData = createRes?.message || createRes
-            if (createData?.status === 'Error') {
-                setError(createData?.error || 'Failed to create plan')
-                setIsSubmitting(false)
+            const refId = referenceId || `WP-${Date.now()}`
+            const saveRes = await saveLocalPlan({ 
+                payload, 
+                reference_id: refId,
+                doc_name: editingPlanName 
+            })
+            
+            const saveData = saveRes?.message || saveRes
+            if (saveData?.status === 'Error') {
+                setError(saveData?.error || 'Failed to save plan')
+                setIsSaving(false)
                 return
             }
 
-            // 3. Submit (Triggers WO/JC creation)
-            const submitRes = await submitPlan({ reference_id_or_name: createData.name })
+            // Success - switch to list view
+            refreshDrafts()
+            setView('list')
+            
+        } catch (err: any) {
+            setError(err.message || 'An unexpected error occurred')
+        } finally {
+            setIsSaving(false)
+        }
+    }
+
+    const handleSubmitWorkOrder = async (docName: string) => {
+        setIsSubmitting(true)
+        setActionType('submit')
+        try {
+            const submitRes = await submitPlan({ reference_id_or_name: docName })
             const submitData = submitRes?.message || submitRes
             if (submitData?.status === 'Success') {
                 setSubmissionResult(submitData)
                 setShowSuccessModal(true)
+                refreshDrafts()
             } else {
-                setError(submitData?.error || 'Submission failed')
+                alert(submitData?.error || 'Submission failed')
             }
         } catch (err: any) {
-            setError(err.message || 'An unexpected error occurred')
+            alert(err.message || 'An unexpected error occurred')
         } finally {
             setIsSubmitting(false)
         }
     }
 
+
     if (isTemplateLoading) {
         return (
             <div className="flex items-center justify-center h-full">
                 <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            </div>
+        )
+    }
+
+    if (view === 'list') {
+        return (
+            <div className="h-full flex flex-col bg-slate-50 overflow-hidden">
+                <div className="bg-slate-900 border-b border-slate-800 px-6 py-4 flex items-center justify-between gap-4 shadow-lg z-10">
+                    <div className="flex items-center gap-3">
+                        <div className="bg-primary p-2 rounded-lg shadow-inner">
+                            <Hammer className="w-5 h-5 text-white" />
+                        </div>
+                        <div>
+                            <h1 className="text-sm font-black leading-none text-white tracking-tight">WORK PLANNING</h1>
+                            <p className="text-[10px] text-slate-400 mt-0.5 font-bold uppercase tracking-widest">Saved Draft Plans</p>
+                        </div>
+                    </div>
+                    <Button onClick={handleCreateNew} size="sm" className="h-9 gap-2 px-6 bg-emerald-500 hover:bg-emerald-600 text-white shadow-[0_0_15px_rgba(16,185,129,0.3)] transition-all border-none">
+                        <Plus className="w-4 h-4" />
+                        <span className="text-xs font-black uppercase tracking-widest">New Plan</span>
+                    </Button>
+                </div>
+                
+                <div className="flex-1 p-6 overflow-auto">
+                    <Card className="shadow-2xl border-none overflow-hidden rounded-xl bg-white">
+                        <Table>
+                            <TableHeader className="bg-slate-50">
+                                <TableRow>
+                                    <TableHead className="font-bold uppercase text-xs">Date</TableHead>
+                                    <TableHead className="font-bold uppercase text-xs">Shift</TableHead>
+                                    <TableHead className="font-bold uppercase text-xs">Supervisor</TableHead>
+                                    <TableHead className="font-bold uppercase text-xs">Reference ID</TableHead>
+                                    <TableHead className="text-right font-bold uppercase text-xs">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {drafts.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="h-32 text-center text-muted-foreground italic">
+                                            No saved draft plans. Click "New Plan" to get started.
+                                        </TableCell>
+                                    </TableRow>
+                                ) : (
+                                    drafts.map((draft: any) => (
+                                        <TableRow key={draft.name} className="hover:bg-slate-50">
+                                            <TableCell className="font-medium">{draft.date}</TableCell>
+                                            <TableCell><Badge variant="outline">{draft.shift_series}</Badge></TableCell>
+                                            <TableCell>{draft.supervisor_name}</TableCell>
+                                            <TableCell className="font-mono text-xs text-slate-500">{draft.reference_id}</TableCell>
+                                            <TableCell className="text-right space-x-2">
+                                                <Button variant="outline" size="sm" onClick={() => handleEditPlan(draft.name)} className="h-8">
+                                                    <Edit2 className="w-4 h-4 mr-2" /> Edit
+                                                </Button>
+                                                <Button size="sm" onClick={() => handleSubmitWorkOrder(draft.name)} className="h-8 bg-blue-600 hover:bg-blue-700 text-white border-none" disabled={isSubmitting}>
+                                                    <Play className="w-4 h-4 mr-2" /> Create Work Orders
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                )}
+                            </TableBody>
+                        </Table>
+                    </Card>
+                </div>
+
+                {/* Success Dialog for Work Order creation */}
+                <Dialog open={showSuccessModal} onOpenChange={(open) => {
+                    if (!open && submissionResult) {
+                        setShowSuccessModal(false)
+                        setSubmissionResult(null)
+                    }
+                }}>
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle className="flex items-center gap-2 text-emerald-600">
+                                <CheckCircle2 className="w-6 h-6" />
+                                Work Orders Created Successfully
+                            </DialogTitle>
+                            <DialogDescription className="text-base pt-2">
+                                The plan <span className="font-bold">{submissionResult?.reference_id}</span> has been submitted to Ops and Lot Numbers have been generated.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter>
+                            <Button onClick={() => setShowSuccessModal(false)} className="w-full h-11 text-lg font-bold">
+                                Close
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
             </div>
         )
     }
@@ -289,18 +458,14 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                         <Hammer className="w-5 h-5 text-white" />
                     </div>
                     <div>
-                        <h1 className="text-sm font-black leading-none text-white tracking-tight">WORK PLANNING</h1>
-                        <p className="text-[10px] text-slate-400 mt-0.5 font-bold uppercase tracking-widest">Shift Production Plan</p>
+                        <h1 className="text-sm font-black leading-none text-white tracking-tight">
+                            {editingPlanName ? 'EDIT PLAN' : 'NEW PLAN'}
+                        </h1>
+                        <p className="text-[10px] text-slate-400 mt-0.5 font-bold uppercase tracking-widest">{referenceId}</p>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-6">
-                    {processConfig.item_groups?.includes('Mat') && (
-                        <Badge className="bg-emerald-500 text-white border-none text-[10px] px-2 py-0 h-5 font-black">
-                            MAT ONLY
-                        </Badge>
-                    )}
-                    
                     <div className="flex items-center gap-2">
                         <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Date</Label>
                         <Input
@@ -349,19 +514,25 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                     </div>
                 </div>
 
-                <Button
-                    size="sm"
-                    className="h-9 gap-2 px-6 bg-emerald-500 hover:bg-emerald-600 text-white shadow-[0_0_15px_rgba(16,185,129,0.3)] transition-all border-none"
-                    disabled={isSubmitting || planItems.length === 0}
-                    onClick={handleSubmit}
-                >
-                    {isSubmitting ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                        <ArrowRight className="w-4 h-4" />
-                    )}
-                    <span className="text-xs font-black uppercase tracking-widest">Submit Plan</span>
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-9 px-4 text-white border-slate-600 hover:bg-slate-800"
+                        onClick={() => setView('list')}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        size="sm"
+                        className="h-9 gap-2 px-6 bg-emerald-500 hover:bg-emerald-600 text-white shadow-[0_0_15px_rgba(16,185,129,0.3)] transition-all border-none"
+                        disabled={isSaving || planItems.length === 0}
+                        onClick={handleSaveDraft}
+                    >
+                        {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                        <span className="text-xs font-black uppercase tracking-widest">Save Draft</span>
+                    </Button>
+                </div>
             </div>
 
             <div className="flex-1 flex flex-col p-4 overflow-hidden gap-4">
@@ -369,7 +540,6 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                 <Card className="flex-1 flex flex-col shadow-2xl border-none overflow-hidden rounded-xl">
                     <div className="p-4 bg-slate-100 border-b flex items-center justify-between shadow-inner">
                         <div className="flex items-center gap-4 flex-1">
-                            {/* Inline Quick Add */}
                             <div className="grid grid-cols-3 gap-4 flex-1">
                                 <div className="space-y-1">
                                     <Label className="text-[9px] font-black uppercase text-slate-500 ml-1">Item Selection</Label>
@@ -403,7 +573,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                 </div>
                             </div>
                             <div className="pt-5">
-                                <Button onClick={handleAddItem} size="sm" className="h-10 gap-2 shadow-lg px-6 bg-slate-900 hover:bg-slate-800">
+                                <Button onClick={handleAddItem} size="sm" className="h-10 gap-2 shadow-lg px-6 bg-slate-900 hover:bg-slate-800 text-white">
                                     <Plus className="w-4 h-4" /> 
                                     <span className="font-bold uppercase tracking-tight">Add Row</span>
                                 </Button>
@@ -425,7 +595,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                             <TableBody>
                                 {planItems.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic text-xs">
+                                        <TableCell colSpan={5} className="h-32 text-center text-muted-foreground italic text-xs">
                                             No items added to the plan yet
                                         </TableCell>
                                     </TableRow>
@@ -478,47 +648,9 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                             <span>{planItems.length} Items Planned</span>
                             <span>Shift {currentShiftData?.shift_series || '—'}</span>
                         </div>
-                        <span className="text-slate-400">Press Alt+Enter to Add Item</span>
                     </div>
                 </Card>
             </div>
-
-            {/* Success Dialog */}
-            <Dialog open={showSuccessModal} onOpenChange={(open) => {
-                if (!open && submissionResult) onComplete?.(submissionResult)
-                setShowSuccessModal(open)
-            }}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-emerald-600">
-                            <CheckCircle2 className="w-6 h-6" />
-                            Production Plan Created
-                        </DialogTitle>
-                        <DialogDescription className="text-base pt-2">
-                            The production plan <span className="font-bold text-foreground">{submissionResult?.name}</span> has been saved locally and queued for synchronization.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="bg-slate-50 p-4 rounded-lg border space-y-3 my-4">
-                        <div className="flex justify-between items-center text-sm">
-                            <span className="text-muted-foreground">Reference ID</span>
-                            <span className="font-mono font-bold">{submissionResult?.reference_id}</span>
-                        </div>
-                        <div className="flex justify-between items-center text-sm">
-                            <span className="text-muted-foreground">Items Planned</span>
-                            <span className="font-bold">{planItems.length} Rows</span>
-                        </div>
-                        <div className="flex justify-between items-center text-sm">
-                            <span className="text-muted-foreground">Sync Status</span>
-                            <Badge variant="secondary" className="bg-blue-100 text-blue-700 border-blue-200">Pending</Badge>
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <Button onClick={() => onComplete?.(submissionResult)} className="w-full h-11 text-lg font-bold">
-                            Close & Refresh Dashboard
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
         </div>
     )
 }
