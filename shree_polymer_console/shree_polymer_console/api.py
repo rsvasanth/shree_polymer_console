@@ -2822,6 +2822,7 @@ def create_local_inspection(payload, reference_id):
     )
     quality_approver_id = _pick(
         ctx,
+        "compound_inspection_data.approver_id",
         "compound_inspection_data.quality_approver_id",
         "compound_deviation_data.approver_id",
         "compound_inspection_data.scan_quality_approver",
@@ -2898,6 +2899,7 @@ def create_local_inspection(payload, reference_id):
             "target_warehouse":       target_warehouse,
             "status":                 status,
             "remarks":                remarks,
+            "no_enough_aging":        _pick(ctx, "compound_inspection_data.no_enough_aging", "no_enough_aging"),
             "payload_snapshot":       json.dumps(payload, indent=1),
         },
         reference_id,
@@ -2950,6 +2952,13 @@ def validate_compound_inspection_business_rules(doc):
     if any_failed and not doc.quality_approver_id:
         frappe.throw(
             "One or more readings failed. Quality Approver scan required to submit."
+        )
+
+    # Maturation check
+    if doc.no_enough_aging and not doc.quality_approver_id:
+        frappe.throw(
+            "The Maturation Time is not completed. "
+            "Please Scan Compound Maturation Approver before submit!"
         )
 
 
@@ -3810,15 +3819,29 @@ def check_compound_aging(barcode: str = None, stock_id: str = None, dc_receipt_i
                 "message": "No aging requirement configured"
             }
         
-        # 2. Get mixing datetime from Ops API (Stock Entry / DCR data lives on ERP)
-        result = call_ops_api(
-            "shree_polymer_ops.sync_api.get_compound_aging_info",
-            compound_ref=compound_ref,
-            stock_id=stock_id,
-            dc_receipt_id=dc_receipt_id
+        # 2. Try to get mixing datetime from local Console Stock Cache first (Real-time Link)
+        # For batches mixed on the Console, the synced_at/creation time in cache is the mixing time.
+        cache_data = frappe.db.get_value(
+            "Console Stock Cache",
+            {"item_code": compound_ref, "batch_no": batch_no},
+            ["synced_at", "creation"],
+            as_dict=True
         )
         
-        mixing_datetime_str = result.get("mixing_datetime") if result else None
+        mixing_datetime_str = None
+        if cache_data:
+            # synced_at is the moment Ops returned the new balance after mixing
+            mixing_datetime_str = str(cache_data.synced_at or cache_data.creation)
+        
+        # 3. Fallback to Ops API if local data is missing (for legacy or old batches)
+        if not mixing_datetime_str:
+            result = call_ops_api(
+                "shree_polymer_ops.sync_api.get_compound_aging_info",
+                compound_ref=compound_ref,
+                stock_id=stock_id,
+                dc_receipt_id=dc_receipt_id
+            )
+            mixing_datetime_str = result.get("mixing_datetime") if result else None
         
         if not item_aging_hours or not mixing_datetime_str:
             return {
@@ -4425,7 +4448,7 @@ def get_rejected_compound_inspections():
 			fields=[
 				"name", "item_code", "batch_no", "spp_batch_no", "mix_barcode",
 				"total_inspected_qty as qty", "cavity_no",
-				"status", "creation", "ops_reference",
+				"status", "creation", "ops_reference", "no_enough_aging",
 			],
 			order_by="creation desc",
 		)

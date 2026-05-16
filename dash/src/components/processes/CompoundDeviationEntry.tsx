@@ -54,6 +54,7 @@ interface CompoundInfo {
     spp_batch_no?: string
     /** Moulding-station cavity captured on the source CI — carried forward verbatim */
     cavity_no?: number
+    no_enough_aging?: number
 }
 
 // ─── Spec → Legacy field mapping (mirrors CompoundInspectionEntry) ────────────
@@ -583,6 +584,17 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                         Only <span className="text-rose-600 font-black">{compoundInfo.available_qty} KG</span> is currently available in the inspection warehouse. 
                                         The remaining <span className="font-black">{(compoundInfo.qty - compoundInfo.available_qty).toFixed(3)} KG</span> may be locked in other transactions. 
                                         The deviation will only process the <span className="underlineDecoration">available</span> quantity.
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+
+                            {compoundInfo.no_enough_aging === 1 && (
+                                <Alert className="bg-orange-50 border-orange-500 shadow-md animate-in slide-in-from-top-4">
+                                    <AlertTriangle className="h-4 w-4 text-orange-600" />
+                                    <AlertDescription className="text-xs text-orange-900 font-bold ml-2">
+                                        <span className="uppercase text-mini block mb-1">Maturation Alert</span>
+                                        This batch has NOT completed its required maturation period. 
+                                        Approval here will authorize its early use.
                                     </AlertDescription>
                                 </Alert>
                             )}
