@@ -162,7 +162,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     const anyOOR = readings.some(r => isOOR(r.observed, r.min_value, r.max_value, r.numeric))
 
     const status: 'Accepted' | 'Rejected' | '' = readings.length > 0 && readings.every(r => r.observed !== '')
-        ? (anyOOR ? 'Rejected' : 'Accepted')
+        ? (anyOOR || noEnoughAging ? 'Rejected' : 'Accepted')
         : ''
 
     const warehouses = template?.warehouses || []

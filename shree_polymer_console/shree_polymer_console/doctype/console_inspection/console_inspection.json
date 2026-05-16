@@ -32,6 +32,7 @@
   "total_rejected_qty",
   "uom",
   "cavity_no",
+  "no_enough_aging",
   "column_break_qty",
   "source_warehouse",
   "target_warehouse",
@@ -227,11 +228,17 @@
    "options": "Console UOM"
   },
   {
-   "depends_on": "eval:doc.inspection_family == 'Compound'",
-   "description": "Moulding-station cavity number captured at scan time. Required for Compound family; meaningless for Production-family lot flow.",
    "fieldname": "cavity_no",
    "fieldtype": "Int",
    "label": "Cavity No."
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.inspection_family == 'Compound'",
+   "description": "Indicates that the compound has not completed its required aging/maturation period.",
+   "fieldname": "no_enough_aging",
+   "fieldtype": "Check",
+   "label": "No Enough Aging"
   },
   {
    "fieldname": "column_break_qty",

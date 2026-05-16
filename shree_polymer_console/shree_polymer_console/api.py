@@ -2822,6 +2822,7 @@ def create_local_inspection(payload, reference_id):
     )
     quality_approver_id = _pick(
         ctx,
+        "compound_inspection_data.approver_id",
         "compound_inspection_data.quality_approver_id",
         "compound_deviation_data.approver_id",
         "compound_inspection_data.scan_quality_approver",
@@ -2898,6 +2899,7 @@ def create_local_inspection(payload, reference_id):
             "target_warehouse":       target_warehouse,
             "status":                 status,
             "remarks":                remarks,
+            "no_enough_aging":        _pick(ctx, "compound_inspection_data.no_enough_aging", "no_enough_aging"),
             "payload_snapshot":       json.dumps(payload, indent=1),
         },
         reference_id,
@@ -2950,6 +2952,13 @@ def validate_compound_inspection_business_rules(doc):
     if any_failed and not doc.quality_approver_id:
         frappe.throw(
             "One or more readings failed. Quality Approver scan required to submit."
+        )
+
+    # Maturation check
+    if doc.no_enough_aging and not doc.quality_approver_id:
+        frappe.throw(
+            "The Maturation Time is not completed. "
+            "Please Scan Compound Maturation Approver before submit!"
         )
 
 
@@ -4425,7 +4434,7 @@ def get_rejected_compound_inspections():
 			fields=[
 				"name", "item_code", "batch_no", "spp_batch_no", "mix_barcode",
 				"total_inspected_qty as qty", "cavity_no",
-				"status", "creation", "ops_reference",
+				"status", "creation", "ops_reference", "no_enough_aging",
 			],
 			order_by="creation desc",
 		)
