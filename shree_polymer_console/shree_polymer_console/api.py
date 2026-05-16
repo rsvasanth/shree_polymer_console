@@ -3819,15 +3819,29 @@ def check_compound_aging(barcode: str = None, stock_id: str = None, dc_receipt_i
                 "message": "No aging requirement configured"
             }
         
-        # 2. Get mixing datetime from Ops API (Stock Entry / DCR data lives on ERP)
-        result = call_ops_api(
-            "shree_polymer_ops.sync_api.get_compound_aging_info",
-            compound_ref=compound_ref,
-            stock_id=stock_id,
-            dc_receipt_id=dc_receipt_id
+        # 2. Try to get mixing datetime from local Console Stock Cache first (Real-time Link)
+        # For batches mixed on the Console, the synced_at/creation time in cache is the mixing time.
+        cache_data = frappe.db.get_value(
+            "Console Stock Cache",
+            {"item_code": compound_ref, "batch_no": batch_no},
+            ["synced_at", "creation"],
+            as_dict=True
         )
         
-        mixing_datetime_str = result.get("mixing_datetime") if result else None
+        mixing_datetime_str = None
+        if cache_data:
+            # synced_at is the moment Ops returned the new balance after mixing
+            mixing_datetime_str = str(cache_data.synced_at or cache_data.creation)
+        
+        # 3. Fallback to Ops API if local data is missing (for legacy or old batches)
+        if not mixing_datetime_str:
+            result = call_ops_api(
+                "shree_polymer_ops.sync_api.get_compound_aging_info",
+                compound_ref=compound_ref,
+                stock_id=stock_id,
+                dc_receipt_id=dc_receipt_id
+            )
+            mixing_datetime_str = result.get("mixing_datetime") if result else None
         
         if not item_aging_hours or not mixing_datetime_str:
             return {
