@@ -11,6 +11,13 @@ import {
   FlaskConical,
   Layers,
   Loader2,
+  Calendar,
+  Factory,
+  ShieldCheck,
+  Box,
+  Truck,
+  ClipboardCheck,
+  Zap,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
@@ -25,13 +32,21 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar"
 
-// ─── Icon map — maps the string stored on Console Process Template to a Lucide component ──
+// ─── Icon map — maps the string stored on Console Process Template or Category to a Lucide component ──
 const ICON_MAP: Record<string, LucideIcon> = {
   TrendingUp,
   FlaskConical,
   Layers,
   Package,
   BarChart3,
+  Planning: Calendar,
+  Mixing: FlaskConical,
+  Production: Factory,
+  Quality: ShieldCheck,
+  Packing: Box,
+  Logistics: Truck,
+  "Compound Inspection": ClipboardCheck,
+  "Moulding Production": Zap,
 }
 
 // ─── Static nav items (non-process pages) ────────────────────────────────────

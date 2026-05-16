@@ -55,6 +55,13 @@
    "reqd": 1
   },
   {
+   "default": "0",
+   "description": "Order of appearance in the sidebar within its category",
+   "fieldname": "sequence",
+   "fieldtype": "Int",
+   "label": "Sequence"
+  },
+  {
    "fieldname": "process_category",
    "fieldtype": "Data",
    "label": "Process Category",
