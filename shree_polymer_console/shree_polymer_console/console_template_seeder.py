@@ -16,7 +16,9 @@ def run():
       "MASTER_BATCH_MIXING": {
         "process_code": "MASTER_BATCH_MIXING",
         "template_name": "Master Batch Mixing",
-        "description": "Create master batch via mixing raw materials",
+        "process_category": "Mixing",
+        "sequence": 20,
+        "description": "Primary raw material mixing and master batch creation",
         "icon": "factory",
         "is_active": 1,
         "company": "Shree Polymer Products",
@@ -160,7 +162,9 @@ def run():
       "FINAL_BATCH_MIXING": {
         "process_code": "FINAL_BATCH_MIXING",
         "template_name": "Final Batch Mixing",
-        "description": "Create compound via mixing raw materials",
+        "process_category": "Mixing",
+        "sequence": 30,
+        "description": "Final stage mixing with accelerators and curatives",
         "icon": "package-check",
         "is_active": 1,
         "company": "Shree Polymer Products",
@@ -305,7 +309,9 @@ def run():
       "COMPOUND_INSPECTION": {
         "process_code": "COMPOUND_INSPECTION",
         "template_name": "Compound Inspection",
-        "description": "Quality inspection for compound batches",
+        "process_category": "Quality",
+        "sequence": 70,
+        "description": "Visual and physical testing of mixed compound batches",
         "icon": "clipboard-check",
         "is_active": 1,
         "company": "Shree Polymer Products",
@@ -422,12 +428,12 @@ def run():
       "COMPOUND_DEVIATION": {
         "process_code": "COMPOUND_DEVIATION",
         "template_name": "Compound Deviation",
+        "process_category": "Quality",
+        "sequence": 80,
         "description": "Handle rejected compound batches - transfer to scrap or accept with QM approval",
         "is_active": 1,
         "company": "Shree Polymer Products",
         "component_name": "CompoundDeviationEntry",
-        # Both (Parallel): Ops gets a QI + SE, Legacy gets a Compound Inspection doc
-        # (Legacy CI was held back at rejection time and is only created here after QM approval)
         "sync_strategy": "Both (Parallel)",
         "warehouses": [
           # Source: where rejected compound currently sits on both Ops and Legacy
@@ -532,6 +538,8 @@ def run():
       "SHEETING_PROCESS": {
         "process_code": "SHEETING_PROCESS",
         "template_name": "Sheeting Process",
+        "process_category": "Production",
+        "sequence": 40,
         "description": "Transfer compound to sheeting warehouse with clipping",
         "icon": "layers",
         "is_active": 1,
@@ -624,14 +632,16 @@ def run():
           {"idx": 2, "label": "Time", "method": "get_current_time", "validations": "{\"cannot_be_future\": true, \"editable\": true}", "output_mapping": "posting_time", "settings": "{\"default\": \"now\", \"required\": true}"},
           {"idx": 3, "label": "Operator", "method": "validate_operator_role", "validations": "{\"required_role\": \"Mill Operator\", \"check_active\": true}", "output_mapping": "employee_code", "settings": "{\"input_type\": \"scan_or_enter\", \"field_type\": \"employee_id\"}"},
           {"idx": 4, "label": "Scan Compound Barcode", "method": "validate_compound_barcode", "validations": "{\"warehouse\": \"Compound - SPP\"}", "output_mapping": "source_item,source_batch,source_qty", "settings": "{\"input_type\": \"scan_or_enter_barcode\", \"required\": true}"},
-          {"idx": 5, "label": "Select Sheeting Clips", "method": "get_available_clips", "validations": "{\"is_retired\": 1}", "output_mapping": "sheeting_clips", "settings": "{\"input_type\": \"multi_select\", \"required\": true, \"max_selection\": 10}"},
+          {"idx": 5, "label": "Select Sheeting Clips", "method": "get_available_clips", "validations": "{\"is_retired\": 0}", "output_mapping": "sheeting_clips", "settings": "{\"input_type\": \"multi_select\", \"required\": true, \"max_selection\": 10}"},
           {"idx": 6, "label": "Sheeting Weight", "output_mapping": "target_qty", "settings": "{\"input_type\": \"number\", \"unit\": \"Weight\", \"required\": true}"},
           {"idx": 7, "label": "Submit Sheeting", "output_mapping": "-", "settings": "{\"trigger_button\": true}"}
         ]
       },
-      "BULK_CLIP_RELEASE": {
-        "process_code": "BULK_CLIP_RELEASE",
-        "template_name": "Bulk Clip Release",
+      "CLIPPING_RELEASE": {
+        "process_code": "CLIPPING_RELEASE",
+        "template_name": "Clipping Release",
+        "process_category": "Production",
+        "sequence": 45,
         "description": "Release empty sheeting clips in bulk",
         "icon": "rotate-ccw",
         "is_active": 1,
@@ -806,6 +816,8 @@ def run():
       "MOULDING_PRODUCTION": {
         "process_code": "MOULDING_PRODUCTION",
         "template_name": "Moulding Production",
+        "process_category": "Production",
+        "sequence": 50,
         "description": "Primary press operations and part moulding",
         "icon": "zap",
         "is_active": 1,
@@ -839,6 +851,8 @@ def run():
       "DEFLASHING": {
         "process_code": "DEFLASHING",
         "template_name": "Deflashing Receipt",
+        "process_category": "Production",
+        "sequence": 60,
         "description": "Receive deflashed lots from vendors/sections",
         "icon": "scissors",
         "is_active": 1,
@@ -865,6 +879,8 @@ def run():
       "QUALITY_CONTROL": {
         "process_code": "QUALITY_CONTROL",
         "template_name": "Final Quality Control",
+        "process_category": "Quality",
+        "sequence": 80,
         "description": "Visual and dimensional inspection protocols",
         "icon": "shield-check",
         "is_active": 1,
@@ -887,6 +903,8 @@ def run():
       "PACKING": {
         "process_code": "PACKING",
         "template_name": "Packing Entry",
+        "process_category": "Packing",
+        "sequence": 90,
         "description": "Finished goods packing and label generation",
         "icon": "package",
         "is_active": 1,
@@ -909,6 +927,8 @@ def run():
       "DESPATCH_TRANSFER": {
         "process_code": "DESPATCH_TRANSFER",
         "template_name": "Despatch Transfer",
+        "process_category": "Logistics",
+        "sequence": 100,
         "description": "Inter-unit material transfers (U3 to U1)",
         "icon": "truck",
         "is_active": 1,
@@ -933,6 +953,8 @@ def run():
       "WORK_PLANNING": {
         "process_code": "WORK_PLANNING",
         "template_name": "Work Planning",
+        "process_category": "Planning",
+        "sequence": 10,
         "description": "Official shift production plan — creates Work Orders and Job Cards with Lot #",
         "is_active": 1,
         "company": "Shree Polymer Products",

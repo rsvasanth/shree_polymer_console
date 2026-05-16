@@ -17,8 +17,8 @@ def get_active_processes() -> dict:
         templates = frappe.get_all(
             "Console Process Template",
             filters={"is_active": 1},
-            fields=["process_code", "template_name", "process_category", "icon", "component_name"],
-            order_by="template_name asc"
+            fields=["process_code", "template_name", "process_category", "icon", "component_name", "sequence"],
+            order_by="sequence asc, template_name asc"
         )
         groups: dict = {}
         for t in templates:
