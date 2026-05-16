@@ -9,6 +9,7 @@
  "field_order": [
   "process_code",
   "template_name",
+  "process_category",
   "description",
   "icon",
   "is_active",
@@ -52,6 +53,13 @@
    "in_list_view": 1,
    "label": "Template Name",
    "reqd": 1
+  },
+  {
+   "fieldname": "process_category",
+   "fieldtype": "Data",
+   "label": "Process Category",
+   "in_list_view": 1,
+   "description": "Used to group processes in the React Dash sidebar (e.g., 'Compounding', 'Moulding', 'Packing')"
   },
   {
    "fieldname": "description",

@@ -17,13 +17,12 @@ def get_active_processes() -> dict:
         templates = frappe.get_all(
             "Console Process Template",
             filters={"is_active": 1},
-            fields=["process_code", "template_name", "icon", "component_name"],
+            fields=["process_code", "template_name", "process_category", "icon", "component_name"],
             order_by="template_name asc"
         )
         groups: dict = {}
         for t in templates:
-            # All processes go under "Production" — category field doesn't exist yet
-            cat = "Production"
+            cat = t.process_category or "Production"
             groups.setdefault(cat, []).append({
                 "process_code":   t.process_code,
                 "template_name":  t.template_name,
@@ -4737,12 +4736,19 @@ def validate_work_planning_business_rules(payload: dict) -> dict:
 
 
 @frappe.whitelist()
-def create_local_work_planning(payload: dict, reference_id: str):
-    """Create a Console Work Planning document locally (before bridge sync)."""
+def save_local_work_planning(payload: dict, reference_id: str, doc_name: str = None):
+    """Create or update a Console Work Planning document locally (before bridge sync)."""
     try:
         from frappe.utils import getdate
 
-        doc = frappe.new_doc("Console Work Planning")
+        if doc_name and frappe.db.exists("Console Work Planning", doc_name):
+            doc = frappe.get_doc("Console Work Planning", doc_name)
+            if doc.docstatus != 0:
+                return {"status": "Error", "error": "Only draft plans can be modified."}
+            doc.items = [] # Clear items for full replacement
+        else:
+            doc = frappe.new_doc("Console Work Planning")
+            doc.reference_id = reference_id
         
         # 'inspection_type' is the technical field name for 'Process Type'
         process_type = payload.get("inspection_type")
@@ -4756,7 +4762,6 @@ def create_local_work_planning(payload: dict, reference_id: str):
             )
 
         doc.inspection_type = process_type
-        doc.reference_id = reference_id
         doc.date = getdate(payload.get("date")) if payload.get("date") else None
         doc.shift_type = payload.get("shift_type")
         doc.shift_series = payload.get("shift_series")
@@ -4802,15 +4807,18 @@ def create_local_work_planning(payload: dict, reference_id: str):
                 "planned_qty": target_qty,  # Default planned to target
             })
 
-        doc.insert(ignore_permissions=True)
+        if doc.is_new():
+            doc.insert(ignore_permissions=True)
+        else:
+            doc.save(ignore_permissions=True)
 
         return {
             "name": doc.name,
-            "reference_id": reference_id,
-            "status": "Created"
+            "reference_id": doc.reference_id,
+            "status": "Saved"
         }
     except Exception as e:
-        frappe.log_error("create_local_work_planning", frappe.get_traceback())
+        frappe.log_error("save_local_work_planning", frappe.get_traceback())
         return {"status": "Error", "error": str(e)}
 
 
@@ -4884,10 +4892,6 @@ def orchestrate_work_planning_sync(doc):
         # Fetch technical parameters from Console master data
         cure_time = 0
         noof_cavities = 0
-        bottom_plate_temp = ""
-        top_plate_temp = ""
-        low_pressure_setting = ""
-        high_pressure_setting = ""
 
         # 1. Mould Specs (Cure Time, Cavities)
         mould_spec = frappe.db.get_all("Console Mould Specification", 
@@ -4898,17 +4902,6 @@ def orchestrate_work_planning_sync(doc):
             cure_time = mould_spec[0].cure_time
             noof_cavities = mould_spec[0].noof_cavities
 
-        # 2. Press Specs (Temps, Pressures)
-        press_spec = frappe.db.get_all("Console Press Mould Specification",
-            filters={"mould": item.mould, "press": item.work_station},
-            fields=["bottom_plate_temp", "top_plate_temp", "low_pressure_setting", "high_pressure_setting"])
-        
-        if press_spec:
-            bottom_plate_temp = press_spec[0].bottom_plate_temp
-            top_plate_temp = press_spec[0].top_plate_temp
-            low_pressure_setting = press_spec[0].low_pressure_setting
-            high_pressure_setting = press_spec[0].high_pressure_setting
-
         items.append({
             "item": item.item,
             "work_station": item.work_station,
@@ -4918,11 +4911,7 @@ def orchestrate_work_planning_sync(doc):
             "target_qty": item.target_qty,
             "planned_qty": item.planned_qty,
             "cure_time": cure_time,
-            "no_of_running_cavities": noof_cavities,
-            "bottom_plate_temp": bottom_plate_temp,
-            "top_plate_temp": top_plate_temp,
-            "low_pressure_setting": low_pressure_setting,
-            "high_pressure_setting": high_pressure_setting
+            "no_of_running_cavities": noof_cavities
         })
         
     # Mapping for Legacy/Ops shift differences
@@ -4955,33 +4944,50 @@ def orchestrate_work_planning_sync(doc):
     }
 
     # 2. OPS PAYLOAD (TransactionEngine Sequence)
-    ops_payload = {
-        "context": {
-            "date": str(doc.date),
-            "shift_type": doc.shift_type,
-            "shift_series": doc.shift_series,
-            "shift_time": str(doc.shift_time),
-            "supervisor_id": doc.supervisor_id,
-            "scan_supervisor": doc.scan_supervisor,
-            "items": items
-        },
-        "sequence": [
-            {
-                "step_id": "create_work_planning",
-                "action": "create_doc",
-                "params": {
-                    "doctype": "Work Planning",
-                    "__submit": True,
-                    "date": "{{context.date}}",
-                    "shift_type": "{{context.shift_type}}",
-                    "shift_series": "{{context.shift_series}}",
-                    "shift_time": "{{context.shift_time}}",
-                    "supervisor_id": "{{context.supervisor_id}}",
-                    "scan_supervisor": "{{context.scan_supervisor}}",
-                    "items": "{{context.items}}"
-                }
+    # According to 03-console-backend.md, Ops target is Work Order + Job Card equivalents
+    ops_sequence = []
+    for i, item in enumerate(items):
+        step_suffix = f"_{i}"
+        # Create Work Order on Ops
+        ops_sequence.append({
+            "step_id": f"create_wo{step_suffix}",
+            "action": "create_doc",
+            "params": {
+                "doctype": "Work Order",
+                "production_item": item["item"],
+                "bom_no": item["bom"],
+                "qty": item["planned_qty"],
+                "wip_warehouse": "Work In Progress - SPP",
+                "fg_warehouse": "Finished Goods - SPP",
+                "company": "Shree Polymer Products",
+                "skip_transfer": 1,
+                "remote_docname": doc.name # Source of truth reference
             }
-        ],
+        })
+        # Create Job Card on Ops
+        ops_sequence.append({
+            "step_id": f"create_jc{step_suffix}",
+            "action": "create_doc",
+            "params": {
+                "doctype": "Job Card",
+                "work_order": "{{create_wo" + step_suffix + ".name}}",
+                "production_item": item["item"],
+                "bom_no": item["bom"],
+                "for_quantity": item["planned_qty"],
+                "operation": "Moulding",
+                "workstation": item["work_station"],
+                "wip_warehouse": "Work In Progress - SPP",
+                "mould_reference": item["mould"],
+                "press_no": item["work_station"],
+                "batch_code": item["lot_number"], # Identification Authority
+                "shift_supervisor": doc.supervisor_id,
+                "remote_docname": doc.name
+            }
+        })
+
+    ops_payload = {
+        "context": {},
+        "sequence": ops_sequence,
         "metadata": {
             "process_code": process_code,
             "reference_id": doc.reference_id
