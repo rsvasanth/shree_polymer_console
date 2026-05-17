@@ -5168,7 +5168,7 @@ def orchestrate_work_planning_sync(doc):
 
             # Sequential Enrichment: If Ops succeeded, capture Job Card names for Legacy
             if target["type"] == "Ops" and sync_res.get("status") == "Success":
-                remote_results = sync_res.get("results") or {}
+                remote_results = sync_res.get("result", {}).get("message", {}).get("results") or {}
                 for i, item in enumerate(items):
                     # Step ID pattern from ops_sequence construction above: create_jc_{i}
                     jc_step = f"create_jc_{i}"
@@ -5184,8 +5184,7 @@ def orchestrate_work_planning_sync(doc):
                             
                 # Mark main doc as WO/JC created if we got anything
                 if any(it.get("job_card") for it in items):
-                    doc.job_card_wo = 1
-                    doc.db_update()
+                    frappe.db.set_value("Console Work Planning", doc.name, "job_card_wo", 1, update_modified=False)
             
     return results
 

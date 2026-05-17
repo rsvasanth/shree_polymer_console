@@ -4,28 +4,59 @@ from frappe.model.document import Document
 
 class ConsoleWorkPlanning(Document):
 	def apply_bridge_result(self, target, status, remote_name, detailed_err_val, captured_msg=None):
+		"""Atomic per-leg update via frappe.db.set_value to avoid race when Ops + Legacy
+		callbacks land near-simultaneously.
 		"""
-		Handles the result of a sync operation.
-		Updates parent status and captures Job Card IDs from Ops.
-		"""
-		if target == "Ops":
-			self.ops_sync_status = "Synced" if status == "Success" else "Failed"
-			self.ops_reference = remote_name
-			self.ops_error_message = detailed_err_val if status == "Failed" else None
-			
-			if status == "Success" and captured_msg:
-				# Extract results from TransactionEngine response
-				results = self._get_ops_results(captured_msg)
-				if results:
-					self._sync_back_job_cards(results)
-					self.job_card_wo = 1
-					self.status = "Completed"
+		field_prefix = 'ops' if target == 'Ops' else 'legacy'
+		leg_status = 'Synced' if status == 'Success' else 'Failed'
+
+		# 1. Atomic per-field write for THIS leg
+		payload = {
+			f'{field_prefix}_sync_status': leg_status,
+			f'{field_prefix}_reference': remote_name,
+			f'{field_prefix}_error_message': detailed_err_val,
+		}
+		
+		frappe.db.set_value(self.doctype, self.name, payload, update_modified=False)
+
+		# 2. Re-read BOTH legs from DB (atomic snapshot)
+		row = frappe.db.get_value(
+			self.doctype, self.name,
+			['ops_sync_status', 'legacy_sync_status'],
+			as_dict=True
+		) or {}
+		ops_st = row.get('ops_sync_status')
+		legacy_st = row.get('legacy_sync_status')
+
+		# 3. Aggregate
+		if ops_st == 'Synced' and legacy_st == 'Synced':
+			new_sync = 'Success'
+		elif ops_st == 'Failed' or legacy_st == 'Failed':
+			new_sync = 'Failed'
+		elif ops_st == 'Synced' or legacy_st == 'Synced':
+			new_sync = 'Partial'
 		else:
-			self.legacy_sync_status = "Synced" if status == "Success" else "Failed"
-			self.legacy_reference = remote_name
-			self.legacy_error_message = detailed_err_val if status == "Failed" else None
-			
-		self.db_update()
+			new_sync = 'Pending'
+
+		set_payload = {'sync_status': new_sync}
+		frappe.db.set_value(self.doctype, self.name, set_payload, update_modified=False)
+
+		# 4. Self-heal: re-read final state from DB
+		final = frappe.db.get_value(
+			self.doctype, self.name,
+			['ops_sync_status', 'legacy_sync_status', 'sync_status'],
+			as_dict=True
+		) or {}
+
+		if (final.get('ops_sync_status') == 'Synced'
+				and final.get('legacy_sync_status') == 'Synced'
+				and final.get('sync_status') != 'Success'):
+			frappe.db.set_value(
+				self.doctype, self.name,
+				'sync_status', 'Success', update_modified=False
+			)
+
+		frappe.db.commit()
 
 	def _get_ops_results(self, captured_msg):
 		"""Safely extract results from the Ops TransactionEngine response."""
