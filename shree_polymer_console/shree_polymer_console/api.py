@@ -440,6 +440,7 @@ def get_available_items(item_groups=None):
     """
     Get items filtered by item groups.
     item_groups can be a JSON string of a list or a list directly.
+    Resolves default_bom dynamically using intelligent prefix candidates if missing on the exact item.
     """
     try:
         if isinstance(item_groups, str):
@@ -453,6 +454,25 @@ def get_available_items(item_groups=None):
             filters={"item_group": ["in", groups], "is_active": 1},
             fields=["name", "item_code", "item_name", "item_group", "default_bom"]
         )
+        
+        # Build lookup for fast candidate checking
+        bom_by_code = {item.name: item.default_bom for item in items if item.default_bom}
+        
+        for item in items:
+            if not item.default_bom:
+                candidates = []
+                if not item.name.startswith("t."):
+                    candidates.append(f"t.{item.name}")
+                if not item.name.startswith("dev."):
+                    candidates.append(f"dev.{item.name}")
+                if "." in item.name:
+                    candidates.append(item.name.split(".", 1)[1])
+                    
+                for cand in candidates:
+                    cand_bom = bom_by_code.get(cand) or frappe.db.get_value("Console Item", cand, "default_bom")
+                    if cand_bom:
+                        item.default_bom = cand_bom
+                        break
         
         return items
     except Exception as e:
@@ -4649,29 +4669,40 @@ def get_or_sync_item_bom(item_code, bom=None):
     if not item_code:
         return None
         
-    # 1. Check Console Item default_bom
-    default_bom = frappe.db.get_value("Console Item", item_code, "default_bom")
-    if default_bom and frappe.db.exists("Console BOM", default_bom):
-        return default_bom
+    # Generate prefix candidates for lookup
+    candidates = [item_code]
+    if not item_code.startswith("t."):
+        candidates.append(f"t.{item_code}")
+    if not item_code.startswith("dev."):
+        candidates.append(f"dev.{item_code}")
+    if "." in item_code:
+        candidates.append(item_code.split(".", 1)[1])
         
-    # 2. Fallback to any active Console BOM
-    any_bom = frappe.db.get_value("Console BOM", {"item": item_code, "is_active_bom": 1}, "name")
-    if any_bom:
-        return any_bom
+    for cand in candidates:
+        # 1. Check Console Item default_bom
+        default_bom = frappe.db.get_value("Console Item", cand, "default_bom")
+        if default_bom and frappe.db.exists("Console BOM", default_bom):
+            return default_bom
+            
+        # 2. Fallback to any active Console BOM
+        any_bom = frappe.db.get_value("Console BOM", {"item": cand, "is_active_bom": 1}, "name")
+        if any_bom:
+            return any_bom
         
     # 3. Dynamic self-healing: trigger master sync from Ops site (25spp.local) on-demand
     try:
         from shree_polymer_console.shree_polymer_console.sync_handler import sync_master_data
         sync_master_data(is_background=False, force=False)
         
-        # Re-check after sync
-        default_bom = frappe.db.get_value("Console Item", item_code, "default_bom")
-        if default_bom and frappe.db.exists("Console BOM", default_bom):
-            return default_bom
-            
-        any_bom = frappe.db.get_value("Console BOM", {"item": item_code, "is_active_bom": 1}, "name")
-        if any_bom:
-            return any_bom
+        # Re-check candidates after sync
+        for cand in candidates:
+            default_bom = frappe.db.get_value("Console Item", cand, "default_bom")
+            if default_bom and frappe.db.exists("Console BOM", default_bom):
+                return default_bom
+                
+            any_bom = frappe.db.get_value("Console BOM", {"item": cand, "is_active_bom": 1}, "name")
+            if any_bom:
+                return any_bom
     except Exception as e:
         frappe.logger().error(f"Failed to run on-demand Ops master data sync for {item_code}: {str(e)}")
         
