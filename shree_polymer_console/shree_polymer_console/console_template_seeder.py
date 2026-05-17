@@ -813,6 +813,54 @@ def run():
           {"idx": 6, "label": "Save and Submit", "method": "Click button", "settings": "{\"trigger\": \"submit\"}"}
         ]
       },
+      "BLANK_BIN_ISSUE": {
+        "process_code": "BLANK_BIN_ISSUE",
+        "template_name": "Blank Bin Issue",
+        "description": "Issue compound from blanking bins to press operations",
+        "icon": "package",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "BlankBinIssueEntry",
+        "entry_role": "Blanker",
+        "output_doctypes": "Console Blank Bin Issue",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+            "action_id": "ops_blank_bin_issue",
+            "action_type": "create_doc",
+            "target_doctype": "Console Blank Bin Issue",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "doctype": "Console Blank Bin Issue",
+              "reference_id": "{{reference_id}}"
+            })
+          },
+          {
+            "action_id": "legacy_blank_bin_issue",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "BLANK_BIN_ISSUE",
+              "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Blanking Warehouse - SPP INDIA",
+            "ops_warehouse": "PreForming - SPP"
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Employee", "method": "Scan Employee code", "output_mapping": "operator_id", "reference_data": "Employee List", "settings": "{\"input_type\": \"scan\"}"},
+          {"idx": 2, "label": "Scan Production Lot", "method": "Scan Barcode", "output_mapping": "scan_production_lot", "settings": "{\"input_type\": \"scan\"}"},
+          {"idx": 3, "label": "Scan Bin", "method": "Scan Bin", "output_mapping": "scan_bin, compound, spp_batch_number", "settings": "{\"input_type\": \"scan\"}"},
+          {"idx": 4, "label": "Item Rows", "method": "Add Item Rows", "output_mapping": "items", "settings": "{\"input_type\": \"table\"}"},
+          {"idx": 5, "label": "Save and Submit", "method": "Click button", "settings": "{\"trigger\": \"submit\"}"}
+        ]
+      },
       "MOULDING_PRODUCTION": {
         "process_code": "MOULDING_PRODUCTION",
         "template_name": "Moulding Production",
