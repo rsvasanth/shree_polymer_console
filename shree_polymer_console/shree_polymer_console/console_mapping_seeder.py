@@ -28,6 +28,7 @@ def run():
     seed_sheeting_process_mapping()
     seed_cut_bit_transfer_mapping()
     seed_blanking_dc_entry_mapping()
+    seed_blank_bin_issue_mapping()
     seed_bulk_clip_release_mapping()
     seed_work_planning_mapping()
     seed_ops_action_templates()
@@ -291,6 +292,54 @@ def seed_blanking_dc_entry_mapping():
 
     _upsert_mapping("BLANKING_DC_ENTRY", "Blanking DC Entry", field_mappings)
     print("  ✅ BLANKING_DC_ENTRY mapping seeded")
+
+
+def seed_blank_bin_issue_mapping():
+    """BLANK_BIN_ISSUE → Blank Bin Issue (legacy doctype on spp15.local)
+
+    Console Blank Bin Issue mirrors the legacy Blank Bin Issue doctype.
+    Field mapping: Console parent header fields → Legacy Blank Bin Issue fields.
+    Child table items map to Blank Bin Issue Item child rows.
+    """
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "reference_id", "legacy_field": "stock_entry_reference"},
+        {"console_field": "scan_production_lot", "legacy_field": "scan_production_lot"},
+        {"console_field": "job_card", "legacy_field": "job_card"},
+        {"console_field": "production_item", "legacy_field": "production_item"},
+        {"console_field": "press", "legacy_field": "press"},
+        {"console_field": "mould", "legacy_field": "mould"},
+        {"console_field": "bin", "legacy_field": "bin"},
+        {"console_field": "compound", "legacy_field": "compound"},
+
+        # --- Child table: items (Console Blank Bin Issue Item → Blank Bin Issue Item) ---
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.job_card", "legacy_field": "job_card"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.production_item", "legacy_field": "production_item"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.qty_to_manufacture", "legacy_field": "qty_to_manufacture"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.press", "legacy_field": "press"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.mould", "legacy_field": "mould"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.bin", "legacy_field": "bin"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.asset_name", "legacy_field": "asset_name"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.bin_weight", "legacy_field": "bin_weight"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.compound", "legacy_field": "compound"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.spp_batch_number", "legacy_field": "spp_batch_number"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.qty", "legacy_field": "qty"},
+    ]
+
+    _upsert_mapping("BLANK_BIN_ISSUE", "Blank Bin Issue", field_mappings)
+    print("  ✅ BLANK_BIN_ISSUE mapping seeded")
 
 
 def seed_bulk_clip_release_mapping():
