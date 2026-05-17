@@ -4642,6 +4642,62 @@ def backfill_drifted_sync_records(dry_run: int = 1, doctype_filter: str = None) 
 # ── Work Planning ──────────────────────────────────────────────────────────────
 
 
+def get_or_sync_item_bom(item_code, bom=None):
+    if bom:
+        return bom
+        
+    if not item_code:
+        return None
+        
+    # 1. Check Console Item default_bom
+    default_bom = frappe.db.get_value("Console Item", item_code, "default_bom")
+    if default_bom and frappe.db.exists("Console BOM", default_bom):
+        return default_bom
+        
+    # 2. Fallback to any active Console BOM
+    any_bom = frappe.db.get_value("Console BOM", {"item": item_code, "is_active_bom": 1}, "name")
+    if any_bom:
+        return any_bom
+        
+    # 3. Cross-site bridge fallback: check legacy database for default BOM
+    legacy_bom = None
+    try:
+        from shree_polymer_console.shree_polymer_console.stock_sync import call_legacy_bridge_api
+        res = call_legacy_bridge_api(
+            "shree_polymer_legacy_bridge.sync_api.get_item_default_bom",
+            item_code=item_code
+        )
+        if res and isinstance(res, dict) and res.get("default_bom"):
+            legacy_bom = res.get("default_bom")
+    except Exception as e:
+        frappe.logger().error(f"Failed to query legacy default BOM for {item_code}: {str(e)}")
+
+    if legacy_bom:
+        # Automatically register/mock this BOM locally on the Console site
+        if not frappe.db.exists("Console BOM", legacy_bom):
+            try:
+                frappe.get_doc({
+                    "doctype": "Console BOM",
+                    "name": legacy_bom,
+                    "ops_name": legacy_bom,
+                    "item": item_code,
+                    "is_active_bom": 1,
+                    "quantity": 1.0
+                }).insert(ignore_permissions=True)
+                frappe.db.commit()
+            except Exception as ins_err:
+                frappe.logger().error(f"Failed to auto-insert local Console BOM {legacy_bom}: {str(ins_err)}")
+        
+        # Also update default_bom on Console Item
+        if frappe.db.exists("Console Item", item_code):
+            frappe.db.set_value("Console Item", item_code, "default_bom", legacy_bom)
+            frappe.db.commit()
+            
+        return legacy_bom
+        
+    return None
+
+
 @frappe.whitelist()
 def validate_work_planning_business_rules(payload: dict) -> dict:
     """Validate Work Planning business rules before submission.
@@ -4723,17 +4779,9 @@ def validate_work_planning_business_rules(payload: dict) -> dict:
 
             # BOM check
             if not bom and item_code:
-                # Check Console Item for default_bom first, then check Console BOM existence
-                default_bom_name = frappe.db.get_value("Console Item", item_code, "default_bom")
-                if default_bom_name and frappe.db.exists("Console BOM", default_bom_name):
-                    bom = default_bom_name
-                else:
-                    # Fallback: find any active BOM for this item in Console
-                    any_bom = frappe.db.get_value("Console BOM", {"item": item_code, "is_active_bom": 1}, "name")
-                    if any_bom:
-                        bom = any_bom
-                    else:
-                        errors.append(f"Row {idx}: No default BOM found for item '{item_code}'")
+                bom = get_or_sync_item_bom(item_code)
+                if not bom:
+                    errors.append(f"Row {idx}: No default BOM found for item '{item_code}'")
 
             # Target qty check (Soft warning only per spec)
             if item_code and shift_time:
@@ -4804,15 +4852,7 @@ def save_local_work_planning(payload: dict, reference_id: str, doc_name: str = N
             item_code = row.get("item")
             
             # Lookup BOM if not provided
-            bom = row.get("bom")
-            if not bom and item_code:
-                # 1. Check Console Item default_bom
-                default_bom = frappe.db.get_value("Console Item", item_code, "default_bom")
-                if default_bom and frappe.db.exists("Console BOM", default_bom):
-                    bom = default_bom
-                else:
-                    # 2. Fallback to any active Console BOM
-                    bom = frappe.db.get_value("Console BOM", {"item": item_code, "is_active_bom": 1}, "name")
+            bom = get_or_sync_item_bom(item_code, row.get("bom"))
 
             # Lookup Target Qty (Optional/Soft)
             target_qty = flt(row.get("target_qty"))
@@ -5161,3 +5201,43 @@ def cancel_work_planning(reference_id_or_name: str) -> dict:
     except Exception as e:
         frappe.log_error("cancel_work_planning", frappe.get_traceback())
         return {"status": "Error", "error": str(e)}
+
+
+@frappe.whitelist()
+def get_work_planning_item_target(item_code: str, shift_time: str) -> dict:
+    """
+    Retrieves the target quantity and automatically calculated actual weight
+    for a given item and shift time by querying the legacy system (via bridge).
+    """
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_legacy_bridge_api
+    from frappe.utils import flt
+    try:
+        # Check if we can get it via the legacy bridge
+        res = call_legacy_bridge_api(
+            "shree_polymer_legacy_bridge.sync_api.get_item_target_and_actual_weight",
+            item_code=item_code,
+            shift_time=shift_time
+        )
+        return res
+    except Exception as e:
+        frappe.log_error("Failed to get legacy target & actual weight", str(e))
+        # Fallback if bridge is not available (e.g. locally or in test environment where
+        # Work Plan Item Target or SPP Settings might exist locally)
+        target_qty = 0.0
+        multiplier = 3.0
+        if frappe.db.exists("DocType", "SPP Settings"):
+            multiplier = flt(frappe.db.get_single_value("SPP Settings", "target_qty"), 3) or 3.0
+        if frappe.db.exists("DocType", "Work Plan Item Target"):
+            target_val = frappe.db.get_value(
+                "Work Plan Item Target",
+                {"item": item_code, "shift_type": shift_time},
+                "target_qty"
+            )
+            if target_val:
+                target_qty = flt(target_val, 3)
+        return {
+            "target_qty": target_qty,
+            "multiplier": multiplier,
+            "actual_weight": target_qty * multiplier
+        }
+

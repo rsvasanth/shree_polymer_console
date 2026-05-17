@@ -84,6 +84,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
     const [editingWorkstation, setEditingWorkstation] = useState<string>('')
     const [editingMould, setEditingMould] = useState<string>('')
     const [editingQty, setEditingQty] = useState<number>(0)
+    const [qtyMetadata, setQtyMetadata] = useState<{ target_qty?: number, multiplier?: number } | null>(null)
 
     // Form state
     const [date, setDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'))
@@ -171,6 +172,10 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
         'shree_polymer_console.shree_polymer_console.api.cancel_work_planning'
     )
 
+    const { call: getCalculatedQty } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.get_work_planning_item_target'
+    )
+
     // Reset mould selection whenever item changes
     useEffect(() => {
         setEditingMould('')
@@ -187,6 +192,32 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
     const currentShiftData = normalizedShiftTypes.find((s: any) => s.name === selectedShift)
     const selectedSupervisorData = normalizedEmployees.find((e: any) => e.employee_id === supervisor || e.name === supervisor)
 
+    // Fetch and pre-fill calculated actual weight automatically when item or shift changes
+    useEffect(() => {
+        if (editingItem && currentShiftData?.start_time) {
+            getCalculatedQty({
+                item_code: editingItem,
+                shift_time: currentShiftData.start_time
+            }).then((res: any) => {
+                const qtyData = res?.message || res
+                if (qtyData && qtyData.actual_weight) {
+                    setEditingQty(qtyData.actual_weight)
+                    setQtyMetadata({ target_qty: qtyData.target_qty, multiplier: qtyData.multiplier })
+                } else {
+                    setEditingQty(0)
+                    setQtyMetadata(null)
+                }
+            }).catch((err) => {
+                console.error("Failed to fetch legacy target and actual weight", err)
+                setEditingQty(0)
+                setQtyMetadata(null)
+            })
+        } else {
+            setEditingQty(0)
+            setQtyMetadata(null)
+        }
+    }, [editingItem, selectedShift, currentShiftData])
+
     // ─── Handlers ───────────────────────────────────────────────────────────
 
     const handleCreateNew = () => {
@@ -197,6 +228,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
         setSupervisor('')
         setIsAddOn(false)
         setPlanItems([])
+        setQtyMetadata(null)
         setError('')
         setView('form')
     }
@@ -278,6 +310,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
         setEditingWorkstation('')
         setEditingMould('')
         setEditingQty(0)
+        setQtyMetadata(null)
         setError('')
     }
 
@@ -664,6 +697,11 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                         placeholder="Qty..."
                                         className="h-10 text-xs bg-white border-slate-200 shadow-sm text-slate-900 font-bold"
                                     />
+                                    {qtyMetadata && qtyMetadata.target_qty !== undefined && (
+                                        <p className="text-[9px] text-slate-500 font-medium ml-1 mt-0.5 whitespace-nowrap">
+                                            Calculated ({qtyMetadata.target_qty} × {qtyMetadata.multiplier})
+                                        </p>
+                                    )}
                                 </div>
                             </div>
                             <div className="pt-5">
