@@ -4659,41 +4659,21 @@ def get_or_sync_item_bom(item_code, bom=None):
     if any_bom:
         return any_bom
         
-    # 3. Cross-site bridge fallback: check legacy database for default BOM
-    legacy_bom = None
+    # 3. Dynamic self-healing: trigger master sync from Ops site (25spp.local) on-demand
     try:
-        from shree_polymer_console.shree_polymer_console.stock_sync import call_legacy_bridge_api
-        res = call_legacy_bridge_api(
-            "shree_polymer_legacy_bridge.sync_api.get_item_default_bom",
-            item_code=item_code
-        )
-        if res and isinstance(res, dict) and res.get("default_bom"):
-            legacy_bom = res.get("default_bom")
-    except Exception as e:
-        frappe.logger().error(f"Failed to query legacy default BOM for {item_code}: {str(e)}")
-
-    if legacy_bom:
-        # Automatically register/mock this BOM locally on the Console site
-        if not frappe.db.exists("Console BOM", legacy_bom):
-            try:
-                frappe.get_doc({
-                    "doctype": "Console BOM",
-                    "name": legacy_bom,
-                    "ops_name": legacy_bom,
-                    "item": item_code,
-                    "is_active_bom": 1,
-                    "quantity": 1.0
-                }).insert(ignore_permissions=True)
-                frappe.db.commit()
-            except Exception as ins_err:
-                frappe.logger().error(f"Failed to auto-insert local Console BOM {legacy_bom}: {str(ins_err)}")
+        from shree_polymer_console.shree_polymer_console.sync_handler import sync_master_data
+        sync_master_data(is_background=False, force=False)
         
-        # Also update default_bom on Console Item
-        if frappe.db.exists("Console Item", item_code):
-            frappe.db.set_value("Console Item", item_code, "default_bom", legacy_bom)
-            frappe.db.commit()
+        # Re-check after sync
+        default_bom = frappe.db.get_value("Console Item", item_code, "default_bom")
+        if default_bom and frappe.db.exists("Console BOM", default_bom):
+            return default_bom
             
-        return legacy_bom
+        any_bom = frappe.db.get_value("Console BOM", {"item": item_code, "is_active_bom": 1}, "name")
+        if any_bom:
+            return any_bom
+    except Exception as e:
+        frappe.logger().error(f"Failed to run on-demand Ops master data sync for {item_code}: {str(e)}")
         
     return None
 
