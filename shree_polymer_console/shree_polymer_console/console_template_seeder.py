@@ -968,7 +968,8 @@ def run():
         "ui_component_name": "WorkPlanningEntry",
         "custom_config": json.dumps({
           "item_groups": ["Mat"],
-          "mould_item_group": "MOULD"
+          "mould_item_group": "MOULD",
+          "target_qty_multiplier": 1.0
         }),
         "actions": [
           {
