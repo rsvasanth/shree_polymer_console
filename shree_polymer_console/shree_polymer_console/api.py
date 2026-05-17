@@ -1916,9 +1916,10 @@ def validate_blank_issue_barcode(barcode: str, scan_type: str, docname: str = No
     Validates barcodes for Blank Bin Issue process.
     
     scan_type: 'scan_production_lot' - Looks up Job Card by batch_code + operation='Moulding'
-               'scan_bin' - Validates bin barcode and checks compound match
+               'scan_bin' - Validates bin via Console Blanking Bin + Console Item Bin Mapping
     
     Returns dict with ok=True/False and either message data or error string.
+    Uses Console-native DocTypes only (no legacy tabAsset dependency).
     """
     if not barcode:
         return {"ok": False, "error": "Barcode is empty."}
@@ -1951,54 +1952,56 @@ def validate_blank_issue_barcode(barcode: str, scan_type: str, docname: str = No
             }
 
         elif scan_type == "scan_bin":
-            # Look up bin via Asset + Item Bin Mapping
-            bl_bin = frappe.db.sql("""
-                SELECT IBM.compound, IBM.mat, IBM.spp_batch_number, IBM.qty,
-                       A.name, A.bin_weight, IBM.is_retired, A.asset_name
-                FROM `tabAsset` A
-                INNER JOIN `tabItem Bin Mapping` IBM ON A.name = IBM.blanking__bin
-                WHERE A.barcode_text = %(barcode_text)s
-                ORDER BY IBM.creation DESC
-            """, {"barcode_text": barcode}, as_dict=True)
-
-            if not bl_bin:
-                return {"ok": False, "error": f"Scanned Bin <b>{barcode}</b> not exist."}
-
-            bl_bin = bl_bin[0]
-
-            if bl_bin.is_retired == 1:
-                return {"ok": False, "error": "No item found in Scanned Bin."}
-
-            if not bl_bin.bin_weight:
-                return {"ok": False, "error": "Bin weight not set in Asset..!"}
-
-            # Check SPP Settings for to_location
-            spp_settings = frappe.get_single("SPP Settings")
-            if not spp_settings.to_location:
-                return {"ok": False, "error": "Asset Default To Location not found in SPP Settings."}
-
-            # Verify bin is in correct location
-            location = frappe.db.get_value(
-                "Asset",
-                {"barcode_text": barcode, "location": spp_settings.to_location},
-                "name",
+            # Console-native: Look up via Console Blanking Bin + Console Item Bin Mapping
+            bin_doc = frappe.db.get_value(
+                "Console Blanking Bin",
+                {"barcode_text": barcode},
+                ["name", "bin_weight", "is_active"],
                 as_dict=True
             )
-            if not location:
-                return {"ok": False, "error": f"Scanned Bin <b>{barcode}</b> not exist in the location <b>{spp_settings.to_location}</b>."}
+
+            if not bin_doc:
+                return {"ok": False, "error": f"Scanned Bin <b>{barcode}</b> not exist."}
+
+            if not bin_doc.is_active:
+                return {"ok": False, "error": f"Bin {barcode} is disabled."}
+
+            if not flt(bin_doc.bin_weight) > 0:
+                return {"ok": False, "error": f"Bin {barcode} has no tare weight configured."}
+
+            # Look up active Console Item Bin Mapping for this bin
+            bin_mapping = frappe.db.get_value(
+                "Console Item Bin Mapping",
+                {"blanking__bin": bin_doc.name, "is_retired": 0},
+                ["name", "compound", "mat", "spp_batch_number", "qty", "is_retired"],
+                as_dict=True
+            )
+
+            if not bin_mapping:
+                return {"ok": False, "error": "No item found in Scanned Bin."}
+
+            if bin_mapping.is_retired == 1:
+                return {"ok": False, "error": "No item found in Scanned Bin."}
 
             # Validate compound matches the production_item from job card
-            if production_item and bl_bin.mat != production_item:
-                return {"ok": False, "error": f"Bin item {bl_bin.mat} doesn't match job card item {production_item}."}
+            if production_item and bin_mapping.mat != production_item:
+                return {"ok": False, "error": f"Bin item {bin_mapping.mat} doesn't match job card item {production_item}."}
 
             # Validate compound is allowed for this production item (via BOM check)
-            compound_validation = _validate_compound_for_production_item(production_item, bl_bin)
+            compound_validation = _validate_compound_for_production_item(production_item, bin_mapping)
             if not compound_validation:
-                return {"ok": False, "error": f"Compound {bl_bin.compound} is not allowed for item {production_item}."}
+                return {"ok": False, "error": f"Compound {bin_mapping.compound} is not allowed for item {production_item}."}
 
             return {
                 "ok": True,
-                "message": bl_bin
+                "message": {
+                    "name": bin_doc.name,
+                    "bin_weight": bin_doc.bin_weight,
+                    "compound": bin_mapping.compound,
+                    "mat": bin_mapping.mat,
+                    "spp_batch_number": bin_mapping.spp_batch_number,
+                    "qty": bin_mapping.qty,
+                }
             }
 
         else:
