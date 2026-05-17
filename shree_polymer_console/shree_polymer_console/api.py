@@ -4765,15 +4765,13 @@ def validate_work_planning_business_rules(payload: dict) -> dict:
 
             # Target qty check (HARD blocking — FR-WPL-011/012)
             if item_code and shift_time:
-                target_qty = 0
-                if frappe.db.exists("DocType", "Work Plan Item Target"):
-                    target_row = frappe.db.get_value(
-                        "Work Plan Item Target",
-                        {"item": item_code, "shift_time": shift_time},
-                        "target_qty", as_dict=1
-                    )
-                    if target_row:
-                        target_qty = target_row.target_qty
+                target_qty = 0.0
+                try:
+                    target_info = get_work_planning_item_target(item_code, str(shift_time))
+                    if target_info and isinstance(target_info, dict):
+                        target_qty = flt(target_info.get("target_qty"))
+                except Exception:
+                    pass
                 
                 # BLOCK submission if target qty is not defined (per spec FR-WPL-011/012)
                 if not target_qty:
@@ -4835,16 +4833,14 @@ def save_local_work_planning(payload: dict, reference_id: str, doc_name: str = N
             # Lookup Target Qty (Optional/Soft)
             target_qty = flt(row.get("target_qty"))
             if not target_qty and item_code and doc.shift_time:
-                if frappe.db.exists("DocType", "Work Plan Item Target"):
-                    target_row = frappe.db.get_value(
-                        "Work Plan Item Target",
-                        {"item": item_code, "shift_time": doc.shift_time},
-                        "target_qty", as_dict=1
-                    )
-                    if target_row:
-                        target_qty = flt(target_row.target_qty)
+                try:
+                    target_info = get_work_planning_item_target(item_code, str(doc.shift_time))
+                    if target_info and isinstance(target_info, dict):
+                        target_qty = flt(target_info.get("target_qty"))
+                except Exception:
+                    pass
 
-            planned_qty = flt(row.get("planned_qty")) or target_qty
+            planned_qty = flt(row.get("planned_qty"))
 
             # Apply target_qty_multiplier from Process Template (P2 fix)
             multiplier = 1.0
@@ -4857,8 +4853,9 @@ def save_local_work_planning(payload: dict, reference_id: str, doc_name: str = N
                     except (json.JSONDecodeError, TypeError):
                         multiplier = 1.0
             
-            # Calculate planned_qty with multiplier (per spec FR-WPL-020)
-            planned_qty = flt(target_qty) * flt(multiplier)
+            # Calculate planned_qty with multiplier if not already provided (per spec FR-WPL-020)
+            if not planned_qty:
+                planned_qty = flt(target_qty) * flt(multiplier)
             
             doc.append("items", {
                 "item": item_code,
@@ -5242,12 +5239,50 @@ def get_work_planning_item_target(item_code: str, shift_time: str) -> dict:
         multiplier = 3.0
         if frappe.db.exists("DocType", "SPP Settings"):
             multiplier = flt(frappe.db.get_single_value("SPP Settings", "target_qty"), 3) or 3.0
+        # Normalize shift_time candidates
+        shift_candidates = [shift_time]
+        if shift_time and ":" in shift_time:
+            parts = shift_time.split(":")
+            if len(parts) == 3:
+                hr, mn, sc = parts
+                if hr.startswith("0") and len(hr) > 1:
+                    shift_candidates.append(f"{hr[1:]}:{mn}:{sc}")
+                elif not hr.startswith("0") and len(hr) == 1:
+                    shift_candidates.append(f"0{hr}:{mn}:{sc}")
+
         if frappe.db.exists("DocType", "Work Plan Item Target"):
-            target_val = frappe.db.get_value(
-                "Work Plan Item Target",
-                {"item": item_code, "shift_type": shift_time},
-                "target_qty"
-            )
+            target_val = None
+            for shift_cand in shift_candidates:
+                # Try exact match first
+                target_val = frappe.db.get_value(
+                    "Work Plan Item Target",
+                    {"item": item_code, "shift_type": shift_cand},
+                    "target_qty"
+                )
+                # Try with 't.' prefix
+                if not target_val and not item_code.startswith("t."):
+                    target_val = frappe.db.get_value(
+                        "Work Plan Item Target",
+                        {"item": f"t.{item_code}", "shift_type": shift_cand},
+                        "target_qty"
+                    )
+                # Try with 'dev.' prefix
+                if not target_val and not item_code.startswith("dev."):
+                    target_val = frappe.db.get_value(
+                        "Work Plan Item Target",
+                        {"item": f"dev.{item_code}", "shift_type": shift_cand},
+                        "target_qty"
+                    )
+                # Try stripping prefix if any
+                if not target_val and "." in item_code:
+                    stripped = item_code.split(".", 1)[1]
+                    target_val = frappe.db.get_value(
+                        "Work Plan Item Target",
+                        {"item": stripped, "shift_type": shift_cand},
+                        "target_qty"
+                    )
+                if target_val:
+                    break
             if target_val:
                 target_qty = flt(target_val, 3)
         return {
