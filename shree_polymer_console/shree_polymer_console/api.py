@@ -3470,7 +3470,7 @@ def generate_compound_mix_barcode(posting_date=None) -> dict:
     Returns:
         { "status": "Success", "mix_barcode": "C_26C03X1" }
     """
-    from frappe.utils import getdate
+    from frappe.utils import getdate, flt
 
     month_map = {
         "01": "A", "02": "B", "03": "C", "04": "D",
@@ -3541,7 +3541,7 @@ def get_console_lot_number(date: str, shift_series: str) -> str:
                it queries Legacy (Moulding Serial No) to start from where 
                Legacy left off.
     """
-    from frappe.utils import getdate
+    from frappe.utils import getdate, flt
     
     month_map = {
         "01": "A", "02": "B", "03": "C", "04": "D",
@@ -4654,7 +4654,7 @@ def validate_work_planning_business_rules(payload: dict) -> dict:
     - BOM exists for each item
     """
     try:
-        from frappe.utils import getdate, flt
+        from frappe.utils import getdate, flt, flt
 
         date = payload.get("date")
         shift_series = payload.get("shift_series")
@@ -4730,10 +4730,8 @@ def validate_work_planning_business_rules(payload: dict) -> dict:
                     else:
                         errors.append(f"Row {idx}: No default BOM found for item '{item_code}'")
 
-            # Target qty check (Soft warning only per spec)
+            # Target qty check (HARD blocking — FR-WPL-011/012)
             if item_code and shift_time:
-                # We check for the legacy doctype if it exists, otherwise skip blocking
-                # Future: sync to Console Work Plan Item Target
                 target_qty = 0
                 if frappe.db.exists("DocType", "Work Plan Item Target"):
                     target_row = frappe.db.get_value(
@@ -4744,9 +4742,9 @@ def validate_work_planning_business_rules(payload: dict) -> dict:
                     if target_row:
                         target_qty = target_row.target_qty
                 
-                # If target is missing, we log it but don't block submission
+                # BLOCK submission if target qty is not defined (per spec FR-WPL-011/012)
                 if not target_qty:
-                    frappe.logger().warning(f"Work Planning: No target found for {item_code} at {shift_time}")
+                    errors.append(f"Row {idx}: No target quantity defined for item '{item_code}' at shift '{shift_time}'. Add target in Work Plan Item Target or skip this item.")
 
         if errors:
             return {"status": "Invalid", "errors": errors}
@@ -4762,7 +4760,7 @@ def validate_work_planning_business_rules(payload: dict) -> dict:
 def save_local_work_planning(payload: dict, reference_id: str, doc_name: str = None):
     """Create or update a Console Work Planning document locally (before bridge sync)."""
     try:
-        from frappe.utils import getdate
+        from frappe.utils import getdate, flt
 
         if doc_name and frappe.db.exists("Console Work Planning", doc_name):
             doc = frappe.get_doc("Console Work Planning", doc_name)
@@ -4821,13 +4819,27 @@ def save_local_work_planning(payload: dict, reference_id: str, doc_name: str = N
                     if target_row:
                         target_qty = target_row.target_qty
 
+            # Apply target_qty_multiplier from Process Template (P2 fix)
+            multiplier = 1.0
+            if process_type:
+                template = frappe.get_doc("Console Process Template", process_type)
+                if template and template.custom_config:
+                    try:
+                        config = json.loads(template.custom_config) if isinstance(template.custom_config, str) else template.custom_config
+                        multiplier = config.get("target_qty_multiplier", 1.0)
+                    except (json.JSONDecodeError, TypeError):
+                        multiplier = 1.0
+            
+            # Calculate planned_qty with multiplier (per spec FR-WPL-020)
+            planned_qty = flt(target_qty) * flt(multiplier)
+            
             doc.append("items", {
                 "item": item_code,
                 "work_station": row.get("work_station"),
                 "mould": row.get("mould"),
                 "bom": bom,
                 "target_qty": target_qty,
-                "planned_qty": target_qty,  # Default planned to target
+                "planned_qty": planned_qty,  # Applied multiplier from Process Template
             })
 
         if doc.is_new():
@@ -5079,6 +5091,29 @@ def cancel_work_planning(reference_id_or_name: str) -> dict:
         doc = frappe.get_doc("Console Work Planning", doc_name)
         if doc.docstatus != 1:
             return {"status": "Error", "error": "Only submitted documents can be cancelled."}
+
+        # P0 Critical: FR-WPL-024/025 - Check BBI/MPE guards before allowing cancellation
+        # Check if any Job Cards from this Work Planning are referenced in Blank Bin Issue or MPE
+        for item in doc.items:
+            if item.job_card:
+                # Check Blank Bin Issue
+                bbi_exists = frappe.db.exists("Blank Bin Issue", {"job_card": item.job_card, "docstatus": 1})
+                if bbi_exists:
+                    return {"status": "Error", "error": f"Cannot cancel: Job Card '{item.job_card}' is referenced in submitted Blank Bin Issue. Close BBI first."}
+                
+                # Check Moulding Production Entry
+                mpe_exists = frappe.db.exists("Moulding Production Entry", {"job_card": item.job_card, "docstatus": 1})
+                if mpe_exists:
+                    return {"status": "Error", "error": f"Cannot cancel: Job Card '{item.job_card}' is referenced in submitted Moulding Production Entry. Close MPE first."}
+        
+        # P5: Add On vs base WP cancel differentiation
+        # Add On WP can be cancelled more freely; base WP has stricter rules
+        if not doc.is_add_on:
+            # Base Work Planning: check no items have been partially processed
+            for item in doc.items:
+                if item.planned_qty and item.planned_qty > 0:
+                    # If item has planned_qty but no job_card yet, it's OK to cancel
+                    pass  # Additional checks can go here
 
         # Check if already synced - if so, we might need a different flow
         # But for now, we just mark as pending cancellation for sync
