@@ -8,10 +8,10 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Separator } from '@/components/ui/separator'
-import { 
-    CheckCircle2, 
-    AlertCircle, 
-    Barcode, 
+import {
+    CheckCircle2,
+    AlertCircle,
+    Barcode,
     Database,
     Package,
     ArrowRight,
@@ -27,7 +27,9 @@ import {
     Settings2,
     ChevronRight,
     SearchCheck,
-    PlusCircle
+    PlusCircle,
+    Layers,
+    Copy
 } from 'lucide-react'
 import { format } from 'date-fns'
 import {
@@ -115,7 +117,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
             if (result?.status === 'Success') {
                 const stockQty = Number(result.stock.available_qty || result.stock.actual_qty || 0)
                 const isCutBit = barcode.toUpperCase().startsWith('CB_')
-                
+
                 if (isCutBit) {
                     // Cut bit item: add to scanned items, update total
                     if (scannedItems.some(i => i.is_cut_bit)) {
@@ -212,7 +214,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
     const handleItemQtyChange = (barcode: string, newQty: string) => {
         const val = parseFloat(newQty)
-        setScannedItems(prev => prev.map(i => 
+        setScannedItems(prev => prev.map(i =>
             i.barcode === barcode ? { ...i, qty: isNaN(val) ? 0 : val } : i
         ))
         // Recalculate total
@@ -453,7 +455,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-0 overflow-hidden">
                 <div className="lg:col-span-12 flex flex-col gap-4 overflow-hidden">
                     {currentStep === 'operator' && (
-                         <Card className="flex-1 border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60">
+                        <Card className="flex-1 border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60">
                             <div className="h-max p-4 rounded-full bg-muted mb-4">
                                 <User className="h-12 w-12 text-muted-foreground" />
                             </div>
@@ -573,9 +575,9 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                 </div>
                             </div>
 
-                            <Button 
-                                onClick={handleSubmit} 
-                                className="w-full h-16 text-xl font-black uppercase tracking-[0.2em] shadow-2xl shadow-blue-500/20 bg-primary hover:bg-primary/90 mt-2" 
+                            <Button
+                                onClick={handleSubmit}
+                                className="w-full h-16 text-xl font-black uppercase tracking-[0.2em] shadow-2xl shadow-blue-500/20 bg-primary hover:bg-primary/90 mt-2"
                                 disabled={taggedClips.length === 0 || !totalQty || currentStep === 'submitting'}
                             >
                                 {currentStep === 'submitting' ? 'Orchestrating Systems...' : 'Confirm Sheeting & Transfer'}
@@ -604,11 +606,29 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                             The material has been securely moved to maturation and systems are in sync.
                         </DialogDescription>
                     </DialogHeader>
-                    
+
                     <div className="space-y-4 py-4 px-2">
+                        {/* Batch Transfer Info */}
+                        <div className="bg-slate-900 text-white p-4 rounded-2xl space-y-2">
+                            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-slate-400">
+                                <Layers className="h-3 w-3" />
+                                Batch Transfer
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-1">
+                                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Source Batch</span>
+                                    <p className="font-mono font-black text-green-400 text-lg">{mixBatchInfo?.batch_no || mixBatchBarcode}</p>
+                                </div>
+                                <div className="space-y-1 text-right border-l-2 border-slate-700 pl-4">
+                                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Warming Batch</span>
+                                    <p className="font-mono font-black text-amber-400 text-lg">{mixBatchBarcode}-N <span className="text-xs text-slate-500 font-bold">(generated on Legacy)</span></p>
+                                </div>
+                            </div>
+                        </div>
+
                         {/* Summary Card */}
                         <div className="grid grid-cols-2 gap-4 text-xs bg-table-header p-5 rounded-2xl border border-slate-100 italic">
-                             <div className="space-y-1">
+                            <div className="space-y-1">
                                 <span className="text-slate-400 font-black uppercase tracking-widest text-tiny">Clips Linked</span>
                                 <p className="font-black text-blue-600 text-lg">{taggedClips.length} <span className="text-mini text-slate-400 uppercase tracking-tighter font-bold">Units</span></p>
                             </div>
@@ -620,20 +640,20 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
                         {/* Orchestration Log Style View */}
                         <div className="space-y-2 pt-2">
-                             <Label className="text-mini font-black uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
+                            <Label className="text-mini font-black uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
                                 <Search className="h-3 w-3" />
                                 Orchestration Status
                             </Label>
                             <div className="space-y-1.5">
                                 {(submissionResult?.results || []).map((res: any, idx: number) => (
                                     <div key={idx} className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' :
-                                        res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' : 
-                                        res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'
+                                        res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' :
+                                            res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'
                                         }`}>
                                         <div className="flex items-center gap-4">
                                             <div className={`h-10 w-10 rounded-xl flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' :
                                                 res.status === 'Processing' ? 'bg-orange-500/10 border-orange-500/20 text-orange-600' :
-                                                res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'
+                                                    res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'
                                                 }`}>
                                                 {res.target === 'Legacy' ? <Database className="h-5 w-5" /> :
                                                     <Package className="h-5 w-5" />}
@@ -663,7 +683,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                             setCurrentStep('mix_batch')
                             setError('')
                         }}>
-                             New Sheeting Cycle
+                            New Sheeting Cycle
                         </Button>
                     </div>
                 </DialogContent>
