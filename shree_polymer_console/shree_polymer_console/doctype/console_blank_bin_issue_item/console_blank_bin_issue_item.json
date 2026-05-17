@@ -1,0 +1,121 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "creation": "2026-05-17 00:00:00.000000",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "job_card",
+        "production_item",
+        "qty_to_manufacture",
+        "press",
+        "mould",
+        "bin",
+        "asset_name",
+        "bin_weight",
+        "compound",
+        "spp_batch_number",
+        "qty",
+        "is_completed"
+    ],
+    "fields": [
+        {
+            "fieldname": "job_card",
+            "fieldtype": "Link",
+            "label": "Job Card",
+            "options": "Job Card",
+            "in_list_view": 1
+        },
+        {
+            "fieldname": "production_item",
+            "fieldtype": "Link",
+            "label": "Production Item",
+            "options": "Item",
+            "in_list_view": 1,
+            "reqd": 1
+        },
+        {
+            "fieldname": "qty_to_manufacture",
+            "fieldtype": "Float",
+            "label": "Qty to Manufacture",
+            "in_list_view": 1,
+            "description": "Quantity to manufacture for this job card"
+        },
+        {
+            "fieldname": "press",
+            "fieldtype": "Link",
+            "label": "Press",
+            "options": "Workstation",
+            "in_list_view": 1
+        },
+        {
+            "fieldname": "mould",
+            "fieldtype": "Link",
+            "label": "Mould",
+            "options": "Asset",
+            "in_list_view": 1
+        },
+        {
+            "fieldname": "bin",
+            "fieldtype": "Link",
+            "label": "Bin",
+            "options": "Asset",
+            "in_list_view": 1
+        },
+        {
+            "fieldname": "asset_name",
+            "fieldtype": "Data",
+            "label": "Asset Name",
+            "description": "Asset name for display"
+        },
+        {
+            "fieldname": "bin_weight",
+            "fieldtype": "Float",
+            "label": "Bin Weight",
+            "in_list_view": 1,
+            "description": "Weight of the bin in kg"
+        },
+        {
+            "fieldname": "compound",
+            "fieldtype": "Link",
+            "label": "Compound",
+            "options": "Item",
+            "in_list_view": 1,
+            "reqd": 1
+        },
+        {
+            "fieldname": "spp_batch_number",
+            "fieldtype": "Data",
+            "label": "SPP Batch Number",
+            "in_list_view": 1,
+            "description": "SPP batch number from compound tracking"
+        },
+        {
+            "fieldname": "qty",
+            "fieldtype": "Float",
+            "label": "Quantity",
+            "in_list_view": 1,
+            "description": "Quantity issued from this bin"
+        },
+        {
+            "fieldname": "is_completed",
+            "fieldtype": "Check",
+            "label": "Completed",
+            "default": "0",
+            "description": "Whether this bin issue row has been consumed by MPE"
+        }
+    ],
+    "index_web_pages_for_search": 1,
+    "istable": 1,
+    "links": [],
+    "modified": "2026-05-17 00:00:00.000000",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Blank Bin Issue Item",
+    "owner": "Administrator",
+    "permissions": [],
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": []
+}
