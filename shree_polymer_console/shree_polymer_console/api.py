@@ -1915,30 +1915,52 @@ def validate_blank_issue_barcode(barcode: str, scan_type: str, docname: str = No
     """
     Validates barcodes for Blank Bin Issue process.
     
-    scan_type: 'scan_production_lot' - Looks up Job Card by batch_code + operation='Moulding'
+    scan_type: 'scan_lot_number' - Looks up Console Work Plan Item by lot_number to get job_card
                'scan_bin' - Validates bin via Console Blanking Bin + Console Item Bin Mapping
     
     Returns dict with ok=True/False and either message data or error string.
-    Uses Console-native DocTypes only (no legacy tabAsset dependency).
+    Uses Console-native DocTypes only (no legacy batch_code lookup).
+    
+    BBI Flow in Console:
+    1. Scan lot_number (barcode) → Console Work Plan Item.lot_number
+    2. Get job_card from that row (synced from Ops after Work Planning submission)
+    3. Validate job_card status is "Work In Progress"
+    4. Scan bin → validate compound
+    5. Add to BBI draft items
     """
     if not barcode:
         return {"ok": False, "error": "Barcode is empty."}
 
     try:
-        if scan_type == "scan_production_lot":
-            # Look up Job Card by batch_code and Moulding operation
+        if scan_type == "scan_lot_number":
+            # Console-native: Look up Console Work Plan Item by lot_number to get job_card
+            # The lot_number is our linking key, NOT batch_code
+            work_plan_item = frappe.db.get_value(
+                "Console Work Plan Item",
+                {"lot_number": barcode},
+                ["name", "parent", "item", "work_station", "mould", "job_card", "lot_number"],
+                as_dict=True
+            )
+
+            if not work_plan_item:
+                return {"ok": False, "error": f"No Work Plan found for lot <b>{barcode}</b>."}
+
+            if not work_plan_item.job_card:
+                return {"ok": False, "error": f"Lot <b>{barcode}</b> has no Job Card assigned yet. Work Planning may not be submitted to Ops."}
+
+            # Get full Job Card details
             job_card = frappe.db.get_value(
                 "Job Card",
-                {"batch_code": barcode, "operation": "Moulding"},
+                {"name": work_plan_item.job_card},
                 ["name", "production_item", "for_quantity", "workstation", "mould_reference", "status"],
                 as_dict=True
             )
 
             if not job_card:
-                return {"ok": False, "error": f"Scanned job card <b>{barcode}</b> not exist."}
+                return {"ok": False, "error": f"Job Card <b>{work_plan_item.job_card}</b> not found."}
 
             if job_card.status != "Work In Progress":
-                return {"ok": False, "error": f"Scanned job card <b>{barcode}</b> operations are {job_card.status}..!"}
+                return {"ok": False, "error": f"Job Card <b>{job_card.name}</b> is {job_card.status}. Must be 'Work In Progress'."}
 
             # Resolve mould reference to asset item_code
             if job_card.mould_reference:
@@ -1948,7 +1970,18 @@ def validate_blank_issue_barcode(barcode: str, scan_type: str, docname: str = No
 
             return {
                 "ok": True,
-                "message": job_card
+                "message": {
+                    "name": job_card.name,
+                    "production_item": job_card.production_item,
+                    "for_quantity": job_card.for_quantity,
+                    "workstation": job_card.workstation,
+                    "mould_reference": job_card.mould_reference,
+                    "status": job_card.status,
+                    "lot_number": work_plan_item.lot_number,
+                    "work_plan_item": work_plan_item.name,
+                    "workstation_link": work_plan_item.work_station,
+                    "mould_link": work_plan_item.mould,
+                }
             }
 
         elif scan_type == "scan_bin":

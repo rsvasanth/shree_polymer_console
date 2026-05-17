@@ -104,23 +104,23 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
         try {
             const result = await validateBBI({
                 barcode: productionLotBarcode,
-                scan_type: 'scan_production_lot',
+                scan_type: 'scan_lot_number',
                 docname: '',
                 production_item: null
             })
 
             const resp = result?.message || result
 
-            if (resp?.status === 'success') {
+            if (resp?.ok === true) {
                 setActiveJobCard(resp.message)
                 setProductionLotBarcode('')
                 setTimeout(() => binInputRef.current?.focus(), 100)
             } else {
-                setError(resp?.message || 'Job Card lookup failed')
+                setError(resp?.error || 'Lot lookup failed')
                 setActiveJobCard(null)
             }
         } catch (e: any) {
-            setError(e.message || 'Failed to validate production lot')
+            setError(e.message || 'Failed to validate lot number')
             setActiveJobCard(null)
         } finally {
             setIsValidating(false)
@@ -143,11 +143,11 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
 
             const resp = result?.message || result
 
-            if (resp?.status === 'success') {
+            if (resp?.ok === true) {
                 setActiveBinData(resp.message)
                 setBinBarcode('')
             } else {
-                setError(resp?.message || 'Bin validation failed')
+                setError(resp?.error || 'Bin validation failed')
                 setActiveBinData(null)
             }
         } catch (e: any) {
