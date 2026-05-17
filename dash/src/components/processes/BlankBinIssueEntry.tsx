@@ -1,108 +1,581 @@
-import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
+import { useState, useRef, useEffect } from 'react'
+import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
+import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/shared/IconButton'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Separator } from '@/components/ui/separator'
 import {
-    Package,
-    Clock,
-    Calendar,
-    Construction,
+    CheckCircle2,
     AlertCircle,
-    Boxes
+    Barcode,
+    Trash2,
+    Package,
+    ArrowRight,
+    Loader2,
+    Box,
+    User,
+    Calendar,
+    Clock,
+    PlusCircle,
+    LayoutGrid,
+    Scale,
+    MapPin
 } from 'lucide-react'
 import { format } from 'date-fns'
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
 import { ProcessHeader, ProcessHeaderTimestamp } from '@/components/shared/ProcessHeader'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
-export function BlankBinIssueEntry({ onCancel }: ProcessComponentProps) {
+interface BBIDraftItem {
+    id: string;
+    job_card: string;
+    production_item: string;
+    qty_to_manufacture: number;
+    press: string;
+    mould: string;
+    bin: string;
+    bin_weight: number;
+    compound: string;
+    spp_batch_number: string;
+    qty: number;
+}
+
+export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentProps) {
+    const [draftItems, setDraftItems] = useState<BBIDraftItem[]>([])
+    const [operator, setOperator] = useState<string>('')
+
+    // Scan states
+    const [productionLotBarcode, setProductionLotBarcode] = useState<string>('')
+    const [binBarcode, setBinBarcode] = useState<string>('')
+
+    // Active scan resolution
+    const [activeJobCard, setActiveJobCard] = useState<any>(null)
+    const [activeBinData, setActiveBinData] = useState<any>(null)
+
+    const [isValidating, setIsValidating] = useState<boolean>(false)
+    const [error, setError] = useState<string>('')
+    const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
+    const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
+    const [submissionResult, setSubmissionResult] = useState<any>(null)
+
+    // Live clock — updates every minute
+    const [now, setNow] = useState<Date>(new Date())
+    useEffect(() => {
+        const timer = setInterval(() => setNow(new Date()), 60_000)
+        return () => clearInterval(timer)
+    }, [])
+
+    const lotInputRef = useRef<HTMLInputElement>(null)
+    const binInputRef = useRef<HTMLInputElement>(null)
+
+    // API Hooks
+    const { data: availableEmployees } = useFrappeGetCall<any[]>(
+        'shree_polymer_console.shree_polymer_console.api.get_available_employees',
+        { required_role: 'Blanker', fallback_to_active: 1 }
+    )
+    const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
+
+    const { call: initializeSubmission } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.initialize_submission'
+    )
+    const { call: executeSubmissionStep } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.execute_submission_step'
+    )
+    const { call: validateBBI } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.validate_blank_issue_barcode'
+    )
+
+    const handleLotScan = async () => {
+        if (!productionLotBarcode.trim()) return
+
+        setIsValidating(true)
+        setError('')
+
+        try {
+            const result = await validateBBI({
+                barcode: productionLotBarcode,
+                scan_type: 'scan_production_lot',
+                docname: '',
+                production_item: null
+            })
+
+            const resp = result?.message || result
+
+            if (resp?.status === 'success') {
+                setActiveJobCard(resp.message)
+                setProductionLotBarcode('')
+                setTimeout(() => binInputRef.current?.focus(), 100)
+            } else {
+                setError(resp?.message || 'Job Card lookup failed')
+                setActiveJobCard(null)
+            }
+        } catch (e: any) {
+            setError(e.message || 'Failed to validate production lot')
+            setActiveJobCard(null)
+        } finally {
+            setIsValidating(false)
+        }
+    }
+
+    const handleBinScan = async () => {
+        if (!binBarcode.trim() || !activeJobCard) return
+
+        setIsValidating(true)
+        setError('')
+
+        try {
+            const result = await validateBBI({
+                barcode: binBarcode,
+                scan_type: 'scan_bin',
+                docname: '',
+                production_item: activeJobCard.production_item
+            })
+
+            const resp = result?.message || result
+
+            if (resp?.status === 'success') {
+                setActiveBinData(resp.message)
+                setBinBarcode('')
+            } else {
+                setError(resp?.message || 'Bin validation failed')
+                setActiveBinData(null)
+            }
+        } catch (e: any) {
+            setError(e.message || 'Failed to validate bin')
+            setActiveBinData(null)
+        } finally {
+            setIsValidating(false)
+        }
+    }
+
+    const handleAddDraft = () => {
+        if (!activeJobCard || !activeBinData) return
+
+        const newItem: BBIDraftItem = {
+            id: `BBI-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            job_card: activeJobCard.name,
+            production_item: activeJobCard.production_item,
+            qty_to_manufacture: activeJobCard.for_quantity,
+            press: activeJobCard.workstation,
+            mould: activeJobCard.mould_reference,
+            bin: activeBinData.name || binBarcode,
+            bin_weight: activeBinData.bin_weight,
+            compound: activeBinData.compound,
+            spp_batch_number: activeBinData.spp_batch_number,
+            qty: activeBinData.qty,
+        }
+
+        setDraftItems(prev => [...prev, newItem])
+        setActiveJobCard(null)
+        setActiveBinData(null)
+        setTimeout(() => lotInputRef.current?.focus(), 100)
+    }
+
+    const handleRemoveAsset = (id: string) => {
+        setDraftItems(prev => prev.filter(item => item.id !== id))
+    }
+
+    const handleSubmit = async () => {
+        if (draftItems.length === 0 || !operator) return
+
+        setIsSubmitting(true)
+        setError('')
+
+        try {
+            const payload = {
+                metadata: {
+                    process_code: 'BLANK_BIN_ISSUE',
+                    reference_id: `BBI-${Date.now()}`,
+                    run_as: operator,
+                },
+                context: {
+                    operator_id: operator,
+                    scan_production_lot: draftItems[0]?.job_card,
+                    scan_bin: draftItems[0]?.bin,
+                    job_card: draftItems[0]?.job_card,
+                    production_item: draftItems[0]?.production_item,
+                    press: draftItems[0]?.press,
+                    mould: draftItems[0]?.mould,
+                    compound: draftItems[0]?.compound,
+                    items: draftItems.map(d => ({
+                        job_card: d.job_card,
+                        production_item: d.production_item,
+                        qty_to_manufacture: d.qty_to_manufacture,
+                        press: d.press,
+                        mould: d.mould,
+                        bin: d.bin,
+                        asset_name: d.bin,
+                        bin_weight: d.bin_weight,
+                        compound: d.compound,
+                        spp_batch_number: d.spp_batch_number,
+                        qty: d.qty,
+                        is_completed: 0,
+                    })),
+                },
+            }
+
+            const initRes = await initializeSubmission({ payload })
+            const initResult = initRes?.message || initRes
+            if (initResult?.status !== 'Success') {
+                throw new Error(initResult?.message || 'Initialization failed')
+            }
+
+            const { target_logs, reference_id } = initResult
+            setSubmissionResult({
+                status: 'Processing',
+                reference_id,
+                results: target_logs.map((tl: any) => ({ target: tl.target, status: 'Pending' })),
+            })
+            setShowSuccessModal(true)
+
+            await Promise.all(
+                target_logs.map(async (logInfo: any) => {
+                    const stepRes = await executeSubmissionStep({
+                        log_name: logInfo.log_name,
+                        target_info: logInfo,
+                    })
+                    const stepResult = stepRes?.message || stepRes
+                    setSubmissionResult((prev: any) => ({
+                        ...prev,
+                        results: prev.results.map((r: any) =>
+                            r.target === logInfo.target
+                                ? { ...r, status: stepResult?.status || 'Failed' }
+                                : r
+                        ),
+                    }))
+                })
+            )
+        } catch (e: any) {
+            setError(e.message || 'Submission failed')
+        } finally {
+            setIsSubmitting(false)
+        }
+    }
+
+    const handleSuccessClose = () => {
+        setShowSuccessModal(false)
+        setDraftItems([])
+        setSubmissionResult(null)
+        if (onComplete) onComplete(submissionResult)
+    }
+
+    const totalBinWeight = draftItems.reduce((sum, item) => sum + (item.bin_weight || 0), 0)
+
     return (
-        <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
+        <div className="h-full flex flex-col bg-background overflow-hidden relative">
+            {/* Header */}
             <ProcessHeader
                 icon={Package}
                 title="Blank Bin Issue"
-                subtitle="Issue Compound from Blanking Bins to Press Operations"
+                subtitle="Issue Compound Bins to Moulding"
                 className="font-black italic"
                 actions={
                     <>
-                        <ProcessHeaderTimestamp icon={Calendar} label="Date" value={format(new Date(), 'dd-MM-yyyy')} />
-                        <ProcessHeaderTimestamp icon={Clock} label="Time" value={format(new Date(), 'HH:mm')} />
+                        <ProcessHeaderTimestamp icon={Calendar} label="Date" value={format(now, 'dd-MM-yyyy')} />
+                        <ProcessHeaderTimestamp icon={Clock} label="Time" value={format(now, 'HH:mm')} />
                     </>
                 }
             >
                 <Separator className="bg-slate-800/50" />
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1 opacity-70">
-                            Configuration State
-                        </Label>
-                        <div className="h-12 bg-slate-800/50 rounded-xl border border-slate-700/50 flex items-center px-4 text-slate-500 font-bold text-xs uppercase tracking-tighter italic">
-                            Awaiting Bin Assignment...
-                        </div>
-                    </div>
-                    <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1 opacity-70">
-                            Asset Identity
-                        </Label>
-                        <div className="h-12 bg-slate-800/50 rounded-xl border border-slate-700/50 flex items-center px-4 text-slate-500 font-bold text-xs uppercase tracking-tighter italic">
-                            Waiting for Production Lot Scan...
-                        </div>
-                    </div>
-                </div>
             </ProcessHeader>
 
-            {/* Placeholder Content */}
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-6">
-                <div className="relative">
-                    <div className="absolute inset-0 bg-blue-500/20 blur-3xl rounded-full scale-150 animate-pulse" />
-                    <div className="relative h-40 w-40 rounded-3xl bg-white border shadow-2xl flex items-center justify-center transform -rotate-12 transition-transform hover:rotate-0 duration-500">
-                        <Construction className="h-20 w-20 text-slate-200" />
-                        <Badge className="absolute -top-3 -right-3 bg-blue-600 text-white font-black px-4 py-1 rounded-lg shadow-xl shadow-blue-500/20 uppercase tracking-widest italic text-mini">
-                            Provisioning
-                        </Badge>
-                    </div>
+            <div className="flex-1 overflow-auto p-4 space-y-4">
+                {/* Employee Selection */}
+                <Card className="border-slate-200 shadow-sm">
+                    <CardContent className="p-4 space-y-3">
+                        <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                            01. Employee
+                        </Label>
+                        <div className="flex gap-2">
+                            <div className="relative flex-1">
+                                <User className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                                <SearchableSelect
+                                    placeholder="Select Operator..."
+                                    options={employeesList.map((emp: any) => ({ value: emp.name, label: emp.employee_name || emp.name }))}
+                                    value={operator}
+                                    onChange={setOperator}
+                                    className="pl-9 h-10 font-black text-slate-700 border-slate-200 focus:border-blue-500"
+                                />
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Scan Area */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    {/* Left: Scan Sequence */}
+                    <Card className="border-slate-200 shadow-sm">
+                        <CardContent className="p-4 space-y-4">
+                            {/* Step 2: Lot Scan */}
+                            <div className={`space-y-2 p-3 rounded-xl border-2 transition-all ${activeJobCard ? 'border-emerald-500/30 bg-emerald-50/20' : 'border-slate-100'}`}>
+                                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                    02. Scan Production Lot
+                                </Label>
+                                <div className="flex gap-2">
+                                    <div className="relative flex-1">
+                                        <Barcode className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                                        <Input
+                                            ref={lotInputRef}
+                                            value={productionLotBarcode}
+                                            onChange={e => setProductionLotBarcode(e.target.value)}
+                                            placeholder="Scan lot barcode"
+                                            className="pl-9 h-10 font-black text-lg text-blue-600 border-slate-200 focus:border-blue-500"
+                                            onKeyDown={e => { if (e.key === 'Enter') handleLotScan() }}
+                                            disabled={!!activeJobCard}
+                                        />
+                                    </div>
+                                    <Button
+                                        onClick={handleLotScan}
+                                        disabled={!productionLotBarcode || isValidating || !!activeJobCard}
+                                        className="h-10 px-6 bg-blue-600 hover:bg-blue-700 font-black uppercase italic tracking-widest text-[10px]"
+                                    >
+                                        {isValidating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Lookup'}
+                                    </Button>
+                                </div>
+
+                                {activeJobCard && (
+                                    <div className="bg-slate-900 rounded-lg p-3 space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <Badge className="bg-emerald-600 text-[10px] font-black uppercase">JC: {activeJobCard.name}</Badge>
+                                            <span className="text-[10px] font-black uppercase text-emerald-400 italic">Valid</span>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-2 text-[10px] font-bold">
+                                            <div className="text-slate-400 uppercase">Item</div>
+                                            <div className="text-white uppercase">{activeJobCard.production_item}</div>
+                                            <div className="text-slate-400 uppercase">Qty</div>
+                                            <div className="text-blue-400 uppercase">{activeJobCard.for_quantity}</div>
+                                            <div className="text-slate-400 uppercase">Press</div>
+                                            <div className="text-white uppercase">{activeJobCard.workstation}</div>
+                                            <div className="text-slate-400 uppercase">Mould</div>
+                                            <div className="text-white uppercase">{activeJobCard.mould_reference}</div>
+                                        </div>
+                                        <IconButton
+                                            aria-label="Clear job card"
+                                            variant="ghost"
+                                            onClick={() => { setActiveJobCard(null); setActiveBinData(null); }}
+                                            className="h-8 w-8 text-slate-300 hover:text-red-500 absolute top-2 right-2"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </IconButton>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Step 3: Bin Scan */}
+                            <div className={`space-y-2 p-3 rounded-xl border-2 transition-all ${activeBinData ? 'border-emerald-500/30 bg-emerald-50/20' : 'border-slate-100 opacity-40'}`}>
+                                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                    03. Scan Bin
+                                </Label>
+                                <div className="flex gap-2">
+                                    <div className="relative flex-1">
+                                        <Box className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                                        <Input
+                                            ref={binInputRef}
+                                            value={binBarcode}
+                                            onChange={e => setBinBarcode(e.target.value)}
+                                            placeholder="Scan bin barcode"
+                                            className="pl-9 h-10 font-black text-lg text-blue-600 border-slate-200 focus:border-blue-500"
+                                            onKeyDown={e => { if (e.key === 'Enter') handleBinScan() }}
+                                            disabled={!activeJobCard || !!activeBinData}
+                                        />
+                                    </div>
+                                    <Button
+                                        onClick={handleBinScan}
+                                        disabled={!binBarcode || isValidating || !activeJobCard || !!activeBinData}
+                                        className="h-10 px-6 bg-blue-600 hover:bg-blue-700 font-black uppercase italic tracking-widest text-[10px]"
+                                    >
+                                        {isValidating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Validate'}
+                                    </Button>
+                                </div>
+
+                                {activeBinData && (
+                                    <div className="bg-slate-900 rounded-lg p-3 space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <Badge className="bg-emerald-600 text-[10px] font-black uppercase">Bin: {activeBinData.name}</Badge>
+                                            <span className="text-[10px] font-black uppercase text-emerald-400 italic">Valid</span>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-2 text-[10px] font-bold">
+                                            <div className="text-slate-400 uppercase">Compound</div>
+                                            <div className="text-white uppercase">{activeBinData.compound}</div>
+                                            <div className="text-slate-400 uppercase">Batch</div>
+                                            <div className="text-blue-400 uppercase">{activeBinData.spp_batch_number}</div>
+                                            <div className="text-slate-400 uppercase">Bin Wt</div>
+                                            <div className="text-white uppercase">{activeBinData.bin_weight} KG</div>
+                                        </div>
+                                        <IconButton
+                                            aria-label="Clear bin"
+                                            variant="ghost"
+                                            onClick={() => setActiveBinData(null)}
+                                            className="h-8 w-8 text-slate-300 hover:text-red-500 absolute top-2 right-2"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </IconButton>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Add Button */}
+                            <Button
+                                onClick={handleAddDraft}
+                                disabled={!activeJobCard || !activeBinData}
+                                className="w-full h-12 bg-blue-600 hover:bg-blue-700 font-black uppercase italic tracking-widest text-[11px]"
+                            >
+                                <PlusCircle className="w-4 h-4 mr-2" />
+                                Add Bin to Issue List
+                            </Button>
+                        </CardContent>
+                    </Card>
+
+                    {/* Right: Draft Table */}
+                    <Card className="border-slate-200 shadow-sm flex flex-col overflow-hidden bg-white">
+                        <div className="p-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+                            <div className="flex items-center gap-2">
+                                <LayoutGrid className="w-4 h-4 text-blue-400" />
+                                <span className="font-black uppercase tracking-tighter italic text-sm">Draft Issue</span>
+                                <Badge className="bg-blue-600 text-[10px] font-black ml-2 rounded-md">{draftItems.length}</Badge>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest italic">Total Bin Weight</span>
+                                <div className="bg-slate-800 px-3 py-1 rounded-lg text-emerald-400 font-black font-mono text-sm border border-slate-700">
+                                    {totalBinWeight.toFixed(2)} Kgs
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex-1 overflow-auto bg-slate-50/30">
+                            {draftItems.length === 0 ? (
+                                <div className="h-full flex flex-col items-center justify-center p-12 text-center space-y-6">
+                                    <div className="relative">
+                                        <div className="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full scale-150 animate-pulse" />
+                                        <div className="relative h-24 w-24 rounded-2xl bg-white border border-slate-100 shadow-xl flex items-center justify-center transform -rotate-6">
+                                            <Box className="h-10 w-10 text-slate-200" />
+                                        </div>
+                                    </div>
+                                    <div className="space-y-2 max-w-xs">
+                                        <h4 className="text-sm font-black uppercase tracking-tight text-slate-900 italic">No Bins Issued</h4>
+                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-relaxed italic">
+                                            Scan production lot and bin to build your issue manifest.
+                                        </p>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="divide-y divide-slate-100">
+                                    {draftItems.map((asset, index) => (
+                                        <div key={asset.id} className="p-4 hover:bg-white transition-all group flex items-center justify-between gap-6">
+                                            <div className="flex items-center gap-4">
+                                                <div className="h-10 w-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-black text-xs italic border-b-2 border-blue-600 shrink-0">
+                                                    #{draftItems.length - index}
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="font-black text-slate-900 italic uppercase tracking-tighter text-lg">{asset.bin}</span>
+                                                    </div>
+                                                    <Badge variant="outline" className="text-[9px] font-black uppercase bg-white border-slate-200 text-slate-500 rounded-sm">
+                                                        {asset.compound}
+                                                    </Badge>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-8">
+                                                <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-right">
+                                                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-300 italic">Batch</span>
+                                                    <span className="text-xs font-black text-slate-600 italic tracking-tighter">{asset.spp_batch_number}</span>
+                                                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-300 italic">Weight</span>
+                                                    <span className="text-xs font-black text-slate-600 italic tracking-tighter">{asset.bin_weight} KG</span>
+                                                </div>
+                                                <IconButton
+                                                    aria-label="Remove item"
+                                                    variant="destructive"
+                                                    onClick={() => handleRemoveAsset(asset.id)}
+                                                    className="opacity-0 group-hover:opacity-100 transition-all rounded-xl h-10 w-10 bg-red-500/10 text-red-500 border-0 hover:bg-red-500 hover:text-white"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </IconButton>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="p-4 bg-white border-t border-slate-100 flex items-center justify-between gap-4 shrink-0">
+                            <Button
+                                variant="ghost"
+                                onClick={onCancel}
+                                disabled={isSubmitting}
+                                className="font-black uppercase tracking-widest text-[10px] italic text-slate-400 hover:text-slate-600 h-12 px-6"
+                            >
+                                Abort Process
+                            </Button>
+
+                            <Button
+                                className="h-12 px-8 bg-slate-900 hover:bg-slate-800 text-white font-black uppercase tracking-widest italic text-[11px] rounded-xl shadow-xl shadow-slate-900/10 flex items-center gap-3 transition-all active:scale-95"
+                                onClick={handleSubmit}
+                                disabled={draftItems.length === 0 || isSubmitting}
+                            >
+                                {isSubmitting ? (
+                                    <>
+                                        <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
+                                        Processing...
+                                    </>
+                                ) : (
+                                    <>
+                                        Commit Issue
+                                        <div className="p-1.5 bg-blue-600 rounded-lg">
+                                            <ArrowRight className="w-3 h-3 text-white" />
+                                        </div>
+                                    </>
+                                )}
+                            </Button>
+                        </div>
+                    </Card>
                 </div>
 
-                <div className="max-w-md space-y-4">
-                    <h3 className="text-3xl font-black uppercase tracking-tighter italic text-slate-900 leading-none">
-                        Blank Bin Station <span className="text-blue-600 italic text-shadow-sm">PENDING</span>
-                    </h3>
-                    <p className="text-sm font-bold text-slate-500 leading-relaxed uppercase tracking-tight italic opacity-70">
-                        This module will orchestrate blank bin issue transactions. Design is mapped to <span className="text-blue-600">Console Blank Bin Issue</span>.
-                    </p>
-
-                    {/* Legacy-Derived Field Map (TODO) */}
-                    <div className="grid grid-cols-2 gap-2 text-mini font-black uppercase text-left mt-6">
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Source Bin</span>
-                            <span className="text-blue-600 italic">Scan Bin Barcode</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Production Lot</span>
-                            <span className="text-blue-600 italic">Scan Production Lot</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Compound</span>
-                            <span className="text-blue-600 italic">SPP Batch / Compound</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Item Rows</span>
-                            <span className="text-blue-600 italic">Add Item Rows</span>
-                        </div>
-                    </div>
-
-                    <div className="pt-8 flex flex-wrap justify-center gap-3">
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
-                            <Boxes className="h-3 w-3 mr-2" /> Bin Mapping
-                        </Badge>
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
-                            <Clock className="h-3 w-3 mr-2" /> Compound Scan
-                        </Badge>
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
-                            <AlertCircle className="h-3 w-3 mr-2" /> Item Assignment
-                        </Badge>
-                    </div>
-                </div>
+                {error && (
+                    <Alert variant="destructive" className="bg-red-50 border-red-200 rounded-xl">
+                        <AlertCircle className="h-4 w-4 text-red-600" />
+                        <AlertDescription className="text-xs font-bold text-red-700 uppercase tracking-tight leading-none pl-2">
+                            {error}
+                        </AlertDescription>
+                    </Alert>
+                )}
             </div>
+
+            {/* Success Modal */}
+            <Dialog open={showSuccessModal} onOpenChange={handleSuccessClose}>
+                <DialogContent className="sm:max-w-md bg-slate-900 border-slate-800 text-white">
+                    <div className="flex flex-col items-center justify-center p-8 text-center space-y-6">
+                        <div className="relative">
+                            <div className="absolute inset-0 bg-emerald-500/20 blur-3xl rounded-full scale-150 animate-pulse" />
+                            <div className="relative h-20 w-20 rounded-full bg-emerald-500 flex items-center justify-center shadow-2xl shadow-emerald-500/20">
+                                <CheckCircle2 className="w-10 h-10 text-white" />
+                            </div>
+                        </div>
+                        <div className="space-y-2">
+                            <h3 className="text-2xl font-black uppercase tracking-tighter italic leading-none">Bin Issue Committed</h3>
+                            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest italic opacity-70 leading-relaxed max-w-[200px]">
+                                Bin reservation queued for Ops synchronization.
+                            </p>
+                        </div>
+                        <Button
+                            onClick={handleSuccessClose}
+                            className="w-full h-12 bg-white text-slate-900 hover:bg-slate-100 font-black uppercase tracking-widest italic rounded-xl"
+                        >
+                            Return to Desk
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }
