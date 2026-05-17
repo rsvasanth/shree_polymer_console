@@ -8,7 +8,7 @@ class TestWorkPlanningSync(unittest.TestCase):
         # Ensure we have a clean slate or at least know our IDs
         self.item_code = "T5046"
         self.shift_type = "Shift A"
-        self.supervisor_id = "EMP/001" # Assuming this exists or using a dummy
+        self.supervisor_id = "HR-EMP-00156" # Assuming this exists or using a dummy
         
         # Create a supervisor if not exists
         if not frappe.db.exists("Console Employee", self.supervisor_id):
@@ -47,7 +47,7 @@ class TestWorkPlanningSync(unittest.TestCase):
             ]
         }
 
-        from shree_polymer_console.shree_polymer_console.api import create_local_work_planning
+        from shree_polymer_console.shree_polymer_console.api import save_local_work_planning as create_local_work_planning
         
         # 2. Create Local Plan (Draft)
         print(f"  ~ Creating Local Work Planning (Draft)...")
@@ -56,7 +56,7 @@ class TestWorkPlanningSync(unittest.TestCase):
         
         if create_res.get("status") == "Error":
             print(f"    ❌ Creation failed: {create_res}")
-        self.assertEqual(create_res.get("status"), "Created")
+        self.assertEqual(create_res.get("status"), "Saved")
         doc_name = create_res.get("name")
         print(f"  ✅ Draft created: {doc_name}")
 

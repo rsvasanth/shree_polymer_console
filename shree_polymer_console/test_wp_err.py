@@ -4,10 +4,14 @@ def execute():
     frappe.init(site="sppconsole-dev.local")
     frappe.connect()
     try:
-        log = frappe.db.get_all('Console Transaction Log', filters={'name': 'sk6h4c58uc'}, fields=['*'])
+        log = frappe.db.get_value('Console Transaction Log', 'ktn722hfsu', ['name', 'request_payload', 'response_payload'], as_dict=True)
         if log:
-            for k, v in log[0].items():
-                print(f"{k}: {v}")
+            print("LOG NAME:", log.name)
+            import json
+            print("REQUEST PAYLOAD:")
+            print(json.dumps(json.loads(log.request_payload), indent=2))
+            print("RESPONSE PAYLOAD:")
+            print(json.dumps(json.loads(log.response_payload), indent=2))
     finally:
         frappe.destroy()
 

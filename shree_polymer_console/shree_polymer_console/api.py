@@ -2927,13 +2927,13 @@ def validate_compound_inspection_business_rules(doc):
 
     # Inspector role check (only for Desk-UI path; api path bypasses validate)
     if doc.inspector_id:
-        designation = frappe.db.get_value(
-            "Console Employee", doc.inspector_id, "designation"
+        role = frappe.db.get_value(
+            "Console Employee", doc.inspector_id, "role"
         )
-        # Soft check — log if unexpected, don't block (designations vary)
-        if designation and designation not in ("R&D Assistant", "Lab Assistant"):
+        # Soft check — log if unexpected, don't block (roles vary)
+        if role and role not in ("R&D Assistant", "Lab Assistant"):
             frappe.msgprint(
-                f"Note: Inspector designation '{designation}' is unusual for "
+                f"Note: Inspector role '{role}' is unusual for "
                 f"Compound Inspection (expected R&D Assistant or Lab Assistant).",
                 indicator="orange",
             )
@@ -3823,7 +3823,7 @@ def check_compound_aging(barcode: str = None, stock_id: str = None, dc_receipt_i
         # For batches mixed on the Console, the synced_at/creation time in cache is the mixing time.
         cache_data = frappe.db.get_value(
             "Console Stock Cache",
-            {"item_code": compound_ref, "batch_no": batch_no},
+            {"item_code": compound_ref, "batch_no": barcode},
             ["synced_at", "creation"],
             as_dict=True
         )
@@ -4810,8 +4810,8 @@ def save_local_work_planning(payload: dict, reference_id: str, doc_name: str = N
                     bom = frappe.db.get_value("Console BOM", {"item": item_code, "is_active_bom": 1}, "name")
 
             # Lookup Target Qty (Optional/Soft)
-            target_qty = 0
-            if item_code and doc.shift_time:
+            target_qty = flt(row.get("target_qty"))
+            if not target_qty and item_code and doc.shift_time:
                 if frappe.db.exists("DocType", "Work Plan Item Target"):
                     target_row = frappe.db.get_value(
                         "Work Plan Item Target",
@@ -4819,7 +4819,9 @@ def save_local_work_planning(payload: dict, reference_id: str, doc_name: str = N
                         "target_qty", as_dict=1
                     )
                     if target_row:
-                        target_qty = target_row.target_qty
+                        target_qty = flt(target_row.target_qty)
+
+            planned_qty = flt(row.get("planned_qty")) or target_qty
 
             doc.append("items", {
                 "item": item_code,
@@ -4827,8 +4829,9 @@ def save_local_work_planning(payload: dict, reference_id: str, doc_name: str = N
                 "mould": row.get("mould"),
                 "bom": bom,
                 "target_qty": target_qty,
-                "planned_qty": target_qty,  # Default planned to target
+                "planned_qty": planned_qty,
             })
+
 
         if doc.is_new():
             doc.insert(ignore_permissions=True)
@@ -4863,10 +4866,10 @@ def submit_work_planning(reference_id_or_name: str) -> dict:
             return {"status": "Error", "error": f"Console Work Planning not found: {reference_id_or_name}"}
 
         doc = frappe.get_doc("Console Work Planning", doc_name)
-        if doc.docstatus != 0:
-            return {"status": "Error", "error": f"Document status must be Draft (0), got {doc.docstatus}"}
+        if doc.docstatus > 1:
+            return {"status": "Error", "error": f"Document is cancelled, cannot submit."}
 
-        # 1. Update status and submit locally
+        # 1. Update status for tracking
         doc.ops_sync_status = "Pending"
         doc.legacy_sync_status = "Pending"
         doc.sync_status = "Pending"
@@ -4874,10 +4877,19 @@ def submit_work_planning(reference_id_or_name: str) -> dict:
         # 1.1 Generate Lot Numbers for items if missing (Identity Authority)
         for item in doc.items:
             if not item.lot_number:
-                item.lot_number = get_console_lot_number(doc.date, doc.shift_series)
+                item.lot_number = get_console_lot_number(str(doc.date), doc.shift_series)
                 item.db_update()
 
-        doc.submit()
+        # Only submit if it's currently a Draft
+        if doc.docstatus == 0:
+            doc.submit()
+        else:
+            # If already submitted, just update the sync flags
+            doc.db_set({
+                "ops_sync_status": "Pending",
+                "legacy_sync_status": "Pending",
+                "sync_status": "Pending"
+            })
         
         # 2. Orchestrate Sync
         res = orchestrate_work_planning_sync(doc)
@@ -4906,7 +4918,7 @@ def orchestrate_work_planning_sync(doc):
     # Ensure lot numbers exist (should have been generated in submit_work_planning)
     for item in doc.items:
         if not item.lot_number:
-            item.lot_number = get_console_lot_number(doc.date, doc.shift_series)
+            item.lot_number = get_console_lot_number(str(doc.date), doc.shift_series)
             item.db_update()
 
     # Build base items payload with technical enrichment
@@ -4962,16 +4974,19 @@ def orchestrate_work_planning_sync(doc):
         "shift_series": legacy_shift_series,
         "shift_time": legacy_shift_time,
         "scan_supervisor": doc.scan_supervisor,
+        "supervisor_id": doc.supervisor_id,
+        "supervisor_name": doc.supervisor_name,
         "reference_id": doc.reference_id,
         "items": items
     }
 
-    # 2. OPS PAYLOAD (TransactionEngine Sequence)
-    # According to 03-console-backend.md, Ops target is Work Order + Job Card equivalents
+    # 2. OPS PAYLOAD (Detailed Mixing-Style Sequence)
     ops_sequence = []
     for i, item in enumerate(items):
         step_suffix = f"_{i}"
-        # Create Work Order on Ops
+        
+        # Step 1: Create Work Order (Submitted)
+        # Using Mixing pattern: __submit: true + automatic naming
         ops_sequence.append({
             "step_id": f"create_wo{step_suffix}",
             "action": "create_doc",
@@ -4984,28 +4999,50 @@ def orchestrate_work_planning_sync(doc):
                 "fg_warehouse": "Finished Goods - SPP",
                 "company": "Shree Polymer Products",
                 "skip_transfer": 1,
-                "remote_docname": doc.name # Source of truth reference
-            }
+                "remote_docname": doc.name,
+                "referenceid": doc.reference_id,
+                "__submit": True # Mixing Standard: Submit immediately
+            },
+            "condition": "target_system == 'Ops'"
         })
-        # Create Job Card on Ops
+
+        # Step 2: Fetch the auto-generated Job Card
+        # Mixing Pattern: Fetch by Work Order filter
         ops_sequence.append({
-            "step_id": f"create_jc{step_suffix}",
-            "action": "create_doc",
+            "step_id": f"fetch_jc{step_suffix}",
+            "action": "get_doc",
             "params": {
                 "doctype": "Job Card",
-                "work_order": "{{create_wo" + step_suffix + ".name}}",
-                "production_item": item["item"],
-                "bom_no": item["bom"],
-                "for_quantity": item["planned_qty"],
-                "operation": "Moulding",
-                "workstation": item["work_station"],
-                "wip_warehouse": "Work In Progress - SPP",
-                "mould_reference": item["mould"],
-                "press_no": item["work_station"],
-                "batch_code": item["lot_number"], # Identification Authority
-                "shift_supervisor": doc.supervisor_id,
-                "remote_docname": doc.name
-            }
+                "filters": {
+                    "work_order": "{{create_wo" + step_suffix + ".name}}"
+                }
+            },
+            "condition": "target_system == 'Ops'",
+            "depends_on": f"create_wo{step_suffix}"
+        })
+
+        # Step 3: Enrich the Job Card
+        # Mixing Pattern: Update the fetched record and submit
+        ops_sequence.append({
+            "step_id": f"create_jc{step_suffix}", # Kept ID for Console visibility
+            "action": "update_doc",
+            "params": {
+                "doctype": "Job Card",
+                "name": "{{fetch_jc" + step_suffix + ".name}}",
+                "values": {
+                    "batch_code": item["lot_number"], # Console Lot Number
+                    "mould_reference": item["mould"],
+                    "press_no": item["work_station"],
+                    "workstation": item["work_station"],
+                    "shift_supervisor": doc.supervisor_id,
+                    "remote_docname": doc.name,
+                    "for_quantity": item["planned_qty"],
+                    "wip_warehouse": "Work In Progress - SPP"
+                }
+                # __submit: True removed to keep Job Card as Draft
+            },
+            "condition": "target_system == 'Ops'",
+            "depends_on": f"fetch_jc{step_suffix}"
         })
 
     ops_payload = {
@@ -5013,25 +5050,27 @@ def orchestrate_work_planning_sync(doc):
         "sequence": ops_sequence,
         "metadata": {
             "process_code": process_code,
-            "reference_id": doc.reference_id
+            "reference_id": doc.reference_id,
+            "process_name": "Work Planning"
         }
     }
 
     targets = []
-    if sync_strategy in ["Legacy Bridge Only", "Both (Parallel)"]:
-        targets.append({
-            "url": settings.legacy_bridge_url,
-            "type": "Legacy",
-            "method": "shree_polymer_legacy_bridge.sync_api.sync_process_transaction",
-            "payload": legacy_payload
-        })
-        
+    # Re-ordered: Ops (New ERP) first to capture Job Card IDs for Legacy enrichment
     if sync_strategy in ["New ERP Only", "Both (Parallel)"]:
         targets.append({
             "url": settings.ops_site_url,
             "type": "Ops",
             "method": "shree_polymer_ops.api.process_transaction",
             "payload": ops_payload
+        })
+        
+    if sync_strategy in ["Legacy Bridge Only", "Both (Parallel)"]:
+        targets.append({
+            "url": settings.legacy_bridge_url,
+            "type": "Legacy",
+            "method": "shree_polymer_legacy_bridge.sync_api.sync_process_transaction",
+            "payload": legacy_payload
         })
         
     results = []
@@ -5058,8 +5097,30 @@ def orchestrate_work_planning_sync(doc):
             results.append({
                 "target": target["type"],
                 "status": sync_res.get("status"),
-                "log": log_name
+                "log": log_name,
+                "message": sync_res.get("message")
             })
+
+            # Sequential Enrichment: If Ops succeeded, capture Job Card names for Legacy
+            if target["type"] == "Ops" and sync_res.get("status") == "Success":
+                remote_results = sync_res.get("results") or {}
+                for i, item in enumerate(items):
+                    # Step ID pattern from ops_sequence construction above: create_jc_{i}
+                    jc_step = f"create_jc_{i}"
+                    if jc_step in remote_results:
+                        jc_name = remote_results[jc_step].get("name")
+                        if jc_name:
+                            # Update local list; legacy_payload holds a reference to this list
+                            item["job_card"] = jc_name
+                            # Also update the Console child record for UI visibility
+                            if i < len(doc.items):
+                                doc.items[i].job_card = jc_name
+                                doc.items[i].db_update()
+                            
+                # Mark main doc as WO/JC created if we got anything
+                if any(it.get("job_card") for it in items):
+                    doc.job_card_wo = 1
+                    doc.db_update()
             
     return results
 

@@ -45,7 +45,9 @@ def execute():
                 "item": item,
                 "work_station": workstation,
                 "mould": mould,
-                "bom": bom
+                "bom": bom,
+                "planned_qty": 100,
+                "target_qty": 100
             }
         ]
     }

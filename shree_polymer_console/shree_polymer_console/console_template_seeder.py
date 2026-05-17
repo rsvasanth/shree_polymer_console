@@ -972,24 +972,50 @@ def run():
         }),
         "actions": [
           {
-            "action_id": "create_local_work_planning",
-            "action_type": "call_method",
-            "target_doctype": "Console Work Planning",
+            "action_id": "create_work_order",
+            "action_type": "create_doc",
+            "target_doctype": "Work Order",
             "payload_template": json.dumps({
-              "doctype": "Console Work Planning",
-              "inspection_type": "{{inspection_type}}",
-              "reference_id": "{{reference_id}}",
-              "date": "{{date}}",
-              "shift_type": "{{shift_type}}",
-              "shift_series": "{{shift_series}}",
-              "shift_time": "{{shift_time}}",
-              "scan_supervisor": "{{scan_supervisor}}",
-              "supervisor_id": "{{supervisor_id}}",
-              "supervisor_name": "{{supervisor_name}}",
-              "is_add_on": "{{is_add_on}}",
-              "__submit": True,
-              "items": "{{items}}"
+              "doctype": "Work Order",
+              "company": "{{config.company}}",
+              "naming_series": "WO-{{items.0.shift_series}}-.YYYY.-",
+              "production_item": "{{item.produced_item}}",
+              "qty": "{{item.planned_qty}}",
+              "bom_no": "{{item.bom_no}}",
+              "planned_start_date": "{{date}}",
+              "referenceid": "{{item.lot_number}}",
+              "source_warehouse": "{{config.ops_source_warehouse}}",
+              "wip_warehouse": "{{config.ops_wip_warehouse}}",
+              "fg_warehouse": "{{config.ops_target_warehouse}}",
+              "use_multi_level_bom": 0,
+              "__run_methods": ["set_work_order_operations"],
+              "__submit": True
             }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "fetch_job_card",
+            "action_type": "get_doc",
+            "target_doctype": "Job Card",
+            "payload_template": json.dumps({
+              "filters": {"work_order": "{{create_work_order.name}}"}
+            }),
+            "depends_on": "create_work_order",
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "update_job_card",
+            "action_type": "update_doc",
+            "target_doctype": "Job Card",
+            "payload_template": json.dumps({
+              "name": "{{fetch_job_card.name}}",
+              "values": {
+                "batch_code": "{{item.lot_number}}",
+                "custom_supervisor": "{{supervisor_id}}"
+              }
+              # Job Card remains in Draft status
+            }),
+            "depends_on": "fetch_job_card",
             "error_handling": "Halt"
           },
           {

@@ -24,18 +24,13 @@ def execute():
 
         if not all([item, workstation, mould, shift, supervisor]):
             print("Missing master data. Falling back to dummy creation if needed.")
-            if not item: print("Missing Item")
-            if not workstation: print("Missing Workstation")
-            if not mould: print("Missing Mould")
-            if not shift: print("Missing Shift")
-            if not supervisor: print("Missing Supervisor")
             return
 
         print(f"Test Data -> Item: {item}, WS: {workstation}, Mould: {mould}, BOM: {bom}, Shift: {shift.name}, Supervisor: {supervisor.name}")
 
         payload = {
             "inspection_type": "WORK_PLANNING",
-            "date": "2026-05-15",
+            "date": "2026-05-17",
             "shift_type": shift.name,
             "shift_series": shift.shift_series,
             "shift_time": shift.start_time,
@@ -48,17 +43,16 @@ def execute():
                     "item": item,
                     "work_station": workstation,
                     "mould": mould,
-                    "bom": bom
+                    "bom": bom,
+                    "planned_qty": 100,
+                    "target_qty": 100
                 }
             ]
         }
 
         # 2. Save Draft
         print("\n--- Step 1: Save Draft ---")
-        ref_id = "TEST-WP-E2E"
-        # Ensure cleanup of old test
-        frappe.db.sql("DELETE FROM `tabConsole Work Planning` WHERE reference_id=%s", ref_id)
-        frappe.db.commit()
+        ref_id = f"TEST-WP-E2E-{frappe.generate_hash(length=8)}"
 
         save_res = save_local_work_planning(payload, ref_id)
         if save_res.get("status") == "Error":
@@ -79,15 +73,18 @@ def execute():
         
         # 4. Check Transaction Logs
         print("\n--- Step 3: Checking Transaction Logs ---")
+        import time
+        time.sleep(2) # Give background sync/processing a moment if needed
         logs = frappe.db.get_all("Console Transaction Log", 
-            filters={"reference_document": doc_name},
-            fields=["name", "target_system", "sync_status", "error_message"]
+            filters={"reference_id": ref_id},
+            fields=["name", "target_system", "status", "error_message", "response_payload"]
         )
         
         for log in logs:
-            print(f"Log: {log.name} | System: {log.target_system} | Status: {log.sync_status} | Error: {log.error_message}")
-            if log.sync_status == "Failed":
-                print(f"⚠️ Warning: Sync to {log.target_system} failed. Check error above.")
+            print(f"Log: {log.name} | System: {log.target_system} | Status: {log.status}")
+            if log.status == "Failed" or log.error_message:
+                print(f"  Error: {log.error_message}")
+                print(f"  Response Payload: {log.response_payload}")
                 
         print("\nE2E Test Script Completed.")
     finally:

@@ -83,6 +83,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
     const [editingItem, setEditingItem] = useState<string>('')
     const [editingWorkstation, setEditingWorkstation] = useState<string>('')
     const [editingMould, setEditingMould] = useState<string>('')
+    const [editingQty, setEditingQty] = useState<number>(0)
 
     // Form state
     const [date, setDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'))
@@ -105,11 +106,12 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
         'frappe.client.get_list',
         {
             doctype: 'Console Work Planning',
-            filters: JSON.stringify({ docstatus: 0 }),
-            fields: JSON.stringify(['name', 'reference_id', 'date', 'shift_series', 'supervisor_name', 'modified']),
-            order_by: 'modified desc'
+            filters: JSON.stringify([['docstatus', '<', 2]]),
+            fields: JSON.stringify(['name', 'reference_id', 'date', 'shift_series', 'supervisor_name', 'modified', 'docstatus', 'job_card_wo', 'sync_status']),
+            order_by: 'modified desc',
+            limit: 50
         },
-        view === 'list' ? 'draft_work_plans' : null,
+        view === 'list' ? 'all_work_plans' : null,
         { revalidateOnFocus: true }
     )
 
@@ -257,13 +259,15 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
             workstation_name: wsData?.workstation_name || editingWorkstation,
             mould: editingMould,
             mould_name: mData?.asset_name || editingMould,
-            bom: itemData?.default_bom
+            bom: itemData?.default_bom,
+            planned_qty: editingQty
         }
 
         setPlanItems([...planItems, newRow])
         setEditingItem('')
         setEditingWorkstation('')
         setEditingMould('')
+        setEditingQty(0)
         setError('')
     }
 
@@ -294,7 +298,8 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                 items: planItems.map(i => ({
                     item: i.item,
                     work_station: i.work_station,
-                    mould: i.mould
+                    mould: i.mould,
+                    planned_qty: i.planned_qty
                 }))
             }
 
@@ -388,30 +393,66 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                     <TableHead className="font-bold uppercase text-xs">Shift</TableHead>
                                     <TableHead className="font-bold uppercase text-xs">Supervisor</TableHead>
                                     <TableHead className="font-bold uppercase text-xs">Reference ID</TableHead>
+                                    <TableHead className="font-bold uppercase text-xs">Status</TableHead>
                                     <TableHead className="text-right font-bold uppercase text-xs">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {drafts.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={5} className="h-32 text-center text-muted-foreground italic">
-                                            No saved draft plans. Click "New Plan" to get started.
+                                        <TableCell colSpan={6} className="h-32 text-center text-muted-foreground italic">
+                                            No plans found. Click "New Plan" to get started.
                                         </TableCell>
                                     </TableRow>
                                 ) : (
                                     drafts.map((draft: any) => (
-                                        <TableRow key={draft.name} className="hover:bg-slate-50">
-                                            <TableCell className="font-medium">{draft.date}</TableCell>
-                                            <TableCell><Badge variant="outline">{draft.shift_series}</Badge></TableCell>
-                                            <TableCell>{draft.supervisor_name}</TableCell>
-                                            <TableCell className="font-mono text-xs text-slate-500">{draft.reference_id}</TableCell>
+                                        <TableRow key={draft.name} className="hover:bg-slate-50 transition-colors">
+                                            <TableCell className="font-bold text-slate-700">{draft.date}</TableCell>
+                                            <TableCell><Badge variant="outline" className="font-bold bg-slate-50">{draft.shift_series}</Badge></TableCell>
+                                            <TableCell className="text-slate-600 font-medium">{draft.supervisor_name}</TableCell>
+                                            <TableCell className="font-mono text-[11px] text-slate-400">{draft.reference_id}</TableCell>
+                                            <TableCell>
+                                                {draft.docstatus === 0 ? (
+                                                    <Badge className="bg-slate-200 text-slate-700 border-none font-black text-[9px] px-2 py-0.5">DRAFT</Badge>
+                                                ) : draft.job_card_wo === 1 ? (
+                                                    <Badge className="bg-emerald-100 text-emerald-700 border-none font-black text-[9px] px-2 py-0.5">COMPLETED</Badge>
+                                                ) : (
+                                                    <Badge className="bg-amber-100 text-amber-700 border-none font-black text-[9px] px-2 py-0.5 animate-pulse">SUBMITTED / PENDING WO</Badge>
+                                                )}
+                                            </TableCell>
                                             <TableCell className="text-right space-x-2">
-                                                <Button variant="outline" size="sm" onClick={() => handleEditPlan(draft.name)} className="h-8">
-                                                    <Edit2 className="w-4 h-4 mr-2" /> Edit
+                                                <Button 
+                                                    variant="ghost" 
+                                                    size="sm" 
+                                                    onClick={() => handleEditPlan(draft.name)} 
+                                                    className="h-8 text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                                                >
+                                                    {draft.docstatus === 0 ? <><Edit2 className="w-3.5 h-3.5 mr-1.5" /> Edit</> : <><Info className="w-3.5 h-3.5 mr-1.5" /> View</>}
                                                 </Button>
-                                                <Button size="sm" onClick={() => handleSubmitWorkOrder(draft.name)} className="h-8 bg-blue-600 hover:bg-blue-700 text-white border-none" disabled={isSubmitting}>
-                                                    <Play className="w-4 h-4 mr-2" /> Create Work Orders
-                                                </Button>
+                                                
+                                                {draft.job_card_wo !== 1 && (
+                                                    <Button 
+                                                        size="sm" 
+                                                        onClick={() => handleSubmitWorkOrder(draft.name)} 
+                                                        className={`h-8 border-none text-white font-bold px-4 ${draft.docstatus === 0 ? 'bg-blue-600 hover:bg-blue-700' : 'bg-amber-600 hover:bg-amber-700'}`}
+                                                        disabled={isSubmitting}
+                                                    >
+                                                        {isSubmitting ? (
+                                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                        ) : (
+                                                            <>
+                                                                <Play className="w-3.5 h-3.5 mr-1.5" /> 
+                                                                {draft.docstatus === 0 ? 'Create Work Orders' : 'Retry WO Creation'}
+                                                            </>
+                                                        )}
+                                                    </Button>
+                                                )}
+
+                                                {draft.job_card_wo === 1 && (
+                                                    <Button variant="outline" size="sm" className="h-8 border-emerald-200 text-emerald-700 bg-emerald-50/50 cursor-default hover:bg-emerald-50/50">
+                                                        <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" /> Synced
+                                                    </Button>
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     ))
@@ -540,7 +581,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                 <Card className="flex-1 flex flex-col shadow-2xl border-none overflow-hidden rounded-xl">
                     <div className="p-4 bg-slate-100 border-b flex items-center justify-between shadow-inner">
                         <div className="flex items-center gap-4 flex-1">
-                            <div className="grid grid-cols-3 gap-4 flex-1">
+                            <div className="grid grid-cols-4 gap-4 flex-1">
                                 <div className="space-y-1">
                                     <Label className="text-[9px] font-black uppercase text-slate-500 ml-1">Item Selection</Label>
                                     <SearchableSelect
@@ -571,6 +612,16 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                         className="h-10 text-xs bg-white border-slate-200 shadow-sm text-slate-900"
                                     />
                                 </div>
+                                <div className="space-y-1">
+                                    <Label className="text-[9px] font-black uppercase text-slate-500 ml-1">Planned Qty</Label>
+                                    <Input
+                                        type="number"
+                                        value={editingQty}
+                                        onChange={(e) => setEditingQty(parseFloat(e.target.value) || 0)}
+                                        placeholder="Qty..."
+                                        className="h-10 text-xs bg-white border-slate-200 shadow-sm text-slate-900 font-bold"
+                                    />
+                                </div>
                             </div>
                             <div className="pt-5">
                                 <Button onClick={handleAddItem} size="sm" className="h-10 gap-2 shadow-lg px-6 bg-slate-900 hover:bg-slate-800 text-white">
@@ -589,13 +640,14 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                     <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0">Workstation</TableHead>
                                     <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0">BOM</TableHead>
                                     <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0">Mould</TableHead>
+                                    <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 text-right">Planned Qty</TableHead>
                                     <TableHead className="w-[50px] h-9 py-0"></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {planItems.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={5} className="h-32 text-center text-muted-foreground italic text-xs">
+                                        <TableCell colSpan={6} className="h-32 text-center text-muted-foreground italic text-xs">
                                             No items added to the plan yet
                                         </TableCell>
                                     </TableRow>
@@ -618,6 +670,9 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                             </TableCell>
                                             <TableCell className="py-1 h-8 text-xs font-medium text-slate-700">
                                                 {item.mould_name || item.mould}
+                                            </TableCell>
+                                            <TableCell className="py-1 h-8 text-right">
+                                                <span className="text-xs font-black text-slate-900">{item.planned_qty || 0}</span>
                                             </TableCell>
                                             <TableCell className="py-1 h-8 text-right">
                                                 <Button
