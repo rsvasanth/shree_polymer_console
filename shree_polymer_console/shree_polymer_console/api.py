@@ -1101,6 +1101,8 @@ def initialize_submission(payload: dict) -> dict:
             create_local_cut_bit_transfer(prelim_payload, reference_id)
         elif process_code == "BLANKING_DC_ENTRY":
             create_local_blanking_dc_entry(prelim_payload, reference_id)
+        elif process_code == "BLANK_BIN_ISSUE":
+            create_local_blank_bin_issue(prelim_payload, reference_id)
 
         settings = frappe.get_single("Console Device Settings")
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
@@ -2090,6 +2092,7 @@ def apply_bridge_result(reference_id, target, status, remote_name=None, error=No
         "Console Compound Deviation",
         "Console Compound Inspection",
         "Console Blanking DC Entry",
+        "Console Blank Bin Issue",
     ]
     
     found = False
@@ -2193,6 +2196,20 @@ _BLANKING_DC_ITEM_KEYMAP = {
     "net_weight": "net_weight",
     "item_to_produce": "item_to_produce",
     "mix_barcode": "mix_barcode"
+}
+
+_BLANK_BIN_ISSUE_ITEM_KEYMAP = {
+    "job_card": "job_card",
+    "production_item": "production_item",
+    "qty_to_manufacture": "qty_to_manufacture",
+    "press": "press",
+    "mould": "mould",
+    "bin": "bin",
+    "asset_name": "asset_name",
+    "bin_weight": "bin_weight",
+    "compound": "compound",
+    "spp_batch_number": "spp_batch_number",
+    "qty": "qty",
 }
 
 
@@ -2511,6 +2528,38 @@ def create_local_blanking_dc_entry(payload, reference_id):
             title="create_local_blanking_dc_entry.write_mappings",
             message=frappe.get_traceback(),
         )
+
+    return local_doc
+
+
+def create_local_blank_bin_issue(payload, reference_id):
+    """Mirror Blank Bin Issue payload locally. Identity = reference_id."""
+    ctx = payload.get("context", {})
+    posting_date, posting_time = _backdate_fields(ctx)
+    items = ctx.get("items") or []
+
+    local_doc = _safe_local_create(
+        "Console Blank Bin Issue",
+        {
+            "entry_date": posting_date or nowdate(),
+            "posting_date": posting_date,
+            "posting_time": posting_time,
+            "operator_id": _pick(ctx, "operator_id", "metadata.run_as"),
+            "process_type": "BLANK_BIN_ISSUE",
+            "scan_production_lot": _pick(ctx, "scan_production_lot"),
+            "scan_bin": _pick(ctx, "scan_bin"),
+            "job_card": _pick(ctx, "job_card"),
+            "production_item": _pick(ctx, "production_item"),
+            "press": _pick(ctx, "press"),
+            "mould": _pick(ctx, "mould"),
+            "bin": _pick(ctx, "bin"),
+            "compound": _pick(ctx, "compound"),
+            "payload_snapshot": json.dumps(payload, indent=1),
+        },
+        reference_id,
+        "create_local_blank_bin_issue",
+        child_rows={"items": _normalize_items(items, _BLANK_BIN_ISSUE_ITEM_KEYMAP)},
+    )
 
     return local_doc
 
@@ -3074,6 +3123,7 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         "SHEETING_PROCESS":    "Console Sheeting Process",
         "CUT_BIT_TRANSFER":    "Console Cut Bit Transfer",
         "WORK_PLANNING":       "Console Work Planning",
+        "BLANK_BIN_ISSUE":     "Console Blank Bin Issue",
     }
 
     doctype = "Console Inspection" if is_inspection else legacy_doctype_map.get(process_type)
