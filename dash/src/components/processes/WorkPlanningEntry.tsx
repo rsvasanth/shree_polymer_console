@@ -167,6 +167,10 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
         'shree_polymer_console.shree_polymer_console.api.submit_work_planning'
     )
 
+    const { call: cancelPlan } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.cancel_work_planning'
+    )
+
     // Reset mould selection whenever item changes
     useEffect(() => {
         setEditingMould('')
@@ -222,7 +226,8 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                 workstation_name: i.work_station,
                 mould: i.mould,
                 mould_name: i.mould,
-                bom: i.bom
+                bom: i.bom,
+                planned_qty: i.planned_qty
             })))
             
             setError('')
@@ -235,6 +240,11 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
     const handleAddItem = () => {
         if (!editingItem || !editingWorkstation || !editingMould) {
             setError('Please select Item, Workstation, and Mould')
+            return
+        }
+
+        if (!editingQty || editingQty <= 0) {
+            setError('Planned Quantity must be greater than 0')
             return
         }
 
@@ -356,6 +366,27 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
         }
     }
 
+    const handleCancelPlan = async (docName: string) => {
+        if (!confirm('Are you sure you want to cancel this plan? This will set its status to Cancelled.')) {
+            return
+        }
+        setIsSubmitting(true)
+        try {
+            const cancelRes = await cancelPlan({ reference_id_or_name: docName })
+            const cancelData = cancelRes?.message || cancelRes
+            if (cancelData?.status === 'Success') {
+                alert('Plan cancelled successfully')
+                refreshDrafts()
+            } else {
+                alert(cancelData?.error || 'Cancellation failed')
+            }
+        } catch (err: any) {
+            alert(err.message || 'An error occurred during cancellation')
+        } finally {
+            setIsSubmitting(false)
+        }
+    }
+
 
     if (isTemplateLoading) {
         return (
@@ -445,6 +476,18 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                                                 {draft.docstatus === 0 ? 'Create Work Orders' : 'Retry WO Creation'}
                                                             </>
                                                         )}
+                                                    </Button>
+                                                )}
+
+                                                {draft.docstatus === 1 && draft.job_card_wo !== 1 && (
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
+                                                        onClick={() => handleCancelPlan(draft.name)} 
+                                                        className="h-8 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+                                                        disabled={isSubmitting}
+                                                    >
+                                                        Cancel Plan
                                                     </Button>
                                                 )}
 

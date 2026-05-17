@@ -4703,6 +4703,11 @@ def validate_work_planning_business_rules(payload: dict) -> dict:
             workstation = row.get("work_station")
             mould = row.get("mould")
             bom = row.get("bom")
+            planned_qty = flt(row.get("planned_qty"))
+
+            # Planned Quantity check
+            if planned_qty <= 0:
+                errors.append(f"Row {idx}: Planned Quantity must be greater than 0")
 
             # Duplicate workstation check
             if workstation:
