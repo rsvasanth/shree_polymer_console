@@ -279,6 +279,8 @@ def seed_blanking_dc_entry_mapping():
         {"is_child_table": 1, "child_table_fieldname": "items",
          "console_field": "items.spp_batch_number", "legacy_field": "spp_batch_number"},
         {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.batch_no", "legacy_field": "batch_no"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
          "console_field": "items.qty", "legacy_field": "qty"},
         {"is_child_table": 1, "child_table_fieldname": "items",
          "console_field": "items.bin_code", "legacy_field": "bin_code"},
