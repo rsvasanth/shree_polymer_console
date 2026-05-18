@@ -30,6 +30,8 @@ def run():
     seed_blanking_dc_entry_mapping()
     seed_blank_bin_issue_mapping()
     seed_bulk_clip_release_mapping()
+    seed_blank_bin_inward_mapping()
+    seed_moulding_production_entry_mapping()
     seed_work_planning_mapping()
     seed_inspection_entry_mapping()
     seed_ops_action_templates()
@@ -391,6 +393,40 @@ def seed_blank_bin_inward_mapping():
 
     _upsert_mapping("BLANK_BIN_INWARD", "Blank Bin Inward", field_mappings)
     print("  ✅ BLANK_BIN_INWARD mapping seeded")
+
+
+def seed_moulding_production_entry_mapping():
+    """MOULDING_PRODUCTION_ENTRY → Moulding Production Entry (legacy doctype)
+
+    MPE is the terminal production booking. The Legacy MPE doctype creates
+    and submits its own Manufacturing Stock Entry in on_submit. The Bridge
+    sync here is primarily for audit trail + idempotency.
+
+    Key fields from Console CMPE → Legacy MPE:
+      - scan_lot_number (barcode)
+      - job_card (link to Job Card)
+      - weight / compound
+      - number_of_lifts / curing_time / no_of_running_cavities
+      - batch_no (updated from SE after submit)
+      - spp_batch_number (updated after submit)
+    """
+    field_mappings = [
+        {"source_field": "scan_lot_number",    "target_field": "scan_lot_number"},
+        {"source_field": "job_card",           "target_field": "job_card"},
+        {"source_field": "moulding_date",      "target_field": "posting_date"},
+        {"source_field": "weight",             "target_field": "fg_qty"},
+        {"source_field": "compound",           "target_field": "compound"},
+        {"source_field": "number_of_lifts",     "target_field": "number_of_lifts"},
+        {"source_field": "no_of_running_cavities", "target_field": "no_of_running_cavities"},
+        {"source_field": "curing_time",        "target_field": "curing_time"},
+        {"source_field": "is_injection_moulding", "target_field": "is_injection_moulding"},
+        {"source_field": "operator",           "target_field": "operator"},
+        {"source_field": "supervisor_id",       "target_field": "supervisor_id"},
+        {"source_field": "special_instructions", "target_field": "special_instructions"},
+    ]
+
+    _upsert_mapping("MOULDING_PRODUCTION_ENTRY", "Moulding Production Entry", field_mappings)
+    print("  ✅ MOULDING_PRODUCTION_ENTRY mapping seeded")
 
 
 def seed_compound_deviation_mapping():

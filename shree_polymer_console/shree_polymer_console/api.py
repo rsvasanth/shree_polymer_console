@@ -1107,6 +1107,8 @@ def initialize_submission(payload: dict) -> dict:
             create_local_bulk_clip_release(prelim_payload, reference_id)
         elif process_code == "BLANK_BIN_INWARD":
             create_local_blank_bin_inward_entry(prelim_payload, reference_id)
+        elif process_code == "MOULDING_PRODUCTION_ENTRY":
+            create_local_moulding_production_entry(prelim_payload, reference_id)
 
         settings = frappe.get_single("Console Device Settings")
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
@@ -2833,6 +2835,73 @@ def create_local_blank_bin_inward_entry(payload, reference_id):
     return local_doc
 
 
+def create_local_moulding_production_entry(payload, reference_id):
+    """Mirror Moulding Production Entry payload locally. Identity = reference_id."""
+    ctx = payload.get("context", {})
+    posting_date, posting_time = _backdate_fields(ctx)
+    metadata = ctx.get("metadata", {}) or {}
+
+    # Extract balance bins child rows from metadata
+    balance_bins_raw = metadata.get("balance_bins") or []
+    balance_bin_rows = None
+    if balance_bins_raw and isinstance(balance_bins_raw, list):
+        balance_bin_rows = [
+            {
+                "bin_code": b.get("bin_code"),
+                "bin_name": b.get("bin_name"),
+                "gross_weight": flt(b.get("gross_weight")),
+                "bin_weight": flt(b.get("bin_weight")),
+                "net_weight": flt(b.get("net_weight")),
+                "balance_qty": flt(b.get("balance_qty")),
+            }
+            for b in balance_bins_raw
+            if b.get("bin_code")
+        ]
+
+    local_doc = _safe_local_create(
+        "Console Moulding Production Entry",
+        {
+            "moulding_date": posting_date or nowdate(),
+            "posting_date": posting_date,
+            "posting_time": posting_time,
+            "scan_lot_number": _pick(ctx, "scan_lot_number", "stock_entry_data.scan_lot_number",
+                                      "lot_number"),
+            "job_card": _pick(ctx, "job_card", "job_card_data.job_card",
+                               "work_order_data.job_card"),
+            "weight": flt(_pick(ctx, "weight", "stock_entry_data.fg_qty",
+                                "work_order_data.qty_to_manufacture")),
+            "compound": _pick(ctx, "compound", "metadata.compound",
+                               "stock_entry_data.compound"),
+            "spp_batch_number": _pick(ctx, "spp_batch_number", "batch_details.spp_batch_number"),
+            "batch_no": _pick(ctx, "batch_no"),
+            "number_of_lifts": cint(_pick(ctx, "number_of_lifts", "metadata.number_of_lifts")),
+            "no_of_running_cavities": cint(_pick(ctx, "no_of_running_cavities",
+                                                  "metadata.no_of_running_cavities")),
+            "curing_time": cint(_pick(ctx, "curing_time", "metadata.curing_time")),
+            "is_injection_moulding": cint(_pick(ctx, "is_injection_moulding",
+                                                 "metadata.is_injection_moulding", 0)),
+            "purged_compound": flt(_pick(ctx, "purged_compound", "metadata.purged_compound", 0)),
+            "compound_leakage": flt(_pick(ctx, "compound_leakage", "metadata.compound_leakage", 0)),
+            "weight_without_shell": flt(_pick(ctx, "weight_without_shell")),
+            "line_rejection_qty": flt(_pick(ctx, "line_rejection_qty")),
+            "operator": _pick(ctx, "operator", "job_card_data.employee_code", "metadata.run_as"),
+            "supervisor_id": _pick(ctx, "supervisor_id", "metadata.supervisor_id"),
+            "special_instructions": _pick(ctx, "special_instructions", "metadata.special_instructions"),
+            "stock_entry_reference": _pick(ctx, "stock_entry_reference"),
+            "mould_reference": _pick(ctx, "mould_reference", "metadata.mould_reference"),
+            "batch_details": json.dumps(_pick(ctx, "batch_details", "metadata.batch_details",
+                                               "stock_entry_data.batch_details", [])),
+            "reference_id": reference_id,
+            "process_code": "MOULDING_PRODUCTION_ENTRY",
+            "payload_snapshot": json.dumps(payload, indent=1, default=str),
+        },
+        reference_id,
+        "create_local_moulding_production_entry",
+        child_rows=balance_bin_rows,
+    )
+    return local_doc
+
+
 def create_local_blank_bin_issue(payload, reference_id):
     """Mirror Blank Bin Issue payload locally. Identity = reference_id."""
     ctx = payload.get("context", {})
@@ -3517,6 +3586,7 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         "BLANKING_DC_ENTRY":   "Console Blanking DC Entry",
         "BULK_CLIP_RELEASE":   "Console Bulk Clip Release",
         "BLANK_BIN_INWARD":    "Console Blank Bin Inward Entry",
+        "MOULDING_PRODUCTION_ENTRY": "Console Moulding Production Entry",
     }
 
     doctype = "Console Inspection" if is_inspection else legacy_doctype_map.get(process_type)

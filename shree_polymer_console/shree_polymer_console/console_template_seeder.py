@@ -1135,6 +1135,49 @@ def run():
           {"idx": 5, "label": "Save and Submit", "method": "Click button", "settings": "{\"trigger\": \"submit\"}"}
         ]
       },
+      "MOULDING_PRODUCTION_ENTRY": {
+        "process_code": "MOULDING_PRODUCTION_ENTRY",
+        "template_name": "Moulding Production Entry",
+        "process_category": "Production",
+        "sequence": 45,
+        "description": "Terminal production booking — creates Stock Entry, updates Job Card and Work Order, cascades to Inspection Entry batch updates",
+        "icon": "factory",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "MouldingProductionEntry",
+        "entry_role": "Moulding Operator",
+        "output_doctypes": "Stock Entry, Job Card, Work Order, Console Moulding Production Entry",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+            "action_id": "mpe_legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "MOULDING_PRODUCTION_ENTRY",
+              "reference_id": "{{reference_id}}"
+            })
+          },
+          {
+            "action_id": "mpe_ops_sync",
+            "action_type": "call_method",
+            "target_doctype": "Ops Sync Mapping",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "process_type": "MOULDING_PRODUCTION_ENTRY",
+              "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Lot Scan", "method": "Scan Barcode", "output_mapping": "scan_lot_number", "settings": "{\"input_type\": \"scan\"}"},
+          {"idx": 2, "label": "Job Card", "method": "Scan Barcode", "output_mapping": "job_card", "settings": "{\"input_type\": \"scan\"}"},
+          {"idx": 3, "label": "Weight Entry", "method": "Enter Weight", "output_mapping": "weight, number_of_lifts", "settings": "{\"input_type\": \"number\"}"},
+          {"idx": 4, "label": "Curing Time", "method": "Enter Curing Time", "output_mapping": "curing_time", "settings": "{\"input_type\": \"number\"}"},
+          {"idx": 5, "label": "Save and Submit", "method": "Click button", "settings": "{\"trigger\": \"submit\"}"}
+        ]
+      },
       "MOULDING_PRODUCTION": {
         "process_code": "MOULDING_PRODUCTION",
         "template_name": "Moulding Production",

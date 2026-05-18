@@ -1,0 +1,402 @@
+{
+    "actions": [],
+    "allow_rename": 0,
+    "autoname": "naming_series:",
+    "creation": "2026-05-18 00:00:00.000000",
+    "doctype": "DocType",
+    "document_type": "Document",
+    "engine": "InnoDB",
+    "field_order": [
+        "process_code",
+        "reference_id",
+        "naming_series",
+        "section_break_meta",
+        "scan_lot_number",
+        "job_card",
+        "moulding_date",
+        "column_break_meta",
+        "weight",
+        "compound",
+        "spp_batch_number",
+        "batch_no",
+        "section_break_production",
+        "number_of_lifts",
+        "no_of_running_cavities",
+        "curing_time",
+        "is_injection_moulding",
+        "column_break_production",
+        "purged_compound",
+        "compound_leakage",
+        "weight_without_shell",
+        "line_rejection_qty",
+        "section_break_bins",
+        "balance_bins",
+        "section_break_operator",
+        "operator",
+        "operator_name",
+        "supervisor_id",
+        "supervisor_name",
+        "special_instructions",
+        "section_break_references",
+        "stock_entry_reference",
+        "mould_reference",
+        "section_break_sync",
+        "sync_status",
+        "column_break_sync",
+        "target_system",
+        "section_break_legacy_sync",
+        "legacy_sync_status",
+        "legacy_reference",
+        "legacy_error_message",
+        "section_break_ops_sync",
+        "ops_sync_status",
+        "ops_reference",
+        "ops_error_message",
+        "section_break_audit",
+        "submitted_by",
+        "error_log_summary",
+        "batch_details",
+        "payload_snapshot",
+        "amended_from"
+    ],
+    "fields": [
+        {
+            "fieldname": "process_code",
+            "fieldtype": "Data",
+            "label": "Process Code",
+            "read_only": 1
+        },
+        {
+            "fieldname": "reference_id",
+            "fieldtype": "Data",
+            "label": "Reference ID",
+            "read_only": 1,
+            "unique": 1
+        },
+        {
+            "fieldname": "naming_series",
+            "fieldtype": "Select",
+            "label": "Naming Series",
+            "options": "CMPE-.YYYY.-"
+        },
+        {
+            "fieldname": "section_break_meta",
+            "fieldtype": "Section Break",
+            "label": "Production Entry"
+        },
+        {
+            "fieldname": "scan_lot_number",
+            "fieldtype": "Data",
+            "label": "Scan Lot Number",
+            "options": "Barcode",
+            "reqd": 1,
+            "in_list_view": 1,
+            "in_standard_filter": 1
+        },
+        {
+            "fieldname": "job_card",
+            "fieldtype": "Link",
+            "label": "Job Card",
+            "options": "Job Card",
+            "reqd": 1,
+            "in_list_view": 1,
+            "in_standard_filter": 1
+        },
+        {
+            "fieldname": "moulding_date",
+            "fieldtype": "Date",
+            "label": "Posting Date",
+            "reqd": 1,
+            "in_list_view": 1
+        },
+        {
+            "fieldname": "column_break_meta",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "weight",
+            "fieldtype": "Float",
+            "label": "Produced Weight (Kg)",
+            "precision": 3,
+            "reqd": 1,
+            "in_list_view": 1
+        },
+        {
+            "fieldname": "compound",
+            "fieldtype": "Link",
+            "label": "Compound",
+            "options": "Console Item",
+            "reqd": 1,
+            "in_list_view": 1,
+            "in_standard_filter": 1
+        },
+        {
+            "fieldname": "spp_batch_number",
+            "fieldtype": "Data",
+            "label": "SPP Batch Number",
+            "read_only": 1,
+            "in_list_view": 1
+        },
+        {
+            "fieldname": "batch_no",
+            "fieldtype": "Link",
+            "label": "Batch No",
+            "options": "Batch",
+            "read_only": 1,
+            "in_list_view": 1
+        },
+        {
+            "fieldname": "section_break_production",
+            "fieldtype": "Section Break",
+            "label": "Production Details"
+        },
+        {
+            "fieldname": "number_of_lifts",
+            "fieldtype": "Int",
+            "label": "Number of Lifts",
+            "reqd": 1
+        },
+        {
+            "fieldname": "no_of_running_cavities",
+            "fieldtype": "Int",
+            "label": "Running Cavities"
+        },
+        {
+            "fieldname": "curing_time",
+            "fieldtype": "Int",
+            "label": "Curing Time (minutes)"
+        },
+        {
+            "fieldname": "is_injection_moulding",
+            "fieldtype": "Check",
+            "label": "Is Injection Moulding"
+        },
+        {
+            "fieldname": "column_break_production",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "purged_compound",
+            "fieldtype": "Float",
+            "label": "Purged Compound (Kg)",
+            "precision": 3
+        },
+        {
+            "fieldname": "compound_leakage",
+            "fieldtype": "Float",
+            "label": "Compound Leakage (Kg)",
+            "precision": 3
+        },
+        {
+            "fieldname": "weight_without_shell",
+            "fieldtype": "Float",
+            "label": "Weight Without Shell",
+            "precision": 3,
+            "read_only": 1
+        },
+        {
+            "fieldname": "line_rejection_qty",
+            "fieldtype": "Float",
+            "label": "Line Rejection Qty (Kg)",
+            "precision": 3,
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_break_bins",
+            "fieldtype": "Section Break",
+            "label": "Balance Bins"
+        },
+        {
+            "fieldname": "balance_bins",
+            "fieldtype": "Table",
+            "label": "Balance Bins",
+            "options": "Console Moulding Balance Bin"
+        },
+        {
+            "fieldname": "section_break_operator",
+            "fieldtype": "Section Break",
+            "label": "Operator Details"
+        },
+        {
+            "fieldname": "operator",
+            "fieldtype": "Link",
+            "label": "Operator",
+            "options": "Console Employee",
+            "reqd": 1,
+            "in_list_view": 1
+        },
+        {
+            "fieldname": "operator_name",
+            "fieldtype": "Data",
+            "label": "Operator Name",
+            "read_only": 1
+        },
+        {
+            "fieldname": "supervisor_id",
+            "fieldtype": "Link",
+            "label": "Supervisor ID",
+            "options": "Console Employee"
+        },
+        {
+            "fieldname": "supervisor_name",
+            "fieldtype": "Data",
+            "label": "Supervisor Name",
+            "read_only": 1
+        },
+        {
+            "fieldname": "special_instructions",
+            "fieldtype": "Small Text",
+            "label": "Special Instructions"
+        },
+        {
+            "fieldname": "section_break_references",
+            "fieldtype": "Section Break",
+            "label": "References"
+        },
+        {
+            "fieldname": "stock_entry_reference",
+            "fieldtype": "Data",
+            "label": "Stock Entry Reference",
+            "read_only": 1
+        },
+        {
+            "fieldname": "mould_reference",
+            "fieldtype": "Data",
+            "label": "Mould Reference",
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_break_sync",
+            "fieldtype": "Section Break",
+            "label": "Sync Status"
+        },
+        {
+            "fieldname": "sync_status",
+            "fieldtype": "Select",
+            "label": "Sync Status",
+            "options": "Pending\nPartial\nSuccess\nFailed",
+            "read_only": 1
+        },
+        {
+            "fieldname": "column_break_sync",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "target_system",
+            "fieldtype": "Data",
+            "label": "Target System",
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_break_legacy_sync",
+            "fieldtype": "Section Break",
+            "label": "Legacy Sync"
+        },
+        {
+            "fieldname": "legacy_sync_status",
+            "fieldtype": "Select",
+            "label": "Legacy Sync Status",
+            "options": "\nPending\nSuccess\nFailed",
+            "read_only": 1
+        },
+        {
+            "fieldname": "legacy_reference",
+            "fieldtype": "Data",
+            "label": "Legacy Reference",
+            "read_only": 1
+        },
+        {
+            "fieldname": "legacy_error_message",
+            "fieldtype": "Small Text",
+            "label": "Legacy Error Message",
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_break_ops_sync",
+            "fieldtype": "Section Break",
+            "label": "Ops Sync"
+        },
+        {
+            "fieldname": "ops_sync_status",
+            "fieldtype": "Select",
+            "label": "Ops Sync Status",
+            "options": "\nPending\nSuccess\nFailed",
+            "read_only": 1
+        },
+        {
+            "fieldname": "ops_reference",
+            "fieldtype": "Data",
+            "label": "Ops Reference",
+            "read_only": 1
+        },
+        {
+            "fieldname": "ops_error_message",
+            "fieldtype": "Small Text",
+            "label": "Ops Error Message",
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_break_audit",
+            "fieldtype": "Section Break"
+        },
+        {
+            "fieldname": "submitted_by",
+            "fieldtype": "Link",
+            "label": "Submitted By",
+            "options": "Console User",
+            "read_only": 1
+        },
+        {
+            "fieldname": "error_log_summary",
+            "fieldtype": "Small Text",
+            "label": "Error Log Summary",
+            "read_only": 1
+        },
+        {
+            "fieldname": "batch_details",
+            "fieldtype": "Long Text",
+            "label": "Batch Details (JSON)",
+            "hidden": 1,
+            "read_only": 1
+        },
+        {
+            "fieldname": "payload_snapshot",
+            "fieldtype": "Code",
+            "label": "Payload Snapshot",
+            "read_only": 1
+        },
+        {
+            "fieldname": "amended_from",
+            "fieldtype": "Link",
+            "label": "Amended From",
+            "options": "Console Moulding Production Entry",
+            "read_only": 1,
+            "no_copy": 1
+        }
+    ],
+    "is_submittable": 1,
+    "links": [],
+    "modified": "2026-05-18 00:00:00.000000",
+    "module": "Shree Polymer Console",
+    "name": "Console Moulding Production Entry",
+    "naming_rule": "By \"Naming Series\" field",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "System Manager",
+            "share": 1,
+            "submit": 1,
+            "write": 1
+        }
+    ],
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "track_changes": 1
+}

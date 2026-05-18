@@ -73,6 +73,7 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     // Newly Provisioned Processes
     'MOULDING_PRODUCTION': MouldingProductionEntry,
     'MouldingProductionEntry': MouldingProductionEntry,
+    'MOULDING_PRODUCTION_ENTRY': MouldingProductionEntry,
     'DEFLASHING': DeflashingEntry,
     'DeflashingEntry': DeflashingEntry,
     'QUALITY_CONTROL': QualityControlEntry,
