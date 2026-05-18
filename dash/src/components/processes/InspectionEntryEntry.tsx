@@ -1,0 +1,635 @@
+import { useState } from 'react'
+import { useFrappePostCall, useFrappeGetCall } from 'frappe-react-sdk'
+import { format } from 'date-fns'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Separator } from '@/components/ui/separator'
+import {
+    Dialog, DialogContent, DialogHeader, DialogTitle,
+    DialogFooter
+} from '@/components/ui/dialog'
+import {
+    Activity, User, Package, CheckCircle2, AlertCircle,
+    Search, ScanBarcode, Plus, Trash2, Clock, ShieldCheck
+} from 'lucide-react'
+import type { ProcessComponentProps } from '@/lib/processRegistry'
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface LotContext {
+    lot_no: string
+    job_card: string
+    work_order: string
+    production_item: string
+    item_code: string
+    operation: string
+    workstation: string
+    mould: string
+    one_no_qty_equal_kgs: number | null
+}
+
+interface DefectRow {
+    id: string
+    defect_type: string
+    rejected_nos: string
+    rejected_kg: string
+}
+
+interface InspectionSubmitPayload {
+    metadata: {
+        process_code: string
+        reference_id: string
+        inspection_family: string
+    }
+    reference_id: string
+    posting_date: string
+    posting_time: string
+    operator_id: string
+    operator_name: string
+    inspection_type: string
+    lot_no: string
+    job_card: string
+    production_item: string
+    item_code: string
+    mould: string
+    press: string
+    workstation: string
+    items: Array<{
+        defect_type: string
+        rejected_nos: string
+        rejected_kg: string
+    }>
+    status: string
+    remarks: string
+}
+
+// ─── Component ────────────────────────────────────────────────────────────────
+
+export function InspectionEntryEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
+
+    const { call: submitCall } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
+    const { call: executeCall } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
+    const { call: validateLotCall } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_lot_number')
+    const { call: validateOperatorCall } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_operator_role')
+
+    const [step, setStep] = useState<'operator' | 'lot' | 'type' | 'defects' | 'review' | 'submitting' | 'done'>('operator')
+
+    // Operator state
+    const [operatorId, setOperatorId] = useState('')
+    const [operatorName, setOperatorName] = useState('')
+    const [operatorError, setOperatorError] = useState('')
+
+    // Lot state
+    const [lotInput, setLotInput] = useState('')
+    const [lotContext, setLotContext] = useState<LotContext | null>(null)
+    const [lotError, setLotError] = useState('')
+
+    // Inspection type state
+    const [inspectionType, setInspectionType] = useState<'LINE_INSPECTION' | 'PATROL_INSPECTION' | 'LOT_INSPECTION' | ''>('')
+
+    // Defect rows state
+    const [defects, setDefects] = useState<DefectRow[]>([])
+    const [defectError, setDefectError] = useState('')
+
+    // Review / submit state
+    const [status, setStatus] = useState<'Accepted' | 'Rejected'>('Accepted')
+    const [remarks, setRemarks] = useState('')
+    const [submitError, setSubmitError] = useState('')
+    const [isSubmitting, setIsSubmitting] = useState(false)
+    const [successData, setSuccessData] = useState<any>(null)
+
+    // ── Operator scan ────────────────────────────────────────────────────────
+
+    async function handleOperatorScan(e: React.KeyboardEvent<HTMLInputElement>) {
+        if (e.key !== 'Enter') return
+        const empId = operatorId.trim()
+        if (!empId) return
+
+        setOperatorError('')
+        const res = await validateOperatorCall({ employee_id: empId, required_role: 'Quality Inspector,Quality Manager' })
+        if (res?.status === 'Failed') {
+            setOperatorError(res.message || 'Operator validation failed')
+            return
+        }
+        setOperatorName(res.employee_name || empId)
+        setStep('lot')
+    }
+
+    // ── Lot scan ──────────────────────────────────────────────────────────────
+
+    async function handleLotScan(e: React.KeyboardEvent<HTMLInputElement>) {
+        if (e.key !== 'Enter') return
+        const lot = lotInput.trim()
+        if (!lot) return
+
+        setLotError('')
+        const res = await validateLotCall({ lot_no: lot }) as any
+        if (!res || res.status === 'Failed' || !res.ok) {
+            setLotError(res?.error || `Lot ${lot} not found`)
+            return
+        }
+        setLotContext({
+            lot_no: res.lot_no,
+            job_card: res.job_card,
+            work_order: res.work_order || '',
+            production_item: res.production_item || '',
+            item_code: res.item_code || '',
+            operation: res.operation || '',
+            workstation: res.workstation || '',
+            mould: res.mould || '',
+            one_no_qty_equal_kgs: res.one_no_qty_equal_kgs ?? null,
+        })
+        setStep('type')
+    }
+
+    // ── Inspection type select ────────────────────────────────────────────────
+
+    function handleTypeSelect(type: 'LINE_INSPECTION' | 'PATROL_INSPECTION' | 'LOT_INSPECTION') {
+        setInspectionType(type)
+        setStep('defects')
+    }
+
+    // ── Defect row management ──────────────────────────────────────────────────
+
+    function addDefectRow() {
+        setDefects(prev => [
+            ...prev,
+            { id: crypto.randomUUID(), defect_type: '', rejected_nos: '', rejected_kg: '' }
+        ])
+    }
+
+    function removeDefectRow(id: string) {
+        setDefects(prev => prev.filter(r => r.id !== id))
+    }
+
+    function updateDefectRow(id: string, field: keyof DefectRow, value: string) {
+        setDefects(prev => prev.map(r => {
+            if (r.id !== id) return r
+            const updated = { ...r, [field]: value }
+            // Auto-calculate kg from nos using one_no_qty_equal_kgs
+            if (field === 'rejected_nos' && lotContext?.one_no_qty_equal_kgs) {
+                const nos = parseFloat(value) || 0
+                updated.rejected_kg = (nos * lotContext.one_no_qty_equal_kgs).toFixed(3)
+            }
+            return updated
+        }))
+    }
+
+    // ── Review → Submit ───────────────────────────────────────────────────────
+
+    function handleReview() {
+        if (defects.length === 0) {
+            setDefectError('At least one defect entry is required')
+            return
+        }
+        setDefectError('')
+        setStep('review')
+    }
+
+    async function handleSubmit() {
+        if (!operatorId || !lotContext || !inspectionType) return
+
+        setIsSubmitting(true)
+        setSubmitError('')
+
+        const referenceId = `IE-${lotContext.lot_no}-${Date.now()}`
+        const now = new Date()
+        const postingDate = format(now, 'yyyy-MM-dd')
+        const postingTime = format(now, 'HH:mm:ss')
+
+        const payload: InspectionSubmitPayload = {
+            metadata: {
+                process_code: inspectionType,
+                reference_id: referenceId,
+                inspection_family: 'Production',
+            },
+            reference_id: referenceId,
+            posting_date: postingDate,
+            posting_time: postingTime,
+            operator_id: operatorId,
+            operator_name: operatorName,
+            inspection_type: inspectionType,
+            lot_no: lotContext.lot_no,
+            job_card: lotContext.job_card,
+            production_item: lotContext.production_item,
+            item_code: lotContext.item_code,
+            mould: lotContext.mould,
+            press: lotContext.workstation || '',
+            workstation: lotContext.workstation || '',
+            items: defects
+                .filter(d => d.defect_type && (parseFloat(d.rejected_nos) || 0) > 0)
+                .map(d => ({
+                    defect_type: d.defect_type,
+                    rejected_nos: d.rejected_nos,
+                    rejected_kg: d.rejected_kg || '',
+                })),
+            status,
+            remarks,
+        }
+
+        try {
+            // Step 1: Initialize submission
+            const initRes = await submitCall({ payload }) as any
+            if (initRes?.status === 'Error') {
+                setSubmitError(initRes.message || 'Submission initialization failed')
+                setIsSubmitting(false)
+                return
+            }
+
+            const targetLogs = initRes?.target_logs || []
+            if (!targetLogs.length) {
+                setSubmitError('No sync targets configured')
+                setIsSubmitting(false)
+                return
+            }
+
+            // Step 2: Live Feedback — Promise.all on all target logs
+            const results = await Promise.all(
+                targetLogs.map((log: any) =>
+                    executeCall({ log_name: log.log_name, target_info: log }).then(r => ({
+                        target: log.target,
+                        result: r,
+                    }))
+                )
+            )
+
+            const allSuccess = results.every((r: any) => r.result?.status === 'Success')
+            const anyFailed = results.some((r: any) => r.result?.status === 'Failed')
+
+            if (allSuccess) {
+                setSuccessData({ reference_id: referenceId, results })
+                setStep('done')
+                onComplete?.({ reference_id: referenceId })
+            } else if (anyFailed) {
+                const failedTargets = results.filter((r: any) => r.result?.status === 'Failed')
+                    .map((r: any) => r.target).join(', ')
+                setSubmitError(`Sync failed for: ${failedTargets}`)
+            }
+        } catch (err: any) {
+            setSubmitError(err?.message || 'Submission failed')
+        } finally {
+            setIsSubmitting(false)
+        }
+    }
+
+    // ─── Render ───────────────────────────────────────────────────────────────
+
+    if (step === 'done') {
+        return (
+            <div className="flex flex-col items-center justify-center h-full gap-6 p-8">
+                <div className="flex flex-col items-center gap-3 text-center">
+                    <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center">
+                        <CheckCircle2 className="w-8 h-8 text-green-600" />
+                    </div>
+                    <h2 className="text-2xl font-bold text-green-700">Inspection Submitted</h2>
+                    <p className="text-muted-foreground">
+                        Reference ID: <span className="font-mono text-sm">{successData?.reference_id}</span>
+                    </p>
+                </div>
+                <div className="flex gap-3">
+                    <Button onClick={() => {
+                        setStep('operator')
+                        setOperatorId('')
+                        setOperatorName('')
+                        setLotInput('')
+                        setLotContext(null)
+                        setInspectionType('')
+                        setDefects([])
+                        setStatus('Accepted')
+                        setRemarks('')
+                        setSuccessData(null)
+                    }}>New Inspection</Button>
+                    <Button variant="outline" onClick={onCancel}>Close</Button>
+                </div>
+            </div>
+        )
+    }
+
+    if (step === 'submitting') {
+        return (
+            <div className="flex flex-col items-center justify-center h-full gap-4">
+                <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+                <p className="text-muted-foreground">Syncing to Legacy & Ops...</p>
+            </div>
+        )
+    }
+
+    return (
+        <div className="flex flex-col h-full overflow-y-auto p-4 gap-4">
+            {/* Header */}
+            <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+                    <Activity className="w-5 h-5 text-blue-600" />
+                </div>
+                <div>
+                    <h2 className="font-semibold text-lg">Production Inspection Entry</h2>
+                    <p className="text-xs text-muted-foreground">
+                        {inspectionType
+                            ? { LINE_INSPECTION: 'Line Inspection', PATROL_INSPECTION: 'Patrol Inspection', LOT_INSPECTION: 'Lot Inspection' }[inspectionType]
+                            : 'Select inspection type'}
+                        {lotContext && ` • Lot: ${lotContext.lot_no}`}
+                    </p>
+                </div>
+                {lotContext && (
+                    <Badge variant="outline" className="ml-auto">
+                        {lotContext.workstation || lotContext.operation || 'Moulding'}
+                    </Badge>
+                )}
+            </div>
+
+            <Separator />
+
+            {/* Step: Operator Scan */}
+            {step === 'operator' && (
+                <div className="flex flex-col gap-4 flex-1">
+                    <Card>
+                        <CardHeader className="pb-3">
+                            <CardTitle className="text-base flex items-center gap-2">
+                                <User className="w-4 h-4" /> Scan Employee ID
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="flex gap-2">
+                                <Input
+                                    placeholder="Scan or enter employee ID..."
+                                    value={operatorId}
+                                    onChange={e => setOperatorId(e.target.value)}
+                                    onKeyDown={handleOperatorScan}
+                                    className="flex-1"
+                                    autoFocus
+                                />
+                            </div>
+                            {operatorError && (
+                                <Alert variant="destructive">
+                                    <AlertCircle className="h-4 w-4" />
+                                    <AlertDescription>{operatorError}</AlertDescription>
+                                </Alert>
+                            )}
+                            <p className="text-xs text-muted-foreground">
+                                Press Enter after scanning your employee ID card.
+                            </p>
+                        </CardContent>
+                    </Card>
+                </div>
+            )}
+
+            {/* Step: Lot Scan */}
+            {step === 'lot' && (
+                <div className="flex flex-col gap-4 flex-1">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <CheckCircle2 className="w-4 h-4 text-green-500" />
+                        <span>Operator: <strong>{operatorName}</strong></span>
+                        <Button variant="ghost" size="sm" onClick={() => setStep('operator')}>Change</Button>
+                    </div>
+                    <Card>
+                        <CardHeader className="pb-3">
+                            <CardTitle className="text-base flex items-center gap-2">
+                                <ScanBarcode className="w-4 h-4" /> Scan Lot Number
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <Input
+                                placeholder="Scan or enter lot number..."
+                                value={lotInput}
+                                onChange={e => setLotInput(e.target.value)}
+                                onKeyDown={handleLotScan}
+                                className="flex-1"
+                                autoFocus
+                            />
+                            {lotError && (
+                                <Alert variant="destructive">
+                                    <AlertCircle className="h-4 w-4" />
+                                    <AlertDescription>{lotError}</AlertDescription>
+                                </Alert>
+                            )}
+                            <p className="text-xs text-muted-foreground">
+                                Lot number is printed on the job card or moulding label.
+                            </p>
+                        </CardContent>
+                    </Card>
+                </div>
+            )}
+
+            {/* Step: Inspection Type */}
+            {step === 'type' && (
+                <div className="flex flex-col gap-4 flex-1">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <CheckCircle2 className="w-4 h-4 text-green-500" />
+                        <span>Lot: <strong>{lotContext?.lot_no}</strong></span>
+                        <Button variant="ghost" size="sm" onClick={() => setStep('lot')}>Change</Button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                        {([
+                            { value: 'LINE_INSPECTION', label: 'Line\nInspection', icon: Activity, desc: 'During production run' },
+                            { value: 'PATROL_INSPECTION', label: 'Patrol\nInspection', icon: Clock, desc: 'Periodic sampling' },
+                            { value: 'LOT_INSPECTION', label: 'Lot\nInspection', icon: Package, desc: 'Final lot acceptance' },
+                        ] as const).map(({ value, label, icon: Icon, desc }) => (
+                            <Card
+                                key={value}
+                                className="cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors"
+                                onClick={() => handleTypeSelect(value)}
+                            >
+                                <CardContent className="pt-4 flex flex-col items-center gap-2 text-center">
+                                    <Icon className="w-8 h-8 text-primary" />
+                                    <span className="text-sm font-medium whitespace-pre-line">{label}</span>
+                                    <span className="text-xs text-muted-foreground">{desc}</span>
+                                </CardContent>
+                            </Card>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* Step: Defect Entry */}
+            {step === 'defects' && (
+                <div className="flex flex-col gap-4 flex-1">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
+                        <CheckCircle2 className="w-4 h-4 text-green-500" />
+                        <span>{operatorName}</span>
+                        <span>•</span>
+                        <span>Lot <strong>{lotContext?.lot_no}</strong></span>
+                        <span>•</span>
+                        <Badge variant="outline" className="text-xs">
+                            {inspectionType === 'LINE_INSPECTION' ? 'Line' : inspectionType === 'PATROL_INSPECTION' ? 'Patrol' : 'Lot'}
+                        </Badge>
+                        {lotContext?.one_no_qty_equal_kgs && (
+                            <>
+                                <span>•</span>
+                                <span className="text-xs">1 pc = {lotContext.one_no_qty_equal_kgs} kg</span>
+                            </>
+                        )}
+                    </div>
+
+                    <Card>
+                        <CardHeader className="pb-3">
+                            <CardTitle className="text-base flex items-center justify-between">
+                                <span>Defect Entries</span>
+                                <Button size="sm" variant="outline" onClick={addDefectRow}>
+                                    <Plus className="w-4 h-4 mr-1" /> Add
+                                </Button>
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                            {defects.length === 0 && (
+                                <p className="text-sm text-muted-foreground text-center py-4">
+                                    No defects added yet. Click "Add" to enter defect rows.
+                                </p>
+                            )}
+                            {defects.map((row, idx) => (
+                                <div key={row.id} className="flex gap-2 items-end">
+                                    <div className="flex-1">
+                                        <Label className="text-xs">Defect Type</Label>
+                                        <Input
+                                            placeholder="e.g. Flash, Short Shot, Burn Mark"
+                                            value={row.defect_type}
+                                            onChange={e => updateDefectRow(row.id, 'defect_type', e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="w-24">
+                                        <Label className="text-xs">Rejected Nos</Label>
+                                        <Input
+                                            type="number"
+                                            min="0"
+                                            placeholder="0"
+                                            value={row.rejected_nos}
+                                            onChange={e => updateDefectRow(row.id, 'rejected_nos', e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="w-24">
+                                        <Label className="text-xs">Rejected Kg</Label>
+                                        <Input
+                                            type="number"
+                                            step="0.001"
+                                            min="0"
+                                            placeholder="0.000"
+                                            value={row.rejected_kg}
+                                            onChange={e => updateDefectRow(row.id, 'rejected_kg', e.target.value)}
+                                        />
+                                    </div>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => removeDefectRow(row.id)}
+                                        className="text-destructive"
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                </div>
+                            ))}
+                            {defectError && (
+                                <Alert variant="destructive">
+                                    <AlertCircle className="h-4 w-4" />
+                                    <AlertDescription>{defectError}</AlertDescription>
+                                </Alert>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    {lotContext && (
+                        <Card>
+                            <CardContent className="pt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                                <div><span className="text-muted-foreground">Job Card:</span> <span className="font-mono">{lotContext.job_card}</span></div>
+                                <div><span className="text-muted-foreground">Work Order:</span> <span className="font-mono">{lotContext.work_order || '—'}</span></div>
+                                <div><span className="text-muted-foreground">Item:</span> <span>{lotContext.production_item || lotContext.item_code || '—'}</span></div>
+                                <div><span className="text-muted-foreground">Mould:</span> <span>{lotContext.mould || '—'}</span></div>
+                                <div><span className="text-muted-foreground">Workstation:</span> <span>{lotContext.workstation || '—'}</span></div>
+                            </CardContent>
+                        </Card>
+                    )}
+
+                    <Button onClick={handleReview} className="w-full" size="lg">
+                        Review & Submit
+                    </Button>
+                </div>
+            )}
+
+            {/* Step: Review */}
+            {step === 'review' && (
+                <div className="flex flex-col gap-4 flex-1">
+                    <Card>
+                        <CardHeader className="pb-3">
+                            <CardTitle className="text-base">Review Inspection</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="grid grid-cols-2 gap-2 text-sm">
+                                <div><span className="text-muted-foreground">Operator:</span> {operatorName}</div>
+                                <div><span className="text-muted-foreground">Lot:</span> <span className="font-mono">{lotContext?.lot_no}</span></div>
+                                <div><span className="text-muted-foreground">Job Card:</span> <span className="font-mono">{lotContext?.job_card}</span></div>
+                                <div><span className="text-muted-foreground">Type:</span> {inspectionType}</div>
+                                <div><span className="text-muted-foreground">Mould:</span> {lotContext?.mould || '—'}</div>
+                                <div><span className="text-muted-foreground">Item:</span> {lotContext?.production_item || '—'}</div>
+                            </div>
+
+                            <Separator />
+
+                            <div>
+                                <Label className="text-xs text-muted-foreground mb-1 block">Defects</Label>
+                                {defects.map((d, i) => (
+                                    <div key={d.id} className="flex gap-4 text-sm py-1">
+                                        <span>{i + 1}.</span>
+                                        <span className="flex-1">{d.defect_type}</span>
+                                        <span>{d.rejected_nos} pcs</span>
+                                        <span>{d.rejected_kg} kg</span>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <Separator />
+
+                            <div className="flex gap-3">
+                                <Button
+                                    variant={status === 'Accepted' ? 'default' : 'outline'}
+                                    onClick={() => setStatus('Accepted')}
+                                    className="flex-1"
+                                >
+                                    <CheckCircle2 className="w-4 h-4 mr-1" /> Accept
+                                </Button>
+                                <Button
+                                    variant={status === 'Rejected' ? 'destructive' : 'outline'}
+                                    onClick={() => setStatus('Rejected')}
+                                    className="flex-1"
+                                >
+                                    <AlertCircle className="w-4 h-4 mr-1" /> Reject
+                                </Button>
+                            </div>
+
+                            <div>
+                                <Label className="text-xs mb-1">Remarks (optional)</Label>
+                                <Input
+                                    placeholder="Any notes..."
+                                    value={remarks}
+                                    onChange={e => setRemarks(e.target.value)}
+                                />
+                            </div>
+
+                            {submitError && (
+                                <Alert variant="destructive">
+                                    <AlertCircle className="h-4 w-4" />
+                                    <AlertDescription>{submitError}</AlertDescription>
+                                </Alert>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    <div className="flex gap-3">
+                        <Button variant="outline" onClick={() => setStep('defects')} className="flex-1">
+                            Back
+                        </Button>
+                        <Button
+                            onClick={handleSubmit}
+                            disabled={isSubmitting}
+                            className="flex-1"
+                            size="lg"
+                        >
+                            {isSubmitting ? 'Syncing...' : 'Submit Inspection'}
+                        </Button>
+                    </div>
+                </div>
+            )}
+        </div>
+    )
+}

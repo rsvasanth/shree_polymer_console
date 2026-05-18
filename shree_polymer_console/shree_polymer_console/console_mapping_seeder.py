@@ -31,6 +31,7 @@ def run():
     seed_blank_bin_issue_mapping()
     seed_bulk_clip_release_mapping()
     seed_work_planning_mapping()
+    seed_inspection_entry_mapping()
     seed_ops_action_templates()
     seed_process_warehouses()
 
@@ -621,3 +622,57 @@ def seed_work_planning_mapping():
 
     _upsert_mapping("WORK_PLANNING", "Work Planning", field_mappings)
     print("  ✅ WORK_PLANNING mapping seeded")
+
+
+def seed_inspection_entry_mapping():
+    """INSPECTION_ENTRY → Inspection Entry (legacy doctype on spp15.local)
+
+    Production family inspections (Line/Patrol/Lot) share the same legacy
+    doctype. Field mapping from Console Inspection (Production family) to
+    legacy Inspection Entry.
+
+    Key fields: lot_no, inspection_type, inspected_qty_nos, rejected rows,
+    total_rejected_qty / total_rejected_qty_kg.
+    """
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "reference_id",      "legacy_field": "reference_id"},
+        {"console_field": "lot_no",             "legacy_field": "lot_no"},
+        {"console_field": "inspection_type",    "legacy_field": "inspection_type"},
+        {"console_field": "posting_date",       "legacy_field": "posting_date"},
+        {"console_field": "inspector_id",       "legacy_field": "inspector_id"},
+        {"console_field": "inspector_name",      "legacy_field": "inspector_name"},
+        {"console_field": "quality_approver_id","legacy_field": "quality_approver_id"},
+        {"console_field": "quality_approver_name","legacy_field": "quality_approver_name"},
+
+        # --- Quantity ---
+        {"console_field": "total_inspected_qty", "legacy_field": "inspected_qty_nos"},
+        {"console_field": "total_rejected_qty",  "legacy_field": "total_rejected_qty"},
+        {"console_field": "total_rejected_qty",   "legacy_field": "total_rejected_qty_kg"},
+
+        # --- Status / Disposition ---
+        {"console_field": "status",      "legacy_field": "status"},
+        {"console_field": "remarks",     "legacy_field": "remarks"},
+        {"console_field": "cavity_no",   "legacy_field": "cavity_no"},
+
+        # --- Job Card context (from validate_lot_number resolution) ---
+        {"console_field": "job_card",    "legacy_field": "job_card"},
+        {"console_field": "mould",       "legacy_field": "mould"},
+        {"console_field": "item_code",   "legacy_field": "item_code"},
+        {"console_field": "batch_no",    "legacy_field": "batch_no"},
+
+        # --- Child table: readings (Defect rows) ---
+        # Console Inspection Reading rows carry defect data for Production family
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "readings.specification",    "legacy_field": "defect_type"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "readings.reading_value",     "legacy_field": "rejected_nos"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "readings.status",           "legacy_field": "defect_status"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "readings.unit",             "legacy_field": "unit"},
+    ]
+
+    _upsert_mapping("INSPECTION_ENTRY", "Inspection Entry", field_mappings)
+    print("  ✅ INSPECTION_ENTRY mapping seeded")

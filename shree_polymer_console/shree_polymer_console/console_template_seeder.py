@@ -535,6 +535,220 @@ def run():
         ]
       },
 
+      # ════════════════════════════════════════════════════════════════════════
+      # PRODUCTION FAMILY — Inspection Entry (Line / Patrol / Lot)
+      # Routes through create_local_inspection() → Console Inspection doctype
+      # Legacy Bridge doctype: Inspection Entry (INSPECTION_ENTRY)
+      # ════════════════════════════════════════════════════════════════════════
+
+      "LINE_INSPECTION": {
+        "process_code": "LINE_INSPECTION",
+        "template_name": "Line Inspection",
+        "process_category": "Quality",
+        "sequence": 71,
+        "description": "In-process inspection at production line — defect count and disposition",
+        "icon": "activity",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "InspectionEntryEntry",
+        "entry_role": "Quality Inspector",
+        "output_doctypes": "Console Inspection",
+        "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Moulding Unit - SPP INDIA",
+            "ops_warehouse": "Moulding Unit - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "status == 'Accepted'",
+            "ops_warehouse": "Moulding Unit - SPP",
+            "legacy_warehouse": "Moulding Unit - SPP INDIA"
+          },
+          {
+            "purpose": "Scrap",
+            "condition": "status == 'Rejected'",
+            "ops_warehouse": "F1 - Scrap - SPP",
+            "legacy_warehouse": "U3-Scrap - SPP INDIA"
+          }
+        ],
+        "actions": [
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "INSPECTION_ENTRY",
+              "reference_id": "{{reference_id}}"
+            })
+          },
+          {
+            "action_id": "ops_sync",
+            "action_type": "call_method",
+            "target_doctype": "Console Inspection",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "process_type": "LINE_INSPECTION",
+              "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "required_role IN ['Quality Inspector', 'Quality Manager']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Scan Lot Number", "method": "validate_lot_number", "validations": "{\"required\": true}", "is_primary_input": 1, "output_mapping": "lot_no,job_card,item_code,production_item,mould,press"},
+          {"idx": 3, "label": "Inspection Type", "output_mapping": "inspection_type", "settings": "{\"input_type\": \"select\", \"options\": [{\"label\": \"Line Inspection\", \"value\": \"LINE_INSPECTION\"}, {\"label\": \"Patrol Inspection\", \"value\": \"PATROL_INSPECTION\"}, {\"label\": \"Lot Inspection\", \"value\": \"LOT_INSPECTION\"}], \"required\": true}"},
+          {"idx": 4, "label": "Enter Defects", "output_mapping": "items", "settings": "{\"input_type\": \"table\", \"columns\": [{\"field\": \"defect_type\", \"label\": \"Defect Type\"}, {\"field\": \"rejected_nos\", \"label\": \"Rejected Nos\"}, {\"field\": \"rejected_kg\", \"label\": \"Rejected Kg\"}]}"},
+          {"idx": 5, "label": "Submit Inspection", "output_mapping": "status", "settings": "{\"trigger_button\": true}"}
+        ],
+        # ── Phase 4: Production family inspection config ──────────────────
+        "is_inspection_type": 1,
+        "inspection_family": "Production",
+        "legacy_target_doctype": "Inspection Entry",
+        "ops_target_doctype": "Console Inspection",
+        "validation_dispatch_method": "validate_production_inspection_business_rules",
+        "ui_component_name": "InspectionEntryEntry"
+      },
+
+      "PATROL_INSPECTION": {
+        "process_code": "PATROL_INSPECTION",
+        "template_name": "Patrol Inspection",
+        "process_category": "Quality",
+        "sequence": 72,
+        "description": "Periodic patrol inspection during production run — random sampling defect check",
+        "icon": "clock",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "InspectionEntryEntry",
+        "entry_role": "Quality Inspector",
+        "output_doctypes": "Console Inspection",
+        "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Moulding Unit - SPP INDIA",
+            "ops_warehouse": "Moulding Unit - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "status == 'Accepted'",
+            "ops_warehouse": "Moulding Unit - SPP",
+            "legacy_warehouse": "Moulding Unit - SPP INDIA"
+          },
+          {
+            "purpose": "Scrap",
+            "condition": "status == 'Rejected'",
+            "ops_warehouse": "F1 - Scrap - SPP",
+            "legacy_warehouse": "U3-Scrap - SPP INDIA"
+          }
+        ],
+        "actions": [
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "INSPECTION_ENTRY",
+              "reference_id": "{{reference_id}}"
+            })
+          },
+          {
+            "action_id": "ops_sync",
+            "action_type": "call_method",
+            "target_doctype": "Console Inspection",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "process_type": "PATROL_INSPECTION",
+              "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "required_role IN ['Quality Inspector', 'Quality Manager']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Scan Lot Number", "method": "validate_lot_number", "validations": "{\"required\": true}", "is_primary_input": 1, "output_mapping": "lot_no,job_card,item_code,production_item,mould,press"},
+          {"idx": 3, "label": "Inspection Type", "output_mapping": "inspection_type", "settings": "{\"input_type\": \"select\", \"options\": [{\"label\": \"Line Inspection\", \"value\": \"LINE_INSPECTION\"}, {\"label\": \"Patrol Inspection\", \"value\": \"PATROL_INSPECTION\"}, {\"label\": \"Lot Inspection\", \"value\": \"LOT_INSPECTION\"}], \"required\": true}"},
+          {"idx": 4, "label": "Enter Defects", "output_mapping": "items", "settings": "{\"input_type\": \"table\", \"columns\": [{\"field\": \"defect_type\", \"label\": \"Defect Type\"}, {\"field\": \"rejected_nos\", \"label\": \"Rejected Nos\"}, {\"field\": \"rejected_kg\", \"label\": \"Rejected Kg\"}]}"},
+          {"idx": 5, "label": "Submit Inspection", "output_mapping": "status", "settings": "{\"trigger_button\": true}"}
+        ],
+        "is_inspection_type": 1,
+        "inspection_family": "Production",
+        "legacy_target_doctype": "Inspection Entry",
+        "ops_target_doctype": "Console Inspection",
+        "validation_dispatch_method": "validate_production_inspection_business_rules",
+        "ui_component_name": "InspectionEntryEntry"
+      },
+
+      "LOT_INSPECTION": {
+        "process_code": "LOT_INSPECTION",
+        "template_name": "Lot Inspection",
+        "process_category": "Quality",
+        "sequence": 73,
+        "description": "Final lot acceptance inspection — full batch defect sampling and disposition",
+        "icon": "package-check",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "InspectionEntryEntry",
+        "entry_role": "Quality Inspector",
+        "output_doctypes": "Console Inspection",
+        "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Moulding Unit - SPP INDIA",
+            "ops_warehouse": "Moulding Unit - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "status == 'Accepted'",
+            "ops_warehouse": "Moulding Unit - SPP",
+            "legacy_warehouse": "Moulding Unit - SPP INDIA"
+          },
+          {
+            "purpose": "Scrap",
+            "condition": "status == 'Rejected'",
+            "ops_warehouse": "F1 - Scrap - SPP",
+            "legacy_warehouse": "U3-Scrap - SPP INDIA"
+          }
+        ],
+        "actions": [
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "INSPECTION_ENTRY",
+              "reference_id": "{{reference_id}}"
+            })
+          },
+          {
+            "action_id": "ops_sync",
+            "action_type": "call_method",
+            "target_doctype": "Console Inspection",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "process_type": "LOT_INSPECTION",
+              "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "required_role IN ['Quality Inspector', 'Quality Manager']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Scan Lot Number", "method": "validate_lot_number", "validations": "{\"required\": true}", "is_primary_input": 1, "output_mapping": "lot_no,job_card,item_code,production_item,mould,press"},
+          {"idx": 3, "label": "Inspection Type", "output_mapping": "inspection_type", "settings": "{\"input_type\": \"select\", \"options\": [{\"label\": \"Line Inspection\", \"value\": \"LINE_INSPECTION\"}, {\"label\": \"Patrol Inspection\", \"value\": \"PATROL_INSPECTION\"}, {\"label\": \"Lot Inspection\", \"value\": \"LOT_INSPECTION\"}], \"required\": true}"},
+          {"idx": 4, "label": "Enter Defects", "output_mapping": "items", "settings": "{\"input_type\": \"table\", \"columns\": [{\"field\": \"defect_type\", \"label\": \"Defect Type\"}, {\"field\": \"rejected_nos\", \"label\": \"Rejected Nos\"}, {\"field\": \"rejected_kg\", \"label\": \"Rejected Kg\"}]}"},
+          {"idx": 5, "label": "Submit Inspection", "output_mapping": "status", "settings": "{\"trigger_button\": true}"}
+        ],
+        "is_inspection_type": 1,
+        "inspection_family": "Production",
+        "legacy_target_doctype": "Inspection Entry",
+        "ops_target_doctype": "Console Inspection",
+        "validation_dispatch_method": "validate_production_inspection_business_rules",
+        "ui_component_name": "InspectionEntryEntry"
+      },
+
       "SHEETING_PROCESS": {
         "process_code": "SHEETING_PROCESS",
         "template_name": "Sheeting Process",

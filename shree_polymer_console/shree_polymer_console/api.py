@@ -3406,6 +3406,95 @@ def validate_compound_deviation_business_rules(doc):
         )
 
 
+def validate_production_inspection_business_rules(doc):
+    """Strict business rules for a Production family Inspection Entry record.
+
+    Triggered from Console Inspection.validate() when inspection_type's
+    Process Template has validation_dispatch_method=this function name.
+
+    Production family identity: lot_no (not mix_barcode).
+    Readings are defect counts (not measurement values).
+
+    Rules:
+      • lot_no is mandatory
+      • At least one reading row must be present (defect entries)
+      • inspector_id is mandatory
+      • status must be one of Accepted, Rejected, Rework
+    """
+    if not doc.lot_no:
+        frappe.throw("Lot No is mandatory for Production family inspections")
+
+    if not doc.inspector_id:
+        frappe.throw("Inspector scan is mandatory for Production inspection")
+
+    if not doc.readings or len(doc.readings) == 0:
+        frappe.throw("At least one defect entry (reading row) is required")
+
+    if doc.status not in ("Accepted", "Rejected", "Rework", "Pending"):
+        frappe.throw(
+            f"Production Inspection status must be Accepted, Rejected, or Rework "
+            f"(got {doc.status!r})"
+        )
+
+
+@frappe.whitelist()
+def validate_lot_number(lot_no: str) -> dict:
+    """Validate a Production lot number and resolve its Job Card context.
+
+    For Production family inspections (Line/Patrol/Lot), the lot number is
+    the primary identity. It maps to a Job Card which carries:
+      - production_item (the moulded part)
+      - item_code (Console Item master)
+      - mould reference
+      - press/workstation
+
+    Also looks up one_no_qty_equal_kgs from Console Mould Specification
+    so the UI can convert rejected_nos → rejected_kg automatically.
+
+    Returns:
+      ok=True + job_card context on success
+      ok=False + error on failure
+    """
+    if not lot_no:
+        return {"ok": False, "error": "Lot number is empty"}
+
+    # lot_no on Console side is stored as batch_code on the Job Card
+    job_card_name = frappe.db.get_value(
+        "Job Card", {"batch_code": lot_no}, "name"
+    )
+    if not job_card_name:
+        return {"ok": False, "error": f"Lot number {lot_no} not found in any Job Card"}
+
+    jc = frappe.db.get_value(
+        "Job Card", job_card_name,
+        ["name", "work_order", "production_item", "item_code",
+         "operation", "workstation", "mould"],
+        as_dict=True,
+    )
+    if not jc:
+        return {"ok": False, "error": f"Job Card {job_card_name} not found"}
+
+    # Resolve mould one_no_qty_equal_kgs for kg conversion
+    one_no_qty_equal_kgs = None
+    if jc.get("mould"):
+        one_no_qty_equal_kgs = frappe.db.get_value(
+            "Console Mould Specification", jc.mould, "one_no_qty_equal_kgs"
+        )
+
+    return {
+        "ok": True,
+        "lot_no": lot_no,
+        "job_card": jc.name,
+        "work_order": jc.work_order,
+        "production_item": jc.production_item,
+        "item_code": jc.item_code,
+        "operation": jc.operation,
+        "workstation": jc.workstation,
+        "mould": jc.mould,
+        "one_no_qty_equal_kgs": one_no_qty_equal_kgs,
+    }
+
+
 def update_local_domain_record(process_type, reference_id, status, target, captured_msg, detailed_err_val):
     """Route a Bridge callback to the right Console doctype's apply_bridge_result.
 
