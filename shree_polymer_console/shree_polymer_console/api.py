@@ -1103,6 +1103,8 @@ def initialize_submission(payload: dict) -> dict:
             create_local_blanking_dc_entry(prelim_payload, reference_id)
         elif process_code == "BLANK_BIN_ISSUE":
             create_local_blank_bin_issue(prelim_payload, reference_id)
+        elif process_code == "BULK_CLIP_RELEASE":
+            create_local_bulk_clip_release(prelim_payload, reference_id)
 
         settings = frappe.get_single("Console Device Settings")
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
@@ -2690,6 +2692,42 @@ def create_local_blanking_dc_entry(payload, reference_id):
     return local_doc
 
 
+def create_local_bulk_clip_release(payload, reference_id):
+    """Mirror Bulk Clip Release payload locally. Identity = reference_id."""
+    ctx = payload.get("context", {})
+    posting_date, posting_time = _backdate_fields(ctx)
+    clips = ctx.get("clips", []) or ctx.get("released_clips", []) or []
+
+    local_doc = _safe_local_create(
+        "Console Bulk Clip Release",
+        {
+            "release_date": posting_date or nowdate(),
+            "posting_date": posting_date,
+            "posting_time": posting_time,
+            "operator_id": _pick(ctx, "operator_id", "metadata.run_as"),
+            "released_from_warehouse": _pick(ctx, "released_from_warehouse", "source_warehouse"),
+            "released_to_warehouse": _pick(ctx, "released_to_warehouse", "target_warehouse"),
+            "process_code": "BULK_CLIP_RELEASE",
+            "payload_snapshot": json.dumps(payload, indent=1),
+        },
+        reference_id,
+        "create_local_bulk_clip_release",
+        child_rows={"released_clips": _normalize_items(clips, _BULK_CLIP_ITEM_KEYMAP)},
+    )
+    return local_doc
+
+
+_BULK_CLIP_ITEM_KEYMAP = {
+    "clip_barcode": "clip_barcode",
+    "item_code": "item_code",
+    "batch_no": "batch_no",
+    "spp_batch_no": "spp_batch_no",
+    "qty": "qty",
+    "source_clip": "source_clip",
+    "mapping_name": "mapping_name",
+}
+
+
 def create_local_blank_bin_issue(payload, reference_id):
     """Mirror Blank Bin Issue payload locally. Identity = reference_id."""
     ctx = payload.get("context", {})
@@ -3283,6 +3321,7 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         "WORK_PLANNING":       "Console Work Planning",
         "BLANK_BIN_ISSUE":     "Console Blank Bin Issue",
         "BLANKING_DC_ENTRY":   "Console Blanking DC Entry",
+        "BULK_CLIP_RELEASE":   "Console Bulk Clip Release",
     }
 
     doctype = "Console Inspection" if is_inspection else legacy_doctype_map.get(process_type)
