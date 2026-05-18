@@ -3282,6 +3282,7 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         "CUT_BIT_TRANSFER":    "Console Cut Bit Transfer",
         "WORK_PLANNING":       "Console Work Planning",
         "BLANK_BIN_ISSUE":     "Console Blank Bin Issue",
+        "BLANKING_DC_ENTRY":   "Console Blanking DC Entry",
     }
 
     doctype = "Console Inspection" if is_inspection else legacy_doctype_map.get(process_type)

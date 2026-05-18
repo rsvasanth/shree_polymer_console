@@ -33,26 +33,43 @@ class ConsoleBlankingDCEntry(Document):
         self._write_bin_mappings()
         self._emit_transaction_log()
 
-    def apply_bridge_result(self, intent, target, status, payload):
+    def apply_bridge_result(self, target, status, remote_name=None, error=None, *args, **kwargs):
         """
-        Standard intent-aware aggregator — called by the Bridge callback.
+        Standard 5-arg callback — called by Bridge after each leg completes.
         Updates ops_sync_status / legacy_sync_status and backfills references.
         """
-        if target == "Ops":
-            self.ops_sync_status = status
-            if status == "Success":
-                self.ops_reference = payload.get("doc_name") or payload.get("name", "")
-            else:
-                self.ops_error_message = str(payload.get("message", ""))[:200]
-        elif target == "Legacy":
-            self.legacy_sync_status = status
-            if status == "Success":
-                self.legacy_reference = payload.get("doc_name") or payload.get("name", "")
-            else:
-                self.legacy_error_message = str(payload.get("message", ""))[:200]
+        field_prefix = 'ops' if target == 'Ops' else 'legacy'
+        leg_status = 'Synced' if status == 'Success' else 'Failed'
 
-        self.save(ignore_permissions=True)
-        frappe.db.commit()
+        frappe.db.set_value(self.doctype, self.name, {
+            f'{field_prefix}_sync_status': leg_status,
+            f'{field_prefix}_reference': remote_name,
+            f'{field_prefix}_error_message': error,
+        }, update_modified=False)
+
+        # Re-read both legs for aggregate
+        row = frappe.db.get_value(
+            self.doctype, self.name,
+            ['ops_sync_status', 'legacy_sync_status'],
+            as_dict=True
+        ) or {}
+        ops_st = row.get('ops_sync_status')
+        legacy_st = row.get('legacy_sync_status')
+
+        if ops_st == 'Synced' and legacy_st == 'Synced':
+            new_sync = 'Success'
+        elif ops_st == 'Failed' or legacy_st == 'Failed':
+            new_sync = 'Failed'
+        elif ops_st == 'Synced' or legacy_st == 'Synced':
+            new_sync = 'Partial'
+        else:
+            new_sync = 'Pending'
+
+        set_payload = {'sync_status': new_sync}
+        if error:
+            set_payload['error_log_summary'] = str(error).split('\n')[0][:140]
+        frappe.db.set_value(self.doctype, self.name, set_payload, update_modified=False)
+        self.reload()
 
     # ------------------------------------------------------------------
     # Internal helpers
