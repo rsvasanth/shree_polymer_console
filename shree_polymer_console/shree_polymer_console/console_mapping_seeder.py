@@ -364,6 +364,34 @@ def seed_bulk_clip_release_mapping():
     print("  ✅ BULK_CLIP_RELEASE mapping seeded")
 
 
+def seed_blank_bin_inward_mapping():
+    """BLANK_BIN_INWARD → Blank Bin Inward (legacy doctype)
+
+    BBIE mirrors the bin inward movement. Two paths:
+      - Bin movement (default): Asset Movement → Moulding Unit warehouse
+      - Cut-bit repack: Stock Entry (Repack) → Cut-Bit warehouse
+
+    Field mapping: Console Blank Bin Inward Entry → Legacy Blank Bin Inward fields.
+    """
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "reference_id", "legacy_field": "stock_entry_reference"},
+        {"console_field": "bin_code", "legacy_field": "bin_code"},
+        {"console_field": "item", "legacy_field": "item_code"},
+        {"console_field": "spp_batch_number", "legacy_field": "spp_batch_number"},
+        {"console_field": "gross_weight_kgs", "legacy_field": "gross_weight"},
+        {"console_field": "net_weight_kgs", "legacy_field": "net_weight"},
+        {"console_field": "move_to_cut_bit_warehouse", "legacy_field": "is_repack"},
+        {"console_field": "cut_bit_batch", "legacy_field": "target_batch"},
+        {"console_field": "source_warehouse", "legacy_field": "source_warehouse"},
+        {"console_field": "target_warehouse", "legacy_field": "target_warehouse"},
+    ]
+
+    _upsert_mapping("BLANK_BIN_INWARD", "Blank Bin Inward", field_mappings)
+    print("  ✅ BLANK_BIN_INWARD mapping seeded")
+
+
 def seed_compound_deviation_mapping():
     """COMPOUND_DEVIATION → Compound Inspection (legacy doctype)
 

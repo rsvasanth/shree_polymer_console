@@ -1105,6 +1105,8 @@ def initialize_submission(payload: dict) -> dict:
             create_local_blank_bin_issue(prelim_payload, reference_id)
         elif process_code == "BULK_CLIP_RELEASE":
             create_local_bulk_clip_release(prelim_payload, reference_id)
+        elif process_code == "BLANK_BIN_INWARD":
+            create_local_blank_bin_inward_entry(prelim_payload, reference_id)
 
         settings = frappe.get_single("Console Device Settings")
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
@@ -1909,6 +1911,78 @@ def validate_blanking_bin_barcode(barcode):
         "ok": True,
         "bin_code": bin_doc.name,
         "bin_weight": bin_doc.bin_weight,
+    }
+
+
+@frappe.whitelist()
+def validate_blank_bin_inward_barcode(barcode):
+    """
+    Validates a bin barcode for Blank Bin Inward Entry (BBIE).
+    Returns the bin state and contents from the Blanking DC Entry record.
+
+    BBIE picks up bins that were filled at Blanking DC Entry and are now
+    being returned/inwarded to the Moulding Unit or Cut-Bit warehouse.
+
+    Two paths:
+      - move_to_cut_bit_warehouse=0: bin moves to Moulding Unit warehouse (Asset Movement)
+      - move_to_cut_bit_warehouse=1: compound repacked to Cut-Bit warehouse (Stock Entry Repack)
+    """
+    if not barcode:
+        return {"ok": False, "error": "Barcode is empty."}
+
+    # 1. Look up the bin in Console Blanking Bin
+    bin_doc = frappe.db.get_value(
+        "Console Blanking Bin",
+        {"barcode_text": barcode},
+        ["name", "bin_weight", "is_active"],
+        as_dict=True
+    )
+    if not bin_doc:
+        return {"ok": False, "error": f"Invalid bin barcode: {barcode}"}
+
+    if not bin_doc.is_active:
+        return {"ok": False, "error": f"Bin {barcode} is disabled."}
+
+    # 2. Find the most recent active bin mapping (filled bin from Blanking DC)
+    # The bin must have been filled (linked to a Blanking DC Entry)
+    bin_mapping = frappe.db.get_value(
+        "Console Item Bin Mapping",
+        {"blanking__bin": bin_doc.name, "is_retired": 0},
+        ["name", "compound", "spp_batch_number", "qty", "reference_id"],
+        as_dict=True
+    )
+
+    if not bin_mapping:
+        return {"ok": False, "error": f"Bin {barcode} has no active fill record. Scan a bin that was filled at Blanking."}
+
+    # 3. Look up the Blanking DC Entry to get source warehouse and item details
+    dc_entry_name = frappe.db.get_value(
+        "Console Blanking DC Entry",
+        {"reference_id": bin_mapping.reference_id},
+        "name"
+    )
+    if dc_entry_name:
+        dc_entry = frappe.db.get_value(
+            "Console Blanking DC Entry",
+            dc_entry_name,
+            ["name", "item_to_produce"],
+            as_dict=True
+        )
+    else:
+        dc_entry = None
+
+    item_code = bin_mapping.compound
+    return {
+        "ok": True,
+        "bin_code": bin_doc.name,
+        "bin_weight": bin_doc.bin_weight,
+        "item_code": item_code,
+        "item_name": frappe.db.get_value("Console Item", item_code, "item_name") if item_code else None,
+        "spp_batch_number": bin_mapping.spp_batch_number,
+        "net_weight_from_bde": bin_mapping.qty,
+        "source_warehouse": "PreForming - SPP",  # Blanking warehouse
+        "compound_item": item_code,
+        "dc_entry_ref": bin_mapping.reference_id,
     }
 
 
@@ -2728,6 +2802,37 @@ _BULK_CLIP_ITEM_KEYMAP = {
 }
 
 
+def create_local_blank_bin_inward_entry(payload, reference_id):
+    """Mirror Blank Bin Inward Entry payload locally. Identity = bin_code + reference_id."""
+    ctx = payload.get("context", {})
+    posting_date, posting_time = _backdate_fields(ctx)
+
+    local_doc = _safe_local_create(
+        "Console Blank Bin Inward Entry",
+        {
+            "entry_date": posting_date or nowdate(),
+            "posting_date": posting_date,
+            "posting_time": posting_time,
+            "operator_id": _pick(ctx, "operator_id", "metadata.run_as"),
+            "bin_code": _pick(ctx, "bin_code"),
+            "item": _pick(ctx, "item", "metadata.produced_item"),
+            "spp_batch_number": _pick(ctx, "spp_batch_number"),
+            "gross_weight_kgs": flt(_pick(ctx, "gross_weight_kgs")),
+            "net_weight_kgs": flt(_pick(ctx, "net_weight_kgs")),
+            "move_to_cut_bit_warehouse": cint(_pick(ctx, "move_to_cut_bit_warehouse")),
+            "cut_bit_batch": _pick(ctx, "cut_bit_batch"),
+            "source_warehouse": _pick(ctx, "source_warehouse", "config.legacy_source_warehouse"),
+            "target_warehouse": _pick(ctx, "target_warehouse", "config.legacy_target_warehouse"),
+            "process_code": "BLANK_BIN_INWARD",
+            "payload_snapshot": json.dumps(payload, indent=1),
+        },
+        reference_id,
+        "create_local_blank_bin_inward_entry",
+        child_rows=None,
+    )
+    return local_doc
+
+
 def create_local_blank_bin_issue(payload, reference_id):
     """Mirror Blank Bin Issue payload locally. Identity = reference_id."""
     ctx = payload.get("context", {})
@@ -3322,6 +3427,7 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         "BLANK_BIN_ISSUE":     "Console Blank Bin Issue",
         "BLANKING_DC_ENTRY":   "Console Blanking DC Entry",
         "BULK_CLIP_RELEASE":   "Console Bulk Clip Release",
+        "BLANK_BIN_INWARD":    "Console Blank Bin Inward Entry",
     }
 
     doctype = "Console Inspection" if is_inspection else legacy_doctype_map.get(process_type)

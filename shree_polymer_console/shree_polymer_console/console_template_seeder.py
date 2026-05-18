@@ -861,6 +861,66 @@ def run():
           {"idx": 5, "label": "Save and Submit", "method": "Click button", "settings": "{\"trigger\": \"submit\"}"}
         ]
       },
+      "BLANK_BIN_INWARD": {
+        "process_code": "BLANK_BIN_INWARD",
+        "template_name": "Blank Bin Inward Entry",
+        "description": "Inward filled blanking bins to Moulding Unit or Cut-Bit warehouse",
+        "icon": "arrow-down-circle",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "BlankBinInwardEntry",
+        "entry_role": "Material Handler",
+        "output_doctypes": "Console Blank Bin Inward Entry",
+        "sync_strategy": "Both (Parallel)",
+        "actions": [
+          {
+            "action_id": "ops_blank_bin_inward",
+            "action_type": "create_doc",
+            "target_doctype": "Console Blank Bin Inward Entry",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "doctype": "Console Blank Bin Inward Entry",
+              "reference_id": "{{reference_id}}"
+            })
+          },
+          {
+            "action_id": "legacy_blank_bin_inward",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "BLANK_BIN_INWARD",
+              "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Blanking Warehouse - SPP INDIA",
+            "ops_warehouse": "PreForming - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "move_to_cut_bit_warehouse",
+            "legacy_warehouse": "Cut-Bit Warehouse - SPP INDIA",
+            "ops_warehouse": "Cut-Bit - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "not move_to_cut_bit_warehouse",
+            "legacy_warehouse": "Moulding Unit - SPP INDIA",
+            "ops_warehouse": "Moulding Unit - SPP"
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Employee", "method": "Scan Employee code", "output_mapping": "operator_id", "reference_data": "Employee List", "settings": "{\"input_type\": \"scan\"}"},
+          {"idx": 2, "label": "Scan Bin", "method": "Scan Barcode", "output_mapping": "bin_code, item, spp_batch_number, net_weight_kgs", "settings": "{\"input_type\": \"scan\"}"},
+          {"idx": 3, "label": "Toggle Path", "method": "Toggle", "output_mapping": "move_to_cut_bit_warehouse", "settings": "{\"options\": [{\"label\": \"Bin Movement\", \"value\": 0}, {\"label\": \"Cut-Bit Repack\", \"value\": 1}]}"},
+          {"idx": 4, "label": "Confirm Weight", "method": "Enter Weight", "output_mapping": "net_weight_kgs", "settings": "{\"input_type\": \"number\"}"},
+          {"idx": 5, "label": "Save and Submit", "method": "Click button", "settings": "{\"trigger\": \"submit\"}"}
+        ]
+      },
       "MOULDING_PRODUCTION": {
         "process_code": "MOULDING_PRODUCTION",
         "template_name": "Moulding Production",

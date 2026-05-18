@@ -13,6 +13,7 @@ import { BulkClipReleaseEntry } from '@/components/processes/BulkClipReleaseEntr
 import { CutBitTransferEntry } from '@/components/processes/CutBitTransferEntry';
 import { BlankingDCEntry } from '@/components/processes/BlankingDCEntry';
 import { BlankBinIssueEntry } from '@/components/processes/BlankBinIssueEntry';
+import { BlankBinInwardEntry } from '@/components/processes/BlankBinInwardEntry';
 import { MouldingProductionEntry } from '@/components/processes/MouldingProductionEntry';
 import { DeflashingEntry } from '@/components/processes/DeflashingEntry';
 import { QualityControlEntry } from '@/components/processes/QualityControlEntry';
@@ -65,6 +66,8 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'BlankingDCEntry': BlankingDCEntry,
     'BLANK_BIN_ISSUE': BlankBinIssueEntry,
     'BlankBinIssueEntry': BlankBinIssueEntry,
+    'BLANK_BIN_INWARD': BlankBinInwardEntry,
+    'BlankBinInwardEntry': BlankBinInwardEntry,
 
     // Newly Provisioned Processes
     'MOULDING_PRODUCTION': MouldingProductionEntry,
