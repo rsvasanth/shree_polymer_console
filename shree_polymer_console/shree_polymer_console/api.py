@@ -61,26 +61,32 @@ def get_inspection_review_history(start=0, page_length=20, filters=None):
         else:
             filters = filters or {}
 
-        # Base conditions: only show Compound Inspection processes
+        # Conditions are an allow-list of hard-coded SQL fragments; only the
+        # *values* are user-supplied (always bound via %(name)s). Never
+        # interpolate filter values into the SQL string directly.
         conditions = ["metadata LIKE '%%COMPOUND_INSPECTION%%'"]
         values = {}
 
         if filters.get("status"):
             conditions.append("status = %(status)s")
             values["status"] = filters["status"]
-        
+
         if filters.get("item_code"):
             conditions.append("metadata LIKE %(item_code)s")
             values["item_code"] = f"%%{filters['item_code']}%%"
-        
+
         if filters.get("batch_no"):
             conditions.append("metadata LIKE %(batch_no)s")
             values["batch_no"] = f"%%{filters['batch_no']}%%"
 
-        where_clause = " AND ".join(conditions) if conditions else "1=1"
+        where_clause = " AND ".join(conditions)
+
+        # LIMIT/OFFSET bound via parameters; cint as defense-in-depth.
+        values["__limit"] = cint(page_length)
+        values["__offset"] = cint(start)
 
         logs = frappe.db.sql(f"""
-            SELECT 
+            SELECT
                 name,
                 status,
                 target_system,
@@ -92,10 +98,13 @@ def get_inspection_review_history(start=0, page_length=20, filters=None):
             FROM `tabConsole Transaction Log`
             WHERE {where_clause}
             ORDER BY creation DESC
-            LIMIT {int(start)}, {int(page_length)}
+            LIMIT %(__offset)s, %(__limit)s
         """, values, as_dict=True)
 
-        total_count = frappe.db.sql(f"SELECT COUNT(*) FROM `tabConsole Transaction Log` WHERE {where_clause}", values)[0][0]
+        total_count = frappe.db.sql(
+            f"SELECT COUNT(*) FROM `tabConsole Transaction Log` WHERE {where_clause}",
+            values,
+        )[0][0]
 
         # Process logs to extract useful metadata for the UI
         processed = []
@@ -851,6 +860,9 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     # Build a context dict that includes the derived flags so that
     # safe_eval can evaluate conditions like "is_master_batch" or "is_compound"
     wh_context = dict(payload)
+    if "context" in payload and isinstance(payload["context"], dict):
+        wh_context.update(payload["context"])
+        
     wh_context.update({
         "is_master_batch": is_master_batch,
         "is_compound": is_compound,
@@ -861,29 +873,35 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     source_wh_row = resolve_warehouse_config("Source", template, wh_context)
     target_wh_row = resolve_warehouse_config("Target", template, wh_context)
     wip_wh_row = resolve_warehouse_config("WIP", template, wh_context)
+    scrap_wh_row = resolve_warehouse_config("Scrap", template, wh_context)
 
     # Determine legacy values
     legacy_source = source_wh_row.legacy_warehouse if source_wh_row else None
     legacy_target = (target_wh_row.legacy_warehouse if target_wh_row else None) or ""
     legacy_wip = wip_wh_row.legacy_warehouse if wip_wh_row else None
+    legacy_scrap = scrap_wh_row.legacy_warehouse if scrap_wh_row else None
 
     # Determine ops values
     ops_source = source_wh_row.ops_warehouse if source_wh_row else None
     ops_target = target_wh_row.ops_warehouse if target_wh_row else None
     ops_wip = wip_wh_row.ops_warehouse if wip_wh_row else None
+    ops_scrap = scrap_wh_row.ops_warehouse if scrap_wh_row else None
 
     # Get config from resolved values
     config = {
         "legacy_source_warehouse": legacy_source,
         "legacy_target_warehouse": legacy_target,
         "legacy_wip_warehouse": legacy_wip,
+        "legacy_scrap_warehouse": legacy_scrap,
         "ops_source_warehouse": ops_source,
         "ops_target_warehouse": ops_target,
         "ops_wip_warehouse": ops_wip,
+        "ops_scrap_warehouse": ops_scrap,
         # Direct context fields (Legacy fallbacks for old mapping/logic)
         "source_warehouse": legacy_source, 
         "target_warehouse": legacy_target,
         "wip_warehouse": ops_wip,
+        "scrap_warehouse": legacy_scrap,
         "operation": operation or template.operation,
         "workstation": workstation or template.workstation,
         "company": template.company,
@@ -1089,7 +1107,9 @@ def initialize_submission(payload: dict) -> dict:
         is_inspection = bool(frappe.db.get_value(
             "Console Process Template", process_code, "is_inspection_type"
         ))
-        if is_inspection:
+        if process_code == "QUALITY_CONTROL":
+            create_local_spp_qc_inspection(prelim_payload, reference_id)
+        elif is_inspection:
             create_local_inspection(prelim_payload, reference_id)
         elif process_code == "MASTER_BATCH_MIXING":
             create_local_master_batch_mixing(prelim_payload, reference_id)
@@ -1148,15 +1168,25 @@ def initialize_submission(payload: dict) -> dict:
         else:
             actual_intent = None  # no targets — leave whatever default is on the doc
 
-        if actual_intent and is_inspection:
-            parent_name = frappe.db.get_value(
-                "Console Inspection", {"reference_id": reference_id}, "name"
-            )
-            if parent_name:
-                frappe.db.set_value(
-                    "Console Inspection", parent_name,
-                    "target_system", actual_intent, update_modified=False
+        if actual_intent:
+            if process_code == "QUALITY_CONTROL":
+                parent_name = frappe.db.get_value(
+                    "Console SPP QC Inspection", {"reference_id": reference_id}, "name"
                 )
+                if parent_name:
+                    frappe.db.set_value(
+                        "Console SPP QC Inspection", parent_name,
+                        "target_system", actual_intent, update_modified=False
+                    )
+            elif is_inspection:
+                parent_name = frappe.db.get_value(
+                    "Console Inspection", {"reference_id": reference_id}, "name"
+                )
+                if parent_name:
+                    frappe.db.set_value(
+                        "Console Inspection", parent_name,
+                        "target_system", actual_intent, update_modified=False
+                    )
 
         # Create 'Pending' logs for all targets
         from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user, build_legacy_bridge_headers
@@ -1485,130 +1515,12 @@ def _backfill_ops_reference_for_clips(reference_id, impacted_clips):
             )
 
 
-def apply_clip_updates(mappings: list):
+# NOTE: apply_clip_updates / apply_bin_updates / apply_qi_updates used to be
+# defined twice in this module. Python silently kept the *second* definition,
+# making the first ~120 lines dead code that looked live. The canonical
+# implementations now live near the end of the file (post sync_sheeting_clips);
+# this comment exists so a future contributor doesn't reintroduce the v1 forks.
 
-    """
-    Instantly updates local clip mappings from the success response of a transaction.
-    """
-    if not mappings: return
-    timestamp = frappe.utils.now()
-    
-    for m in mappings:
-        ops_name = m.get("name") # The name of the record on Ops
-        if not ops_name: continue
-        
-        # Ensure the clip exists locally
-        clip_id = m.get("sheeting_clip")
-        if clip_id and not frappe.db.exists("Console Sheeting Clip", clip_id):
-            frappe.get_doc({
-                "doctype": "Console Sheeting Clip",
-                "clip_name": clip_id,
-                "barcode_text": clip_id,
-                "synced_at": timestamp
-            }).insert(ignore_permissions=True)
-
-        existing = frappe.db.exists("Console Item Clip Mapping", {"ops_reference": ops_name})
-        if not existing:
-            frappe.get_doc({
-                "doctype": "Console Item Clip Mapping",
-                "compound": m.get("compound"),
-                "sheeting_clip": clip_id,
-                "spp_batch_number": m.get("spp_batch_number"),
-                "qty": m.get("qty"),
-                "is_retired": m.get("is_retired", 0),
-                "ops_reference": ops_name,
-                "synced_at": timestamp
-            }).insert(ignore_permissions=True)
-        else:
-            # Update existing status (especially important for retirement)
-            frappe.db.set_value("Console Item Clip Mapping", existing, {
-                "is_retired": m.get("is_retired", 0),
-                "qty": m.get("qty"),
-                "synced_at": timestamp
-            })
-
-    frappe.db.commit()
-
-
-def apply_bin_updates(mappings: list):
-    """
-    Instantly updates local bin mappings from the success response of a transaction.
-    """
-    if not mappings: return
-    timestamp = frappe.utils.now()
-    
-    for m in mappings:
-        ops_name = m.get("name")
-        if not ops_name: continue
-        
-        # Ensure the bin (Asset) exists locally
-        bin_id = m.get("blanking__bin")
-        if bin_id and not frappe.db.exists("Console Asset", bin_id):
-            frappe.get_doc({
-                "doctype": "Console Asset",
-                "asset_name": bin_id,
-                "barcode_text": bin_id,
-                "synced_at": timestamp
-            }).insert(ignore_permissions=True)
-
-        existing = frappe.db.exists("Console Item Bin Mapping", {"ops_reference": ops_name})
-        if not existing:
-            frappe.get_doc({
-                "doctype": "Console Item Bin Mapping",
-                "compound": m.get("compound"),
-                "blanking__bin": bin_id,
-                "spp_batch_number": m.get("spp_batch_number"),
-                "qty": m.get("qty"),
-                "ops_reference": ops_name,
-                "synced_at": timestamp
-            }).insert(ignore_permissions=True)
-        else:
-            frappe.db.set_value("Console Item Bin Mapping", existing, {
-                "qty": m.get("qty"),
-                "synced_at": timestamp
-            })
-
-    frappe.db.commit()
-
-
-def apply_qi_updates(qi_list: list):
-    """
-    Instantly updates local Quality Inspection cache from the success response of an Ops transaction.
-    """
-    if not qi_list: return
-    timestamp = frappe.utils.now()
-    
-    for qi in qi_list:
-        ops_name = qi.get("name")
-        if not ops_name: continue
-        
-        qi_data = {
-            "qi_name": ops_name,
-            "item_code": qi.get("item_code"),
-            "batch_no": qi.get("batch_no"),
-            "mix_barcode": qi.get("mix_barcode"),
-            "qty": qi.get("sample_size") or 0,
-            "status": qi.get("status"),
-            "creation_date": qi.get("creation"),
-            "deviation_reason": qi.get("deviation_reason"),
-            "ops_name": ops_name,
-            "last_synced": timestamp,
-            "is_active": 1
-        }
-        
-        # Check by ops_name
-        local_name = frappe.db.get_value("Console Quality Inspection", {"ops_name": ops_name}, "name")
-        if local_name:
-            frappe.db.set_value("Console Quality Inspection", local_name, qi_data)
-        else:
-            # Create new
-            doc = frappe.get_doc({
-                "doctype": "Console Quality Inspection",
-                **qi_data
-            })
-            doc.insert(ignore_permissions=True)
-            
-    frappe.db.commit()
 
 @frappe.whitelist()
 def submit_cut_bit_transfer(payload):
@@ -3167,6 +3079,60 @@ def _build_production_readings_from_payload(ctx):
     return rows
 
 
+def create_local_spp_qc_inspection(payload, reference_id):
+    """Mirror SPP QC Inspection payload locally. Identity = reference_id."""
+    ctx = payload.get("context", {}) or {}
+    posting_date, posting_time = _backdate_fields(ctx)
+    
+    # Extract readings from payload
+    readings_raw = ctx.get("readings") or []
+    reading_rows = []
+    if readings_raw and isinstance(readings_raw, list):
+        reading_rows = [
+            {
+                "parameter": r.get("parameter"),
+                "reading_value": flt(r.get("reading_value")),
+                "nominal_value": flt(r.get("nominal_value")),
+                "min_value": flt(r.get("min_value")),
+                "max_value": flt(r.get("max_value")),
+                "reading_status": r.get("reading_status")
+            }
+            for r in readings_raw
+            if r.get("parameter")
+        ]
+
+    # Call _safe_local_create
+    fields = {
+        "inspection_type": _pick(ctx, "inspection_type"),
+        "lot_no": _pick(ctx, "lot_no"),
+        "item_code": _pick(ctx, "item_code"),
+        "workstation": _pick(ctx, "workstation"),
+        "mould_reference": _pick(ctx, "mould_reference"),
+        "inspector": _pick(ctx, "inspector"),
+        "operator": _pick(ctx, "operator"),
+        "status": _pick(ctx, "status", default="Accepted"),
+        "posting_date": posting_date,
+        "posting_time": posting_time,
+        "remarks": _pick(ctx, "remarks"),
+        "total_inspected_qty": flt(_pick(ctx, "total_inspected_qty") or 0),
+        "total_accepted_qty": flt(_pick(ctx, "total_accepted_qty") or 0),
+        "total_rejected_qty": flt(_pick(ctx, "total_rejected_qty") or 0),
+        "one_no_qty_equal_kgs": flt(_pick(ctx, "one_no_qty_equal_kgs") or 0),
+        "total_rejected_qty_kg": flt(_pick(ctx, "total_rejected_qty_kg") or 0),
+        "process_code": "QUALITY_CONTROL",
+    }
+    
+    child_rows = {"readings": reading_rows}
+    
+    return _safe_local_create(
+        "Console SPP QC Inspection",
+        fields,
+        reference_id,
+        "SPP QC Inspection Creation",
+        child_rows=child_rows
+    )
+
+
 def create_local_inspection(payload, reference_id):
     """Unified audit-trail write for any inspection type.
 
@@ -3587,6 +3553,7 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         "BULK_CLIP_RELEASE":   "Console Bulk Clip Release",
         "BLANK_BIN_INWARD":    "Console Blank Bin Inward Entry",
         "MOULDING_PRODUCTION_ENTRY": "Console Moulding Production Entry",
+        "QUALITY_CONTROL":     "Console SPP QC Inspection",
     }
 
     doctype = "Console Inspection" if is_inspection else legacy_doctype_map.get(process_type)

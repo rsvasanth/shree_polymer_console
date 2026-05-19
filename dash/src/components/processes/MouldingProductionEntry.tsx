@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Alert } from '@/components/ui/alert'
 import { SearchableSelect } from '@/components/ui/searchable-select'
-import { IconButton } from '@/components/ui/icon-button'
+import { IconButton } from '@/components/shared/IconButton'
 import {
     Dialog,
     DialogContent,
