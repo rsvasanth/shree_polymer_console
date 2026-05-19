@@ -20,6 +20,7 @@
   "pot_residue",
   "avg_blank_wtproduct_gms",
   "wtpiece_avg_gms",
+  "one_no_qty_equal_kgs",
   "wtlift_avg_gms",
   "ops_name",
   "sync_hash",
@@ -97,6 +98,11 @@
    "fieldname": "wtpiece_avg_gms",
    "fieldtype": "Float",
    "label": "Wt/Piece Avg"
+  },
+  {
+   "fieldname": "one_no_qty_equal_kgs",
+   "fieldtype": "Float",
+   "label": "One No Qty Equal Kgs"
   },
   {
    "fieldname": "wtlift_avg_gms",

@@ -303,6 +303,11 @@ def _log_progress(msg, status="info", progress=None, total=None):
 def sync_master_data(is_background=False, force=False):
 	"""Main entry point for pulling master data via HTTP."""
 	settings = frappe.get_single("Console Device Settings")
+	
+	# Failsafe: Ensure sync configurations exist
+	_ensure_qi_sync_config(settings)
+	settings = frappe.get_doc("Console Device Settings", "Console Device Settings")
+	
 	status_label = "Background" if is_background else ("Forced" if force else "Manual")
 	_log_progress(f"🔄 Starting {status_label} Master Data Sync (Target: {settings.ops_site_url or 'Not Set'})", "info")
 	
@@ -397,6 +402,9 @@ def sync_master_data(is_background=False, force=False):
 			"Quality Parameter": _sync_quality_config_params,
 			"Quality Inspection Template": _sync_quality_config_templates,
 			"Quality Template Parameter": _sync_quality_config_template_params,
+			"SPP QC Parameter": _sync_spp_qc_parameters,
+			"SPP QC Template": _sync_spp_qc_templates,
+			"SPP QC Template Parameter": _sync_spp_qc_template_params,
 			"Batch": _sync_batches,
 			"Sheeting Clip": _sync_sheeting_clips,
 			"Blanking Bin": _sync_blanking_bins,
@@ -808,6 +816,73 @@ def _sync_quality_config_template_params(template_params):
 			print(f"   ❌ Error syncing parameters for {template_name}: {str(e)}")
 			frappe.log_error(title="QI Template Parameters Sync Error", message=f"Template: {template_name}\nError: {str(e)}")
 
+
+def _sync_spp_qc_parameters(params):
+	print(f"- SPP QC Parameters ({len(params)})")
+	for p in params:
+		_upsert_doc("Console SPP QC Parameter", p["name"], {
+			"parameter_name": p["parameter_name"],
+			"uom": p.get("uom"),
+			"description": p.get("description"),
+			"ops_name": p["name"]
+		})
+
+
+def _sync_spp_qc_templates(templates):
+	print(f"- SPP QC Templates ({len(templates)})")
+	for t in templates:
+		_upsert_doc("Console SPP QC Template", t["name"], {
+			"template_name": t["template_name"],
+			"item_code": t.get("item_code"),
+			"ops_name": t["name"]
+		})
+
+
+def _sync_spp_qc_template_params(template_params):
+	print(f"- SPP QC Template Parameters ({len(template_params)})")
+	t_map = {}
+	for tp in template_params:
+		parent = tp.get("parent")
+		if parent not in t_map:
+			t_map[parent] = []
+		t_map[parent].append(tp)
+	
+	for template_name, items in t_map.items():
+		if not frappe.db.exists("Console SPP QC Template", template_name):
+			continue
+		
+		try:
+			# Clear existing to ensure fresh sync
+			frappe.db.delete("Console SPP QC Template Parameter", {"parent": template_name})
+			
+			for idx, item in enumerate(items):
+				param = item.get("parameter")
+				if not param:
+					print(f"   ⚠️ Skipping row in {template_name}: Missing Parameter")
+					continue
+				
+				# Ensure parameter master exists in Console
+				if not frappe.db.exists("Console SPP QC Parameter", param):
+					print(f"   ⚠️ Skipping row in {template_name}: Parameter {param} not found in masters")
+					continue
+
+				frappe.get_doc({
+					"doctype": "Console SPP QC Template Parameter",
+					"parent": template_name,
+					"parenttype": "Console SPP QC Template",
+					"parentfield": "parameters",
+					"idx": idx + 1,
+					"parameter": param,
+					"nominal_value": flt(item.get("nominal_value")) if item.get("nominal_value") is not None else None,
+					"min_value": flt(item.get("min_value", 0)),
+					"max_value": flt(item.get("max_value", 0)),
+					"testing_instrument": item.get("testing_instrument")
+				}).insert(ignore_permissions=True)
+		except Exception as e:
+			print(f"   ❌ Error syncing parameters for {template_name}: {str(e)}")
+			frappe.log_error(title="SPP QC Template Parameters Sync Error", message=f"Template: {template_name}\nError: {str(e)}")
+
+
 def _sync_blanking_bins(bins):
 	print(f"- Blanking Bins ({len(bins)})")
 	for b in bins:
@@ -925,17 +1000,32 @@ def _calculate_hash(data_dict):
     return hashlib.md5(data_str).hexdigest()
 
 def _ensure_qi_sync_config(settings):
-	"""Automatically adds Quality Inspection to sync configs if missing."""
+	"""Automatically adds Quality Inspection and SPP QC configs to sync configs if missing."""
 	existing = [c.sync_doctype for c in settings.sync_configurations]
+	updated = False
+	
 	if "Quality Inspection" not in existing:
 		settings.append("sync_configurations", {
 			"sync_doctype": "Quality Inspection",
 			"is_enabled": 1,
 			"sync_priority": 0
 		})
+		updated = True
+		print("✅ [SYNC] Auto-added 'Quality Inspection' to Device Settings")
+
+	for dt in ["SPP QC Parameter", "SPP QC Template", "SPP QC Template Parameter"]:
+		if dt not in existing:
+			settings.append("sync_configurations", {
+				"sync_doctype": dt,
+				"is_enabled": 1,
+				"sync_priority": 0
+			})
+			updated = True
+			print(f"✅ [SYNC] Auto-added '{dt}' to Device Settings")
+
+	if updated:
 		settings.save(ignore_permissions=True)
 		frappe.db.commit()
-		print("✅ [SYNC] Auto-added 'Quality Inspection' to Device Settings")
 
 def _sync_shift_types(shift_types):
 	print(f"- Shift Types ({len(shift_types)})")

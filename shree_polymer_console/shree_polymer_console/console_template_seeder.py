@@ -1253,11 +1253,65 @@ def run():
         "component_name": "QualityControlEntry",
         "entry_role": "Quality Inspector",
         "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "Moulding Unit - SPP INDIA",
+            "ops_warehouse": "Moulding Unit - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "status == 'Accepted'",
+            "ops_warehouse": "Finished Goods - SPP",
+            "legacy_warehouse": "Finished Goods - SPP INDIA"
+          },
+          {
+            "purpose": "Scrap",
+            "condition": "status == 'Rejected'",
+            "ops_warehouse": "F1 - Scrap - SPP",
+            "legacy_warehouse": "U3-Scrap - SPP INDIA"
+          }
+        ],
         "actions": [
           {
-             "action_id": "create_inspection",
-             "action_type": "create_doc",
-             "target_doctype": "Quality Inspection"
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "INSPECTION_ENTRY",
+              "reference_id": "{{reference_id}}"
+            })
+          },
+          {
+            "action_id": "ops_rejection_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and total_rejected_qty > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "company": "{{config.company}}",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "naming_series": "STE-MTR-.YYYY.-.#####",
+              "posting_date": "{{posting_date}}",
+              "posting_time": "{{posting_time}}",
+              "from_warehouse": "{{config.ops_source_warehouse}}",
+              "to_warehouse": "{{config.ops_target_warehouse if inspection_type == 'Final Visual' else config.ops_scrap_warehouse}}",
+              "items": [
+                {
+                  "item_code": "{{item_code}}",
+                  "qty": "{{total_rejected_qty_kg if inspection_type in ['Line', 'Patrol', 'Lot'] else total_rejected_qty}}",
+                  "s_warehouse": "{{config.ops_source_warehouse}}",
+                  "t_warehouse": "{{config.ops_target_warehouse if inspection_type == 'Final Visual' else config.ops_scrap_warehouse}}",
+                  "use_serial_batch_fields": 1,
+                  "allow_zero_valuation_rate": 1
+                }
+              ],
+              "__set_missing_values": True,
+              "__submit": "{{True if inspection_type == 'Final Visual' else False}}"
+            }),
+            "error_handling": "Halt"
           }
         ],
         "steps": [
