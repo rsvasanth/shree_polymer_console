@@ -61,26 +61,32 @@ def get_inspection_review_history(start=0, page_length=20, filters=None):
         else:
             filters = filters or {}
 
-        # Base conditions: only show Compound Inspection processes
+        # Conditions are an allow-list of hard-coded SQL fragments; only the
+        # *values* are user-supplied (always bound via %(name)s). Never
+        # interpolate filter values into the SQL string directly.
         conditions = ["metadata LIKE '%%COMPOUND_INSPECTION%%'"]
         values = {}
 
         if filters.get("status"):
             conditions.append("status = %(status)s")
             values["status"] = filters["status"]
-        
+
         if filters.get("item_code"):
             conditions.append("metadata LIKE %(item_code)s")
             values["item_code"] = f"%%{filters['item_code']}%%"
-        
+
         if filters.get("batch_no"):
             conditions.append("metadata LIKE %(batch_no)s")
             values["batch_no"] = f"%%{filters['batch_no']}%%"
 
-        where_clause = " AND ".join(conditions) if conditions else "1=1"
+        where_clause = " AND ".join(conditions)
+
+        # LIMIT/OFFSET bound via parameters; cint as defense-in-depth.
+        values["__limit"] = cint(page_length)
+        values["__offset"] = cint(start)
 
         logs = frappe.db.sql(f"""
-            SELECT 
+            SELECT
                 name,
                 status,
                 target_system,
@@ -92,10 +98,13 @@ def get_inspection_review_history(start=0, page_length=20, filters=None):
             FROM `tabConsole Transaction Log`
             WHERE {where_clause}
             ORDER BY creation DESC
-            LIMIT {int(start)}, {int(page_length)}
+            LIMIT %(__offset)s, %(__limit)s
         """, values, as_dict=True)
 
-        total_count = frappe.db.sql(f"SELECT COUNT(*) FROM `tabConsole Transaction Log` WHERE {where_clause}", values)[0][0]
+        total_count = frappe.db.sql(
+            f"SELECT COUNT(*) FROM `tabConsole Transaction Log` WHERE {where_clause}",
+            values,
+        )[0][0]
 
         # Process logs to extract useful metadata for the UI
         processed = []
@@ -1485,130 +1494,12 @@ def _backfill_ops_reference_for_clips(reference_id, impacted_clips):
             )
 
 
-def apply_clip_updates(mappings: list):
+# NOTE: apply_clip_updates / apply_bin_updates / apply_qi_updates used to be
+# defined twice in this module. Python silently kept the *second* definition,
+# making the first ~120 lines dead code that looked live. The canonical
+# implementations now live near the end of the file (post sync_sheeting_clips);
+# this comment exists so a future contributor doesn't reintroduce the v1 forks.
 
-    """
-    Instantly updates local clip mappings from the success response of a transaction.
-    """
-    if not mappings: return
-    timestamp = frappe.utils.now()
-    
-    for m in mappings:
-        ops_name = m.get("name") # The name of the record on Ops
-        if not ops_name: continue
-        
-        # Ensure the clip exists locally
-        clip_id = m.get("sheeting_clip")
-        if clip_id and not frappe.db.exists("Console Sheeting Clip", clip_id):
-            frappe.get_doc({
-                "doctype": "Console Sheeting Clip",
-                "clip_name": clip_id,
-                "barcode_text": clip_id,
-                "synced_at": timestamp
-            }).insert(ignore_permissions=True)
-
-        existing = frappe.db.exists("Console Item Clip Mapping", {"ops_reference": ops_name})
-        if not existing:
-            frappe.get_doc({
-                "doctype": "Console Item Clip Mapping",
-                "compound": m.get("compound"),
-                "sheeting_clip": clip_id,
-                "spp_batch_number": m.get("spp_batch_number"),
-                "qty": m.get("qty"),
-                "is_retired": m.get("is_retired", 0),
-                "ops_reference": ops_name,
-                "synced_at": timestamp
-            }).insert(ignore_permissions=True)
-        else:
-            # Update existing status (especially important for retirement)
-            frappe.db.set_value("Console Item Clip Mapping", existing, {
-                "is_retired": m.get("is_retired", 0),
-                "qty": m.get("qty"),
-                "synced_at": timestamp
-            })
-
-    frappe.db.commit()
-
-
-def apply_bin_updates(mappings: list):
-    """
-    Instantly updates local bin mappings from the success response of a transaction.
-    """
-    if not mappings: return
-    timestamp = frappe.utils.now()
-    
-    for m in mappings:
-        ops_name = m.get("name")
-        if not ops_name: continue
-        
-        # Ensure the bin (Asset) exists locally
-        bin_id = m.get("blanking__bin")
-        if bin_id and not frappe.db.exists("Console Asset", bin_id):
-            frappe.get_doc({
-                "doctype": "Console Asset",
-                "asset_name": bin_id,
-                "barcode_text": bin_id,
-                "synced_at": timestamp
-            }).insert(ignore_permissions=True)
-
-        existing = frappe.db.exists("Console Item Bin Mapping", {"ops_reference": ops_name})
-        if not existing:
-            frappe.get_doc({
-                "doctype": "Console Item Bin Mapping",
-                "compound": m.get("compound"),
-                "blanking__bin": bin_id,
-                "spp_batch_number": m.get("spp_batch_number"),
-                "qty": m.get("qty"),
-                "ops_reference": ops_name,
-                "synced_at": timestamp
-            }).insert(ignore_permissions=True)
-        else:
-            frappe.db.set_value("Console Item Bin Mapping", existing, {
-                "qty": m.get("qty"),
-                "synced_at": timestamp
-            })
-
-    frappe.db.commit()
-
-
-def apply_qi_updates(qi_list: list):
-    """
-    Instantly updates local Quality Inspection cache from the success response of an Ops transaction.
-    """
-    if not qi_list: return
-    timestamp = frappe.utils.now()
-    
-    for qi in qi_list:
-        ops_name = qi.get("name")
-        if not ops_name: continue
-        
-        qi_data = {
-            "qi_name": ops_name,
-            "item_code": qi.get("item_code"),
-            "batch_no": qi.get("batch_no"),
-            "mix_barcode": qi.get("mix_barcode"),
-            "qty": qi.get("sample_size") or 0,
-            "status": qi.get("status"),
-            "creation_date": qi.get("creation"),
-            "deviation_reason": qi.get("deviation_reason"),
-            "ops_name": ops_name,
-            "last_synced": timestamp,
-            "is_active": 1
-        }
-        
-        # Check by ops_name
-        local_name = frappe.db.get_value("Console Quality Inspection", {"ops_name": ops_name}, "name")
-        if local_name:
-            frappe.db.set_value("Console Quality Inspection", local_name, qi_data)
-        else:
-            # Create new
-            doc = frappe.get_doc({
-                "doctype": "Console Quality Inspection",
-                **qi_data
-            })
-            doc.insert(ignore_permissions=True)
-            
-    frappe.db.commit()
 
 @frappe.whitelist()
 def submit_cut_bit_transfer(payload):
