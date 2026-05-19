@@ -411,18 +411,18 @@ def seed_moulding_production_entry_mapping():
       - spp_batch_number (updated after submit)
     """
     field_mappings = [
-        {"source_field": "scan_lot_number",    "target_field": "scan_lot_number"},
-        {"source_field": "job_card",           "target_field": "job_card"},
-        {"source_field": "moulding_date",      "target_field": "posting_date"},
-        {"source_field": "weight",             "target_field": "fg_qty"},
-        {"source_field": "compound",           "target_field": "compound"},
-        {"source_field": "number_of_lifts",     "target_field": "number_of_lifts"},
-        {"source_field": "no_of_running_cavities", "target_field": "no_of_running_cavities"},
-        {"source_field": "curing_time",        "target_field": "curing_time"},
-        {"source_field": "is_injection_moulding", "target_field": "is_injection_moulding"},
-        {"source_field": "operator",           "target_field": "operator"},
-        {"source_field": "supervisor_id",       "target_field": "supervisor_id"},
-        {"source_field": "special_instructions", "target_field": "special_instructions"},
+        {"console_field": "scan_lot_number",    "legacy_field": "scan_lot_number"},
+        {"console_field": "job_card",           "legacy_field": "job_card"},
+        {"console_field": "moulding_date",      "legacy_field": "posting_date"},
+        {"console_field": "weight",             "legacy_field": "fg_qty"},
+        {"console_field": "compound",           "legacy_field": "compound"},
+        {"console_field": "number_of_lifts",     "legacy_field": "number_of_lifts"},
+        {"console_field": "no_of_running_cavities", "legacy_field": "no_of_running_cavities"},
+        {"console_field": "curing_time",        "legacy_field": "curing_time"},
+        {"console_field": "is_injection_moulding", "legacy_field": "is_injection_moulding"},
+        {"console_field": "operator",           "legacy_field": "operator"},
+        {"console_field": "supervisor_id",       "legacy_field": "supervisor_id"},
+        {"console_field": "special_instructions", "legacy_field": "special_instructions"},
     ]
 
     _upsert_mapping("MOULDING_PRODUCTION_ENTRY", "Moulding Production Entry", field_mappings)
