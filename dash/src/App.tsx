@@ -67,7 +67,7 @@ function ProcessComponentLoader({ processCode, onComplete, onCancel }: ProcessCo
 
 function DashboardContent({ onNavigate }: { onNavigate: (page: Page, processCode?: string) => void }) {
   return (
-    <main className="h-full overflow-auto p-4 lg:p-6 bg-slate-950/20 custom-scrollbar">
+    <main className="h-full overflow-auto p-4 lg:p-6 bg-muted/30 custom-scrollbar">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-[1600px] mx-auto">
 
         {/* Left Column: Awareness & Pulse (8/12) */}
@@ -119,11 +119,6 @@ function App() {
     activePage: 'dashboard',
   })
 
-
-  useEffect(() => {
-    const theme = localStorage.getItem('theme') || 'dark'
-    document.documentElement.classList.add(theme)
-  }, [])
 
   // Force re-check auth state after a short delay
   useEffect(() => {

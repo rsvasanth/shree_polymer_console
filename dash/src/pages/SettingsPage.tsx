@@ -24,6 +24,7 @@ import { format } from 'date-fns';
 import { StockCacheTable } from '@/components/shared/StockCacheTable';
 import { ERPAuthBadge } from '@/components/shared/ERPAuthBadge';
 import { IconButton } from '@/components/shared/IconButton';
+import { StatusBadge, type TransactionStatus } from '@/components/shared/StatusBadge';
 
 export default function SettingsPage() {
     const { currentUser } = useFrappeAuth()
@@ -219,9 +220,9 @@ export default function SettingsPage() {
                         {/* Status Alert Overlay - Sticky below header */}
                         {statusMessage && (
                             <div className="mt-4 animate-in fade-in slide-in-from-top-2 duration-300">
-                                <Alert variant={statusMessage.type === 'success' ? 'default' : 'destructive'} className={`${statusMessage.type === 'success' ? 'bg-green-500/10 border-green-500/20 py-2' : 'py-2'}`}>
+                                <Alert variant={statusMessage.type === 'success' ? 'default' : 'destructive'} className={`${statusMessage.type === 'success' ? 'bg-success-soft border-success/20 py-2' : 'py-2'}`}>
                                     <div className="flex items-center gap-3">
-                                        {statusMessage.type === 'success' ? <CheckCircle2 className="h-3.5 w-3.5 text-green-500" /> : <AlertTriangle className="h-3.5 w-3.5 text-red-500" />}
+                                        {statusMessage.type === 'success' ? <CheckCircle2 className="h-3.5 w-3.5 text-success" /> : <AlertTriangle className="h-3.5 w-3.5 text-danger" />}
                                         <AlertDescription className="text-xs font-medium text-foreground">{statusMessage.text}</AlertDescription>
                                         <IconButton aria-label="Dismiss notification" variant="ghost" className="h-5 w-5 ml-auto opacity-50 hover:opacity-100" onClick={() => setStatusMessage(null)}>×</IconButton>
                                     </div>
@@ -359,7 +360,7 @@ export default function SettingsPage() {
                                                         </div>
                                                     </Button>
                                                     <Button variant="outline" size="sm" type="button" onClick={handleSyncStock} disabled={isSyncingStock} className="w-full justify-start h-9 gap-3 px-3">
-                                                        <RefreshCw className={`h-3.5 w-3.5 ${isSyncingStock ? 'animate-spin' : 'text-orange-500'}`} />
+                                                        <RefreshCw className={`h-3.5 w-3.5 ${isSyncingStock ? 'animate-spin' : 'text-warning'}`} />
                                                         <div className="text-left">
                                                             <div className="text-mini font-bold uppercase leading-none">Force Stock Sync</div>
                                                             <div className="text-tiny text-muted-foreground leading-none mt-1">Balances, Warehouses</div>
@@ -427,10 +428,7 @@ export default function SettingsPage() {
                                                         <TableCell className="px-4"><Badge variant="outline" className="text-tiny py-0 h-4">{log.sync_type}</Badge></TableCell>
                                                         <TableCell className="px-4 text-muted-foreground">{log.trigger_type}</TableCell>
                                                         <TableCell className="px-4">
-                                                            <div className="flex items-center gap-1.5">
-                                                                <div className={`w-1.5 h-1.5 rounded-full ${log.status === 'Success' ? 'bg-green-500' : 'bg-red-500'}`} />
-                                                                {log.status}
-                                                            </div>
+                                                            <StatusBadge status={log.status as TransactionStatus} size="sm" />
                                                         </TableCell>
                                                         <TableCell className="text-right font-mono px-4">{log.items_synced}</TableCell>
                                                         <TableCell className="text-right font-mono px-4">{log.duration}</TableCell>
@@ -481,10 +479,7 @@ export default function SettingsPage() {
                                                         <TableCell className="px-4 font-mono text-primary/70">{log.reference_id}</TableCell>
                                                         <TableCell className="px-4 text-muted-foreground italic">{log.submitted_by}</TableCell>
                                                         <TableCell className="px-4">
-                                                            <div className="flex items-center gap-1.5">
-                                                                <div className={`w-1.5 h-1.5 rounded-full ${log.status === 'Success' ? 'bg-green-500' : 'bg-red-500'}`} />
-                                                                <span className={log.status === 'Failed' ? 'text-red-500 font-bold' : ''}>{log.status}</span>
-                                                            </div>
+                                                            <StatusBadge status={log.status as TransactionStatus} size="sm" />
                                                         </TableCell>
                                                     </TableRow>
                                                 )) : (

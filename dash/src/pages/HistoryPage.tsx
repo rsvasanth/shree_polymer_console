@@ -20,11 +20,6 @@ import {
     ExternalLink,
     Search,
     AlertCircle,
-    CheckCircle2,
-    Clock,
-    Wifi,
-    WifiOff,
-    Eye,
     Terminal,
     Info,
     Code,
@@ -32,6 +27,8 @@ import {
     Copy,
     Check
 } from 'lucide-react';
+import { StatusBadge, type TransactionStatus } from '@/components/shared/StatusBadge';
+import { ModeBadge, type SubmissionMode } from '@/components/shared/ModeBadge';
 import { format } from 'date-fns';
 import { Input } from "@/components/ui/input";
 import {
@@ -169,15 +166,15 @@ export default function HistoryPage() {
                         <span>Recent Submissions</span>
                         <div className="flex items-center gap-4">
                             <div className="flex items-center gap-1.5 opacity-60">
-                                <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                                <div className="w-1.5 h-1.5 rounded-full bg-success" />
                                 <span>Success</span>
                             </div>
                             <div className="flex items-center gap-1.5 opacity-60">
-                                <div className="w-1.5 h-1.5 rounded-full bg-orange-500" />
+                                <div className="w-1.5 h-1.5 rounded-full bg-warning" />
                                 <span>Pending</span>
                             </div>
                             <div className="flex items-center gap-1.5 opacity-60">
-                                <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                                <div className="w-1.5 h-1.5 rounded-full bg-danger" />
                                 <span>Failed</span>
                             </div>
                         </div>
@@ -224,26 +221,13 @@ export default function HistoryPage() {
                                             </div>
                                         </TableCell>
                                         <TableCell>
-                                            <Badge variant="outline" className={`text-tiny py-0 h-4 flex items-center gap-1 w-fit font-bold border-none ${log.submission_mode === 'Queued' ? 'text-orange-600 bg-orange-500/10' : 'text-blue-600 bg-blue-500/10'}`}>
-                                                {log.submission_mode === 'Queued' ? <WifiOff className="h-2 w-2" /> : <Wifi className="h-2 w-2" />}
-                                                {log.submission_mode || 'Direct'}
-                                            </Badge>
+                                            <ModeBadge mode={log.submission_mode as SubmissionMode | null} size="sm" />
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex flex-col gap-1">
-                                                <div className="flex items-center gap-2">
-                                                    <div className={`w-2 h-2 rounded-full ${log.status === 'Success' ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)]' :
-                                                        log.status === 'Pending' ? 'bg-orange-400 animate-pulse' :
-                                                            'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.4)]'
-                                                        }`} />
-                                                    <span className={`font-black uppercase tracking-tighter text-mini ${log.status === 'Success' ? 'text-green-600' :
-                                                        log.status === 'Pending' ? 'text-orange-500' : 'text-red-500'
-                                                        }`}>
-                                                        {log.status}
-                                                    </span>
-                                                </div>
+                                                <StatusBadge status={log.status as TransactionStatus} size="sm" />
                                                 {log.detailed_error && log.status === 'Failed' && (
-                                                    <p className="text-tiny text-red-400 font-medium max-w-[150px] truncate opacity-80" title={log.detailed_error}>
+                                                    <p className="text-tiny text-danger font-medium max-w-[150px] truncate opacity-80" title={log.detailed_error}>
                                                         {log.detailed_error}
                                                     </p>
                                                 )}
@@ -263,23 +247,13 @@ export default function HistoryPage() {
                                             )}
                                         </TableCell>
                                         <TableCell className="text-right">
-                                            <div className="flex justify-end gap-1 opacity-40 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-                                                <IconButton
-                                                    aria-label="View full details"
-                                                    variant="ghost"
-                                                    size="icon-sm"
-                                                    className="hover:bg-primary/20 hover:text-primary transition-colors"
-                                                    onClick={() => handleOpenDetails(log)}
-                                                    title="View Full Details"
-                                                >
-                                                    <Eye className="h-4 w-4" />
-                                                </IconButton>
+                                            <div className="flex justify-end gap-1 opacity-40 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
                                                 {log.remote_reference_name && (
                                                     <IconButton
                                                         aria-label="Open in Ops ERP"
                                                         variant="ghost"
                                                         size="icon-sm"
-                                                        className="hover:bg-blue-500/20 hover:text-blue-600 transition-colors"
+                                                        className="hover:bg-info-soft hover:text-info transition-colors"
                                                         onClick={() => handleOpenRemote(log.site_url, log.remote_reference_doctype, log.remote_reference_name)}
                                                         title="Open in Ops ERP"
                                                     >
@@ -291,7 +265,7 @@ export default function HistoryPage() {
                                                         aria-label="Retry submission"
                                                         variant="ghost"
                                                         size="icon-sm"
-                                                        className={`hover:bg-orange-500/20 hover:text-orange-600 transition-colors ${isRetrying ? 'animate-spin' : ''}`}
+                                                        className={`hover:bg-warning-soft hover:text-warning transition-colors ${isRetrying ? 'animate-spin' : ''}`}
                                                         onClick={() => handleRetry(log.name)}
                                                         disabled={isRetrying}
                                                         title="Retry Submission"
@@ -361,12 +335,7 @@ export default function HistoryPage() {
                         <>
                             <SheetHeader className="p-6 border-b bg-muted/5">
                                 <div className="flex items-center justify-between mb-2">
-                                    <Badge className={`uppercase text-mini font-black px-3 py-1 ${selectedLog.status === 'Success' ? 'bg-green-500/10 text-green-600 border-green-500/20' :
-                                        selectedLog.status === 'Pending' ? 'bg-orange-500/10 text-orange-600 border-orange-500/20 animate-pulse' :
-                                            'bg-red-500/10 text-red-600 border-red-500/20'
-                                        }`}>
-                                        {selectedLog.status}
-                                    </Badge>
+                                    <StatusBadge status={selectedLog.status as TransactionStatus} />
                                     <span className="text-mini font-mono font-medium text-muted-foreground/60">{selectedLog.name}</span>
                                 </div>
                                 <SheetTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
@@ -384,10 +353,7 @@ export default function HistoryPage() {
                                     </div>
                                     <div className="flex items-center gap-2 px-3 py-2 bg-muted/20 rounded-lg border border-border/50">
                                         <div className="p-1 px-1.5 bg-background rounded text-mini font-black text-muted-foreground/70 tracking-widest">MODE</div>
-                                        <span className="text-xs font-bold uppercase tracking-tight flex items-center gap-1.5">
-                                            {selectedLog.submission_mode === 'Queued' ? <WifiOff className="h-3 w-3 text-orange-500" /> : <Wifi className="h-3 w-3 text-blue-500" />}
-                                            {selectedLog.submission_mode || 'Direct'}
-                                        </span>
+                                        <ModeBadge mode={selectedLog.submission_mode as SubmissionMode | null} />
                                     </div>
                                     {selectedLog.remote_reference_name && (
                                         <Button
@@ -420,12 +386,12 @@ export default function HistoryPage() {
                                     <TabsContent value="summary" className="flex-1 overflow-auto mt-0 data-[state=inactive]:hidden outline-none">
                                         <div className="space-y-6 animate-in fade-in duration-500 p-2">
                                             {selectedLog.detailed_error && (
-                                                <div className="p-4 bg-red-500/5 border-2 border-red-500/10 rounded-xl">
+                                                <div className="p-4 bg-danger-soft/50 border border-danger/20 rounded-xl">
                                                     <div className="flex items-center gap-2 mb-2">
-                                                        <AlertCircle className="h-4 w-4 text-red-500" />
-                                                        <span className="text-mini font-black uppercase tracking-widest text-red-600">Traceback Details</span>
+                                                        <AlertCircle className="h-4 w-4 text-danger" />
+                                                        <span className="text-sm font-semibold text-danger">Traceback Details</span>
                                                     </div>
-                                                    <pre className="text-xs text-red-600/80 font-mono whitespace-pre-wrap leading-relaxed bg-red-50 rounded-lg p-3">
+                                                    <pre className="text-xs text-danger/90 font-mono whitespace-pre-wrap leading-relaxed bg-danger-soft rounded-lg p-3">
                                                         {selectedLog.detailed_error}
                                                     </pre>
                                                 </div>
@@ -462,10 +428,8 @@ export default function HistoryPage() {
                                                     <div className="space-y-4">
                                                         <div className="p-3 bg-background rounded-lg border border-border/70">
                                                             <div className="flex justify-between items-center mb-1">
-                                                                <span className="text-tiny font-black text-muted-foreground/40 uppercase">Sync State</span>
-                                                                <div className={`text-mini font-bold px-2 py-0.5 rounded-full ${selectedLog.submission_mode === 'Queued' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
-                                                                    {selectedLog.submission_mode || 'Direct'}
-                                                                </div>
+                                                                <span className="text-tiny font-semibold text-muted-foreground uppercase tracking-wider">Sync State</span>
+                                                                <ModeBadge mode={selectedLog.submission_mode as SubmissionMode | null} size="sm" />
                                                             </div>
                                                             <p className="text-mini text-muted-foreground/70 leading-relaxed font-medium">
                                                                 {selectedLog.submission_mode === 'Queued' ?
@@ -476,11 +440,11 @@ export default function HistoryPage() {
                                                         </div>
                                                         {selectedLog.status !== 'Success' && (
                                                             <Button
-                                                                className="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold uppercase text-mini tracking-widest gap-2 py-5"
+                                                                className="w-full bg-warning text-warning-foreground hover:bg-warning/90 font-medium gap-2 h-10"
                                                                 onClick={() => handleRetry(selectedLog.name)}
                                                                 disabled={isRetrying}
                                                             >
-                                                                <RefreshCw className={`h-3.5 w-3.5 ${isRetrying ? 'animate-spin' : ''}`} />
+                                                                <RefreshCw className={`h-4 w-4 ${isRetrying ? 'animate-spin' : ''}`} />
                                                                 Retry This Submission
                                                             </Button>
                                                         )}
