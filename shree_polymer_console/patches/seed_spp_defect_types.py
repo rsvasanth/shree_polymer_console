@@ -1,14 +1,22 @@
 # Copyright (c) 2026, Shree Polymer Products and contributors
 # For license information, please see license.txt
-"""Seed the canonical SPP defect type master.
+"""Bootstrap-seed the canonical SPP defect type master on a FRESH Console install.
 
-Replaces legacy's free-text `type_of_defect` enum with a normalized master
-list. Source: smart_screens/quality_inspection_entry/quality_inspection_entry.js
-(the legacy Final Visual / Sub-lot inspection screen) — 13 default + 24
-additional defect categories. Two known typos in legacy enums are corrected
-here (DIPRESSION → DEPRESSION, BONDING FALUIRE → BONDING FAILURE).
+Authoritative source is Ops (`shree_polymer_ops.api.get_spp_defect_types`).
+On a normal site, sync_handler will pull defect types from Ops and populate
+`Console SPP Defect Type` directly — this patch is NOT required for that
+flow to work.
 
-Idempotent: re-running the patch is a no-op for existing defect codes.
+This patch exists for the offline / cold-start case (dev bench without Ops
+connectivity, or a fresh staging site). It only seeds when the Console
+table is empty — once Ops sync has populated it, this patch is a no-op.
+
+Source list: smart_screens/quality_inspection_entry/quality_inspection_entry.js,
+13 default + 24 additional defect categories. Two known typos in legacy
+enums are corrected here (DIPRESSION → DEPRESSION, BONDING FALUIRE →
+BONDING FAILURE).
+
+Idempotent: no-op when table is non-empty; safe to run repeatedly.
 """
 
 import frappe
@@ -68,6 +76,13 @@ DEFECT_TYPES = [
 def execute():
     if not frappe.db.table_exists("Console SPP Defect Type"):
         print("  [seed_spp_defect_types] DocType table missing — skipping (run after pass-1 migration).")
+        return
+
+    # Option-C bootstrap: only seed when the table is empty. Once Ops sync
+    # populates this table, this patch becomes a no-op forever.
+    existing = frappe.db.count("Console SPP Defect Type")
+    if existing:
+        print(f"  [seed_spp_defect_types] {existing} rows already present — bootstrap skipped (Ops sync owns this master).")
         return
 
     created = 0
