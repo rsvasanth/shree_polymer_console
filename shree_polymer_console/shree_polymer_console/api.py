@@ -2927,8 +2927,13 @@ def create_local_compound_deviation(payload, reference_id):
     + a thin compound_deviation_data block. Identity comes from the CI block
     (which now matches an Accepted CI's shape exactly), deviation specifics
     from the deviation block.
+
+    source_inspection is the Console Compound Inspection name (qi_name)
+    passed from the Dash queue — links this deviation back to the source
+    rejected CI for validation and duplicate guards.
     """
     ctx = payload.get("context", {})
+    posting_date, posting_time = _backdate_fields(ctx)
     return _safe_local_create(
         "Console Compound Deviation",
         {
@@ -2957,6 +2962,14 @@ def create_local_compound_deviation(payload, reference_id):
                 "compound_deviation_data.mix_barcode",
                 "mix_barcode",
             ),
+            # Link back to the Console Compound Inspection record that was Rejected.
+            # The Dash deviation form passes qi_name (the record name from the queue).
+            "source_inspection": _pick(
+                ctx,
+                "compound_deviation_data.source_inspection",
+                "source_inspection",
+                "qi_name",
+            ),
             "qty": flt(
                 _pick(
                     ctx,
@@ -2979,12 +2992,15 @@ def create_local_compound_deviation(payload, reference_id):
                 ctx, "compound_inspection_data.operator_name", "operator_name"
             ),
             "status": _pick(ctx, "compound_deviation_data.status", "status") or "Pending",
+            "posting_date": posting_date,
+            "posting_time": posting_time,
             "process_code": "COMPOUND_DEVIATION",
             "payload_snapshot": json.dumps(payload, indent=1),
         },
         reference_id,
         "create_local_compound_deviation",
     )
+
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -3457,12 +3473,12 @@ def validate_compound_deviation_business_rules(doc):
         )
 
     src = frappe.db.get_value(
-        "Console Inspection", doc.source_inspection,
-        ["inspection_type", "status", "docstatus", "mix_barcode", "process_code"],
+        "Console Compound Inspection", doc.source_inspection,
+        ["process_code", "status", "docstatus", "mix_barcode"],
         as_dict=True,
     )
     if not src:
-        frappe.throw(f"Source inspection {doc.source_inspection} not found")
+        frappe.throw(f"Source inspection {doc.source_inspection} not found in Console Compound Inspection")
 
     if src.process_code != "COMPOUND_INSPECTION":
         frappe.throw(
@@ -3496,12 +3512,11 @@ def validate_compound_deviation_business_rules(doc):
             f"(got {doc.status!r})"
         )
 
-    # Block double-deviation: only one active Deviation per source CI
+    # Block double-deviation: only one active Deviation per source Compound Inspection
     existing = frappe.db.get_value(
-        "Console Inspection",
+        "Console Compound Deviation",
         {
             "source_inspection": doc.source_inspection,
-            "process_code": "COMPOUND_DEVIATION",
             "docstatus": ["!=", 2],     # not cancelled
             "name": ["!=", doc.name],
         },
@@ -3509,7 +3524,7 @@ def validate_compound_deviation_business_rules(doc):
     )
     if existing:
         frappe.throw(
-            f"A Compound Deviation already exists for {doc.source_inspection}: "
+            f"A Compound Deviation already exists for source inspection {doc.source_inspection}: "
             f"{existing}"
         )
 

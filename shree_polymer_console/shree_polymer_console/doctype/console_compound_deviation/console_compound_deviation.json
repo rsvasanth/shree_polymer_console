@@ -12,6 +12,7 @@
   "batch_no",
   "spp_batch_no",
   "mix_barcode",
+  "source_inspection",
   "qty",
   "deviation_reason",
   "column_break_1",
@@ -66,6 +67,14 @@
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Mix Barcode"
+  },
+  {
+   "fieldname": "source_inspection",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Source Inspection",
+   "read_only": 1
   },
   {
    "fieldname": "qty",
