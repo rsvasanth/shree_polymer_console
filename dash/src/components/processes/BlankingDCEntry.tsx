@@ -37,7 +37,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog"
 import { SearchableSelect } from '@/components/ui/searchable-select'
-import { ProcessHeader, ProcessHeaderTimestamp } from '@/components/shared/ProcessHeader'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 import { flt } from '@/lib/utils'
 
@@ -323,20 +323,15 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
     const totalNetWeight = draftItems.reduce((acc, curr) => acc + curr.net_weight, 0)
 
     return (
-        <div className="h-full flex flex-col overflow-hidden">
-            <ProcessHeader
-                icon={Layers}
-                title="Blanking DC Entry"
-                subtitle="Consolidate Clips into Blanking Bins"
-                className="shrink-0"
-                actions={
-                    <div className="flex gap-4">
-                        <ProcessHeaderTimestamp icon={Calendar} label="Date" value={format(now, 'dd-MM-yyyy')} />
-                        <ProcessHeaderTimestamp icon={Clock} label="Time" value={format(now, 'HH:mm')} />
-                    </div>
-                }
-            >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+        <ProcessScreen
+            icon={Layers}
+            title="Blanking DC Entry"
+            subtitle="Consolidate Clips into Blanking Bins"
+            date={format(now, 'yyyy-MM-dd')}
+            time={format(now, 'HH:mm')}
+            onCancel={onCancel}
+        >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                         <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
                             <User className="w-3.5 h-3.5" /> Operator
@@ -362,9 +357,8 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
                         />
                     </div>
                 </div>
-            </ProcessHeader>
 
-            <div className="flex-1 flex flex-col md:flex-row gap-4 p-4 overflow-hidden">
+            <div className="flex-1 flex flex-col md:flex-row gap-4 overflow-hidden">
                 {/* Left Side: Scan & Entry */}
                 <div className="w-full md:w-[400px] flex flex-col gap-4 overflow-auto shrink-0">
                     <Card className="border-slate-200 shadow-sm">
@@ -651,6 +645,6 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
                     </div>
                 </DialogContent>
             </Dialog>
-        </div>
+        </ProcessScreen>
     )
 }

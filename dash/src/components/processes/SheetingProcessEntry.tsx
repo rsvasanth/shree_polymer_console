@@ -40,7 +40,7 @@ import {
     DialogDescription,
 } from "@/components/ui/dialog"
 import { SearchableSelect } from '@/components/ui/searchable-select'
-import { ProcessHeader, ProcessHeaderTimestamp } from '@/components/shared/ProcessHeader'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 interface TaggedClip {
@@ -376,21 +376,15 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     }
 
     return (
-        <div className="h-full flex flex-col p-4 gap-4 overflow-hidden relative">
-            <ProcessHeader
-                icon={LayoutGrid}
-                title="Sheeting Process"
-                subtitle="Maturation Prep — Conversion Station"
-                actions={
-                    <>
-                        <ProcessHeaderTimestamp icon={Calendar} label="Date" value={format(new Date(), 'dd-MM-yyyy')} />
-                        <ProcessHeaderTimestamp icon={Clock} label="Time" value={format(new Date(), 'HH:mm')} />
-                    </>
-                }
-            >
-                <Separator className="bg-slate-800" />
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <ProcessScreen
+            icon={LayoutGrid}
+            title="Sheeting Process"
+            subtitle="Maturation Prep — Conversion Station"
+            date={format(new Date(), 'yyyy-MM-dd')}
+            time={format(new Date(), 'HH:mm')}
+            onCancel={onCancel}
+        >
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div className="space-y-2">
                         <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
                             <User className="h-3 w-3" /> System Operator
@@ -440,7 +434,6 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                         </form>
                     </div>
                 </div>
-            </ProcessHeader>
 
             {error && (
                 <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 shadow-2xl font-black animate-in zoom-in-95 duration-200">
@@ -687,7 +680,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     </div>
                 </DialogContent>
             </Dialog>
-        </div>
+        </ProcessScreen>
     )
 }
 

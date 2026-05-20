@@ -32,7 +32,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog"
-import { ProcessHeader, ProcessHeaderTimestamp } from '@/components/shared/ProcessHeader'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
@@ -272,24 +272,16 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
     const totalBinWeight = draftItems.reduce((sum, item) => sum + (item.bin_weight || 0), 0)
 
     return (
-        <div className="h-full flex flex-col overflow-hidden relative">
-            {/* Header */}
-            <ProcessHeader
-                icon={Package}
-                title="Blank Bin Issue"
-                subtitle="Issue Compound Bins to Moulding"
-                className="font-black italic"
-                actions={
-                    <>
-                        <ProcessHeaderTimestamp icon={Calendar} label="Date" value={format(now, 'dd-MM-yyyy')} />
-                        <ProcessHeaderTimestamp icon={Clock} label="Time" value={format(now, 'HH:mm')} />
-                    </>
-                }
-            >
-                <Separator className="bg-slate-800/50" />
-            </ProcessHeader>
-
-            <div className="flex-1 overflow-auto p-4 space-y-4">
+        <ProcessScreen
+            icon={Package}
+            title="Blank Bin Issue"
+            subtitle="Issue Compound Bins to Moulding"
+            date={format(now, 'yyyy-MM-dd')}
+            time={format(now, 'HH:mm')}
+            onCancel={onCancel}
+            bodyScrollable
+        >
+            <div className="flex-1 space-y-4">
                 {/* Employee Selection */}
                 <Card className="border-slate-200 shadow-sm">
                     <CardContent className="p-4 space-y-3">
@@ -576,6 +568,6 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                     </div>
                 </DialogContent>
             </Dialog>
-        </div>
+        </ProcessScreen>
     )
 }

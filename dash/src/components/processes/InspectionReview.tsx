@@ -25,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/shared/IconButton"
+import { ProcessScreen } from "@/components/shared/ProcessScreen"
 import { Badge } from "@/components/ui/badge"
 import { 
     Table, 
@@ -98,40 +99,37 @@ export default function InspectionReview() {
     const selectedRecord = detailData?.message
 
     return (
-        <div className="flex flex-col h-full text-foreground overflow-hidden p-6 gap-6 relative">
-            
-            <header className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-primary/10 rounded-lg text-primary">
-                        <FileText className="h-5 w-5" />
-                    </div>
-                    <div>
-                        <h1 className="text-xl font-bold tracking-tight">Inspection Review</h1>
-                        <p className="text-xs text-muted-foreground uppercase tracking-widest font-medium opacity-70">
-                            Quality Control Audit & Sync Verification Desk
-                        </p>
-                    </div>
+        <ProcessScreen
+            icon={FileText}
+            title="Inspection Review"
+            subtitle="Quality Control Audit & Sync Verification Desk"
+            headerExtra={(
+                <div className="relative w-56">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <Input
+                        placeholder="Search item..."
+                        className="pl-9 h-8 text-xs bg-slate-800 border-slate-700 text-white font-bold focus:ring-primary/50"
+                        value={searchItem}
+                        onChange={(e) => {
+                            setSearchItem(e.target.value)
+                            setPage(1)
+                        }}
+                    />
                 </div>
-                <div className="flex items-center gap-3">
-                    <div className="relative w-64">
-                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            placeholder="Search Item..."
-                            className="pl-9 h-9 text-sm bg-muted/30 border-none shadow-none focus-visible:ring-1 uppercase font-black"
-                            value={searchItem}
-                            onChange={(e) => {
-                                setSearchItem(e.target.value)
-                                setPage(1)
-                            }}
-                        />
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => refresh()} className="h-9 gap-2 font-bold uppercase text-mini">
-                        <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                        Refresh
-                    </Button>
-                </div>
-            </header>
-
+            )}
+            headerActions={(
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => refresh()}
+                    className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white gap-2"
+                >
+                    <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+                    <span className="text-xs font-black uppercase tracking-widest">Refresh</span>
+                </Button>
+            )}
+            bodyScrollable
+        >
             <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
                  <div className="relative">
                     <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground opacity-50" />
@@ -460,7 +458,7 @@ export default function InspectionReview() {
                     ) : null}
                 </SheetContent>
             </Sheet>
-        </div>
+        </ProcessScreen>
     )
 }
 

@@ -1,117 +1,73 @@
 import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
-import { Label } from '@/components/ui/label'
-import {
-    Scissors,
-    Clock,
-    Calendar,
-    Construction,
-    Scale,
-    Timer,
-    CheckCircle
-} from 'lucide-react'
+import { Scissors, Construction, Scale, Timer, CheckCircle } from 'lucide-react'
 import { format } from 'date-fns'
-import { ProcessHeader, ProcessHeaderTimestamp } from '@/components/shared/ProcessHeader'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 export function DeflashingEntry({ onCancel }: ProcessComponentProps) {
+    const today = format(new Date(), 'yyyy-MM-dd')
+    const now = format(new Date(), 'HH:mm')
+
     return (
-        <div className="h-full flex flex-col p-4 gap-4 overflow-hidden relative font-black italic">
-            <ProcessHeader
-                icon={Scissors}
-                title="Deflashing Workflow"
-                subtitle="Flash Removal — Finishing Stage"
-                actions={
-                    <>
-                        <ProcessHeaderTimestamp icon={Calendar} label="Date" value={format(new Date(), 'dd-MM-yyyy')} />
-                        <ProcessHeaderTimestamp icon={Clock} label="Time" value={format(new Date(), 'HH:mm')} />
-                    </>
-                }
-            >
-                <Separator className="bg-slate-800/50" />
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1 opacity-70">
-                            Work Station Assignment
-                        </Label>
-                        <div className="h-12 bg-slate-800/50 rounded-xl border border-slate-700/50 flex items-center px-4 text-slate-500 font-bold text-xs uppercase tracking-tighter italic">
-                            Select Deflashing Station...
-                        </div>
-                    </div>
-                    <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1 opacity-70">
-                            Batch Context
-                        </Label>
-                        <div className="h-12 bg-slate-800/50 rounded-xl border border-slate-700/50 flex items-center px-4 text-slate-500 font-bold text-xs uppercase tracking-tighter italic">
-                            Scan Production Tag...
-                        </div>
-                    </div>
-                </div>
-            </ProcessHeader>
-
-            {/* Placeholder Content */}
+        <ProcessScreen
+            icon={Scissors}
+            title="Deflashing Workflow"
+            subtitle="Flash Removal — Finishing Stage"
+            date={today}
+            time={now}
+            onCancel={onCancel}
+        >
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-6">
                 <div className="relative">
                     <div className="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full scale-150 animate-pulse" />
-                    <div className="relative h-40 w-40 rounded-3xl bg-white border shadow-2xl flex items-center justify-center transform rotate-6 transition-transform hover:rotate-0 duration-500">
-                        <Construction className="h-20 w-20 text-slate-200" />
-                        <Badge className="absolute -bottom-3 -left-3 bg-blue-600 text-white font-black px-4 py-1 rounded-lg shadow-xl shadow-blue-500/20 uppercase tracking-widest italic text-mini">
+                    <div className="relative h-40 w-40 rounded-3xl bg-card border shadow-xl flex items-center justify-center">
+                        <Construction className="h-20 w-20 text-muted-foreground/30" />
+                        <Badge className="absolute -bottom-3 -left-3 bg-blue-600 text-white font-black px-4 py-1 rounded-lg shadow-md uppercase tracking-widest text-mini">
                             Under Construction
                         </Badge>
                     </div>
                 </div>
 
                 <div className="max-w-md space-y-4">
-                    <h3 className="text-3xl font-black uppercase tracking-tighter italic text-slate-900 leading-none">
-                        Deflashing Ops <span className="text-blue-600 italic">PENDING</span>
+                    <h3 className="text-3xl font-black uppercase tracking-tighter text-foreground leading-none">
+                        Deflashing Ops <span className="text-blue-600">Pending</span>
                     </h3>
-                    <p className="text-sm font-bold text-slate-500 leading-relaxed uppercase tracking-tight italic opacity-70">
-                        This module orchestrates finished part flash removal. Design is mapped to legacy <span className="text-blue-600">receive_deflashing_entry</span>.
+                    <p className="text-sm font-medium text-muted-foreground leading-relaxed">
+                        This module orchestrates finished part flash removal. Design is mapped to legacy <span className="text-blue-600 font-bold">receive_deflashing_entry</span>.
                     </p>
-                    
-                    {/* Legacy-Derived Field Map (TODO) */}
-                    <div className="grid grid-cols-2 gap-2 text-mini font-black uppercase text-left mt-6">
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Entry Reference</span>
-                            <span className="text-blue-600 italic">Deflash Despatch No. (DD)</span>
+
+                    <div className="grid grid-cols-2 gap-2 text-mini font-bold uppercase text-left mt-6">
+                        <div className="p-3 bg-muted/40 border rounded-md flex flex-col gap-1">
+                            <span className="text-muted-foreground">Entry Reference</span>
+                            <span className="text-blue-600">Deflash Despatch No. (DD)</span>
                         </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Inventory Sync</span>
-                            <span className="text-blue-600 italic">Multi-Lot Receipt Scan</span>
+                        <div className="p-3 bg-muted/40 border rounded-md flex flex-col gap-1">
+                            <span className="text-muted-foreground">Inventory Sync</span>
+                            <span className="text-blue-600">Multi-Lot Receipt Scan</span>
                         </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Reporting</span>
-                            <span className="text-blue-600 italic">Total Lots / Product Kg's</span>
+                        <div className="p-3 bg-muted/40 border rounded-md flex flex-col gap-1">
+                            <span className="text-muted-foreground">Reporting</span>
+                            <span className="text-blue-600">Total Lots / Product Kg's</span>
                         </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Storage</span>
-                            <span className="text-blue-600 italic">U1 Receiving Warehouse</span>
+                        <div className="p-3 bg-muted/40 border rounded-md flex flex-col gap-1">
+                            <span className="text-muted-foreground">Storage</span>
+                            <span className="text-blue-600">U1 Receiving Warehouse</span>
                         </div>
                     </div>
 
-                    <div className="pt-8 flex flex-wrap justify-center gap-3">
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
-                            <Scale className="h-3 w-3 mr-2" /> Yield Logic
+                    <div className="pt-6 flex flex-wrap justify-center gap-2">
+                        <Badge variant="secondary" className="font-bold px-3 py-1 rounded-md text-tiny uppercase tracking-widest">
+                            <Scale className="h-3 w-3 mr-1.5" /> Yield Logic
                         </Badge>
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
-                            <Timer className="h-3 w-3 mr-2" /> Worker Timer
+                        <Badge variant="secondary" className="font-bold px-3 py-1 rounded-md text-tiny uppercase tracking-widest">
+                            <Timer className="h-3 w-3 mr-1.5" /> Worker Timer
                         </Badge>
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
-                            <CheckCircle className="h-3 w-3 mr-2" /> Receipt Lock
+                        <Badge variant="secondary" className="font-bold px-3 py-1 rounded-md text-tiny uppercase tracking-widest">
+                            <CheckCircle className="h-3 w-3 mr-1.5" /> Receipt Lock
                         </Badge>
                     </div>
-                </div>
-
-                <div className="pt-12 w-full max-w-sm">
-                    <button 
-                        onClick={() => onCancel?.()}
-                        className="w-full h-14 bg-slate-900 text-white font-black uppercase tracking-widest rounded-2xl shadow-2xl shadow-slate-900/20 hover:bg-slate-800 transition-all transform active:scale-95"
-                    >
-                        Back to Core Floor
-                    </button>
                 </div>
             </div>
-        </div>
+        </ProcessScreen>
     )
 }

@@ -29,7 +29,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog"
 import { SearchableSelect } from '@/components/ui/searchable-select'
-import { ProcessHeader, ProcessHeaderTimestamp } from '@/components/shared/ProcessHeader'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 interface BinInfo {
@@ -314,21 +314,16 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
     }
 
     return (
-        <div className="h-full flex flex-col overflow-hidden">
-            <ProcessHeader
-                icon={Layers}
-                title="Blank Bin Inward Entry"
-                subtitle="Receive filled bins at Moulding or Cut-Bit"
-                className="shrink-0"
-                actions={
-                    <div className="flex gap-4">
-                        <ProcessHeaderTimestamp icon={Calendar} label="Date" value={format(now, 'dd-MM-yyyy')} />
-                        <ProcessHeaderTimestamp icon={Clock} label="Time" value={format(now, 'HH:mm')} />
-                    </div>
-                }
-            >
+        <ProcessScreen
+            icon={Layers}
+            title="Blank Bin Inward Entry"
+            subtitle="Receive filled bins at Moulding or Cut-Bit"
+            date={format(now, 'yyyy-MM-dd')}
+            time={format(now, 'HH:mm')}
+            onCancel={onCancel}
+        >
                 {/* Operator Selection */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                         <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
                             <User className="w-3.5 h-3.5" /> Material Handler
@@ -350,7 +345,6 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                         )}
                     </div>
                 </div>
-            </ProcessHeader>
 
             {/* Error banner */}
             {error && (
@@ -641,6 +635,6 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                     </div>
                 </DialogContent>
             </Dialog>
-        </div>
+        </ProcessScreen>
     )
 }

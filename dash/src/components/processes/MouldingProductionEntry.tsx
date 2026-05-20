@@ -1,8 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { format } from 'date-fns'
-import {
-    ProcessHeader,
-} from '@/components/shared/ProcessHeader'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -347,17 +345,12 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
     }
 
     return (
-        <div className="h-full flex flex-col overflow-hidden relative">
-            <ProcessHeader
-                icon={Factory}
-                title="Moulding Production Entry"
-                subtitle="Terminal production booking — closes the moulding chain"
-                actions={
-                    <Button variant="ghost" size="sm" onClick={onCancel}>
-                        Cancel
-                    </Button>
-                }
-            />
+        <ProcessScreen
+            icon={Factory}
+            title="Moulding Production Entry"
+            subtitle="Terminal production booking — closes the moulding chain"
+            onCancel={onCancel}
+        >
 
             {/* Phase 1: Lot Scan */}
             {formPhase === 'lot_scan' && (
@@ -860,6 +853,6 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                     </div>
                 </DialogContent>
             </Dialog>
-        </div>
+        </ProcessScreen>
     )
 }

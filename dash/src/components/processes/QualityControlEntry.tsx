@@ -1,117 +1,73 @@
 import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
-import { Label } from '@/components/ui/label'
-import {
-    ShieldCheck,
-    Clock,
-    Calendar,
-    Construction,
-    ClipboardList,
-    ThumbsUp,
-    Search
-} from 'lucide-react'
+import { ShieldCheck, Construction, ClipboardList, Search, ThumbsUp } from 'lucide-react'
 import { format } from 'date-fns'
-import { ProcessHeader, ProcessHeaderTimestamp } from '@/components/shared/ProcessHeader'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 export function QualityControlEntry({ onCancel }: ProcessComponentProps) {
+    const today = format(new Date(), 'yyyy-MM-dd')
+    const now = format(new Date(), 'HH:mm')
+
     return (
-        <div className="h-full flex flex-col p-4 gap-4 overflow-hidden relative font-black italic">
-            <ProcessHeader
-                icon={ShieldCheck}
-                title="Final Quality Control"
-                subtitle="Product Verification — Compliance Gate"
-                actions={
-                    <>
-                        <ProcessHeaderTimestamp icon={Calendar} label="Date" value={format(new Date(), 'dd-MM-yyyy')} />
-                        <ProcessHeaderTimestamp icon={Clock} label="Time" value={format(new Date(), 'HH:mm')} />
-                    </>
-                }
-            >
-                <Separator className="bg-slate-800/50" />
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1 opacity-70">
-                            Inspector Credentials
-                        </Label>
-                        <div className="h-12 bg-slate-800/50 rounded-xl border border-slate-700/50 flex items-center px-4 text-slate-500 font-bold text-xs uppercase tracking-tighter italic">
-                            Scan Inspector ID...
-                        </div>
-                    </div>
-                    <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1 opacity-70">
-                            Component Reference
-                        </Label>
-                        <div className="h-12 bg-slate-800/50 rounded-xl border border-slate-700/50 flex items-center px-4 text-slate-500 font-bold text-xs uppercase tracking-tighter italic">
-                            Scan Part / Lot Number...
-                        </div>
-                    </div>
-                </div>
-            </ProcessHeader>
-
-            {/* Placeholder Content */}
+        <ProcessScreen
+            icon={ShieldCheck}
+            title="Final Quality Control"
+            subtitle="Product Verification — Compliance Gate"
+            date={today}
+            time={now}
+            onCancel={onCancel}
+        >
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-6">
                 <div className="relative">
                     <div className="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full scale-150 animate-pulse" />
-                    <div className="relative h-40 w-40 rounded-3xl bg-white border shadow-2xl flex items-center justify-center transform -rotate-6 transition-transform hover:rotate-0 duration-500">
-                        <Construction className="h-20 w-20 text-slate-200" />
-                        <Badge className="absolute -top-3 -left-3 bg-blue-600 text-white font-black px-4 py-1 rounded-lg shadow-xl shadow-blue-500/20 uppercase tracking-widest italic text-mini">
+                    <div className="relative h-40 w-40 rounded-3xl bg-card border shadow-xl flex items-center justify-center">
+                        <Construction className="h-20 w-20 text-muted-foreground/30" />
+                        <Badge className="absolute -top-3 -left-3 bg-blue-600 text-white font-black px-4 py-1 rounded-lg shadow-md uppercase tracking-widest text-mini">
                             Awaiting Logic
                         </Badge>
                     </div>
                 </div>
 
                 <div className="max-w-md space-y-4">
-                    <h3 className="text-3xl font-black uppercase tracking-tighter italic text-slate-900 leading-none">
-                        Final QC Station <span className="text-blue-600 italic">PENDING</span>
+                    <h3 className="text-3xl font-black uppercase tracking-tighter text-foreground leading-none">
+                        Final QC Station <span className="text-blue-600">Pending</span>
                     </h3>
-                    <p className="text-sm font-bold text-slate-500 leading-relaxed uppercase tracking-tight italic opacity-70">
-                        This module hosts final inspection protocols. Design is mapped to legacy <span className="text-blue-600 font-black">lot_inspection_entry / inspection_entry</span>.
+                    <p className="text-sm font-medium text-muted-foreground leading-relaxed">
+                        This module hosts final inspection protocols. Design is mapped to legacy <span className="text-blue-600 font-bold">lot_inspection_entry / inspection_entry</span>.
                     </p>
-                    
-                    {/* Legacy-Derived Field Map (TODO) */}
-                    <div className="grid grid-cols-2 gap-2 text-mini font-black uppercase text-left mt-6">
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Credentials</span>
-                            <span className="text-blue-600 italic font-black text-shadow-sm">Inspector ID / Certification Check</span>
+
+                    <div className="grid grid-cols-2 gap-2 text-mini font-bold uppercase text-left mt-6">
+                        <div className="p-3 bg-muted/40 border rounded-md flex flex-col gap-1">
+                            <span className="text-muted-foreground">Credentials</span>
+                            <span className="text-blue-600">Inspector ID Check</span>
                         </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Targeting</span>
-                            <span className="text-blue-600 italic font-black text-shadow-sm">Multi-Lot Quality Sampling</span>
+                        <div className="p-3 bg-muted/40 border rounded-md flex flex-col gap-1">
+                            <span className="text-muted-foreground">Targeting</span>
+                            <span className="text-blue-600">Multi-Lot Sampling</span>
                         </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Analytics</span>
-                            <span className="text-blue-600 italic font-black text-shadow-sm">Defect Distribution Matrix</span>
+                        <div className="p-3 bg-muted/40 border rounded-md flex flex-col gap-1">
+                            <span className="text-muted-foreground">Analytics</span>
+                            <span className="text-blue-600">Defect Distribution</span>
                         </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Compliance</span>
-                            <span className="text-blue-600 italic font-black text-shadow-sm">AQL Acceptance Thresholds</span>
+                        <div className="p-3 bg-muted/40 border rounded-md flex flex-col gap-1">
+                            <span className="text-muted-foreground">Compliance</span>
+                            <span className="text-blue-600">AQL Thresholds</span>
                         </div>
                     </div>
 
-                    <div className="pt-8 flex flex-wrap justify-center gap-3">
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
-                            <ClipboardList className="h-3 w-3 mr-2" /> Acceptance Matrix
+                    <div className="pt-6 flex flex-wrap justify-center gap-2">
+                        <Badge variant="secondary" className="font-bold px-3 py-1 rounded-md text-tiny uppercase tracking-widest">
+                            <ClipboardList className="h-3 w-3 mr-1.5" /> Acceptance Matrix
                         </Badge>
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
-                            <Search className="h-3 w-3 mr-2" /> Visual Check
+                        <Badge variant="secondary" className="font-bold px-3 py-1 rounded-md text-tiny uppercase tracking-widest">
+                            <Search className="h-3 w-3 mr-1.5" /> Visual Check
                         </Badge>
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
-                            <ThumbsUp className="h-3 w-3 mr-2" /> Release Lock
+                        <Badge variant="secondary" className="font-bold px-3 py-1 rounded-md text-tiny uppercase tracking-widest">
+                            <ThumbsUp className="h-3 w-3 mr-1.5" /> Release Lock
                         </Badge>
                     </div>
-                </div>
-
-                <div className="pt-12 w-full max-w-sm">
-                    <button 
-                        onClick={() => onCancel?.()}
-                        className="w-full h-14 bg-slate-900 text-white font-black uppercase tracking-widest rounded-2xl shadow-2xl shadow-slate-900/20 hover:bg-slate-800 transition-all transform active:scale-95"
-                    >
-                        Exit to Dashboard
-                    </button>
                 </div>
             </div>
-        </div>
+        </ProcessScreen>
     )
 }
