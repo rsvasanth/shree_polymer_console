@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import {
-    Calendar, User, FlaskConical, Weight, CheckCircle2,
+    User, FlaskConical, Weight, CheckCircle2,
     AlertCircle, Search, Package, Database, Clock, 
     AlertTriangle, History, Printer, ArrowRight, FileText, ChevronRight, ShieldCheck, UserCheck
 } from 'lucide-react'
@@ -25,7 +25,6 @@ import {
 import { format } from 'date-fns'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { AttachmentSection } from '@/components/shared/AttachmentSection'
-import { ProcessHeader } from '@/components/shared/ProcessHeader'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -596,7 +595,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     // ─── Render ────────────────────────────────────────────────────────────────
 
     return (
-        <div className="h-full flex flex-col p-4 gap-4 overflow-hidden relative">
+        <div className="h-full flex flex-col overflow-hidden relative">
 
             {/* ── Submission Result Modal (same design as MixingProcessEntry) ── */}
             <Dialog open={showResultModal} onOpenChange={(open) => { if (!open) { setShowResultModal(false); onComplete?.(submissionResult) } }}>
@@ -734,104 +733,126 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 </div>
             )}
 
-            <ProcessHeader
-                icon={FlaskConical}
-                title="Compound Inspection"
-                subtitle="QC Entry — Lab Testing Station"
-                actions={
-                    <>
-                        <Sheet open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
-                            <SheetTrigger asChild>
-                                <Button variant="ghost" className="bg-slate-800 hover:bg-slate-700 text-blue-400 font-black uppercase tracking-widest text-mini gap-2 h-10 border border-slate-700 px-4 rounded-xl shadow-sm transition-all">
-                                    <History className="h-4 w-4" /> View History
-                                </Button>
-                            </SheetTrigger>
-                            <SheetContent side="right" className="w-[450px] sm:w-[540px] bg-slate-50 p-0 border-l-4 border-blue-600">
-                                <SheetHeader className="p-6 bg-blue-600 text-white">
-                                    <SheetTitle className="text-white font-black uppercase tracking-tighter flex items-center gap-2">
-                                        <History className="h-5 w-5" /> Recent Inspections
-                                    </SheetTitle>
-                                </SheetHeader>
-                                <div className="p-4 space-y-3 overflow-y-auto max-h-[calc(100vh-100px)]">
-                                    {history.length === 0 ? (
-                                        <div className="text-center py-20 text-slate-400">
-                                            <FileText className="h-12 w-12 mx-auto mb-4 opacity-20" />
-                                            <p className="font-bold">No recent inspections found</p>
-                                        </div>
-                                    ) : (
-                                        history.map((entry, idx) => (
-                                            <div key={idx} className="bg-white p-4 rounded-xl border-2 border-slate-200 shadow-sm hover:border-blue-600 transition-all group">
-                                                <div className="flex justify-between items-start mb-3">
-                                                    <div>
-                                                        <div className="text-mini font-black text-blue-600 uppercase tracking-widest mb-0.5">{entry.name}</div>
-                                                        <div className="text-sm font-black text-slate-800 leading-tight">{entry.item_name}</div>
-                                                        <div className="text-tiny font-bold text-slate-400 uppercase">{entry.item_code}</div>
-                                                    </div>
-                                                    <Badge className={entry.status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}>
-                                                        {entry.status}
-                                                    </Badge>
-                                                </div>
-                                                <Separator className="my-2 opacity-50" />
-                                                <div className="grid grid-cols-2 gap-2 text-mini text-slate-500 font-bold mb-3">
-                                                    <div className="flex items-center gap-1"><Clock className="h-3 w-3" /> {format(new Date(entry.inspected_at), 'dd MMM, HH:mm')}</div>
-                                                    <div className="flex items-center gap-1 justify-end"><User className="h-3 w-3" /> {entry.operator_id}</div>
-                                                    <div className="flex items-center gap-1"><Package className="h-3 w-3" /> {entry.spp_batch_no}</div>
-                                                    <div className="flex items-center gap-1 justify-end"><Weight className="h-3 w-3" /> {entry.transfer_qty?.toFixed(3)} Kg</div>
-                                                </div>
-                                                <Button 
-                                                    variant="outline" 
-                                                    className="w-full font-black uppercase text-mini h-8 gap-2 border-2 hover:bg-slate-50 rounded-lg"
-                                                    onClick={() => handleReprint(entry)}
-                                                >
-                                                    <Printer className="h-3.5 w-3.5" /> Reprint Barcode
-                                                </Button>
-                                            </div>
-                                        ))
-                                    )}
-                                </div>
-                            </SheetContent>
-                        </Sheet>
-                        <div className="flex items-center gap-3">
-                            <div className="flex flex-col items-end gap-1">
-                                <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Calendar className="h-3 w-3" /> Posting Date</Label>
-                                {isSystemManager || isAdministrator ? (
-                                    <Input 
-                                        type="date" 
-                                        value={postingDate} 
-                                        onChange={(e) => setPostingDate(e.target.value)} 
-                                        className="h-10 w-40 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500" 
-                                    />
-                                ) : (
-                                    <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
-                                        {format(new Date(`${postingDate}T00:00:00`), 'dd-MM-yyyy')}
-                                    </Badge>
-                                )}
-                            </div>
-                            <div className="flex flex-col items-end gap-1">
-                                <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Clock className="h-3 w-3" /> Posting Time</Label>
-                                {isSystemManager || isAdministrator ? (
-                                    <Input
-                                        type="time"
-                                        value={postingTime}
-                                        onChange={(e) => setPostingTime(e.target.value)}
-                                        className="h-10 w-28 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500"
-                                    />
-                                ) : (
-                                    <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
-                                        {postingTime}
-                                    </Badge>
-                                )}
-                            </div>
-                        </div>
-                    </>
-                }
-            >
-                <Separator className="bg-slate-800" />
+            {/* ─── Dark Header Strip (WP-style) ─── */}
+            <div className="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-4 shadow-lg z-10">
+                <div className="flex items-center gap-3">
+                    <div className="bg-primary p-2 rounded-lg shadow-inner">
+                        <FlaskConical className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                        <h1 className="text-sm font-black leading-none text-white tracking-tight">COMPOUND INSPECTION</h1>
+                        <p className="text-[10px] text-slate-400 mt-0.5 font-bold uppercase tracking-widest">QC Entry — Lab Testing Station</p>
+                    </div>
+                </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="flex items-center gap-6">
+                    <div className="flex items-center gap-2">
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Date</Label>
+                        {isSystemManager || isAdministrator ? (
+                            <Input
+                                type="date"
+                                value={postingDate}
+                                onChange={(e) => setPostingDate(e.target.value)}
+                                className="h-8 py-0 text-xs w-36 bg-slate-800 border-slate-700 text-white font-bold focus:ring-primary/50"
+                            />
+                        ) : (
+                            <Badge variant="outline" className="h-8 px-3 text-xs font-bold bg-slate-800 text-white border-slate-700">
+                                {format(new Date(`${postingDate}T00:00:00`), 'dd-MM-yyyy')}
+                            </Badge>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Time</Label>
+                        {isSystemManager || isAdministrator ? (
+                            <Input
+                                type="time"
+                                value={postingTime}
+                                onChange={(e) => setPostingTime(e.target.value)}
+                                className="h-8 py-0 text-xs w-28 bg-slate-800 border-slate-700 text-white font-bold focus:ring-primary/50"
+                            />
+                        ) : (
+                            <Badge variant="outline" className="h-8 px-3 text-xs font-bold bg-slate-800 text-white border-slate-700">
+                                {postingTime}
+                            </Badge>
+                        )}
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                    <Sheet open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
+                        <SheetTrigger asChild>
+                            <Button size="sm" variant="outline" className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white gap-2">
+                                <History className="h-4 w-4" />
+                                <span className="text-xs font-black uppercase tracking-widest">History</span>
+                            </Button>
+                        </SheetTrigger>
+                        <SheetContent side="right" className="w-[450px] sm:w-[540px] bg-slate-50 p-0 border-l-4 border-blue-600">
+                            <SheetHeader className="p-6 bg-blue-600 text-white">
+                                <SheetTitle className="text-white font-black uppercase tracking-tighter flex items-center gap-2">
+                                    <History className="h-5 w-5" /> Recent Inspections
+                                </SheetTitle>
+                            </SheetHeader>
+                            <div className="p-4 space-y-3 overflow-y-auto max-h-[calc(100vh-100px)]">
+                                {history.length === 0 ? (
+                                    <div className="text-center py-20 text-slate-400">
+                                        <FileText className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                                        <p className="font-bold">No recent inspections found</p>
+                                    </div>
+                                ) : (
+                                    history.map((entry, idx) => (
+                                        <div key={idx} className="bg-white p-4 rounded-xl border-2 border-slate-200 shadow-sm hover:border-blue-600 transition-all group">
+                                            <div className="flex justify-between items-start mb-3">
+                                                <div>
+                                                    <div className="text-mini font-black text-blue-600 uppercase tracking-widest mb-0.5">{entry.name}</div>
+                                                    <div className="text-sm font-black text-slate-800 leading-tight">{entry.item_name}</div>
+                                                    <div className="text-tiny font-bold text-slate-400 uppercase">{entry.item_code}</div>
+                                                </div>
+                                                <Badge className={entry.status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}>
+                                                    {entry.status}
+                                                </Badge>
+                                            </div>
+                                            <Separator className="my-2 opacity-50" />
+                                            <div className="grid grid-cols-2 gap-2 text-mini text-slate-500 font-bold mb-3">
+                                                <div className="flex items-center gap-1"><Clock className="h-3 w-3" /> {format(new Date(entry.inspected_at), 'dd MMM, HH:mm')}</div>
+                                                <div className="flex items-center gap-1 justify-end"><User className="h-3 w-3" /> {entry.operator_id}</div>
+                                                <div className="flex items-center gap-1"><Package className="h-3 w-3" /> {entry.spp_batch_no}</div>
+                                                <div className="flex items-center gap-1 justify-end"><Weight className="h-3 w-3" /> {entry.transfer_qty?.toFixed(3)} Kg</div>
+                                            </div>
+                                            <Button
+                                                variant="outline"
+                                                className="w-full font-black uppercase text-mini h-8 gap-2 border-2 hover:bg-slate-50 rounded-lg"
+                                                onClick={() => handleReprint(entry)}
+                                            >
+                                                <Printer className="h-3.5 w-3.5" /> Reprint Barcode
+                                            </Button>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </SheetContent>
+                    </Sheet>
+
+                    {onCancel && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white"
+                            onClick={onCancel}
+                        >
+                            Cancel
+                        </Button>
+                    )}
+                </div>
+            </div>
+
+            {/* ─── Scrollable Body ─── */}
+            <div className="flex-1 px-4 py-4 overflow-y-auto flex flex-col gap-4 min-h-0">
+
+                {/* Scan Zone — Inspector + Barcode */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {/* Operator */}
                     <div className="space-y-2">
-                        <Label className="text-mini uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
+                        <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-1">
                             <User className="h-3 w-3" /> Compound Inspector
                         </Label>
                         <div className="flex flex-col sm:flex-row gap-2">
@@ -845,8 +866,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                     disabled={!!operatorName}
                                     className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-xl shadow-none transition-all"
                                 />
-                                <Button 
-                                    onClick={handleOperatorScan} 
+                                <Button
+                                    onClick={handleOperatorScan}
                                     disabled={!!operatorName}
                                     className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-xl transition-all"
                                 >
@@ -864,7 +885,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
                     {/* Compound Barcode */}
                     <div className="space-y-2">
-                        <Label className="text-mini uppercase tracking-widest text-slate-400 font-black flex items-center gap-1">
+                        <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-1">
                             <FlaskConical className="h-3 w-3" /> Compound Barcode
                         </Label>
                         <div className="flex flex-col sm:flex-row gap-2">
@@ -878,8 +899,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                     disabled={!!compoundInfo || !operatorName}
                                     className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-xl shadow-none transition-all"
                                 />
-                                <Button 
-                                    onClick={handleBarcodeScan} 
+                                <Button
+                                    onClick={handleBarcodeScan}
                                     disabled={!!compoundInfo || !operatorName}
                                     className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-xl transition-all"
                                 >
@@ -897,7 +918,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         </div>
                     </div>
                 </div>
-            </ProcessHeader>
 
             {/* ── Error banner ── */}
             {error && (
@@ -911,7 +931,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
             {/* ── Body ── */}
             {!compoundInfo ? (
-                <Card className="flex-1 border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60">
+                <Card className="border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60 min-h-[300px]">
                     <div className="h-max p-4 rounded-full bg-muted mb-4">
                         <FlaskConical className="h-12 w-12 text-muted-foreground" />
                     </div>
@@ -921,7 +941,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                     </p>
                 </Card>
             ) : (
-                <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0 overflow-y-auto">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
 
                     {/* ── Left column ── */}
                     <div className="lg:col-span-7 space-y-4">
@@ -1211,6 +1231,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                     </div>
                 </div>
             )}
+            </div>
         </div>
     )
 }
