@@ -5004,7 +5004,7 @@ def get_rejected_compound_inspections():
 			"Console Compound Inspection",
 			filters={
 				"status": "Rejected",
-				"docstatus": 1,
+				"docstatus": ["in", [0, 1]],
 			},
 			fields=[
 				"name", "item_code", "batch_no", "spp_batch_no", "mix_barcode",

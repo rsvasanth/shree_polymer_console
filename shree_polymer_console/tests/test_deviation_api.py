@@ -56,9 +56,8 @@ class TestDeviationAPI(FrappeTestCase):
                 }
             ]
         })
-        # docstatus=1 since the query filters by docstatus=1
+        # docstatus=0 to verify that draft rejected inspections are correctly fetched
         qi.insert(ignore_permissions=True)
-        qi.submit()
         frappe.db.commit()
 
         res = get_rejected_compound_inspections()
