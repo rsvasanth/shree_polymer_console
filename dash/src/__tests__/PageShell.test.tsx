@@ -23,10 +23,6 @@ vi.mock('@/components/shared/UserBadge', () => ({
     UserBadge: () => <div data-testid="user-badge" />,
 }))
 
-vi.mock('@/components/theme-toggle', () => ({
-    ThemeToggle: () => <div data-testid="theme-toggle" />,
-}))
-
 describe('PageShell', () => {
     it('renders a single breadcrumb as the current page', () => {
         render(
@@ -35,7 +31,6 @@ describe('PageShell', () => {
             </PageShell>
         )
         expect(screen.getByText('Command Center')).toBeInTheDocument()
-        // Single item is non-clickable (rendered as BreadcrumbPage span, not button)
         expect(screen.queryByRole('button', { name: 'Command Center' })).toBeNull()
     })
 
@@ -54,12 +49,11 @@ describe('PageShell', () => {
         const dashBtn = screen.getByRole('button', { name: 'Dashboard' })
         fireEvent.click(dashBtn)
         expect(onDashboard).toHaveBeenCalledTimes(1)
-        // Last item is non-clickable
         expect(screen.queryByRole('button', { name: 'Transaction History' })).toBeNull()
         expect(screen.getByText('Transaction History')).toBeInTheDocument()
     })
 
-    it('always renders the global action bar (connectivity, user, theme)', () => {
+    it('renders the global action bar (connectivity, user)', () => {
         render(
             <PageShell breadcrumb={[{ label: 'X' }]}>
                 <div>body</div>
@@ -67,7 +61,15 @@ describe('PageShell', () => {
         )
         expect(screen.getByTestId('connectivity-status')).toBeInTheDocument()
         expect(screen.getByTestId('user-badge')).toBeInTheDocument()
-        expect(screen.getByTestId('theme-toggle')).toBeInTheDocument()
+    })
+
+    it('does not render a theme toggle (single industrial theme)', () => {
+        render(
+            <PageShell breadcrumb={[{ label: 'X' }]}>
+                <div>body</div>
+            </PageShell>
+        )
+        expect(screen.queryByLabelText(/switch to.*mode/i)).toBeNull()
     })
 
     it('renders children inside the body', () => {
@@ -88,7 +90,7 @@ describe('PageShell', () => {
         expect(screen.getByTestId('sidebar-trigger')).toBeInTheDocument()
     })
 
-    it('current page label has consistent uppercase tracking-widest styling', () => {
+    it('current page label uses sentence-case semibold (not uppercase tracking-widest)', () => {
         render(
             <PageShell
                 breadcrumb={[
@@ -100,8 +102,9 @@ describe('PageShell', () => {
             </PageShell>
         )
         const currentPage = screen.getByText('Settings')
-        expect(currentPage.className).toContain('uppercase')
-        expect(currentPage.className).toContain('tracking-widest')
-        expect(currentPage.className).toContain('font-black')
+        expect(currentPage.className).toContain('font-semibold')
+        expect(currentPage.className).not.toContain('uppercase')
+        expect(currentPage.className).not.toContain('tracking-widest')
+        expect(currentPage.className).not.toContain('font-black')
     })
 })

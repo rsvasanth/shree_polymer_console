@@ -409,7 +409,9 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
                                                 {activeClipData.compound} • {activeClipData.qty} Kgs
                                             </div>
                                         </div>
-                                        <IconButton icon={<Trash2 className="w-3.5 h-3.5" />} variant="ghost" onClick={clearActiveScan} className="h-8 w-8 text-slate-300 hover:text-red-500" />
+                                        <IconButton aria-label="Clear active scan" variant="ghost" size="icon-sm" onClick={clearActiveScan} className="text-slate-300 hover:text-danger">
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                        </IconButton>
                                     </div>
                                 )}
                             </div>
@@ -445,12 +447,15 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
                                                 Tare Wt: {activeBinData.bin_weight} Kgs
                                             </div>
                                         </div>
-                                        <IconButton 
-                                            icon={<Trash2 className="w-3.5 h-3.5" />} 
-                                            variant="ghost" 
-                                            onClick={() => { setActiveBinData(null); setTimeout(() => binInputRef.current?.focus(), 100); }} 
-                                            className="h-8 w-8 text-slate-300 hover:text-red-500" 
-                                        />
+                                        <IconButton
+                                            aria-label="Clear active bin"
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            onClick={() => { setActiveBinData(null); setTimeout(() => binInputRef.current?.focus(), 100); }}
+                                            className="text-slate-300 hover:text-danger"
+                                        >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                        </IconButton>
                                     </div>
                                 )}
                             </div>
@@ -572,11 +577,13 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
                                                 </div>
                                             </div>
                                             <IconButton
-                                                icon={<Trash2 className="w-4 h-4" />}
+                                                aria-label="Remove asset"
                                                 variant="destructive"
                                                 onClick={() => handleRemoveAsset(asset.id)}
-                                                className="opacity-0 group-hover:opacity-100 transition-all rounded-xl h-10 w-10 bg-red-500/10 text-red-500 border-0 hover:bg-red-500 hover:text-white"
-                                            />
+                                                className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all rounded-xl bg-danger-soft text-danger border-0 hover:bg-danger hover:text-danger-foreground"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </IconButton>
                                         </div>
                                     </div>
                                 ))}

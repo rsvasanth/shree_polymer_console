@@ -691,11 +691,12 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                                             </span>
                                                         </div>
                                                         <IconButton
+                                                            aria-label="Remove bin"
                                                             variant="ghost"
-                                                            size="sm"
+                                                            size="icon-sm"
                                                             onClick={() => handleRemoveBin(bin.bin_code)}
                                                         >
-                                                            <Trash2 className="w-4 h-4 text-red-500" />
+                                                            <Trash2 className="w-4 h-4 text-danger" />
                                                         </IconButton>
                                                     </div>
                                                 ))}

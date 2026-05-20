@@ -94,7 +94,6 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     const { call: validateStock } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_mix_batch_for_sheeting')
     const { call: validateClip } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_sheeting_clip')
     const { call: submitProcess } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.submit_sheeting_process')
-    const { call: getClips } = useFrappeGetCall('shree_polymer_console.shree_polymer_console.api.get_available_sheeting_clips')
 
     const inputRef = useRef<HTMLInputElement>(null)
 

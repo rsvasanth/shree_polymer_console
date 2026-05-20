@@ -144,7 +144,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
         setIsFetching(true)
         setError('')
         try {
-            const res = await getRejectedInspections()
+            const res = await getRejectedInspections({})
             const result = res?.message || res
             if (result?.status === 'Success') {
                 setPendingInspections(result.data || [])

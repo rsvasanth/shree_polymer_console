@@ -9,7 +9,6 @@ import {
 } from "@/components/ui/breadcrumb"
 import { ConnectivityStatus } from "@/components/shared/ConnectivityStatus"
 import { UserBadge } from "@/components/shared/UserBadge"
-import { ThemeToggle } from "@/components/theme-toggle"
 
 export interface PageBreadcrumbItem {
   label: string
@@ -24,7 +23,7 @@ export interface PageShellProps {
 export function PageShell({ breadcrumb, children }: PageShellProps) {
   return (
     <div className="flex flex-1 flex-col h-full">
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-background/50 px-4 backdrop-blur-sm">
+      <header className="flex h-14 shrink-0 items-center gap-2 hairline-b bg-background px-4">
         <div className="flex items-center gap-2 flex-1">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-2 h-4" />
@@ -35,14 +34,14 @@ export function PageShell({ breadcrumb, children }: PageShellProps) {
                 return (
                   <BreadcrumbItem key={`${item.label}-${index}`}>
                     {isLast || !item.onClick ? (
-                      <BreadcrumbPage className="font-black uppercase tracking-widest text-xs">
+                      <BreadcrumbPage className="text-sm font-semibold text-foreground">
                         {item.label}
                       </BreadcrumbPage>
                     ) : (
                       <button
                         type="button"
                         onClick={item.onClick}
-                        className="text-muted-foreground hover:text-foreground transition-colors"
+                        className="text-sm text-muted-foreground hover:text-foreground transition-colors"
                       >
                         {item.label}
                       </button>
@@ -53,10 +52,9 @@ export function PageShell({ breadcrumb, children }: PageShellProps) {
             </BreadcrumbList>
           </Breadcrumb>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <ConnectivityStatus />
           <UserBadge />
-          <ThemeToggle />
         </div>
       </header>
       <div className="flex-1 overflow-hidden">{children}</div>

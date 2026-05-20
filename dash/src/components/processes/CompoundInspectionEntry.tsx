@@ -44,6 +44,7 @@ interface QCReading {
 
 interface CompoundInfo {
     item_code: string
+    item_name?: string
     compound_ref: string
     batch_no: string
     qty: number
@@ -52,6 +53,10 @@ interface CompoundInfo {
     stock_entry_ref?: string
     warehouse: string
     qc_template: string
+    // Legacy / Bridge identifiers — populated from validate_compound_barcode response
+    scan_compound?: string
+    mix_barcode?: string
+    spp_batch_no?: string
     min_hardness: number; max_hardness: number
     sg_min: number; sg_max: number
     ts2_min: number; ts2_max: number

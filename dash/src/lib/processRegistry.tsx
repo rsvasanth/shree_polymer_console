@@ -25,7 +25,7 @@ import { InspectionEntryEntry } from '@/components/processes/InspectionEntryEntr
 // Type for process component props
 export interface ProcessComponentProps {
     processCode: string;
-    onComplete?: (data: any) => void;
+    onComplete?: (data?: any) => void;
     onCancel?: () => void;
 }
 

@@ -5,4 +5,5 @@
 [post_model_sync]
 shree_polymer_console.patches.add_indices_to_console_stock_cache
 shree_polymer_console.patches.backfill_cavity_no_default
+shree_polymer_console.patches.drop_deprecated_qc_doctypes
 # Patches added in this section will be executed after doctypes are migrated
