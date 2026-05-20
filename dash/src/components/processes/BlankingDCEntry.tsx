@@ -323,7 +323,7 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
     const totalNetWeight = draftItems.reduce((acc, curr) => acc + curr.net_weight, 0)
 
     return (
-        <div className="h-full flex flex-col bg-slate-50 overflow-hidden">
+        <div className="h-full flex flex-col overflow-hidden">
             <ProcessHeader
                 icon={Layers}
                 title="Blanking DC Entry"

@@ -57,7 +57,7 @@ export function PageShell({ breadcrumb, children }: PageShellProps) {
           <UserBadge />
         </div>
       </header>
-      <div className="flex-1 overflow-hidden">{children}</div>
+      <div className="flex-1 overflow-hidden bg-muted">{children}</div>
     </div>
   )
 }

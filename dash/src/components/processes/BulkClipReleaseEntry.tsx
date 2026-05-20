@@ -186,7 +186,7 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
     }
 
     return (
-        <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
+        <div className="h-full flex flex-col p-4 gap-4 overflow-hidden relative">
             <ProcessHeader
                 icon={RotateCcw}
                 title="Bulk Clip Release"

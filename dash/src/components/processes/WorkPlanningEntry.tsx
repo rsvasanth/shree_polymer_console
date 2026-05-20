@@ -470,7 +470,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
 
     if (view === 'list') {
         return (
-            <div className="h-full flex flex-col bg-slate-50 overflow-hidden">
+            <div className="h-full flex flex-col overflow-hidden">
                 <div className="bg-slate-900 border-b border-slate-800 px-6 py-4 flex items-center justify-between gap-4 shadow-lg z-10">
                     <div className="flex items-center gap-3">
                         <div className="bg-primary p-2 rounded-lg shadow-inner">
@@ -712,7 +712,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
     }
 
     return (
-        <div className="h-full flex flex-col bg-slate-50 overflow-hidden">
+        <div className="h-full flex flex-col overflow-hidden">
             {/* Filled Top Bar */}
             <div className="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-4 shadow-lg z-10">
                 <div className="flex items-center gap-3">

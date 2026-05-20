@@ -376,7 +376,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     }
 
     return (
-        <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
+        <div className="h-full flex flex-col p-4 gap-4 overflow-hidden relative">
             <ProcessHeader
                 icon={LayoutGrid}
                 title="Sheeting Process"

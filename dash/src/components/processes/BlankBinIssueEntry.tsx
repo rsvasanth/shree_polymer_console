@@ -272,7 +272,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
     const totalBinWeight = draftItems.reduce((sum, item) => sum + (item.bin_weight || 0), 0)
 
     return (
-        <div className="h-full flex flex-col bg-background overflow-hidden relative">
+        <div className="h-full flex flex-col overflow-hidden relative">
             {/* Header */}
             <ProcessHeader
                 icon={Package}

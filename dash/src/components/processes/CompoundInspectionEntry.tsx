@@ -596,7 +596,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     // ─── Render ────────────────────────────────────────────────────────────────
 
     return (
-        <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
+        <div className="h-full flex flex-col p-4 gap-4 overflow-hidden relative">
 
             {/* ── Submission Result Modal (same design as MixingProcessEntry) ── */}
             <Dialog open={showResultModal} onOpenChange={(open) => { if (!open) { setShowResultModal(false); onComplete?.(submissionResult) } }}>

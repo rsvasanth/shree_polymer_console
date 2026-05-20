@@ -446,7 +446,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     const opsScrapWarehouse = scrapConfig?.ops_warehouse || ""
 
     return (
-        <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
+        <div className="h-full flex flex-col p-4 gap-4 overflow-hidden relative">
 
             {/* ── Result Modal ── */}
             <Dialog open={showResultModal} onOpenChange={(open) => { if (!open) { setShowResultModal(false); onComplete?.(submissionResult) } }}>

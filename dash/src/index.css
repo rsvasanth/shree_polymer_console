@@ -30,8 +30,8 @@
   --color-secondary: hsl(210 20% 96%);
   --color-secondary-foreground: hsl(222 47% 12%);
 
-  --color-muted: hsl(210 20% 95%);
-  --color-muted-foreground: hsl(215 16% 40%);
+  --color-muted: hsl(214 25% 93%);
+  --color-muted-foreground: hsl(215 16% 38%);
 
   --color-accent: hsl(204 71% 95%);
   --color-accent-foreground: hsl(204 71% 25%);
@@ -39,8 +39,8 @@
   --color-destructive: hsl(0 72% 45%);
   --color-destructive-foreground: hsl(0 0% 100%);
 
-  --color-border: hsl(214 20% 88%);
-  --color-input: hsl(214 20% 88%);
+  --color-border: hsl(214 18% 84%);
+  --color-input: hsl(214 18% 84%);
   --color-ring: hsl(204 71% 45%);
 
   /* ── Semantic status tokens (use these — never raw text-green-600) ─────── */

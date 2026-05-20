@@ -801,7 +801,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
     const legacyWipWarehouse = wipConfig?.legacy_warehouse || template.wip_warehouse || ""
 
     return (
-        <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
+        <div className="h-full flex flex-col p-4 gap-4 overflow-hidden relative">
             <Dialog open={showSuccessModal} onOpenChange={(open) => {
                 if (!open) {
                     setShowSuccessModal(false)

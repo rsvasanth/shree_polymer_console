@@ -16,7 +16,7 @@ import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 export function DeflashingEntry({ onCancel }: ProcessComponentProps) {
     return (
-        <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative font-black italic">
+        <div className="h-full flex flex-col p-4 gap-4 overflow-hidden relative font-black italic">
             <ProcessHeader
                 icon={Scissors}
                 title="Deflashing Workflow"

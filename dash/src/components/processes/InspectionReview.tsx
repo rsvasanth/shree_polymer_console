@@ -98,7 +98,7 @@ export default function InspectionReview() {
     const selectedRecord = detailData?.message
 
     return (
-        <div className="flex flex-col h-full bg-background text-foreground overflow-hidden p-6 gap-6 relative">
+        <div className="flex flex-col h-full text-foreground overflow-hidden p-6 gap-6 relative">
             
             <header className="flex items-center justify-between">
                 <div className="flex items-center gap-3">

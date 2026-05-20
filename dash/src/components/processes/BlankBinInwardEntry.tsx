@@ -314,7 +314,7 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
     }
 
     return (
-        <div className="h-full flex flex-col bg-slate-50 overflow-hidden">
+        <div className="h-full flex flex-col overflow-hidden">
             <ProcessHeader
                 icon={Layers}
                 title="Blank Bin Inward Entry"
