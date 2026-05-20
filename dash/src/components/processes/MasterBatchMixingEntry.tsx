@@ -1008,23 +1008,47 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                         </Card>
                     )}
                     {bomInfo && (
-                        <Card className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white border-2 border-slate-200 shadow-lg py-0 gap-0">
+                        <Card className="flex-1 flex flex-col min-h-0 overflow-hidden py-0 gap-0">
                             <CardContent className="flex-1 overflow-hidden p-0 flex flex-col">
-                                <div className="p-0 border-b-2 border-slate-200">
-                                    <div className="px-4 pt-2 pb-2 bg-primary border-b border-secondary">
-                                        <h3 className="text-lg font-bold text-white uppercase tracking-tight">Material Scanning</h3>
+                                <div>
+                                    <div className="px-4 py-2 bg-primary">
+                                        <h3 className="text-sm font-black text-white uppercase tracking-widest">Material Scanning</h3>
                                     </div>
-                                    <div className="px-4 pt-3 pb-3 bg-slate-50">
+                                    <div className="px-4 py-3 border-b bg-muted/40">
                                         <div className="flex items-center gap-4">
                                             <div className="flex-1 relative">
-                                                <Label className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2 text-slate-400 pointer-events-none"><Search className="h-5 w-5" /></Label>
-                                                <Input placeholder={isScanning ? "SCANNING..." : "SCAN MATERIAL BARCODE..."} value={barcode} onChange={(e) => setBarcode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()} autoFocus disabled={isScanning} className="h-14 pl-12 text-xl font-mono tracking-widest bg-white border-2 border-slate-300 focus:border-blue-500 text-slate-800 disabled:bg-slate-100 disabled:opacity-50" />
+                                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                                                <Input
+                                                    placeholder={isScanning ? "Scanning..." : "Scan material barcode..."}
+                                                    value={barcode}
+                                                    onChange={(e) => setBarcode(e.target.value)}
+                                                    onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()}
+                                                    autoFocus
+                                                    disabled={isScanning}
+                                                    className="h-11 pl-10 font-mono tracking-wide"
+                                                />
                                             </div>
-                                            <Button onClick={handleBarcodeScan} disabled={isScanning || !barcode} className="h-14 px-6 font-bold bg-gray-500 hover:bg-gray-600 text-white disabled:bg-slate-300">{isScanning ? "ADDING..." : "ADD RAW"}</Button>
-                                            <Separator orientation="vertical" className="h-10 bg-slate-300" />
-                                            <div className="text-center">
-                                                <div className="text-mini uppercase font-bold text-slate-500 tracking-wider mb-1">Produced Qty</div>
-                                                <div className="flex items-center gap-1"><Input type="number" step="0.001" placeholder="0.000" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} className="h-10 w-28 text-center font-bold text-lg border-2 border-blue-500 focus:border-blue-600 bg-white text-slate-800" /><span className="text-sm font-bold text-slate-600">Kg</span></div>
+                                            <Button
+                                                onClick={handleBarcodeScan}
+                                                disabled={isScanning || !barcode}
+                                                className="h-11 px-5 font-bold"
+                                            >
+                                                {isScanning ? "Adding..." : "Add Raw"}
+                                            </Button>
+                                            <Separator orientation="vertical" className="h-8" />
+                                            <div className="flex flex-col">
+                                                <Label className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-1">Produced Qty</Label>
+                                                <div className="flex items-center gap-1.5">
+                                                    <Input
+                                                        type="number"
+                                                        step="0.001"
+                                                        placeholder="0.000"
+                                                        value={producedQty}
+                                                        onChange={(e) => setProducedQty(e.target.value)}
+                                                        className="h-9 w-24 text-right font-bold tabular-nums"
+                                                    />
+                                                    <span className="text-xs font-bold text-muted-foreground">Kg</span>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>

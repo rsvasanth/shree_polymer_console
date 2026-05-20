@@ -55,9 +55,9 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
         <div className="flex flex-col gap-4 h-full">
             {children}
 
-            <Card className="flex-1 flex flex-col min-h-0 bg-white border-4 border-slate-900 shadow-none py-0 gap-0 rounded-none overflow-hidden">
-                {/* Zero Padding Header - Flat Custom Sky Blue */}
-                <div className="flex flex-col gap-1 bg-primary border-b border-secondary p-3">
+            <Card className="flex-1 flex flex-col min-h-0 py-0 gap-0 overflow-hidden">
+                {/* Header band */}
+                <div className="flex flex-col gap-1 bg-primary p-3">
                     <div className="flex items-center justify-between">
                         <div className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-white">
                             <Package className="h-3.5 w-3.5" />
@@ -82,7 +82,7 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                         return (
                             <div
                                 key={item.item_code}
-                                className={`p-3 border-2 rounded-none space-y-2 transition-all ${isComplete ? 'bg-emerald-50 border-emerald-500' : 'bg-white border-slate-400 shadow-none'}`}
+                                className={`p-3 border rounded-md space-y-2 transition-all ${isComplete ? 'bg-emerald-50 border-emerald-500' : 'bg-card border-border'}`}
                             >
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="flex-1 min-w-0">
@@ -132,14 +132,14 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                     })}
 
                 </CardContent>
-                <CardFooter className="p-4 border-t-2 border-secondary bg-primary">
+                <CardFooter className="p-4 border-t bg-primary">
                     <div className="w-full flex items-center justify-between text-xs px-1">
                         <span className="text-white font-black uppercase tracking-tight text-sm">Total Items</span>
                         <div className="flex items-center gap-2">
                             <span className="text-white font-black text-xl">
                                 {(bomInfo.bom_items || []).filter(item => (scannedQtyMap[item.item_code] || 0) > 0).length} / {(bomInfo.bom_items || []).length}
                             </span>
-                            <div className={`h-5 w-5 rounded-none border-2 border-white/40 ${(bomInfo.bom_items || []).every(item => (scannedQtyMap[item.item_code] || 0) > 0) ? 'bg-emerald-500 shadow-none' : 'bg-white/20'}`} />
+                            <div className={`h-5 w-5 rounded-sm border-2 border-white/40 ${(bomInfo.bom_items || []).every(item => (scannedQtyMap[item.item_code] || 0) > 0) ? 'bg-emerald-500' : 'bg-white/20'}`} />
                         </div>
                     </div>
                 </CardFooter>

@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { BOMPanel } from '@/components/shared/BOMPanel'
-import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, AlertTriangle, Search, Circle, Database, Printer, Factory, FileText, Settings2 } from 'lucide-react'
+import { Clock, User, Package, Weight, CheckCircle2, AlertCircle, AlertTriangle, Search, Circle, Database, Printer, Factory, FileText, Settings2 } from 'lucide-react'
 import { format } from 'date-fns'
 import {
     Dialog,
@@ -21,7 +21,6 @@ import {
 import { StockCacheTable } from '../shared/StockCacheTable' // For balance comparison
 
 import { SearchableSelect } from '@/components/ui/searchable-select'
-import { ProcessHeader } from '@/components/shared/ProcessHeader'
 import { PayloadPreview } from '../shared/PayloadPreview'
 
 import type { FinalBatchMixingEntryProps } from './types'
@@ -824,7 +823,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
     const legacyWipWarehouse = wipConfig?.legacy_warehouse || template.wip_warehouse || ""
 
     return (
-        <div className="h-full flex flex-col p-4 gap-4 overflow-hidden relative">
+        <div className="h-full flex flex-col overflow-hidden relative">
             <Dialog open={showSuccessModal} onOpenChange={(open) => {
                 if (!open) {
                     setShowSuccessModal(false)
@@ -927,50 +926,101 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                 />
             )}
 
-            <ProcessHeader
-                icon={Clock}
-                title="Final Batch Mixing"
-                subtitle="Compound Prep — Factory Floor"
-                actions={
-                    <>
-                        <div className="flex flex-col items-end gap-1">
-                            <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Calendar className="h-3 w-3" /> Production Date</Label>
-                            {isSystemManager || isAdministrator ? <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-10 w-40 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500" /> : <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">{format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}</Badge>}
-                        </div>
-                        <div className="flex flex-col items-end gap-1">
-                            <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Clock className="h-3 w-3" /> Shift Time</Label>
-                            {isSystemManager || isAdministrator ? (
-                                <Input
-                                    type="time"
-                                    value={startTime}
-                                    onChange={(e) => setStartTime(e.target.value)}
-                                    className="h-10 w-28 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500"
-                                />
-                            ) : (
-                                <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
-                                    {startTime}
-                                </Badge>
-                            )}
-                        </div>
-                    </>
-                }
-            >
-                <Separator className="bg-slate-800" />
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><User className="h-3 w-3" /> Operator</Label>
-                        <SearchableSelect placeholder="SELECT OPERATOR..." options={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` }))} value={operator} onChange={handleOperatorSelect} disabled={currentStep !== 'initial'} className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500" />
+            {/* ─── Dark Header Strip (WP-style) ─── */}
+            <div className="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-4 shadow-lg z-10">
+                <div className="flex items-center gap-3">
+                    <div className="bg-primary p-2 rounded-lg shadow-inner">
+                        <Clock className="w-5 h-5 text-white" />
                     </div>
-                    <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Package className="h-3 w-3" /> Produced Item</Label>
-                        <SearchableSelect id="produced-item-select" placeholder="SELECT PRODUCED ITEM..." options={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))} value={producedItem} onChange={handleProducedItemSelect} disabled={currentStep !== 'initial'} className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500" />
+                    <div>
+                        <h1 className="text-sm font-black leading-none text-white tracking-tight">FINAL BATCH MIXING</h1>
+                        <p className="text-[10px] text-slate-400 mt-0.5 font-bold uppercase tracking-widest">Compound Prep — Factory Floor</p>
                     </div>
                 </div>
-            </ProcessHeader>
 
-            {error && <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 shadow-2xl font-black animate-in zoom-in-95 duration-200"><AlertCircle className="h-5 w-5 text-white" /><AlertDescription className="text-sm text-white ml-2 uppercase tracking-wide">{error}</AlertDescription></Alert>}
+                <div className="flex items-center gap-6">
+                    <div className="flex items-center gap-2">
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Date</Label>
+                        {isSystemManager || isAdministrator ? (
+                            <Input
+                                type="date"
+                                value={startDate}
+                                onChange={(e) => setStartDate(e.target.value)}
+                                className="h-8 py-0 text-xs w-36 bg-slate-800 border-slate-700 text-white font-bold focus:ring-primary/50"
+                            />
+                        ) : (
+                            <Badge variant="outline" className="h-8 px-3 text-xs font-bold bg-slate-800 text-white border-slate-700">
+                                {format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}
+                            </Badge>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Time</Label>
+                        {isSystemManager || isAdministrator ? (
+                            <Input
+                                type="time"
+                                value={startTime}
+                                onChange={(e) => setStartTime(e.target.value)}
+                                className="h-8 py-0 text-xs w-28 bg-slate-800 border-slate-700 text-white font-bold focus:ring-primary/50"
+                            />
+                        ) : (
+                            <Badge variant="outline" className="h-8 px-3 text-xs font-bold bg-slate-800 text-white border-slate-700">
+                                {startTime}
+                            </Badge>
+                        )}
+                    </div>
+                </div>
 
-            <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-0 overflow-hidden">
+                <div className="flex items-center gap-2">
+                    {onCancel && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white"
+                            onClick={onCancel}
+                        >
+                            Cancel
+                        </Button>
+                    )}
+                </div>
+            </div>
+
+            {/* ─── Body Container ─── */}
+            <div className="flex-1 flex flex-col p-4 gap-4 overflow-hidden min-h-0">
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                        <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-1">
+                            <User className="h-3 w-3" /> Operator
+                        </Label>
+                        <SearchableSelect
+                            placeholder="Select operator..."
+                            options={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` }))}
+                            value={operator}
+                            onChange={handleOperatorSelect}
+                            disabled={currentStep !== 'initial'}
+                            className="h-10"
+                        />
+                    </div>
+                    <div className="space-y-1.5">
+                        <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-1">
+                            <Package className="h-3 w-3" /> Produced Item
+                        </Label>
+                        <SearchableSelect
+                            id="produced-item-select"
+                            placeholder="Select produced item..."
+                            options={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))}
+                            value={producedItem}
+                            onChange={handleProducedItemSelect}
+                            disabled={currentStep !== 'initial'}
+                            className="h-10"
+                        />
+                    </div>
+                </div>
+
+                {error && <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 shadow-xl font-black animate-in zoom-in-95 duration-200"><AlertCircle className="h-5 w-5 text-white" /><AlertDescription className="text-sm text-white ml-2 uppercase tracking-wide">{error}</AlertDescription></Alert>}
+
+                <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0 overflow-hidden">
                 <div className="lg:col-span-8 flex flex-col gap-6 overflow-hidden">
                     {currentStep === 'initial' && !bomInfo && (
                         <Card className="flex-1 border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60">
@@ -980,23 +1030,47 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                         </Card>
                     )}
                     {bomInfo && (
-                        <Card className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white border-2 border-slate-200 shadow-lg py-0 gap-0">
+                        <Card className="flex-1 flex flex-col min-h-0 overflow-hidden py-0 gap-0">
                             <CardContent className="flex-1 overflow-hidden p-0 flex flex-col">
-                                <div className="p-0 border-b-2 border-slate-200">
-                                    <div className="px-4 pt-2 pb-2 bg-primary border-b border-secondary">
-                                        <h3 className="text-lg font-bold text-white uppercase tracking-tight">Material Scanning</h3>
+                                <div>
+                                    <div className="px-4 py-2 bg-primary">
+                                        <h3 className="text-sm font-black text-white uppercase tracking-widest">Material Scanning</h3>
                                     </div>
-                                    <div className="px-4 pt-3 pb-3 bg-slate-50">
+                                    <div className="px-4 py-3 border-b bg-muted/40">
                                         <div className="flex items-center gap-4">
                                             <div className="flex-1 relative">
-                                                <Label className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2 text-slate-400 pointer-events-none"><Search className="h-5 w-5" /></Label>
-                                                <Input placeholder={isScanning ? "SCANNING..." : "SCAN MATERIAL BARCODE..."} value={barcode} onChange={(e) => setBarcode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()} autoFocus disabled={isScanning} className="h-14 pl-12 text-xl font-mono tracking-widest bg-white border-2 border-slate-300 focus:border-blue-500 text-slate-800 disabled:bg-slate-100 disabled:opacity-50" />
+                                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                                                <Input
+                                                    placeholder={isScanning ? "Scanning..." : "Scan material barcode..."}
+                                                    value={barcode}
+                                                    onChange={(e) => setBarcode(e.target.value)}
+                                                    onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()}
+                                                    autoFocus
+                                                    disabled={isScanning}
+                                                    className="h-11 pl-10 font-mono tracking-wide"
+                                                />
                                             </div>
-                                            <Button onClick={handleBarcodeScan} disabled={isScanning || !barcode} className="h-14 px-6 font-bold bg-gray-500 hover:bg-gray-600 text-white disabled:bg-slate-300">{isScanning ? "ADDING..." : "ADD RAW"}</Button>
-                                            <Separator orientation="vertical" className="h-10 bg-slate-300" />
-                                            <div className="text-center">
-                                                <div className="text-mini uppercase font-bold text-slate-500 tracking-wider mb-1">Produced Qty</div>
-                                                <div className="flex items-center gap-1"><Input type="number" step="0.001" placeholder="0.000" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} className="h-10 w-28 text-center font-bold text-lg border-2 border-blue-500 focus:border-blue-600 bg-white text-slate-800" /><span className="text-sm font-bold text-slate-600">Kg</span></div>
+                                            <Button
+                                                onClick={handleBarcodeScan}
+                                                disabled={isScanning || !barcode}
+                                                className="h-11 px-5 font-bold"
+                                            >
+                                                {isScanning ? "Adding..." : "Add Raw"}
+                                            </Button>
+                                            <Separator orientation="vertical" className="h-8" />
+                                            <div className="flex flex-col">
+                                                <Label className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-1">Produced Qty</Label>
+                                                <div className="flex items-center gap-1.5">
+                                                    <Input
+                                                        type="number"
+                                                        step="0.001"
+                                                        placeholder="0.000"
+                                                        value={producedQty}
+                                                        onChange={(e) => setProducedQty(e.target.value)}
+                                                        className="h-9 w-24 text-right font-bold tabular-nums"
+                                                    />
+                                                    <span className="text-xs font-bold text-muted-foreground">Kg</span>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -1048,7 +1122,32 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                     {currentStep === 'complete' && <div className="p-4 rounded-lg bg-completion text-white shadow-lg flex items-center justify-between"><div className="flex items-center gap-2"><Clock className="h-5 w-5 text-completion-accent" /><span className="text-sm font-bold uppercase tracking-wide">Total Duration</span></div><span className="text-2xl font-black text-completion-accent">{duration} min</span></div>}
                     <BOMPanel bomInfo={bomInfo} scannedItems={scannedItems} />
                 </div>
+                </div>
             </div>
+
+            {/* ─── Footer Status Strip ─── */}
+            <div className="px-4 py-1.5 bg-card border-t flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-muted-foreground shrink-0">
+                <div className="flex gap-4 items-center">
+                    <Badge className={`text-[10px] font-black px-2 py-0 h-4 ${currentStep === 'complete' ? 'bg-emerald-600' : currentStep === 'scanning' ? 'bg-blue-600' : 'bg-slate-500'} text-white`}>
+                        {currentStep === 'complete' ? 'Mixing Complete' : currentStep === 'scanning' ? 'Scanning' : 'Awaiting Setup'}
+                    </Badge>
+                    {operator && <span>Operator: {operator}</span>}
+                    {producedItem && <span>Producing: {producedItem}</span>}
+                    {scannedItems.length > 0 && <span>{scannedItems.length} Materials Scanned</span>}
+                    {producedQty && <span>Yield: {producedQty} Kg</span>}
+                </div>
+                {(operator || producedItem || scannedItems.length > 0) && (
+                    <button
+                        type="button"
+                        onClick={handleReset}
+                        disabled={isSubmitting}
+                        className="hover:text-foreground transition-colors disabled:opacity-50"
+                    >
+                        Reset Process
+                    </button>
+                )}
+            </div>
+
             <div style={{ display: 'none' }}>
                 <div ref={labelRef}>
                     <PrintableLabel data={{
