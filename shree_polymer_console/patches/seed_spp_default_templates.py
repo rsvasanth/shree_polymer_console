@@ -1,16 +1,21 @@
 # Copyright (c) 2026, Shree Polymer Products and contributors
 # For license information, please see license.txt
-"""Seed the 5 stage-default Inspection Templates.
+"""Bootstrap-seed the 5 stage-default Inspection Templates on a FRESH Console install.
 
-Each template has `item_code = NULL` (stage default — applies to every item
-of that inspection type unless overridden by a per-item template).
+Authoritative source is Ops (`shree_polymer_ops.api.get_spp_inspection_templates`).
+This patch only runs when the Console template table is empty — for the
+cold-start / offline-dev case. Once Ops sync populates the table, this is
+a no-op.
 
-Lookup priority in the controller:
+Each seeded template has `item_code = NULL` (stage default — applies to every
+item of that inspection type unless an override is added later).
+
+Lookup priority in the controller (post-sync or post-bootstrap, same shape):
   1. (inspection_type, item_code = scanned_item) — specific item override
-  2. (inspection_type, item_code = NULL)         — stage default (seeded here)
+  2. (inspection_type, item_code = NULL)         — stage default
   3. None found → strict block
 
-Idempotent: re-running is a no-op for existing template_name values.
+Idempotent: no-op when table is non-empty; safe to run repeatedly.
 
 Depends on patches.seed_spp_defect_types having run (defects must exist).
 """
@@ -43,6 +48,13 @@ STAGE_TEMPLATES = [
 def execute():
     if not frappe.db.table_exists("Console SPP Inspection Template"):
         print("  [seed_spp_default_templates] DocType table missing — skipping.")
+        return
+
+    # Option-C bootstrap: only seed when the table is empty. Once Ops sync
+    # populates this table, this patch becomes a no-op forever.
+    existing = frappe.db.count("Console SPP Inspection Template")
+    if existing:
+        print(f"  [seed_spp_default_templates] {existing} templates already present — bootstrap skipped (Ops sync owns this master).")
         return
 
     if not frappe.db.count("Console SPP Defect Type"):

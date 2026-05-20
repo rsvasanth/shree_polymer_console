@@ -8,7 +8,7 @@ import frappe
 import json
 import hashlib
 import time
-from frappe.utils import now, get_url, flt
+from frappe.utils import now, get_url, flt, cint
 from frappe.integrations.utils import make_get_request, make_post_request
 
 @frappe.whitelist()
@@ -402,9 +402,9 @@ def sync_master_data(is_background=False, force=False):
 			"Quality Parameter": _sync_quality_config_params,
 			"Quality Inspection Template": _sync_quality_config_templates,
 			"Quality Template Parameter": _sync_quality_config_template_params,
-			"SPP QC Parameter": _sync_spp_qc_parameters,
-			"SPP QC Template": _sync_spp_qc_templates,
-			"SPP QC Template Parameter": _sync_spp_qc_template_params,
+			"SPP Defect Type": _sync_spp_defect_types,
+			"SPP Inspection Template": _sync_spp_inspection_templates,
+			"SPP Inspection Template Defect": _sync_spp_inspection_template_defects,
 			"Batch": _sync_batches,
 			"Sheeting Clip": _sync_sheeting_clips,
 			"Blanking Bin": _sync_blanking_bins,
@@ -817,70 +817,102 @@ def _sync_quality_config_template_params(template_params):
 			frappe.log_error(title="QI Template Parameters Sync Error", message=f"Template: {template_name}\nError: {str(e)}")
 
 
-def _sync_spp_qc_parameters(params):
-	print(f"- SPP QC Parameters ({len(params)})")
-	for p in params:
-		_upsert_doc("Console SPP QC Parameter", p["name"], {
-			"parameter_name": p["parameter_name"],
-			"uom": p.get("uom"),
-			"description": p.get("description"),
-			"ops_name": p["name"]
+def _sync_spp_defect_types(defects):
+	"""Mirror Ops SPP Defect Type → Console SPP Defect Type (read-only cache).
+
+	Replaces the pre-realign _sync_spp_qc_parameters function which targeted
+	the deprecated Console SPP QC Parameter doctype.
+	"""
+	print(f"- SPP Defect Types ({len(defects)})")
+	for d in defects:
+		_upsert_doc("Console SPP Defect Type", d["name"], {
+			"defect_code": d["defect_code"],
+			"defect_label": d["defect_label"],
+			"defect_alias": d.get("defect_alias"),
+			"defect_category": d.get("defect_category"),
+			"is_active": cint(d.get("is_active", 1)),
+			"description": d.get("description"),
+			"ops_name": d["name"],
+			"last_synced": now(),
 		})
 
 
-def _sync_spp_qc_templates(templates):
-	print(f"- SPP QC Templates ({len(templates)})")
+def _sync_spp_inspection_templates(templates):
+	"""Mirror Ops SPP Inspection Template → Console SPP Inspection Template.
+
+	Ops uses native Item links; Console mirrors to Console Item. If a
+	template references an item not yet synced to Console, the link is
+	written through as-is (will resolve once Item sync catches up).
+	"""
+	print(f"- SPP Inspection Templates ({len(templates)})")
 	for t in templates:
-		_upsert_doc("Console SPP QC Template", t["name"], {
+		_upsert_doc("Console SPP Inspection Template", t["name"], {
 			"template_name": t["template_name"],
+			"inspection_type": t["inspection_type"],
 			"item_code": t.get("item_code"),
-			"ops_name": t["name"]
+			"is_active": cint(t.get("is_active", 1)),
+			"is_default_for_inspection_type": cint(t.get("is_default_for_inspection_type", 0)),
+			"id_target": flt(t.get("id_target") or 0),
+			"id_tolerance": flt(t.get("id_tolerance") or 0),
+			"od_target": flt(t.get("od_target") or 0),
+			"od_tolerance": flt(t.get("od_tolerance") or 0),
+			"hardness_target": t.get("hardness_target"),
+			"thickness_target": flt(t.get("thickness_target") or 0),
+			"ops_name": t["name"],
+			"last_synced": now(),
 		})
 
 
-def _sync_spp_qc_template_params(template_params):
-	print(f"- SPP QC Template Parameters ({len(template_params)})")
+def _sync_spp_inspection_template_defects(template_defects):
+	"""Sync child rows for SPP Inspection Template defects.
+
+	Groups by parent template, clears existing children for that template,
+	then re-inserts in the order received. Skips rows referencing a defect
+	type not yet present in Console master (will get picked up on next sync).
+	"""
+	print(f"- SPP Inspection Template Defects ({len(template_defects)})")
 	t_map = {}
-	for tp in template_params:
-		parent = tp.get("parent")
-		if parent not in t_map:
-			t_map[parent] = []
-		t_map[parent].append(tp)
-	
-	for template_name, items in t_map.items():
-		if not frappe.db.exists("Console SPP QC Template", template_name):
+	for td in template_defects:
+		parent = td.get("parent")
+		if not parent:
 			continue
-		
+		t_map.setdefault(parent, []).append(td)
+
+	for template_name, rows in t_map.items():
+		if not frappe.db.exists("Console SPP Inspection Template", template_name):
+			print(f"   ⚠️  Parent {template_name!r} not synced yet — skipping defect rows")
+			continue
+
 		try:
-			# Clear existing to ensure fresh sync
-			frappe.db.delete("Console SPP QC Template Parameter", {"parent": template_name})
-			
-			for idx, item in enumerate(items):
-				param = item.get("parameter")
-				if not param:
-					print(f"   ⚠️ Skipping row in {template_name}: Missing Parameter")
+			frappe.db.delete(
+				"Console SPP Inspection Template Defect",
+				{"parent": template_name},
+			)
+
+			for idx, row in enumerate(sorted(rows, key=lambda r: r.get("display_order") or 0)):
+				defect_code = row.get("defect_type")
+				if not defect_code:
 					continue
-				
-				# Ensure parameter master exists in Console
-				if not frappe.db.exists("Console SPP QC Parameter", param):
-					print(f"   ⚠️ Skipping row in {template_name}: Parameter {param} not found in masters")
+				if not frappe.db.exists("Console SPP Defect Type", defect_code):
+					print(f"   ⚠️  Defect {defect_code!r} not in Console master — skipping for {template_name}")
 					continue
 
 				frappe.get_doc({
-					"doctype": "Console SPP QC Template Parameter",
+					"doctype": "Console SPP Inspection Template Defect",
 					"parent": template_name,
-					"parenttype": "Console SPP QC Template",
-					"parentfield": "parameters",
+					"parenttype": "Console SPP Inspection Template",
+					"parentfield": "defects",
 					"idx": idx + 1,
-					"parameter": param,
-					"nominal_value": flt(item.get("nominal_value")) if item.get("nominal_value") is not None else None,
-					"min_value": flt(item.get("min_value", 0)),
-					"max_value": flt(item.get("max_value", 0)),
-					"testing_instrument": item.get("testing_instrument")
+					"defect_type": defect_code,
+					"defect_label": row.get("defect_label"),
+					"display_order": cint(row.get("display_order") or 0),
 				}).insert(ignore_permissions=True)
 		except Exception as e:
-			print(f"   ❌ Error syncing parameters for {template_name}: {str(e)}")
-			frappe.log_error(title="SPP QC Template Parameters Sync Error", message=f"Template: {template_name}\nError: {str(e)}")
+			print(f"   ❌ Error syncing defects for {template_name}: {e}")
+			frappe.log_error(
+				title="SPP Inspection Template Defects Sync Error",
+				message=f"Template: {template_name}\nError: {e}",
+			)
 
 
 def _sync_blanking_bins(bins):
@@ -1000,10 +1032,33 @@ def _calculate_hash(data_dict):
     return hashlib.md5(data_str).hexdigest()
 
 def _ensure_qi_sync_config(settings):
-	"""Automatically adds Quality Inspection and SPP QC configs to sync configs if missing."""
-	existing = [c.sync_doctype for c in settings.sync_configurations]
+	"""Maintain Device Settings sync_configurations for QI + SPP QC masters.
+
+	- Adds 'Quality Inspection' if missing.
+	- Adds the new SPP QC masters (Defect Type / Inspection Template / *Defect)
+	  if missing.
+	- Removes deprecated 'SPP QC Parameter / Template / Template Parameter'
+	  entries left over from the pre-realign sync config (their target
+	  doctypes no longer exist on Console).
+	"""
+	deprecated = {"SPP QC Parameter", "SPP QC Template", "SPP QC Template Parameter"}
+	to_keep = []
+	removed = []
+	for c in settings.sync_configurations:
+		if c.sync_doctype in deprecated:
+			removed.append(c.sync_doctype)
+			continue
+		to_keep.append(c)
+
 	updated = False
-	
+	if removed:
+		settings.sync_configurations = to_keep
+		updated = True
+		for dt in removed:
+			print(f"🧹 [SYNC] Removed deprecated '{dt}' from Device Settings")
+
+	existing = [c.sync_doctype for c in settings.sync_configurations]
+
 	if "Quality Inspection" not in existing:
 		settings.append("sync_configurations", {
 			"sync_doctype": "Quality Inspection",
@@ -1013,7 +1068,7 @@ def _ensure_qi_sync_config(settings):
 		updated = True
 		print("✅ [SYNC] Auto-added 'Quality Inspection' to Device Settings")
 
-	for dt in ["SPP QC Parameter", "SPP QC Template", "SPP QC Template Parameter"]:
+	for dt in ["SPP Defect Type", "SPP Inspection Template", "SPP Inspection Template Defect"]:
 		if dt not in existing:
 			settings.append("sync_configurations", {
 				"sync_doctype": dt,
