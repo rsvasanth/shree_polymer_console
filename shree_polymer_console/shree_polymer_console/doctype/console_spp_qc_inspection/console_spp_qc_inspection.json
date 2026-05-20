@@ -83,90 +83,456 @@
   "amended_from"
  ],
  "fields": [
-  {"fieldname": "header_section", "fieldtype": "Section Break", "label": "Identity"},
-  {"fieldname": "inspection_type", "fieldtype": "Select", "label": "Inspection Type", "options": "Line Inspection\nPatrol Inspection\nLot Inspection\nIncoming Inspection\nFinal Visual Inspection", "reqd": 1, "in_list_view": 1, "in_standard_filter": 1},
-  {"fieldname": "lot_no", "fieldtype": "Data", "label": "Lot No", "reqd": 1, "in_list_view": 1, "in_standard_filter": 1},
-  {"fieldname": "scan_production_lot", "fieldtype": "Data", "label": "Scan Production Lot", "options": "Barcode"},
-  {"fieldname": "product_ref_no", "fieldtype": "Link", "label": "Product Ref No (Item)", "options": "Item", "reqd": 1, "in_list_view": 1, "description": "Item bound to the Mould. Resolved from lot scan."},
-  {"fieldname": "batch_no", "fieldtype": "Link", "label": "Batch No", "options": "Batch"},
-  {"fieldname": "spp_batch_number", "fieldtype": "Data", "label": "SPP Batch Number"},
-  {"fieldname": "column_break_header", "fieldtype": "Column Break"},
-  {"fieldname": "posting_date", "fieldtype": "Date", "label": "Posting Date", "reqd": 1, "default": "Today"},
-  {"fieldname": "posting_time", "fieldtype": "Time", "label": "Posting Time", "default": "Now"},
-  {"fieldname": "sample_or_trial", "fieldtype": "Check", "label": "Sample or Trial"},
-  {"fieldname": "status", "fieldtype": "Select", "label": "Status", "options": "Draft\nAccepted\nRejected\nRework", "default": "Draft", "in_list_view": 1, "in_standard_filter": 1},
-  {"fieldname": "template_used", "fieldtype": "Link", "label": "Template Used", "options": "Console SPP Inspection Template", "read_only": 1, "description": "Snapshotted at validate time for audit."},
-
-  {"fieldname": "scans_section", "fieldtype": "Section Break", "label": "Employee Identity"},
-  {"fieldname": "scan_inspector", "fieldtype": "Data", "label": "Scan Inspector", "options": "Barcode"},
-  {"fieldname": "inspector_code", "fieldtype": "Link", "label": "Inspector Code", "options": "Employee", "reqd": 1},
-  {"fieldname": "inspector_name", "fieldtype": "Data", "label": "Inspector Name", "fetch_from": "inspector_code.employee_name", "read_only": 1},
-  {"fieldname": "column_break_scans", "fieldtype": "Column Break"},
-  {"fieldname": "operator_name", "fieldtype": "Data", "label": "Operator Name"},
-  {"fieldname": "machine_no", "fieldtype": "Link", "label": "Machine No (Workstation)", "options": "Workstation", "description": "Workstation linked to the mould."},
-  {"fieldname": "mould_reference", "fieldtype": "Data", "label": "Mould Reference", "description": "Mould asset bound to the Item. Auto-resolved when product_ref_no is set."},
-
-  {"fieldname": "qty_section", "fieldtype": "Section Break", "label": "Quantities"},
-  {"fieldname": "uom", "fieldtype": "Link", "label": "UOM", "options": "UOM", "default": "Nos"},
-  {"fieldname": "total_inspected_qty", "fieldtype": "Float", "label": "Total Inspected Qty", "precision": "3"},
-  {"fieldname": "total_inspected_qty_nos", "fieldtype": "Float", "label": "Total Inspected Qty (Nos)", "precision": "3"},
-  {"fieldname": "total_inspected_qty_kgs", "fieldtype": "Float", "label": "Total Inspected Qty (Kgs)", "precision": "3"},
-  {"fieldname": "column_break_qty", "fieldtype": "Column Break"},
-  {"fieldname": "one_no_qty_equal_kgs", "fieldtype": "Float", "label": "1 No = ? Kgs", "precision": "6", "description": "Snapshotted from Console Mould Specification at validate time."},
-  {"fieldname": "one_kg_equal_nos", "fieldtype": "Float", "label": "1 Kg = ? Nos", "precision": "6"},
-  {"fieldname": "is_manual_rejected_weight", "fieldtype": "Check", "label": "Manual Rejected Weight"},
-  {"fieldname": "column_break_qty2", "fieldtype": "Column Break"},
-  {"fieldname": "total_rejected_qty", "fieldtype": "Float", "label": "Total Rejected Qty", "read_only": 1, "precision": "3", "description": "Computed: sum(items.rejected_qty)."},
-  {"fieldname": "total_rejected_qty_kg", "fieldtype": "Float", "label": "Total Rejected Qty (Kg)", "precision": "3"},
-  {"fieldname": "total_rejected_qty_in_percentage", "fieldtype": "Percent", "label": "Total Rejected %", "read_only": 1, "description": "Computed: total_rejected_qty / total_inspected_qty * 100."},
-  {"fieldname": "moulding_production_completed", "fieldtype": "Check", "label": "Moulding Production Completed"},
-
-  {"fieldname": "available_section", "fieldtype": "Section Break", "label": "Available Stock", "collapsible": 1},
-  {"fieldname": "available_qty_nos", "fieldtype": "Float", "label": "Available Qty (Nos)", "precision": "3", "read_only": 1},
-  {"fieldname": "available_qty_kgs", "fieldtype": "Float", "label": "Available Qty (Kgs)", "precision": "3", "read_only": 1},
-
-  {"fieldname": "specifications_section", "fieldtype": "Section Break", "label": "Specifications (Measurements)", "collapsible": 1, "description": "Per-inspection dimensional / hardness / thickness measurements. Template Targets live on the Inspection Template."},
-  {"fieldname": "id_minimum", "fieldtype": "Float", "label": "ID Minimum", "precision": "3"},
-  {"fieldname": "id_maximum", "fieldtype": "Float", "label": "ID Maximum", "precision": "3"},
-  {"fieldname": "column_break_spec1", "fieldtype": "Column Break"},
-  {"fieldname": "od_minimum", "fieldtype": "Float", "label": "OD Minimum", "precision": "3"},
-  {"fieldname": "od_maximum", "fieldtype": "Float", "label": "OD Maximum", "precision": "3"},
-  {"fieldname": "column_break_spec2", "fieldtype": "Column Break"},
-  {"fieldname": "hardness", "fieldtype": "Data", "label": "Hardness", "description": "Free-form to allow units e.g. 'Shore A 65'."},
-  {"fieldname": "thickness", "fieldtype": "Float", "label": "Thickness", "precision": "3"},
-
-  {"fieldname": "defects_section", "fieldtype": "Section Break", "label": "Defects"},
-  {"fieldname": "items", "fieldtype": "Table", "label": "Items", "options": "Console SPP QC Inspection Detail", "reqd": 1, "description": "One row per defect type, pre-populated from the matched Inspection Template."},
-
-  {"fieldname": "warehouse_section", "fieldtype": "Section Break", "label": "Warehouses", "collapsible": 1},
-  {"fieldname": "source_warehouse", "fieldtype": "Link", "label": "Source Warehouse", "options": "Warehouse"},
-  {"fieldname": "warehouse", "fieldtype": "Link", "label": "Target / PDIR Warehouse", "options": "Warehouse"},
-  {"fieldname": "column_break_wh", "fieldtype": "Column Break"},
-  {"fieldname": "stock_entry_reference", "fieldtype": "Data", "label": "Stock Entry Reference (Ops)", "read_only": 1, "description": "Name of the Stock Entry created on Ops by the Bridge."},
-
-  {"fieldname": "vs_pdir_section", "fieldtype": "Section Break", "label": "VS-PDIR Variance", "collapsible": 1, "description": "Populated for Lot and Final Visual inspections that map to PDIR work orders."},
-  {"fieldname": "vs_pdir_qty", "fieldtype": "Float", "label": "VS-PDIR Qty", "precision": "3"},
-  {"fieldname": "vs_pdir_qty_after_rejection", "fieldtype": "Float", "label": "VS-PDIR Qty After Rejection", "precision": "3"},
-  {"fieldname": "column_break_pdir", "fieldtype": "Column Break"},
-  {"fieldname": "vs_pdir_work_order_ref", "fieldtype": "Data", "label": "VS-PDIR Work Order Ref"},
-  {"fieldname": "vs_pdir_stock_entry_ref", "fieldtype": "Data", "label": "VS-PDIR Stock Entry Ref"},
-
-  {"fieldname": "remarks_section", "fieldtype": "Section Break", "label": "Remarks", "collapsible": 1},
-  {"fieldname": "remarks", "fieldtype": "Small Text", "label": "Remarks"},
-
-  {"fieldname": "sync_section", "fieldtype": "Section Break", "label": "Sync & Bridge", "collapsible": 1},
-  {"fieldname": "process_code", "fieldtype": "Data", "label": "Process Code", "read_only": 1, "description": "e.g. SPP_QC_LINE, SPP_QC_FINAL_VISUAL."},
-  {"fieldname": "reference_id", "fieldtype": "Data", "label": "Reference ID (UUID)", "read_only": 1, "unique": 1, "description": "Bridge idempotency key."},
-  {"fieldname": "submitted_by", "fieldtype": "Data", "label": "Submitted By", "read_only": 1},
-  {"fieldname": "column_break_sync", "fieldtype": "Column Break"},
-  {"fieldname": "ops_sync_status", "fieldtype": "Select", "label": "Ops Sync Status", "options": "\nPending\nSuccess\nFailed", "default": "Pending"},
-  {"fieldname": "ops_name", "fieldtype": "Data", "label": "Ops Record Name", "read_only": 1},
-  {"fieldname": "ops_error_message", "fieldtype": "Small Text", "label": "Ops Error Message", "read_only": 1},
-  {"fieldname": "legacy_sync_status", "fieldtype": "Select", "label": "Legacy Sync Status", "options": "\nPending\nSuccess\nFailed", "default": "Pending"},
-  {"fieldname": "legacy_name", "fieldtype": "Data", "label": "Legacy Record Name", "read_only": 1},
-  {"fieldname": "legacy_error_message", "fieldtype": "Small Text", "label": "Legacy Error Message", "read_only": 1},
-
-  {"fieldname": "amended_from", "fieldtype": "Link", "label": "Amended From", "options": "Console SPP QC Inspection", "no_copy": 1, "print_hide": 1, "read_only": 1}
+  {
+   "fieldname": "header_section",
+   "fieldtype": "Section Break",
+   "label": "Identity"
+  },
+  {
+   "fieldname": "inspection_type",
+   "fieldtype": "Select",
+   "label": "Inspection Type",
+   "options": "Line Inspection\nPatrol Inspection\nLot Inspection\nIncoming Inspection\nFinal Visual Inspection",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "lot_no",
+   "fieldtype": "Data",
+   "label": "Lot No",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "scan_production_lot",
+   "fieldtype": "Data",
+   "label": "Scan Production Lot",
+   "options": "Barcode"
+  },
+  {
+   "fieldname": "product_ref_no",
+   "fieldtype": "Link",
+   "label": "Product Ref No (Item)",
+   "options": "Console Item",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Item bound to the Mould. Resolved from lot scan."
+  },
+  {
+   "fieldname": "batch_no",
+   "fieldtype": "Link",
+   "label": "Batch No",
+   "options": "Console Batch"
+  },
+  {
+   "fieldname": "spp_batch_number",
+   "fieldtype": "Data",
+   "label": "SPP Batch Number"
+  },
+  {
+   "fieldname": "column_break_header",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Posting Date",
+   "reqd": 1,
+   "default": "Today"
+  },
+  {
+   "fieldname": "posting_time",
+   "fieldtype": "Time",
+   "label": "Posting Time",
+   "default": "Now"
+  },
+  {
+   "fieldname": "sample_or_trial",
+   "fieldtype": "Check",
+   "label": "Sample or Trial"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nAccepted\nRejected\nRework",
+   "default": "Draft",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "template_used",
+   "fieldtype": "Link",
+   "label": "Template Used",
+   "options": "Console SPP Inspection Template",
+   "read_only": 1,
+   "description": "Snapshotted at validate time for audit."
+  },
+  {
+   "fieldname": "scans_section",
+   "fieldtype": "Section Break",
+   "label": "Employee Identity"
+  },
+  {
+   "fieldname": "scan_inspector",
+   "fieldtype": "Data",
+   "label": "Scan Inspector",
+   "options": "Barcode"
+  },
+  {
+   "fieldname": "inspector_code",
+   "fieldtype": "Link",
+   "label": "Inspector Code",
+   "options": "Console Employee",
+   "reqd": 1
+  },
+  {
+   "fieldname": "inspector_name",
+   "fieldtype": "Data",
+   "label": "Inspector Name",
+   "fetch_from": "inspector_code.employee_name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_scans",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "operator_name",
+   "fieldtype": "Data",
+   "label": "Operator Name"
+  },
+  {
+   "fieldname": "machine_no",
+   "fieldtype": "Link",
+   "label": "Machine No (Workstation)",
+   "options": "Console Workstation",
+   "description": "Workstation linked to the mould."
+  },
+  {
+   "fieldname": "mould_reference",
+   "fieldtype": "Data",
+   "label": "Mould Reference",
+   "description": "Mould asset bound to the Item. Auto-resolved when product_ref_no is set."
+  },
+  {
+   "fieldname": "qty_section",
+   "fieldtype": "Section Break",
+   "label": "Quantities"
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "UOM",
+   "options": "Console UOM",
+   "default": "Nos"
+  },
+  {
+   "fieldname": "total_inspected_qty",
+   "fieldtype": "Float",
+   "label": "Total Inspected Qty",
+   "precision": "3"
+  },
+  {
+   "fieldname": "total_inspected_qty_nos",
+   "fieldtype": "Float",
+   "label": "Total Inspected Qty (Nos)",
+   "precision": "3"
+  },
+  {
+   "fieldname": "total_inspected_qty_kgs",
+   "fieldtype": "Float",
+   "label": "Total Inspected Qty (Kgs)",
+   "precision": "3"
+  },
+  {
+   "fieldname": "column_break_qty",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "one_no_qty_equal_kgs",
+   "fieldtype": "Float",
+   "label": "1 No = ? Kgs",
+   "precision": "6",
+   "description": "Snapshotted from Console Mould Specification at validate time."
+  },
+  {
+   "fieldname": "one_kg_equal_nos",
+   "fieldtype": "Float",
+   "label": "1 Kg = ? Nos",
+   "precision": "6"
+  },
+  {
+   "fieldname": "is_manual_rejected_weight",
+   "fieldtype": "Check",
+   "label": "Manual Rejected Weight"
+  },
+  {
+   "fieldname": "column_break_qty2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_rejected_qty",
+   "fieldtype": "Float",
+   "label": "Total Rejected Qty",
+   "read_only": 1,
+   "precision": "3",
+   "description": "Computed: sum(items.rejected_qty)."
+  },
+  {
+   "fieldname": "total_rejected_qty_kg",
+   "fieldtype": "Float",
+   "label": "Total Rejected Qty (Kg)",
+   "precision": "3"
+  },
+  {
+   "fieldname": "total_rejected_qty_in_percentage",
+   "fieldtype": "Percent",
+   "label": "Total Rejected %",
+   "read_only": 1,
+   "description": "Computed: total_rejected_qty / total_inspected_qty * 100."
+  },
+  {
+   "fieldname": "moulding_production_completed",
+   "fieldtype": "Check",
+   "label": "Moulding Production Completed"
+  },
+  {
+   "fieldname": "available_section",
+   "fieldtype": "Section Break",
+   "label": "Available Stock",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "available_qty_nos",
+   "fieldtype": "Float",
+   "label": "Available Qty (Nos)",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "fieldname": "available_qty_kgs",
+   "fieldtype": "Float",
+   "label": "Available Qty (Kgs)",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "fieldname": "specifications_section",
+   "fieldtype": "Section Break",
+   "label": "Specifications (Measurements)",
+   "collapsible": 1,
+   "description": "Per-inspection dimensional / hardness / thickness measurements. Template Targets live on the Inspection Template."
+  },
+  {
+   "fieldname": "id_minimum",
+   "fieldtype": "Float",
+   "label": "ID Minimum",
+   "precision": "3"
+  },
+  {
+   "fieldname": "id_maximum",
+   "fieldtype": "Float",
+   "label": "ID Maximum",
+   "precision": "3"
+  },
+  {
+   "fieldname": "column_break_spec1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "od_minimum",
+   "fieldtype": "Float",
+   "label": "OD Minimum",
+   "precision": "3"
+  },
+  {
+   "fieldname": "od_maximum",
+   "fieldtype": "Float",
+   "label": "OD Maximum",
+   "precision": "3"
+  },
+  {
+   "fieldname": "column_break_spec2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "hardness",
+   "fieldtype": "Data",
+   "label": "Hardness",
+   "description": "Free-form to allow units e.g. 'Shore A 65'."
+  },
+  {
+   "fieldname": "thickness",
+   "fieldtype": "Float",
+   "label": "Thickness",
+   "precision": "3"
+  },
+  {
+   "fieldname": "defects_section",
+   "fieldtype": "Section Break",
+   "label": "Defects"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Console SPP QC Inspection Detail",
+   "description": "One row per defect type, pre-populated from the matched Inspection Template."
+  },
+  {
+   "fieldname": "warehouse_section",
+   "fieldtype": "Section Break",
+   "label": "Warehouses",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "source_warehouse",
+   "fieldtype": "Link",
+   "label": "Source Warehouse",
+   "options": "Console Warehouse"
+  },
+  {
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "label": "Target / PDIR Warehouse",
+   "options": "Console Warehouse"
+  },
+  {
+   "fieldname": "column_break_wh",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "stock_entry_reference",
+   "fieldtype": "Data",
+   "label": "Stock Entry Reference (Ops)",
+   "read_only": 1,
+   "description": "Name of the Stock Entry created on Ops by the Bridge."
+  },
+  {
+   "fieldname": "vs_pdir_section",
+   "fieldtype": "Section Break",
+   "label": "VS-PDIR Variance",
+   "collapsible": 1,
+   "description": "Populated for Lot and Final Visual inspections that map to PDIR work orders."
+  },
+  {
+   "fieldname": "vs_pdir_qty",
+   "fieldtype": "Float",
+   "label": "VS-PDIR Qty",
+   "precision": "3"
+  },
+  {
+   "fieldname": "vs_pdir_qty_after_rejection",
+   "fieldtype": "Float",
+   "label": "VS-PDIR Qty After Rejection",
+   "precision": "3"
+  },
+  {
+   "fieldname": "column_break_pdir",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "vs_pdir_work_order_ref",
+   "fieldtype": "Data",
+   "label": "VS-PDIR Work Order Ref"
+  },
+  {
+   "fieldname": "vs_pdir_stock_entry_ref",
+   "fieldtype": "Data",
+   "label": "VS-PDIR Stock Entry Ref"
+  },
+  {
+   "fieldname": "remarks_section",
+   "fieldtype": "Section Break",
+   "label": "Remarks",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "sync_section",
+   "fieldtype": "Section Break",
+   "label": "Sync & Bridge",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "process_code",
+   "fieldtype": "Data",
+   "label": "Process Code",
+   "read_only": 1,
+   "description": "e.g. SPP_QC_LINE, SPP_QC_FINAL_VISUAL."
+  },
+  {
+   "fieldname": "reference_id",
+   "fieldtype": "Data",
+   "label": "Reference ID (UUID)",
+   "read_only": 1,
+   "unique": 1,
+   "description": "Bridge idempotency key."
+  },
+  {
+   "fieldname": "submitted_by",
+   "fieldtype": "Data",
+   "label": "Submitted By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_sync",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ops_sync_status",
+   "fieldtype": "Select",
+   "label": "Ops Sync Status",
+   "options": "\nPending\nSuccess\nFailed",
+   "default": "Pending"
+  },
+  {
+   "fieldname": "ops_name",
+   "fieldtype": "Data",
+   "label": "Ops Record Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ops_error_message",
+   "fieldtype": "Small Text",
+   "label": "Ops Error Message",
+   "read_only": 1
+  },
+  {
+   "fieldname": "legacy_sync_status",
+   "fieldtype": "Select",
+   "label": "Legacy Sync Status",
+   "options": "\nPending\nSuccess\nFailed",
+   "default": "Pending"
+  },
+  {
+   "fieldname": "legacy_name",
+   "fieldtype": "Data",
+   "label": "Legacy Record Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "legacy_error_message",
+   "fieldtype": "Small Text",
+   "label": "Legacy Error Message",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "options": "Console SPP QC Inspection",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
+  }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
@@ -179,10 +545,63 @@
  "naming_rule": "Expression",
  "owner": "Administrator",
  "permissions": [
-  {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "select": 1, "share": 1, "write": 1, "submit": 1, "cancel": 1, "amend": 1},
-  {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "Administrator", "select": 1, "share": 1, "write": 1, "submit": 1, "cancel": 1, "amend": 1},
-  {"create": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "Quality Inspector", "submit": 1, "write": 1, "amend": 1},
-  {"create": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "Quality Manager", "submit": 1, "write": 1, "cancel": 1, "amend": 1}
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1,
+   "share": 1,
+   "write": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Administrator",
+   "select": 1,
+   "share": 1,
+   "write": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Quality Inspector",
+   "submit": 1,
+   "write": 1,
+   "amend": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Quality Manager",
+   "submit": 1,
+   "write": 1,
+   "cancel": 1,
+   "amend": 1
+  }
  ],
  "row_format": "Dynamic",
  "rows_threshold_for_grid_search": 20,

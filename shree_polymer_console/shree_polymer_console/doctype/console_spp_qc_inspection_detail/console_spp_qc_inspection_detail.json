@@ -80,7 +80,7 @@
    "fieldname": "inspector_code",
    "fieldtype": "Link",
    "label": "Inspector Code",
-   "options": "Employee",
+   "options": "Console Employee",
    "fetch_from": "parent.inspector_code",
    "read_only": 1
   },
