@@ -13,7 +13,7 @@ import {
     DialogDescription, DialogFooter,
 } from '@/components/ui/dialog'
 import {
-    Calendar, User, FlaskConical, CheckCircle2,
+    User, FlaskConical, CheckCircle2,
     AlertCircle, Search, Package, Database, AlertTriangle, ArrowRight, XCircle, ShieldCheck, UserCheck, RefreshCw
 } from 'lucide-react'
 import { format } from 'date-fns'
@@ -22,7 +22,6 @@ import { useUserInfo } from '@/hooks/useUserInfo'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { Clock } from 'lucide-react'
 import { AttachmentSection } from '@/components/shared/AttachmentSection'
-import { ProcessHeader } from '@/components/shared/ProcessHeader'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -446,7 +445,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     const opsScrapWarehouse = scrapConfig?.ops_warehouse || ""
 
     return (
-        <div className="h-full flex flex-col p-4 gap-4 overflow-hidden relative">
+        <div className="h-full flex flex-col overflow-hidden relative">
 
             {/* ── Result Modal ── */}
             <Dialog open={showResultModal} onOpenChange={(open) => { if (!open) { setShowResultModal(false); onComplete?.(submissionResult) } }}>
@@ -502,34 +501,102 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 </div>
             )}
 
-            <ProcessHeader
-                icon={AlertTriangle}
-                title="Compound Deviation"
-                subtitle="QA Override — Exception Handling Station"
-            />
+            {/* ─── Dark Header Strip (WP-style) ─── */}
+            <div className="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-4 shadow-lg z-10">
+                <div className="flex items-center gap-3">
+                    <div className="bg-primary p-2 rounded-lg shadow-inner">
+                        <AlertTriangle className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                        <h1 className="text-sm font-black leading-none text-white tracking-tight">COMPOUND DEVIATION</h1>
+                        <p className="text-[10px] text-slate-400 mt-0.5 font-bold uppercase tracking-widest">QA Override — Exception Handling Station</p>
+                    </div>
+                </div>
 
-            {/* ── Error banner ── */}
-            {error && (
-                <Alert className="py-3 px-4 bg-red-50 border-l-4 border-red-600 shadow-xl font-bold animate-in">
-                    <AlertCircle className="h-5 w-5 text-red-600" />
-                    <AlertDescription className="text-sm text-red-900 ml-2">{error}</AlertDescription>
-                </Alert>
-            )}
+                <div className="flex items-center gap-6">
+                    <div className="flex items-center gap-2">
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Date</Label>
+                        {isSystemManager || isAdministrator ? (
+                            <Input
+                                type="date"
+                                value={postingDate}
+                                onChange={(e) => setPostingDate(e.target.value)}
+                                className="h-8 py-0 text-xs w-36 bg-slate-800 border-slate-700 text-white font-bold focus:ring-primary/50"
+                            />
+                        ) : (
+                            <Badge variant="outline" className="h-8 px-3 text-xs font-bold bg-slate-800 text-white border-slate-700">
+                                {format(new Date(`${postingDate}T00:00:00`), 'dd-MM-yyyy')}
+                            </Badge>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Time</Label>
+                        {isSystemManager || isAdministrator ? (
+                            <Input
+                                type="time"
+                                value={postingTime}
+                                onChange={(e) => setPostingTime(e.target.value)}
+                                className="h-8 py-0 text-xs w-28 bg-slate-800 border-slate-700 text-white font-bold focus:ring-primary/50"
+                            />
+                        ) : (
+                            <Badge variant="outline" className="h-8 px-3 text-xs font-bold bg-slate-800 text-white border-slate-700">
+                                {postingTime}
+                            </Badge>
+                        )}
+                    </div>
+                    <Badge className="h-8 px-3 bg-amber-500/20 text-amber-300 border border-amber-500/30 font-black uppercase tracking-widest text-[10px] gap-1.5">
+                        <AlertTriangle className="h-3 w-3" />
+                        {pendingInspections.length} Pending
+                    </Badge>
+                </div>
 
-            {/* ── Body ── */}
-            <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0 overflow-hidden">
+                <div className="flex items-center gap-2">
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={fetchPendingInspections}
+                        disabled={isFetching}
+                        className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white gap-2"
+                    >
+                        <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+                        <span className="text-xs font-black uppercase tracking-widest">Refresh</span>
+                    </Button>
+                    {onCancel && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white"
+                            onClick={onCancel}
+                        >
+                            Cancel
+                        </Button>
+                    )}
+                </div>
+            </div>
+
+            {/* ─── Body Container ─── */}
+            <div className="flex-1 flex flex-col p-4 gap-4 overflow-hidden min-h-0">
+                {error && (
+                    <Alert className="py-3 px-4 bg-red-50 border-l-4 border-red-600 shadow-xl font-bold animate-in">
+                        <AlertCircle className="h-5 w-5 text-red-600" />
+                        <AlertDescription className="text-sm text-red-900 ml-2">{error}</AlertDescription>
+                    </Alert>
+                )}
+
+                {/* Two-column body grid */}
+                <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0 overflow-hidden">
                 
                 {/* ── Left col: Queue List ── */}
-                <div className="lg:col-span-4 flex flex-col gap-2 overflow-hidden border bg-slate-50 rounded-xl p-2 shadow-inner">
+                <div className="lg:col-span-4 flex flex-col gap-2 overflow-hidden border bg-card rounded-xl p-2 shadow-sm">
                     <div className="flex items-center justify-between p-2">
-                        <Label className="text-xs uppercase font-black text-slate-500 flex items-center gap-2">
+                        <Label className="text-xs uppercase font-black text-muted-foreground flex items-center gap-2">
                             <FlaskConical className="h-4 w-4 text-primary" /> Pending Deviations
                         </Label>
-                        <Button variant="ghost" size="sm" onClick={fetchPendingInspections} disabled={isFetching}>
-                            <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin text-primary' : 'text-slate-400'}`} />
-                        </Button>
+                        <Badge variant="outline" className="text-[10px] font-black tracking-tight">
+                            {pendingInspections.length}
+                        </Badge>
                     </div>
-                    <Separator className="bg-slate-200" />
+                    <Separator />
                     <div className="flex-1 overflow-y-auto space-y-2 p-1">
                         {pendingInspections.length === 0 ? (
                             <div className="h-full flex items-center justify-center text-slate-400 text-sm font-bold text-center p-4">
@@ -766,6 +833,35 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                         </div>
                     )}
                 </div>
+            </div>
+            </div>
+
+            {/* ─── Footer Status Strip (WP-style) ─── */}
+            <div className="px-4 py-1.5 bg-card border-t flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-muted-foreground shrink-0">
+                <div className="flex gap-4 items-center">
+                    <span>{pendingInspections.length} Pending in Queue</span>
+                    {compoundInfo && (
+                        <>
+                            <span>Selected: {compoundInfo.batch_no}</span>
+                            <span>{compoundInfo.available_qty} / {compoundInfo.qty} Kg Available</span>
+                        </>
+                    )}
+                    {approverName && (
+                        <Badge className="text-[10px] font-black px-2 py-0 h-4 bg-blue-600 text-white">
+                            QM: {approverName}
+                        </Badge>
+                    )}
+                </div>
+                {compoundInfo && (
+                    <button
+                        type="button"
+                        onClick={handleReset}
+                        disabled={isSubmitting}
+                        className="hover:text-foreground transition-colors disabled:opacity-50"
+                    >
+                        Clear Selection
+                    </button>
+                )}
             </div>
         </div>
     )
