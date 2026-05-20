@@ -1100,17 +1100,14 @@ def initialize_submission(payload: dict) -> dict:
         payload["run_as"] = erp_user_identity
 
         # Create local records for historical tracking.
-        # Phase 3 cutover: if the Process Template has is_inspection_type=1,
-        # route to the unified create_local_inspection (writes to the new
-        # `Console Inspection` doctype). Otherwise fall through to the legacy
-        # per-process functions for non-inspection flows (Mixing, Sheeting, CutBit).
-        is_inspection = bool(frappe.db.get_value(
-            "Console Process Template", process_code, "is_inspection_type"
-        ))
-        if process_code == "QUALITY_CONTROL":
+        # Explicit per-process routing — no unified doctype. Each process code
+        # maps directly to its own dedicated Console doctype.
+        if process_code == "COMPOUND_INSPECTION":
+            create_local_compound_inspection(prelim_payload, reference_id)
+        elif process_code == "COMPOUND_DEVIATION":
+            create_local_compound_deviation(prelim_payload, reference_id)
+        elif process_code in ("LINE_INSPECTION", "PATROL_INSPECTION", "LOT_INSPECTION", "QUALITY_CONTROL"):
             create_local_spp_qc_inspection(prelim_payload, reference_id)
-        elif is_inspection:
-            create_local_inspection(prelim_payload, reference_id)
         elif process_code == "MASTER_BATCH_MIXING":
             create_local_master_batch_mixing(prelim_payload, reference_id)
         elif process_code == "FINAL_BATCH_MIXING":
@@ -1178,13 +1175,31 @@ def initialize_submission(payload: dict) -> dict:
                         "Console SPP QC Inspection", parent_name,
                         "target_system", actual_intent, update_modified=False
                     )
-            elif is_inspection:
+            elif process_code == "COMPOUND_INSPECTION":
                 parent_name = frappe.db.get_value(
-                    "Console Inspection", {"reference_id": reference_id}, "name"
+                    "Console Compound Inspection", {"reference_id": reference_id}, "name"
                 )
                 if parent_name:
                     frappe.db.set_value(
-                        "Console Inspection", parent_name,
+                        "Console Compound Inspection", parent_name,
+                        "target_system", actual_intent, update_modified=False
+                    )
+            elif process_code == "COMPOUND_DEVIATION":
+                parent_name = frappe.db.get_value(
+                    "Console Compound Deviation", {"reference_id": reference_id}, "name"
+                )
+                if parent_name:
+                    frappe.db.set_value(
+                        "Console Compound Deviation", parent_name,
+                        "target_system", actual_intent, update_modified=False
+                    )
+            elif process_code in ("LINE_INSPECTION", "PATROL_INSPECTION", "LOT_INSPECTION"):
+                parent_name = frappe.db.get_value(
+                    "Console SPP QC Inspection", {"reference_id": reference_id}, "name"
+                )
+                if parent_name:
+                    frappe.db.set_value(
+                        "Console SPP QC Inspection", parent_name,
                         "target_system", actual_intent, update_modified=False
                     )
 
@@ -2228,17 +2243,16 @@ def apply_bridge_result(reference_id, target, status, remote_name=None, error=No
             frappe.log_error(f"apply_bridge_result: Log update failed for {entry.name}", str(e))
 
     # 2. Update the Parent Record
-    # Phase 3: Console Inspection is the unified inspection doctype; check it first.
-    # Old per-type doctypes (Console Compound Inspection, Console Compound Deviation)
-    # remain in the list to handle pre-cutover records that haven't been re-synced.
+    # Each reference_id maps to exactly one dedicated Console doctype.
+    # Console Inspection (unified) has been decommissioned — removed from scan list.
     parent_doctypes = [
-        "Console Inspection",
+        "Console Compound Inspection",
+        "Console Compound Deviation",
+        "Console SPP QC Inspection",
         "Console Master Batch Mixing",
         "Console Final Batch Mixing",
         "Console Sheeting Process",
         "Console Cut Bit Transfer",
-        "Console Compound Deviation",
-        "Console Compound Inspection",
         "Console Blanking DC Entry",
         "Console Blank Bin Issue",
     ]
@@ -2974,12 +2988,16 @@ def create_local_compound_deviation(payload, reference_id):
 
 
 # ════════════════════════════════════════════════════════════════════════════
-# Phase 3 — Unified Console Inspection (replaces per-type create_local_*)
+# DECOMMISSIONED: Unified Console Inspection (Phase 3 design — abandoned)
 #
-# When a Process Template has is_inspection_type=1, initialize_submission
-# routes to create_local_inspection() instead of the per-type function.
-# This creates a row in the unified `Console Inspection` doctype,
-# discriminated by inspection_type (Link → Console Process Template).
+# The unified Console Inspection doctype has been decommissioned in favour
+# of per-process dedicated doctypes. All routing now goes through:
+#   COMPOUND_INSPECTION  → create_local_compound_inspection (Console Compound Inspection)
+#   COMPOUND_DEVIATION   → create_local_compound_deviation  (Console Compound Deviation)
+#   LINE/PATROL/LOT      → create_local_spp_qc_inspection   (Console SPP QC Inspection)
+#
+# The following helpers and create_local_inspection() are kept as dead code
+# for reference only. DO NOT CALL THEM. They will be removed in a future cleanup.
 # ════════════════════════════════════════════════════════════════════════════
 
 # Map of legacy spec name (case-insensitive) → standard reading_type.
@@ -3181,7 +3199,9 @@ def create_local_spp_qc_inspection(payload, reference_id):
 
         # Remarks + process
         "remarks": _pick(ctx, "remarks"),
-        "process_code": "QUALITY_CONTROL",
+        # Use the actual process_code from payload so Line/Patrol/Lot
+        # are correctly distinguished in the Transaction Log.
+        "process_code": _pick(ctx, "metadata.process_code", "process_code") or "QUALITY_CONTROL",
     }
 
     child_rows = {"items": defect_rows}
@@ -3195,19 +3215,10 @@ def create_local_spp_qc_inspection(payload, reference_id):
     )
 
 
-def create_local_inspection(payload, reference_id):
-    """Unified audit-trail write for any inspection type.
-
-    Replaces create_local_compound_inspection / create_local_compound_deviation
-    (and future Production-family per-type functions). Reads inspection_type
-    from payload metadata, looks up the Process Template's inspection_family,
-    and dispatches the right identity + readings extraction.
-
-    The result is one row in `Console Inspection` (regardless of type) with:
-      • inspection_type Link to Process Template (process_code denorm follows)
-      • Family-specific identity (mix_barcode for Compound, lot_no for Production)
-      • Polymorphic readings child rows in standard shape
-      • Standard sync metadata (Bridge fills ops_/legacy_ refs via apply_bridge_result)
+def create_local_inspection(payload, reference_id):  # DECOMMISSIONED — do not call
+    """DEPRECATED: Unified audit-trail writer that targeted the now-decommissioned
+    `Console Inspection` doctype. Kept for reference only. All callers removed.
+    Will be deleted in the next cleanup pass.
     """
     ctx = payload.get("context", {})
     process_code = (
@@ -3595,30 +3606,29 @@ def validate_lot_number(lot_no: str) -> dict:
 def update_local_domain_record(process_type, reference_id, status, target, captured_msg, detailed_err_val):
     """Route a Bridge callback to the right Console doctype's apply_bridge_result.
 
-    Phase 3 cutover: inspection-type process_codes route to the unified
-    `Console Inspection` doctype. Non-inspection process codes use the
-    legacy per-type doctype map.
+    Fully explicit per-process-code routing — no is_inspection_type lookup.
+    Console Inspection (unified) has been decommissioned.
     """
-    # Phase 3: route inspection types to the unified doctype.
-    is_inspection = bool(frappe.db.get_value(
-        "Console Process Template", process_type, "is_inspection_type"
-    ))
-
-    legacy_doctype_map = {
-        "MASTER_BATCH_MIXING": "Console Master Batch Mixing",
-        "FINAL_BATCH_MIXING":  "Console Final Batch Mixing",
-        "SHEETING_PROCESS":    "Console Sheeting Process",
-        "CUT_BIT_TRANSFER":    "Console Cut Bit Transfer",
-        "WORK_PLANNING":       "Console Work Planning",
-        "BLANK_BIN_ISSUE":     "Console Blank Bin Issue",
-        "BLANKING_DC_ENTRY":   "Console Blanking DC Entry",
-        "BULK_CLIP_RELEASE":   "Console Bulk Clip Release",
-        "BLANK_BIN_INWARD":    "Console Blank Bin Inward Entry",
-        "MOULDING_PRODUCTION_ENTRY": "Console Moulding Production Entry",
-        "QUALITY_CONTROL":     "Console SPP QC Inspection",
+    doctype_map = {
+        "COMPOUND_INSPECTION":        "Console Compound Inspection",
+        "COMPOUND_DEVIATION":         "Console Compound Deviation",
+        "LINE_INSPECTION":            "Console SPP QC Inspection",
+        "PATROL_INSPECTION":          "Console SPP QC Inspection",
+        "LOT_INSPECTION":             "Console SPP QC Inspection",
+        "QUALITY_CONTROL":            "Console SPP QC Inspection",
+        "MASTER_BATCH_MIXING":        "Console Master Batch Mixing",
+        "FINAL_BATCH_MIXING":         "Console Final Batch Mixing",
+        "SHEETING_PROCESS":           "Console Sheeting Process",
+        "CUT_BIT_TRANSFER":           "Console Cut Bit Transfer",
+        "WORK_PLANNING":              "Console Work Planning",
+        "BLANK_BIN_ISSUE":            "Console Blank Bin Issue",
+        "BLANKING_DC_ENTRY":          "Console Blanking DC Entry",
+        "BULK_CLIP_RELEASE":          "Console Bulk Clip Release",
+        "BLANK_BIN_INWARD":           "Console Blank Bin Inward Entry",
+        "MOULDING_PRODUCTION_ENTRY":  "Console Moulding Production Entry",
     }
 
-    doctype = "Console Inspection" if is_inspection else legacy_doctype_map.get(process_type)
+    doctype = doctype_map.get(process_type)
     if not doctype:
         return
         

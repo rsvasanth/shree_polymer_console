@@ -1,5 +1,18 @@
 # Copyright (c) 2026, Shree Polymer and contributors
 # For license information, please see license.txt
+#
+# ╔══════════════════════════════════════════════════════════════════════════╗
+# ║  DECOMMISSIONED — Console Inspection (Unified)                          ║
+# ║                                                                          ║
+# ║  The unified Console Inspection design has been abandoned.               ║
+# ║  All inspection types now write to their dedicated doctypes:             ║
+# ║    COMPOUND_INSPECTION → Console Compound Inspection                     ║
+# ║    COMPOUND_DEVIATION  → Console Compound Deviation                      ║
+# ║    LINE/PATROL/LOT     → Console SPP QC Inspection                       ║
+# ║                                                                          ║
+# ║  This controller and the DB table are retained to avoid migration        ║
+# ║  errors from any orphaned rows. No new code should reference this.       ║
+# ╚══════════════════════════════════════════════════════════════════════════╝
 
 import frappe
 from frappe.model.document import Document
@@ -7,6 +20,7 @@ from frappe.utils import flt
 
 
 class ConsoleInspection(Document):
+
     """Unified Console-side inspection record.
 
     Replaces the per-type doctypes (Console Compound Inspection, Console

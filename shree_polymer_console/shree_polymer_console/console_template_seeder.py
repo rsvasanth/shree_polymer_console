@@ -587,7 +587,7 @@ def run():
           {
             "action_id": "ops_sync",
             "action_type": "call_method",
-            "target_doctype": "Console Inspection",
+            "target_doctype": "Console SPP QC Inspection",
             "condition": "target_system == 'Ops'",
             "payload_template": json.dumps({
               "process_type": "LINE_INSPECTION",
@@ -606,7 +606,7 @@ def run():
         "is_inspection_type": 1,
         "inspection_family": "Production",
         "legacy_target_doctype": "Inspection Entry",
-        "ops_target_doctype": "Console Inspection",
+        "ops_target_doctype": "Console SPP QC Inspection",
         "validation_dispatch_method": "validate_production_inspection_business_rules",
         "ui_component_name": "InspectionEntryEntry"
       },
@@ -657,7 +657,7 @@ def run():
           {
             "action_id": "ops_sync",
             "action_type": "call_method",
-            "target_doctype": "Console Inspection",
+            "target_doctype": "Console SPP QC Inspection",
             "condition": "target_system == 'Ops'",
             "payload_template": json.dumps({
               "process_type": "PATROL_INSPECTION",
@@ -675,7 +675,7 @@ def run():
         "is_inspection_type": 1,
         "inspection_family": "Production",
         "legacy_target_doctype": "Inspection Entry",
-        "ops_target_doctype": "Console Inspection",
+        "ops_target_doctype": "Console SPP QC Inspection",
         "validation_dispatch_method": "validate_production_inspection_business_rules",
         "ui_component_name": "InspectionEntryEntry"
       },
@@ -726,7 +726,7 @@ def run():
           {
             "action_id": "ops_sync",
             "action_type": "call_method",
-            "target_doctype": "Console Inspection",
+            "target_doctype": "Console SPP QC Inspection",
             "condition": "target_system == 'Ops'",
             "payload_template": json.dumps({
               "process_type": "LOT_INSPECTION",
@@ -744,7 +744,7 @@ def run():
         "is_inspection_type": 1,
         "inspection_family": "Production",
         "legacy_target_doctype": "Inspection Entry",
-        "ops_target_doctype": "Console Inspection",
+        "ops_target_doctype": "Console SPP QC Inspection",
         "validation_dispatch_method": "validate_production_inspection_business_rules",
         "ui_component_name": "InspectionEntryEntry"
       },
