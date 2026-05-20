@@ -705,53 +705,65 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                  </Alert>
                              )}
 
-                            {/* Detailed Readings Grid */}
-                            <Card className="shadow-lg border-rose-100">
-                                <CardHeader className="pb-3 bg-rose-50/50">
-                                    <div className="flex justify-between items-start">
-                                        <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2 text-rose-900">
-                                            <AlertCircle className="h-4 w-4 text-rose-600" /> Quality Specifications
-                                        </CardTitle>
-                                        <div className="flex flex-col items-end gap-1">
-                                            <Badge variant="outline" className="bg-white border-rose-200 text-rose-700 font-black">{compoundInfo.batch_no}</Badge>
-                                            <div className="flex flex-col gap-0.5 items-end">
-                                                <div className="text-mini font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 italic">
-                                                    {compoundInfo.mix_barcode}
-                                                </div>
-                                                {compoundInfo.spp_batch_no && (
-                                                    <div className="text-mini font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 uppercase tracking-tighter">
-                                                        {compoundInfo.spp_batch_no}
-                                                    </div>
-                                                )}
-                                                {compoundInfo.cavity_no ? (
-                                                    <div className="text-[10px] font-black text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-100 uppercase tracking-tighter">
-                                                        Cavity {compoundInfo.cavity_no}
-                                                    </div>
-                                                ) : null}
-                                            </div>
-                                        </div>
+                            {/* Batch Identity Strip */}
+                            <Card>
+                                <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
+                                    <div className="flex flex-col">
+                                        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Batch No.</span>
+                                        <span className="text-sm font-black text-foreground font-mono">{compoundInfo.batch_no}</span>
                                     </div>
+                                    {compoundInfo.mix_barcode && (
+                                        <div className="flex flex-col">
+                                            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Mix Barcode</span>
+                                            <span className="text-sm font-bold text-foreground font-mono">{compoundInfo.mix_barcode}</span>
+                                        </div>
+                                    )}
+                                    {compoundInfo.spp_batch_no && (
+                                        <div className="flex flex-col">
+                                            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">SPP Batch</span>
+                                            <span className="text-sm font-bold text-foreground font-mono">{compoundInfo.spp_batch_no}</span>
+                                        </div>
+                                    )}
+                                    {compoundInfo.cavity_no ? (
+                                        <div className="flex flex-col">
+                                            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Cavity</span>
+                                            <span className="text-sm font-bold text-foreground">#{compoundInfo.cavity_no}</span>
+                                        </div>
+                                    ) : null}
+                                    <div className="flex flex-col ml-auto">
+                                        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Qty</span>
+                                        <span className="text-sm font-black text-foreground">{compoundInfo.qty} Kg</span>
+                                    </div>
+                                </CardContent>
+                            </Card>
+
+                            {/* Quality Specifications */}
+                            <Card>
+                                <CardHeader className="pb-3">
+                                    <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                                        <AlertCircle className="h-4 w-4 text-rose-600" /> Quality Specifications
+                                    </CardTitle>
                                 </CardHeader>
                                 <CardContent className="p-0">
                                     <table className="w-full text-sm">
-                                        <thead className="bg-slate-50 border-b">
+                                        <thead className="bg-muted/50 border-y">
                                             <tr>
-                                                <th className="px-4 py-2 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Parameter</th>
-                                                <th className="px-4 py-2 text-center text-xs font-bold text-slate-500 uppercase tracking-wider">Range (Min - Max)</th>
-                                                <th className="px-4 py-2 text-right text-xs font-bold text-slate-500 uppercase tracking-wider">Observed Value</th>
+                                                <th className="px-4 py-2 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">Parameter</th>
+                                                <th className="px-4 py-2 text-center text-xs font-bold text-muted-foreground uppercase tracking-wider">Range (Min – Max)</th>
+                                                <th className="px-4 py-2 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Observed</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-100">
+                                        <tbody className="divide-y">
                                             {compoundInfo.readings?.map((r, i) => {
                                                 const min = parseFloat(r.min_value); const max = parseFloat(r.max_value); const val = parseFloat(r.reading_1);
                                                 const isOut = !isNaN(min) && !isNaN(max) && !isNaN(val) && (val < min || val > max);
                                                 return (
-                                                    <tr key={i} className={isOut ? 'bg-red-50/50' : 'bg-white'}>
-                                                        <td className="px-4 py-3 font-semibold text-slate-800">{r.specification}</td>
-                                                        <td className="px-4 py-3 text-center text-slate-500">{r.min_value} - {r.max_value}</td>
-                                                        <td className={`px-4 py-3 text-right font-black ${isOut ? 'text-red-600 text-base' : 'text-slate-800'}`}>
+                                                    <tr key={i} className={isOut ? 'bg-rose-50/40' : ''}>
+                                                        <td className="px-4 py-2.5 font-semibold text-foreground">{r.specification}</td>
+                                                        <td className="px-4 py-2.5 text-center text-muted-foreground tabular-nums">{r.min_value} – {r.max_value}</td>
+                                                        <td className={`px-4 py-2.5 text-right font-black tabular-nums ${isOut ? 'text-rose-600' : 'text-foreground'}`}>
                                                             {r.reading_1 || '—'}
-                                                            {isOut && <AlertTriangle className="inline-block ml-2 h-4 w-4 text-red-500" />}
+                                                            {isOut && <AlertTriangle className="inline-block ml-2 h-4 w-4 text-rose-500 align-middle" />}
                                                         </td>
                                                     </tr>
                                                 )
@@ -761,22 +773,25 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                 </CardContent>
                             </Card>
 
-                            {/* Reason Input */}
-                            <Card className="border shadow-md">
+                            {/* Justification + Attachments */}
+                            <Card>
                                 <CardHeader className="pb-3">
-                                    <CardTitle className="text-sm font-black uppercase tracking-widest text-slate-700">Justification / Action Note</CardTitle>
+                                    <CardTitle className="text-sm font-black uppercase tracking-widest text-muted-foreground">Justification / Action Note</CardTitle>
                                 </CardHeader>
-                                <CardContent>
-                                    <Textarea
-                                        value={reason}
-                                        onChange={e => setReason(e.target.value)}
-                                        placeholder="Enter reason for deviation / rework..."
-                                        rows={3}
-                                        className="font-medium text-base resize-none border-2 focus-visible:ring-primary shadow-inner"
-                                    />
-                                    <p className="text-mini text-muted-foreground mt-1 text-right">{reason.length}/500 chars</p>
-                                    <Separator className="my-3 opacity-50" />
-                                    <AttachmentSection 
+                                <CardContent className="space-y-4">
+                                    <div>
+                                        <Textarea
+                                            value={reason}
+                                            onChange={e => setReason(e.target.value)}
+                                            placeholder="Enter reason for deviation / rework..."
+                                            rows={3}
+                                            maxLength={500}
+                                            className="font-medium resize-none"
+                                        />
+                                        <p className="text-mini text-muted-foreground mt-1 text-right">{reason.length}/500 chars</p>
+                                    </div>
+                                    <Separator />
+                                    <AttachmentSection
                                         urls={attachments}
                                         onAdd={(url) => setAttachments(prev => [...prev, url])}
                                         onRemove={(url) => setAttachments(prev => prev.filter(u => u !== url))}
@@ -785,47 +800,54 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                 </CardContent>
                             </Card>
 
-                            {/* Verification & Actions */}
-                            <Card className="border shadow-md bg-slate-50">
-                                <CardContent className="p-4 grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    {/* Scan Approver */}
-                                    <div className="space-y-2">
-                                        <Label className="text-mini uppercase font-black text-slate-500 flex items-center gap-1"><ShieldCheck className="h-3 w-3 text-blue-600"/> Quality Manager Verification</Label>
-                                        <div className="flex gap-2">
-                                            <Input
-                                                placeholder="Scan QM ID..."
-                                                value={approverId}
-                                                onChange={e => setApproverId(e.target.value)}
-                                                onKeyDown={e => e.key === 'Enter' && handleApproverScan()}
-                                                disabled={!!approverName}
-                                                className="bg-white"
-                                            />
-                                            <Button onClick={handleApproverScan} disabled={!!approverName} className="bg-white text-slate-500 border hover:bg-slate-100">
-                                                {approverName ? <CheckCircle2 className="text-green-600" /> : <Search />}
-                                            </Button>
-                                        </div>
-                                        {approverName && <Badge className="bg-green-100 text-green-800 w-full"><CheckCircle2 className="h-3 w-3 mr-1"/> {approverName}</Badge>}
+                            {/* Verification & Verdict */}
+                            <Card>
+                                <CardHeader className="pb-3">
+                                    <CardTitle className="text-sm font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                                        <ShieldCheck className="h-4 w-4 text-primary" /> Quality Manager Verdict
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    <div className="flex gap-2 items-center">
+                                        <Input
+                                            placeholder="Scan QM ID..."
+                                            value={approverId}
+                                            onChange={e => setApproverId(e.target.value)}
+                                            onKeyDown={e => e.key === 'Enter' && handleApproverScan()}
+                                            disabled={!!approverName}
+                                            className="flex-1"
+                                        />
+                                        <Button onClick={handleApproverScan} disabled={!!approverName} variant="outline" size="icon" className="h-10 w-10 shrink-0">
+                                            {approverName ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <Search className="h-4 w-4" />}
+                                        </Button>
+                                        {approverName && (
+                                            <Badge className="h-10 px-3 bg-emerald-600 text-white gap-1.5 shrink-0">
+                                                <CheckCircle2 className="h-3.5 w-3.5" /> {approverName}
+                                            </Badge>
+                                        )}
                                     </div>
-
-                                    {/* Action Buttons */}
-                                    <div className="flex flex-col gap-2 justify-end">
-                                        <div className="flex gap-2">
-                                            <Button
-                                                onClick={() => handleSubmit('Accepted')}
-                                                disabled={isSubmitting || !approverName || !reason}
-                                                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                                            >Accept</Button>
-                                            <Button
-                                                onClick={() => handleSubmit('Rework')}
-                                                disabled={isSubmitting || !approverName || !reason}
-                                                className="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold"
-                                            >Rework</Button>
-                                            <Button
-                                                onClick={() => handleSubmit('Rejected')}
-                                                disabled={isSubmitting || !approverName || !reason}
-                                                className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold"
-                                            >Scrap</Button>
-                                        </div>
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <Button
+                                            onClick={() => handleSubmit('Accepted')}
+                                            disabled={isSubmitting || !approverName || !reason}
+                                            className="h-11 bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase tracking-wider disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed"
+                                        >
+                                            Accept
+                                        </Button>
+                                        <Button
+                                            onClick={() => handleSubmit('Rework')}
+                                            disabled={isSubmitting || !approverName || !reason}
+                                            className="h-11 bg-amber-500 hover:bg-amber-600 text-white font-black uppercase tracking-wider disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed"
+                                        >
+                                            Rework
+                                        </Button>
+                                        <Button
+                                            onClick={() => handleSubmit('Rejected')}
+                                            disabled={isSubmitting || !approverName || !reason}
+                                            className="h-11 bg-rose-600 hover:bg-rose-700 text-white font-black uppercase tracking-wider disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed"
+                                        >
+                                            Scrap
+                                        </Button>
                                     </div>
                                 </CardContent>
                             </Card>
