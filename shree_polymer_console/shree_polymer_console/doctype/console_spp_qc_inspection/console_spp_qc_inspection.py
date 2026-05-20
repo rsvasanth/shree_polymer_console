@@ -127,24 +127,24 @@ class ConsoleSPPQCInspection(Document):
     def _validate_identity(self):
         if not self.inspector_code:
             frappe.throw("Inspector ID is mandatory.")
-        if not frappe.db.exists("Employee", self.inspector_code):
-            frappe.throw(f"Inspector <b>{self.inspector_code}</b> not found in Employee master.")
+        if not frappe.db.exists("Console Employee", self.inspector_code):
+            frappe.throw(f"Inspector <b>{self.inspector_code}</b> not found in Console Employee master.")
 
         if not self.product_ref_no:
             frappe.throw("Product Ref No (Item) is mandatory.")
-        if not frappe.db.exists("Item", self.product_ref_no):
-            frappe.throw(f"Item <b>{self.product_ref_no}</b> not found.")
+        if not frappe.db.exists("Console Item", self.product_ref_no):
+            frappe.throw(f"Item <b>{self.product_ref_no}</b> not found in Console Item master.")
 
-        if self.machine_no and not frappe.db.exists("Workstation", self.machine_no):
-            frappe.throw(f"Workstation <b>{self.machine_no}</b> not found.")
+        if self.machine_no and not frappe.db.exists("Console Workstation", self.machine_no):
+            frappe.throw(f"Workstation <b>{self.machine_no}</b> not found in Console Workstation master.")
 
-        if self.batch_no and not frappe.db.exists("Batch", self.batch_no):
-            frappe.throw(f"Batch <b>{self.batch_no}</b> not found.")
+        if self.batch_no and not frappe.db.exists("Console Batch", self.batch_no):
+            frappe.throw(f"Batch <b>{self.batch_no}</b> not found in Console Batch master.")
 
         # Backfill inspector_name if missing
         if not self.inspector_name and self.inspector_code:
             self.inspector_name = (
-                frappe.db.get_value("Employee", self.inspector_code, "employee_name")
+                frappe.db.get_value("Console Employee", self.inspector_code, "employee_name")
                 or self.inspector_code
             )
 

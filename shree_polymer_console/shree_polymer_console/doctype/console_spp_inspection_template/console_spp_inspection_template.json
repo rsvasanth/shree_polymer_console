@@ -43,7 +43,7 @@
    "label": "Template Name",
    "reqd": 1,
    "unique": 1,
-   "description": "e.g. 'Line — Default' or 'Lot — T4012 TI'"
+   "description": "e.g. 'Line \u2014 Default' or 'Lot \u2014 T4012 TI'"
   },
   {
    "fieldname": "inspection_type",
@@ -61,7 +61,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Item Code",
-   "options": "Item",
+   "options": "Console Item",
    "description": "Optional. NULL = stage-default template (applies to all items of this inspection_type). Set = per-item override."
   },
   {
@@ -110,7 +110,7 @@
   {
    "fieldname": "id_tolerance",
    "fieldtype": "Float",
-   "label": "ID Tolerance (±)",
+   "label": "ID Tolerance (\u00b1)",
    "precision": "3"
   },
   {
@@ -126,7 +126,7 @@
   {
    "fieldname": "od_tolerance",
    "fieldtype": "Float",
-   "label": "OD Tolerance (±)",
+   "label": "OD Tolerance (\u00b1)",
    "precision": "3"
   },
   {
@@ -137,7 +137,7 @@
    "fieldname": "hardness_target",
    "fieldtype": "Data",
    "label": "Hardness Target",
-   "description": "Free-form to allow units e.g. 'Shore A 65 ± 5'"
+   "description": "Free-form to allow units e.g. 'Shore A 65 \u00b1 5'"
   },
   {
    "fieldname": "thickness_target",
