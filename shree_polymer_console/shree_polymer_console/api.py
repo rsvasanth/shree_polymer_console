@@ -3080,56 +3080,118 @@ def _build_production_readings_from_payload(ctx):
 
 
 def create_local_spp_qc_inspection(payload, reference_id):
-    """Mirror SPP QC Inspection payload locally. Identity = reference_id."""
+    """Mirror SPP QC Inspection payload locally (legacy-aligned schema).
+
+    Payload `context` shape expected from the Dash:
+      inspection_type   "Line Inspection" | "Patrol Inspection" | ... (full legacy enum)
+      lot_no, scan_production_lot, product_ref_no, batch_no, spp_batch_number
+      sample_or_trial   bool
+      inspector_code (Employee), inspector_name, operator_name
+      machine_no (Workstation), mould_reference
+      total_inspected_qty(_nos|_kgs), one_no_qty_equal_kgs, one_kg_equal_nos
+      total_rejected_qty(_kg), total_rejected_qty_in_percentage
+      is_manual_rejected_weight, moulding_production_completed
+      id_minimum/maximum, od_minimum/maximum, hardness, thickness
+      vs_pdir_qty, vs_pdir_work_order_ref, vs_pdir_stock_entry_ref
+      source_warehouse, warehouse
+      status            "Draft" | "Accepted" | "Rejected" | "Rework"
+      remarks
+      items[]           [{defect_type, rejected_qty, rejected_qty_kg, ...}]
+
+    Identity = reference_id (UUID minted by the Dash on submit).
+    """
     ctx = payload.get("context", {}) or {}
     posting_date, posting_time = _backdate_fields(ctx)
-    
-    # Extract readings from payload
-    readings_raw = ctx.get("readings") or []
-    reading_rows = []
-    if readings_raw and isinstance(readings_raw, list):
-        reading_rows = [
+
+    # Extract defect rows from payload
+    items_raw = ctx.get("items") or ctx.get("defects") or []
+    defect_rows = []
+    if items_raw and isinstance(items_raw, list):
+        defect_rows = [
             {
-                "parameter": r.get("parameter"),
-                "reading_value": flt(r.get("reading_value")),
-                "nominal_value": flt(r.get("nominal_value")),
-                "min_value": flt(r.get("min_value")),
-                "max_value": flt(r.get("max_value")),
-                "reading_status": r.get("reading_status")
+                "defect_type": r.get("defect_type"),
+                "defect_label": r.get("defect_label"),
+                "rejected_qty": cint(r.get("rejected_qty") or 0),
+                "rejected_qty_kg": flt(r.get("rejected_qty_kg") or 0),
+                "machine_no": r.get("machine_no"),
+                "operator_name": r.get("operator_name"),
+                "inspector_name": r.get("inspector_name"),
+                "inspector_code": r.get("inspector_code"),
+                "product_ref_no": r.get("product_ref_no"),
+                "batch_no": r.get("batch_no"),
+                "lot_no": r.get("lot_no"),
             }
-            for r in readings_raw
-            if r.get("parameter")
+            for r in items_raw
+            if r.get("defect_type")
         ]
 
-    # Call _safe_local_create
     fields = {
+        # Identity & metadata
         "inspection_type": _pick(ctx, "inspection_type"),
         "lot_no": _pick(ctx, "lot_no"),
-        "item_code": _pick(ctx, "item_code"),
-        "workstation": _pick(ctx, "workstation"),
-        "mould_reference": _pick(ctx, "mould_reference"),
-        "inspector": _pick(ctx, "inspector"),
-        "operator": _pick(ctx, "operator"),
-        "status": _pick(ctx, "status", default="Accepted"),
+        "scan_production_lot": _pick(ctx, "scan_production_lot", "lot_no"),
+        "product_ref_no": _pick(ctx, "product_ref_no", "item_code"),
+        "batch_no": _pick(ctx, "batch_no"),
+        "spp_batch_number": _pick(ctx, "spp_batch_number"),
+        "sample_or_trial": cint(_pick(ctx, "sample_or_trial") or 0),
         "posting_date": posting_date,
         "posting_time": posting_time,
-        "remarks": _pick(ctx, "remarks"),
+        "status": _pick(ctx, "status", default="Accepted"),
+
+        # Scans / employees / machine
+        "scan_inspector": _pick(ctx, "scan_inspector"),
+        "inspector_code": _pick(ctx, "inspector_code", "inspector"),
+        "inspector_name": _pick(ctx, "inspector_name"),
+        "operator_name": _pick(ctx, "operator_name", "operator"),
+        "machine_no": _pick(ctx, "machine_no", "workstation"),
+        "mould_reference": _pick(ctx, "mould_reference"),
+
+        # Quantities — bidirectional UoM
+        "uom": _pick(ctx, "uom"),
         "total_inspected_qty": flt(_pick(ctx, "total_inspected_qty") or 0),
-        "total_accepted_qty": flt(_pick(ctx, "total_accepted_qty") or 0),
-        "total_rejected_qty": flt(_pick(ctx, "total_rejected_qty") or 0),
+        "total_inspected_qty_nos": flt(_pick(ctx, "total_inspected_qty_nos") or 0),
+        "total_inspected_qty_kgs": flt(_pick(ctx, "total_inspected_qty_kgs") or 0),
         "one_no_qty_equal_kgs": flt(_pick(ctx, "one_no_qty_equal_kgs") or 0),
+        "one_kg_equal_nos": flt(_pick(ctx, "one_kg_equal_nos") or 0),
+        "is_manual_rejected_weight": cint(_pick(ctx, "is_manual_rejected_weight") or 0),
+        "total_rejected_qty": flt(_pick(ctx, "total_rejected_qty") or 0),
         "total_rejected_qty_kg": flt(_pick(ctx, "total_rejected_qty_kg") or 0),
+        "total_rejected_qty_in_percentage": flt(_pick(ctx, "total_rejected_qty_in_percentage") or 0),
+        "moulding_production_completed": cint(_pick(ctx, "moulding_production_completed") or 0),
+        "available_qty_nos": flt(_pick(ctx, "available_qty_nos") or 0),
+        "available_qty_kgs": flt(_pick(ctx, "available_qty_kgs") or 0),
+
+        # Specifications (optional measurements)
+        "id_minimum": flt(_pick(ctx, "id_minimum") or 0),
+        "id_maximum": flt(_pick(ctx, "id_maximum") or 0),
+        "od_minimum": flt(_pick(ctx, "od_minimum") or 0),
+        "od_maximum": flt(_pick(ctx, "od_maximum") or 0),
+        "hardness": _pick(ctx, "hardness"),
+        "thickness": flt(_pick(ctx, "thickness") or 0),
+
+        # VS-PDIR
+        "vs_pdir_qty": flt(_pick(ctx, "vs_pdir_qty") or 0),
+        "vs_pdir_qty_after_rejection": flt(_pick(ctx, "vs_pdir_qty_after_rejection") or 0),
+        "vs_pdir_work_order_ref": _pick(ctx, "vs_pdir_work_order_ref"),
+        "vs_pdir_stock_entry_ref": _pick(ctx, "vs_pdir_stock_entry_ref"),
+
+        # Warehouses
+        "source_warehouse": _pick(ctx, "source_warehouse"),
+        "warehouse": _pick(ctx, "warehouse"),
+
+        # Remarks + process
+        "remarks": _pick(ctx, "remarks"),
         "process_code": "QUALITY_CONTROL",
     }
-    
-    child_rows = {"readings": reading_rows}
-    
+
+    child_rows = {"items": defect_rows}
+
     return _safe_local_create(
         "Console SPP QC Inspection",
         fields,
         reference_id,
         "SPP QC Inspection Creation",
-        child_rows=child_rows
+        child_rows=child_rows,
     )
 
 

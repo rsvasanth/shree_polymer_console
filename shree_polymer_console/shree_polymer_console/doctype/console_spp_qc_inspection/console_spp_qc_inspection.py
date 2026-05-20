@@ -1,260 +1,364 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2026, Shree Polymer and contributors
+# Copyright (c) 2026, Shree Polymer Products and contributors
 # For license information, please see license.txt
+"""Console SPP QC Inspection — legacy-aligned controller.
+
+Replaces the old tolerance-band-reading controller. New mental model matches
+legacy `Inspection Entry` on spp15.local:
+
+  - Defect-row child table (NOT parameter/tolerance readings)
+  - Template-driven defect set per (inspection_type, item_code) with stage default
+  - Bidirectional UoM (Nos ↔ Kgs) carried on the parent
+  - Specifications (id/od/hardness/thickness) captured per-inspection
+  - PDIR variance fields preserved for Final Visual flow
+
+Bridge integration follows the existing pattern: build_transaction_payload →
+initialize_submission → execute_submission_step → apply_bridge_result.
+"""
 
 from __future__ import unicode_literals
-import frappe
-from frappe.model.document import Document
-from frappe.utils import flt
+
 import uuid
 
+import frappe
+from frappe.model.document import Document
+from frappe.utils import cint, flt, nowtime, today
+
+
+PROCESS_CODE = "QUALITY_CONTROL"
+MOULDING_TYPES = ("Line Inspection", "Patrol Inspection", "Lot Inspection")
+NOS_ONLY_TYPES = ("Incoming Inspection", "Final Visual Inspection")
+
+
 class ConsoleSPPQCInspection(Document):
-	def validate(self):
-		# Audit-trail writes (api._safe_local_create) skip strict checks so a
-		# partial Dash payload still leaves a diagnostic record.
-		if self.flags.get("from_local_cache"):
-			return
 
-		# 1. Initialize Sync Fields
-		self.process_code = "QUALITY_CONTROL"
-		if not self.reference_id:
-			self.reference_id = str(uuid.uuid4())
-		if not self.submitted_by:
-			self.submitted_by = frappe.session.user
+    # ---------------------------------------------------------------------
+    # Lifecycle
+    # ---------------------------------------------------------------------
 
-		# 2. Strict Link Validations
-		if not self.inspector:
-			frappe.throw("Inspector ID is mandatory.")
-		if not frappe.db.exists("Console Employee", self.inspector):
-			frappe.throw(f"Inspector ID <b>{self.inspector}</b> is not a valid Employee.")
-			
-		if self.operator:
-			if not frappe.db.exists("Console Employee", self.operator):
-				frappe.throw(f"Operator ID <b>{self.operator}</b> is not a valid Employee.")
+    def validate(self):
+        # Bridge audit-trail writes use _safe_local_create and skip strict
+        # validation so a partial Dash payload still leaves a diagnostic row.
+        if self.flags.get("from_local_cache"):
+            return
 
-		if not self.item_code:
-			frappe.throw("Item Code is mandatory.")
-		if not frappe.db.exists("Console Item", self.item_code):
-			frappe.throw(f"Item Code <b>{self.item_code}</b> does not exist.")
+        self._init_sync_fields()
+        self._validate_identity()
+        self._resolve_template()
+        self._validate_and_aggregate_defects()
+        self._compute_uom_conversions()
+        self._compute_rejection_percentage()
+        self._validate_totals()
 
-		# 3. Dynamic Warehouse Validation (Resolved at scan-time or validated at template level)
-		if self.workstation and not frappe.db.exists("Console Workstation", self.workstation):
-			frappe.throw(f"Workstation <b>{self.workstation}</b> is not valid.")
-			
-		if self.mould_reference and not frappe.db.exists("Console Asset", self.mould_reference):
-			frappe.throw(f"Mould <b>{self.mould_reference}</b> is not valid.")
+    def on_submit(self):
+        if not self.reference_id:
+            return
+        if not frappe.db.exists("Console Transaction Log", {"reference_id": self.reference_id}):
+            frappe.get_doc({
+                "doctype": "Console Transaction Log",
+                "reference_id": self.reference_id,
+                "process_code": self.process_code or PROCESS_CODE,
+                "status": "Pending",
+                "target_system": "Both",
+            }).insert(ignore_permissions=True)
 
-		# 4. Strict Template Gate
-		template_name = frappe.db.get_value("Console SPP QC Template", {"item_code": self.item_code}, "name")
-		if not template_name:
-			frappe.throw(f"No active Quality Control Template found for Item <b>{self.item_code}</b>. Please configure the template on the Ops site first.")
+    def on_cancel(self):
+        """Atomic rollback: Ops Stock Entry first, then local status flip.
 
-		# 5. Quantity & Math Validation
-		inspected = flt(self.total_inspected_qty)
-		accepted = flt(self.total_accepted_qty)
-		rejected = flt(self.total_rejected_qty)
+        If Ops cannot cancel the SE (stock consumed downstream), this raises
+        and the local cancellation aborts — we never half-cancel.
+        """
+        se_ref = self.stock_entry_reference
+        if se_ref:
+            if "shree_polymer_ops" in frappe.get_installed_apps():
+                try:
+                    se_doc = frappe.get_doc("Stock Entry", se_ref)
+                    if se_doc.docstatus == 1:
+                        se_doc.cancel()
+                except Exception as e:
+                    frappe.throw(
+                        f"Cannot cancel: failed to cancel linked Stock Entry "
+                        f"<b>{se_ref}</b> on Ops. Error: {e}"
+                    )
+            else:
+                from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+                try:
+                    call_ops_api(
+                        "frappe.client.cancel",
+                        doctype="Stock Entry",
+                        name=se_ref,
+                    )
+                except Exception as e:
+                    frappe.throw(
+                        f"Cannot cancel: failed to cancel Stock Entry "
+                        f"<b>{se_ref}</b> on Ops. Error: {e}"
+                    )
 
-		if inspected < 0:
-			frappe.throw("Total Inspected Qty cannot be negative.")
-		if accepted < 0:
-			frappe.throw("Total Accepted Qty cannot be negative.")
-		if rejected < 0:
-			frappe.throw("Total Rejected Qty cannot be negative.")
+        # Mark transaction log if present
+        if self.reference_id:
+            log_name = frappe.db.get_value(
+                "Console Transaction Log",
+                {"reference_id": self.reference_id},
+                "name",
+            )
+            if log_name:
+                frappe.db.set_value(
+                    "Console Transaction Log",
+                    log_name,
+                    "status",
+                    "Cancelled",
+                )
 
-		if inspected != accepted + rejected:
-			frappe.throw(f"Validation Error: Total Inspected Qty ({inspected}) must equal the sum of Accepted Qty ({accepted}) and Rejected Qty ({rejected}).")
+    # ---------------------------------------------------------------------
+    # Validation helpers (private)
+    # ---------------------------------------------------------------------
 
-		# 6. Mould-specific Weight Conversions (Line, Patrol, Lot)
-		if self.inspection_type in ("Line", "Patrol", "Lot"):
-			# Resolve piece weight from mould spec if not already populated
-			if self.mould_reference and not self.one_no_qty_equal_kgs:
-				self.one_no_qty_equal_kgs = frappe.db.get_value(
-					"Console Mould Specification", self.mould_reference, "one_no_qty_equal_kgs"
-				)
-			
-			if self.one_no_qty_equal_kgs:
-				self.total_rejected_qty_kg = flt(self.total_rejected_qty) * flt(self.one_no_qty_equal_kgs)
-			else:
-				self.total_rejected_qty_kg = 0.0
-		else:
-			self.one_no_qty_equal_kgs = 0.0
-			self.total_rejected_qty_kg = 0.0
+    def _init_sync_fields(self):
+        self.process_code = self.process_code or PROCESS_CODE
+        if not self.reference_id:
+            self.reference_id = str(uuid.uuid4())
+        if not self.submitted_by:
+            self.submitted_by = frappe.session.user
+        if not self.posting_date:
+            self.posting_date = today()
+        if not self.posting_time:
+            self.posting_time = nowtime()
 
-		# 7. Child Grid Parameter & Boundary Validation
-		if not self.readings:
-			frappe.throw("At least one quality inspection reading is required.")
+    def _validate_identity(self):
+        if not self.inspector_code:
+            frappe.throw("Inspector ID is mandatory.")
+        if not frappe.db.exists("Employee", self.inspector_code):
+            frappe.throw(f"Inspector <b>{self.inspector_code}</b> not found in Employee master.")
 
-		# Load template rules for lookup
-		template = frappe.get_doc("Console SPP QC Template", template_name)
-		param_map = {row.parameter: row for row in template.parameters}
+        if not self.product_ref_no:
+            frappe.throw("Product Ref No (Item) is mandatory.")
+        if not frappe.db.exists("Item", self.product_ref_no):
+            frappe.throw(f"Item <b>{self.product_ref_no}</b> not found.")
 
-		for row in self.readings:
-			if row.parameter not in param_map:
-				frappe.throw(f"Parameter <b>{row.parameter}</b> is not defined in the active QC Template for Item {self.item_code}.")
-			
-			# Backfill template boundaries to ensure data consistency
-			t_param = param_map[row.parameter]
-			row.nominal_value = t_param.nominal_value
-			row.min_value = t_param.min_value
-			row.max_value = t_param.max_value
+        if self.machine_no and not frappe.db.exists("Workstation", self.machine_no):
+            frappe.throw(f"Workstation <b>{self.machine_no}</b> not found.")
 
-			# Check range bounds
-			if row.reading_value is None:
-				frappe.throw(f"A reading value is required for Parameter <b>{row.parameter}</b>.")
-			
-			val = flt(row.reading_value)
-			if t_param.min_value <= val <= t_param.max_value:
-				row.reading_status = "Pass"
-			else:
-				row.reading_status = "Fail"
+        if self.batch_no and not frappe.db.exists("Batch", self.batch_no):
+            frappe.throw(f"Batch <b>{self.batch_no}</b> not found.")
 
-	def on_submit(self):
-		"""
-		Emits a log entry for the Bridge to track this transaction.
-		"""
-		if not self.reference_id:
-			return
+        # Backfill inspector_name if missing
+        if not self.inspector_name and self.inspector_code:
+            self.inspector_name = (
+                frappe.db.get_value("Employee", self.inspector_code, "employee_name")
+                or self.inspector_code
+            )
 
-		# Ensure a Transaction Log exists for this submission
-		if not frappe.db.exists("Console Transaction Log", {"reference_id": self.reference_id}):
-			frappe.get_doc({
-				"doctype": "Console Transaction Log",
-				"reference_id": self.reference_id,
-				"process_code": self.process_code,
-				"status": "Pending",
-				"target_system": self.target_system or "Both"
-			}).insert(ignore_permissions=True)
+    def _resolve_template(self):
+        """Look up template by (inspection_type, item) with stage-default fallback.
 
-	def on_cancel(self):
-		"""
-		Atomic rollback mechanism:
-		Attempts to cancel the linked Stock Entry on Ops first.
-		If downstream operations have consumed the stock or if the ledger is locked,
-		ERPNext will throw an error, aborting the cancellation on the Console.
-		Legacy cancellation is handled manually, so we bypass it.
-		"""
-		se_ref = self.stock_entry_reference or self.ops_reference
-		if se_ref:
-			# Check if shree_polymer_ops is installed locally (same-site mode)
-			if "shree_polymer_ops" in frappe.get_installed_apps():
-				try:
-					# Directly load and cancel Stock Entry
-					se_doc = frappe.get_doc("Stock Entry", se_ref)
-					if se_doc.docstatus == 1:
-						se_doc.cancel()
-				except Exception as e:
-					frappe.throw(
-						f"Cannot cancel: Failed to cancel linked Stock Entry <b>{se_ref}</b> on Ops. "
-						f"Error: {str(e)}"
-					)
-			else:
-				# Cross-site mode: call Ops API via HTTP
-				from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
-				try:
-					call_ops_api(
-						"frappe.client.cancel",
-						doctype="Stock Entry",
-						name=se_ref
-					)
-				except Exception as e:
-					frappe.throw(
-						f"Cannot cancel: Failed to cancel linked Stock Entry <b>{se_ref}</b> on Ops. "
-						f"Error: {str(e)}"
-					)
+        Strict gate: if neither a per-item template nor a stage default exists,
+        block submission with a clear escalation message.
+        """
+        if not self.inspection_type:
+            frappe.throw("Inspection Type is mandatory.")
 
-		# Revert Console Transaction Log status if it exists
-		if self.reference_id:
-			log_name = frappe.db.get_value("Console Transaction Log", {"reference_id": self.reference_id}, "name")
-			if log_name:
-				frappe.db.set_value("Console Transaction Log", log_name, "status", "Cancelled")
+        # 1. Per-item override
+        template = frappe.db.get_value(
+            "Console SPP Inspection Template",
+            {
+                "inspection_type": self.inspection_type,
+                "item_code": self.product_ref_no,
+                "is_active": 1,
+            },
+            "name",
+        )
 
-		# Update local sync fields to 'Cancelled'
-		self.sync_status = "Cancelled"
-		self.ops_sync_status = "Cancelled"
-		frappe.db.set_value(self.doctype, self.name, {
-			"sync_status": "Cancelled",
-			"ops_sync_status": "Cancelled"
-		}, update_modified=False)
+        # 2. Stage default (item_code IS NULL)
+        if not template:
+            stage_default = frappe.db.sql(
+                """SELECT name FROM `tabConsole SPP Inspection Template`
+                   WHERE inspection_type = %(it)s
+                     AND (item_code IS NULL OR item_code = '')
+                     AND is_active = 1
+                   LIMIT 1""",
+                {"it": self.inspection_type},
+                as_dict=True,
+            )
+            template = stage_default[0]["name"] if stage_default else None
 
-	@frappe.whitelist()
-	def apply_bridge_result(self, target, status, remote_name=None, error=None, *args, **kwargs):
-		"""Atomic per-leg callback handling for background sync success/failure.
-		"""
-		field_prefix = 'ops' if target == 'Ops' else 'legacy'
-		leg_status = 'Synced' if status == 'Success' else 'Failed'
+        if not template:
+            frappe.throw(
+                f"No active inspection template found for "
+                f"<b>{self.inspection_type}</b> on item <b>{self.product_ref_no}</b>. "
+                f"Configure a stage-default or per-item template on the Ops site first."
+            )
 
-		# Try to extract the generated Stock Entry name if present in results
-		stock_entry_ref = None
-		if target == 'Ops' and args:
-			captured_msg = args[0]
-			if isinstance(captured_msg, dict):
-				results = captured_msg.get("results") or {}
-				se_res = results.get("ops_rejection_stock_entry") or {}
-				if isinstance(se_res, dict) and se_res.get("name"):
-					stock_entry_ref = se_res.get("name")
+        self.template_used = template
 
-		# 1. Atomic per-field write for THIS leg
-		payload = {
-			f'{field_prefix}_sync_status': leg_status,
-			f'{field_prefix}_reference': remote_name,
-			f'{field_prefix}_error_message': error,
-		}
-		if stock_entry_ref:
-			payload['stock_entry_reference'] = stock_entry_ref
-			payload[f'{field_prefix}_reference'] = stock_entry_ref
+    def _validate_and_aggregate_defects(self):
+        """Validate every defect_type against the resolved template and aggregate.
 
-		frappe.db.set_value(self.doctype, self.name, payload, update_modified=False)
+        Empty `items` is allowed (zero-defect inspection — clean run). When
+        rows are present, each defect_type must be permitted by the template
+        and traceability fields are backfilled from the parent.
+        """
+        if not self.items:
+            self.total_rejected_qty = 0
+            return
 
-		# 2. Re-read BOTH legs from DB (atomic snapshot)
-		row = frappe.db.get_value(
-			self.doctype, self.name,
-			['ops_sync_status', 'legacy_sync_status'],
-			as_dict=True
-		) or {}
-		ops_st = row.get('ops_sync_status')
-		legacy_st = row.get('legacy_sync_status')
+        template = frappe.get_doc("Console SPP Inspection Template", self.template_used)
+        allowed = {row.defect_type for row in (template.defects or [])}
+        if not allowed:
+            frappe.throw(
+                f"Template <b>{self.template_used}</b> has no defect types configured. "
+                f"Add at least one defect type before submitting an inspection."
+            )
 
-		# 3. Aggregate sync status
-		if ops_st == 'Synced' and legacy_st == 'Synced':
-			new_sync = 'Success'
-		elif ops_st == 'Failed' or legacy_st == 'Failed':
-			new_sync = 'Failed'
-		elif ops_st == 'Synced' or legacy_st == 'Synced':
-			new_sync = 'Partial'
-		else:
-			new_sync = 'Pending'
+        total_rejected = 0
+        for row in self.items:
+            if not row.defect_type:
+                frappe.throw(f"Defect Type is mandatory on every row (row {row.idx}).")
+            if row.defect_type not in allowed:
+                frappe.throw(
+                    f"Defect <b>{row.defect_type}</b> on row {row.idx} is not part of "
+                    f"the <b>{self.inspection_type}</b> template for item "
+                    f"<b>{self.product_ref_no}</b>. Add it to the template first."
+                )
 
-		set_payload = {'sync_status': new_sync}
-		if error:
-			set_payload['error_log_summary'] = str(error).split('\n')[0][:140]
-		frappe.db.set_value(self.doctype, self.name, set_payload, update_modified=False)
+            # Auto-fill display label from master
+            if not row.defect_label:
+                row.defect_label = (
+                    frappe.db.get_value("Console SPP Defect Type", row.defect_type, "defect_label")
+                    or row.defect_type
+                )
 
-		# 4. Self-heal concurrent races
-		final = frappe.db.get_value(
-			self.doctype, self.name,
-			['ops_sync_status', 'legacy_sync_status', 'sync_status', 'docstatus'],
-			as_dict=True
-		) or {}
+            # Carry traceability from parent (legacy mirror behaviour)
+            row.machine_no = row.machine_no or (self.machine_no or "")
+            row.inspector_code = row.inspector_code or self.inspector_code
+            row.inspector_name = row.inspector_name or self.inspector_name
+            row.operator_name = row.operator_name or self.operator_name
+            row.product_ref_no = row.product_ref_no or self.product_ref_no
+            row.batch_no = row.batch_no or (str(self.batch_no) if self.batch_no else "")
+            row.lot_no = row.lot_no or self.lot_no
 
-		if (final.get('ops_sync_status') == 'Synced'
-				and final.get('legacy_sync_status') == 'Synced'
-				and final.get('sync_status') != 'Success'):
-			frappe.db.set_value(
-				self.doctype, self.name,
-				'sync_status', 'Success', update_modified=False
-			)
-			final['sync_status'] = 'Success'
+            qty = cint(row.rejected_qty) or 0
+            if qty < 0:
+                frappe.throw(f"Rejected Qty cannot be negative (row {row.idx}).")
+            total_rejected += qty
 
-		# 5. Auto-submit when sync_status is Success and doc is still Draft
-		if final.get('sync_status') == 'Success' and final.get('docstatus') == 0:
-			fresh = frappe.get_doc(self.doctype, self.name)
-			if fresh.docstatus == 0:
-				try:
-					fresh.submit()
-				except Exception as e:
-					frappe.log_error(
-						f'Auto-submit failed for {fresh.name}: {e}',
-						f'apply_bridge_result.{self.doctype}'
-					)
+            # Per-row weight (only meaningful for moulding inspections)
+            if self.inspection_type in MOULDING_TYPES and self.one_no_qty_equal_kgs:
+                row.rejected_qty_kg = qty * flt(self.one_no_qty_equal_kgs)
+            else:
+                row.rejected_qty_kg = 0.0
 
-		frappe.db.commit()
+        # Parent total is authoritative — sum of child rows overrides any UI value
+        self.total_rejected_qty = total_rejected
+
+    def _compute_uom_conversions(self):
+        """Bidirectional Nos ↔ Kgs conversion for moulding inspections."""
+        if self.inspection_type not in MOULDING_TYPES:
+            # Incoming / Final Visual: Nos only, no conversion
+            self.one_no_qty_equal_kgs = 0.0
+            self.one_kg_equal_nos = 0.0
+            self.total_inspected_qty_nos = flt(self.total_inspected_qty)
+            self.total_inspected_qty_kgs = 0.0
+            self.total_rejected_qty_kg = 0.0
+            return
+
+        # Resolve piece weight from mould spec if not already populated
+        if self.mould_reference and not self.one_no_qty_equal_kgs:
+            piece_weight = frappe.db.get_value(
+                "Console Mould Specification",
+                self.mould_reference,
+                "one_no_qty_equal_kgs",
+            )
+            if piece_weight:
+                self.one_no_qty_equal_kgs = flt(piece_weight)
+
+        ppw = flt(self.one_no_qty_equal_kgs)
+        if ppw > 0:
+            self.one_kg_equal_nos = 1.0 / ppw
+            self.total_rejected_qty_kg = flt(self.total_rejected_qty) * ppw
+        else:
+            self.one_kg_equal_nos = 0.0
+            self.total_rejected_qty_kg = 0.0
+
+        # Bidirectional inspected totals
+        inspected_nos = flt(self.total_inspected_qty_nos) or flt(self.total_inspected_qty)
+        self.total_inspected_qty_nos = inspected_nos
+        if ppw > 0:
+            self.total_inspected_qty_kgs = inspected_nos * ppw
+
+    def _compute_rejection_percentage(self):
+        if flt(self.total_inspected_qty) > 0:
+            self.total_rejected_qty_in_percentage = (
+                flt(self.total_rejected_qty) / flt(self.total_inspected_qty)
+            ) * 100.0
+        else:
+            self.total_rejected_qty_in_percentage = 0.0
+
+    def _validate_totals(self):
+        inspected = flt(self.total_inspected_qty)
+        rejected = flt(self.total_rejected_qty)
+        if inspected < 0:
+            frappe.throw("Total Inspected Qty cannot be negative.")
+        if rejected < 0:
+            frappe.throw("Total Rejected Qty cannot be negative.")
+        if rejected > inspected:
+            frappe.throw(
+                f"Total Rejected Qty ({rejected}) cannot exceed Total Inspected Qty "
+                f"({inspected})."
+            )
+
+    # ---------------------------------------------------------------------
+    # Bridge callback
+    # ---------------------------------------------------------------------
+
+    @frappe.whitelist()
+    def apply_bridge_result(self, target, status, remote_name=None, error=None, *args, **kwargs):
+        """Per-leg callback. Updates ops_/legacy_ fields atomically.
+
+        Note: there is no aggregate `sync_status` field on this doctype
+        (intentional simplification vs. Console Inspection — supervisors look
+        at the two leg-status fields directly).
+        """
+        field_prefix = "ops" if target == "Ops" else "legacy"
+        leg_status = "Success" if status == "Success" else "Failed"
+
+        # Extract Stock Entry name from Ops result if present
+        stock_entry_ref = None
+        if target == "Ops" and args:
+            captured_msg = args[0]
+            if isinstance(captured_msg, dict):
+                results = captured_msg.get("results") or {}
+                se_res = results.get("ops_rejection_stock_entry") or {}
+                if isinstance(se_res, dict) and se_res.get("name"):
+                    stock_entry_ref = se_res.get("name")
+
+        payload = {
+            f"{field_prefix}_sync_status": leg_status,
+            f"{field_prefix}_name": remote_name,
+            f"{field_prefix}_error_message": (str(error) if error else None),
+        }
+        if stock_entry_ref:
+            payload["stock_entry_reference"] = stock_entry_ref
+
+        frappe.db.set_value(self.doctype, self.name, payload, update_modified=False)
+
+        # Auto-submit when both legs are Success and doc is still Draft
+        snapshot = frappe.db.get_value(
+            self.doctype, self.name,
+            ["ops_sync_status", "legacy_sync_status", "docstatus"],
+            as_dict=True,
+        ) or {}
+        both_synced = (
+            snapshot.get("ops_sync_status") == "Success"
+            and snapshot.get("legacy_sync_status") == "Success"
+        )
+        if both_synced and snapshot.get("docstatus") == 0:
+            try:
+                fresh = frappe.get_doc(self.doctype, self.name)
+                fresh.submit()
+            except Exception as e:
+                frappe.log_error(
+                    f"Auto-submit failed for {self.name}: {e}",
+                    f"apply_bridge_result.{self.doctype}",
+                )
+
+        frappe.db.commit()
