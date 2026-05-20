@@ -55,6 +55,14 @@ interface CompoundInfo {
     /** Moulding-station cavity captured on the source CI — carried forward verbatim */
     cavity_no?: number
     no_enough_aging?: number
+    deviation_name?: string | null
+    deviation_sync_status?: string | null
+    deviation_ops_sync_status?: string | null
+    deviation_legacy_sync_status?: string | null
+    deviation_legacy_error?: string | null
+    deviation_ops_error?: string | null
+    deviation_reason?: string | null
+    deviation_status?: string | null
 }
 
 // ─── Spec → Legacy field mapping (mirrors CompoundInspectionEntry) ────────────
@@ -554,6 +562,14 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                         )}
                                     </div>
                                     <div className="text-xs opacity-80 font-medium truncate mt-1">{ci.item_code}</div>
+                                    {ci.deviation_sync_status && (
+                                        <div className="mt-1">
+                                            <Badge variant="outline" className={`text-[10px] font-black tracking-tight ${ci.deviation_sync_status === 'Failed' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                                                <XCircle className="h-3 w-3 mr-1 inline text-rose-600 animate-pulse" />
+                                                Sync {ci.deviation_sync_status}
+                                            </Badge>
+                                        </div>
+                                    )}
                                     <div className="text-mini opacity-60 mt-2 border-t border-black/5 pt-1">{ci.creation ? format(new Date(ci.creation), 'dd MMM, HH:mm') : ci.qi_name}</div>
                                 </button>
                             ))
@@ -598,6 +614,29 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                     </AlertDescription>
                                 </Alert>
                             )}
+
+                            {compoundInfo.deviation_sync_status && (
+                                <Alert className="bg-red-50 border-red-500 shadow-md animate-in slide-in-from-top-4">
+                                    <XCircle className="h-4 w-4 text-red-600 animate-bounce" />
+                                    <AlertDescription className="text-xs text-red-955 font-bold ml-2">
+                                        <span className="uppercase text-mini text-red-600 font-black block mb-1">Deviation Sync {compoundInfo.deviation_sync_status}</span>
+                                        A deviation entry was already made for this batch, but sync to ERPNext failed.
+                                        {compoundInfo.deviation_legacy_error && (
+                                            <div className="mt-1 bg-white/60 p-1.5 rounded border border-red-100 font-mono text-[10px] text-red-900">
+                                                <span className="font-bold text-rose-700">Legacy Bridge:</span> {compoundInfo.deviation_legacy_error}
+                                            </div>
+                                        )}
+                                        {compoundInfo.deviation_ops_error && (
+                                            <div className="mt-1 bg-white/60 p-1.5 rounded border border-red-100 font-mono text-[10px] text-red-900">
+                                                <span className="font-bold text-amber-700">Ops DB:</span> {compoundInfo.deviation_ops_error}
+                                            </div>
+                                        )}
+                                        <div className="mt-2 text-[10px] text-slate-500 font-medium">
+                                            Please resolve the data error above and resubmit the deviation below to retry.
+                                         </div>
+                                     </AlertDescription>
+                                 </Alert>
+                             )}
 
                             {/* Detailed Readings Grid */}
                             <Card className="shadow-lg border-rose-100">

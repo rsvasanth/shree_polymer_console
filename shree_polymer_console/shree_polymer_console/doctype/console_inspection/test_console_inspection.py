@@ -10,21 +10,44 @@ TEST_INSPECTION_TYPE = "_TEST_COMPOUND_INSPECTION"
 
 def _ensure_test_template():
     """Create a minimal Console Process Template fixture for tests."""
-    if frappe.db.exists("Console Process Template", TEST_INSPECTION_TYPE):
-        return
-    tpl = frappe.get_doc({
-        "doctype": "Console Process Template",
-        "name": TEST_INSPECTION_TYPE,
-        "process_code": TEST_INSPECTION_TYPE,
-        "template_name": "Test Compound Inspection",
-        "is_active": 1,
-        "is_inspection_type": 1,
-        "inspection_family": "Compound",
-        "legacy_target_doctype": "Compound Inspection",
-        "ops_target_doctype": "Quality Inspection",
-        "ui_component_name": "CompoundInspectionEntry",
-    })
-    tpl.insert(ignore_permissions=True)
+    if not frappe.db.exists("Console Process Template", TEST_INSPECTION_TYPE):
+        tpl = frappe.get_doc({
+            "doctype": "Console Process Template",
+            "name": TEST_INSPECTION_TYPE,
+            "process_code": TEST_INSPECTION_TYPE,
+            "template_name": "Test Compound Inspection",
+            "is_active": 1,
+            "is_inspection_type": 1,
+            "inspection_family": "Compound",
+            "legacy_target_doctype": "Compound Inspection",
+            "ops_target_doctype": "Quality Inspection",
+            "ui_component_name": "CompoundInspectionEntry",
+        })
+        tpl.insert(ignore_permissions=True)
+
+    if not frappe.db.exists("Console Item", "_Test Item"):
+        frappe.get_doc({
+            "doctype": "Console Item",
+            "item_code": "_Test Item",
+            "item_name": "Test Item",
+        }).insert(ignore_permissions=True)
+
+    if not frappe.db.exists("Console Employee", "_Test Employee"):
+        frappe.get_doc({
+            "doctype": "Console Employee",
+            "employee_id": "_Test Employee",
+            "employee_name": "Test Employee",
+            "status": "Active",
+        }).insert(ignore_permissions=True)
+
+    if not frappe.db.exists("Console Employee", "_Test QM"):
+        frappe.get_doc({
+            "doctype": "Console Employee",
+            "employee_id": "_Test QM",
+            "employee_name": "Test QM",
+            "status": "Active",
+        }).insert(ignore_permissions=True)
+
     frappe.db.commit()
 
 
@@ -196,6 +219,7 @@ class TestConsoleInspection(FrappeTestCase):
             "inspection_type": TEST_INSPECTION_TYPE,
             "reference_id": "TEST-INSP-PARTIAL",
             "posting_date": "2026-04-30",
+            "inspector_id": "_Test Employee",
             # mix_barcode intentionally missing — would normally throw
         })
         doc.flags.from_local_cache = True
