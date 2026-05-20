@@ -31,7 +31,7 @@ import {
     DialogFooter,
 } from "@/components/ui/dialog"
 import { SearchableSelect } from '@/components/ui/searchable-select'
-import { ProcessHeader } from '@/components/shared/ProcessHeader'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import { useUserInfo } from '@/hooks/useUserInfo'
@@ -470,24 +470,17 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
 
     if (view === 'list') {
         return (
-            <div className="h-full flex flex-col overflow-hidden">
-                <div className="bg-slate-900 border-b border-slate-800 px-6 py-4 flex items-center justify-between gap-4 shadow-lg z-10">
-                    <div className="flex items-center gap-3">
-                        <div className="bg-primary p-2 rounded-lg shadow-inner">
-                            <Hammer className="w-5 h-5 text-white" />
-                        </div>
-                        <div>
-                            <h1 className="text-sm font-black leading-none text-white tracking-tight">WORK PLANNING</h1>
-                            <p className="text-[10px] text-slate-400 mt-0.5 font-bold uppercase tracking-widest">Saved Draft Plans</p>
-                        </div>
-                    </div>
-                    <Button onClick={handleCreateNew} size="sm" className="h-9 gap-2 px-6 bg-emerald-500 hover:bg-emerald-600 text-white shadow-[0_0_15px_rgba(16,185,129,0.3)] transition-all border-none">
-                        <Plus className="w-4 h-4" />
-                        <span className="text-xs font-black uppercase tracking-widest">New Plan</span>
-                    </Button>
-                </div>
-                
-                <div className="flex-1 p-6 overflow-auto">
+            <ProcessScreen
+                icon={Hammer}
+                title="Work Planning"
+                subtitle="Saved Draft Plans"
+                primaryAction={{
+                    label: 'New Plan',
+                    onClick: handleCreateNew,
+                    icon: Plus,
+                }}
+            >
+                <div className="flex-1 overflow-auto">
                     {/* Premium, Interactive Filter Bar */}
                     <div className="mb-6 grid grid-cols-1 md:grid-cols-4 gap-4 bg-white p-5 rounded-2xl border border-slate-200/60 shadow-sm transition-all duration-300">
                         <div className="flex flex-col gap-1.5">
@@ -707,37 +700,20 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
-            </div>
+            </ProcessScreen>
         )
     }
 
     return (
-        <div className="h-full flex flex-col overflow-hidden">
-            {/* Filled Top Bar */}
-            <div className="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-4 shadow-lg z-10">
-                <div className="flex items-center gap-3">
-                    <div className="bg-primary p-2 rounded-lg shadow-inner">
-                        <Hammer className="w-5 h-5 text-white" />
-                    </div>
-                    <div>
-                        <h1 className="text-sm font-black leading-none text-white tracking-tight">
-                            {editingPlanName ? 'EDIT PLAN' : 'NEW PLAN'}
-                        </h1>
-                        <p className="text-[10px] text-slate-400 mt-0.5 font-bold uppercase tracking-widest">{referenceId}</p>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-6">
-                    <div className="flex items-center gap-2">
-                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Date</Label>
-                        <Input
-                            type="date"
-                            className="h-8 py-0 text-xs w-36 bg-slate-800 border-slate-700 text-white font-bold focus:ring-primary/50"
-                            value={date}
-                            onChange={(e) => setDate(e.target.value)}
-                        />
-                    </div>
-
+        <ProcessScreen
+            icon={Hammer}
+            title={editingPlanName ? 'Edit Plan' : 'New Plan'}
+            subtitle={referenceId}
+            date={date}
+            onDateChange={setDate}
+            canEditDateTime={true}
+            headerExtra={(
+                <>
                     <div className="flex items-center gap-2 w-48">
                         <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Shift</Label>
                         <SearchableSelect
@@ -751,7 +727,6 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                             className="h-8 text-xs bg-slate-800 border-slate-700 text-white font-bold"
                         />
                     </div>
-
                     <div className="flex items-center gap-2 w-64">
                         <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Supervisor</Label>
                         <SearchableSelect
@@ -765,7 +740,6 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                             className="h-8 text-xs bg-slate-800 border-slate-700 text-white font-bold"
                         />
                     </div>
-
                     <div className="flex items-center gap-2 px-3 border-l border-slate-700 ml-2">
                         <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Add-on</Label>
                         <Switch
@@ -774,30 +748,24 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                             className="scale-75 data-[state=checked]:bg-primary"
                         />
                     </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white"
-                        onClick={() => setView('list')}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        size="sm"
-                        className="h-9 gap-2 px-6 bg-emerald-500 hover:bg-emerald-600 text-white shadow-[0_0_15px_rgba(16,185,129,0.3)] transition-all border-none"
-                        disabled={isSaving || planItems.length === 0}
-                        onClick={handleSaveDraft}
-                    >
-                        {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                        <span className="text-xs font-black uppercase tracking-widest">Save Draft</span>
-                    </Button>
-                </div>
-            </div>
-
-            <div className="flex-1 flex flex-col p-4 overflow-hidden gap-4">
+                </>
+            )}
+            onCancel={() => setView('list')}
+            primaryAction={{
+                label: 'Save Draft',
+                onClick: handleSaveDraft,
+                disabled: isSaving || planItems.length === 0,
+                loading: isSaving,
+            }}
+            footer={{
+                left: (
+                    <>
+                        <span>{planItems.length} Items Planned</span>
+                        <span>Shift {currentShiftData?.shift_series || '—'}</span>
+                    </>
+                ),
+            }}
+        >
                 {/* Main Card */}
                 <Card className="flex-1 flex flex-col shadow-2xl border-none overflow-hidden rounded-xl">
                     <div className="p-4 border-b flex items-center justify-between">
@@ -944,14 +912,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                         </div>
                     )}
 
-                    <div className="px-4 py-1.5 bg-slate-50 border-t flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                        <div className="flex gap-4">
-                            <span>{planItems.length} Items Planned</span>
-                            <span>Shift {currentShiftData?.shift_series || '—'}</span>
-                        </div>
-                    </div>
                 </Card>
-            </div>
-        </div>
+        </ProcessScreen>
     )
 }

@@ -25,6 +25,7 @@ import {
 import { format } from 'date-fns'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { AttachmentSection } from '@/components/shared/AttachmentSection'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -594,8 +595,96 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
     // ─── Render ────────────────────────────────────────────────────────────────
 
+    const historySheet = (
+        <Sheet open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
+            <SheetTrigger asChild>
+                <Button size="sm" variant="outline" className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white gap-2">
+                    <History className="h-4 w-4" />
+                    <span className="text-xs font-black uppercase tracking-widest">History</span>
+                </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-[450px] sm:w-[540px] bg-slate-50 p-0 border-l-4 border-blue-600">
+                <SheetHeader className="p-6 bg-blue-600 text-white">
+                    <SheetTitle className="text-white font-black uppercase tracking-tighter flex items-center gap-2">
+                        <History className="h-5 w-5" /> Recent Inspections
+                    </SheetTitle>
+                </SheetHeader>
+                <div className="p-4 space-y-3 overflow-y-auto max-h-[calc(100vh-100px)]">
+                    {history.length === 0 ? (
+                        <div className="text-center py-20 text-slate-400">
+                            <FileText className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                            <p className="font-bold">No recent inspections found</p>
+                        </div>
+                    ) : (
+                        history.map((entry, idx) => (
+                            <div key={idx} className="bg-white p-4 rounded-xl border-2 border-slate-200 shadow-sm hover:border-blue-600 transition-all group">
+                                <div className="flex justify-between items-start mb-3">
+                                    <div>
+                                        <div className="text-mini font-black text-blue-600 uppercase tracking-widest mb-0.5">{entry.name}</div>
+                                        <div className="text-sm font-black text-slate-800 leading-tight">{entry.item_name}</div>
+                                        <div className="text-tiny font-bold text-slate-400 uppercase">{entry.item_code}</div>
+                                    </div>
+                                    <Badge className={entry.status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}>
+                                        {entry.status}
+                                    </Badge>
+                                </div>
+                                <Separator className="my-2 opacity-50" />
+                                <div className="grid grid-cols-2 gap-2 text-mini text-slate-500 font-bold mb-3">
+                                    <div className="flex items-center gap-1"><Clock className="h-3 w-3" /> {format(new Date(entry.inspected_at), 'dd MMM, HH:mm')}</div>
+                                    <div className="flex items-center gap-1 justify-end"><User className="h-3 w-3" /> {entry.operator_id}</div>
+                                    <div className="flex items-center gap-1"><Package className="h-3 w-3" /> {entry.spp_batch_no}</div>
+                                    <div className="flex items-center gap-1 justify-end"><Weight className="h-3 w-3" /> {entry.transfer_qty?.toFixed(3)} Kg</div>
+                                </div>
+                                <Button
+                                    variant="outline"
+                                    className="w-full font-black uppercase text-mini h-8 gap-2 border-2 hover:bg-slate-50 rounded-lg"
+                                    onClick={() => handleReprint(entry)}
+                                >
+                                    <Printer className="h-3.5 w-3.5" /> Reprint Barcode
+                                </Button>
+                            </div>
+                        ))
+                    )}
+                </div>
+            </SheetContent>
+        </Sheet>
+    )
+
     return (
-        <div className="h-full flex flex-col overflow-hidden relative">
+        <ProcessScreen
+            icon={FlaskConical}
+            title="Compound Inspection"
+            subtitle="QC Entry — Lab Testing Station"
+            date={postingDate}
+            onDateChange={setPostingDate}
+            time={postingTime}
+            onTimeChange={setPostingTime}
+            canEditDateTime={isSystemManager || isAdministrator}
+            headerActions={historySheet}
+            onCancel={onCancel}
+            primaryAction={{
+                label: 'Submit',
+                onClick: handleSubmit,
+                disabled: isSubmitting || !compoundInfo || !operatorName || readings.some(r => r.observed === '') || (compoundInfo?.is_retest && !retestReason.trim()) || (noEnoughAging && !approverName),
+                loading: isSubmitting,
+            }}
+            footer={compoundInfo ? {
+                left: (
+                    <>
+                        <span>{readings.filter(r => r.observed !== '').length}/{readings.length} Readings</span>
+                        <span>Sample {sampleWeight || '—'}g</span>
+                        <span>Transfer {transferQty.toFixed(3)} Kg</span>
+                        {status && (
+                            <Badge className={`text-[10px] font-black px-2 py-0 h-4 ${status === 'Accepted' ? 'bg-emerald-600' : 'bg-rose-600'} text-white`}>
+                                {status}
+                            </Badge>
+                        )}
+                    </>
+                ),
+                right: { label: 'Reset Form', onClick: handleReset, disabled: isSubmitting },
+            } : undefined}
+            bodyScrollable
+        >
 
             {/* ── Submission Result Modal (same design as MixingProcessEntry) ── */}
             <Dialog open={showResultModal} onOpenChange={(open) => { if (!open) { setShowResultModal(false); onComplete?.(submissionResult) } }}>
@@ -733,136 +822,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 </div>
             )}
 
-            {/* ─── Dark Header Strip (WP-style) ─── */}
-            <div className="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-4 shadow-lg z-10">
-                <div className="flex items-center gap-3">
-                    <div className="bg-primary p-2 rounded-lg shadow-inner">
-                        <FlaskConical className="w-5 h-5 text-white" />
-                    </div>
-                    <div>
-                        <h1 className="text-sm font-black leading-none text-white tracking-tight">COMPOUND INSPECTION</h1>
-                        <p className="text-[10px] text-slate-400 mt-0.5 font-bold uppercase tracking-widest">QC Entry — Lab Testing Station</p>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-6">
-                    <div className="flex items-center gap-2">
-                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Date</Label>
-                        {isSystemManager || isAdministrator ? (
-                            <Input
-                                type="date"
-                                value={postingDate}
-                                onChange={(e) => setPostingDate(e.target.value)}
-                                className="h-8 py-0 text-xs w-36 bg-slate-800 border-slate-700 text-white font-bold focus:ring-primary/50"
-                            />
-                        ) : (
-                            <Badge variant="outline" className="h-8 px-3 text-xs font-bold bg-slate-800 text-white border-slate-700">
-                                {format(new Date(`${postingDate}T00:00:00`), 'dd-MM-yyyy')}
-                            </Badge>
-                        )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Time</Label>
-                        {isSystemManager || isAdministrator ? (
-                            <Input
-                                type="time"
-                                value={postingTime}
-                                onChange={(e) => setPostingTime(e.target.value)}
-                                className="h-8 py-0 text-xs w-28 bg-slate-800 border-slate-700 text-white font-bold focus:ring-primary/50"
-                            />
-                        ) : (
-                            <Badge variant="outline" className="h-8 px-3 text-xs font-bold bg-slate-800 text-white border-slate-700">
-                                {postingTime}
-                            </Badge>
-                        )}
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                    <Sheet open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
-                        <SheetTrigger asChild>
-                            <Button size="sm" variant="outline" className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white gap-2">
-                                <History className="h-4 w-4" />
-                                <span className="text-xs font-black uppercase tracking-widest">History</span>
-                            </Button>
-                        </SheetTrigger>
-                        <SheetContent side="right" className="w-[450px] sm:w-[540px] bg-slate-50 p-0 border-l-4 border-blue-600">
-                            <SheetHeader className="p-6 bg-blue-600 text-white">
-                                <SheetTitle className="text-white font-black uppercase tracking-tighter flex items-center gap-2">
-                                    <History className="h-5 w-5" /> Recent Inspections
-                                </SheetTitle>
-                            </SheetHeader>
-                            <div className="p-4 space-y-3 overflow-y-auto max-h-[calc(100vh-100px)]">
-                                {history.length === 0 ? (
-                                    <div className="text-center py-20 text-slate-400">
-                                        <FileText className="h-12 w-12 mx-auto mb-4 opacity-20" />
-                                        <p className="font-bold">No recent inspections found</p>
-                                    </div>
-                                ) : (
-                                    history.map((entry, idx) => (
-                                        <div key={idx} className="bg-white p-4 rounded-xl border-2 border-slate-200 shadow-sm hover:border-blue-600 transition-all group">
-                                            <div className="flex justify-between items-start mb-3">
-                                                <div>
-                                                    <div className="text-mini font-black text-blue-600 uppercase tracking-widest mb-0.5">{entry.name}</div>
-                                                    <div className="text-sm font-black text-slate-800 leading-tight">{entry.item_name}</div>
-                                                    <div className="text-tiny font-bold text-slate-400 uppercase">{entry.item_code}</div>
-                                                </div>
-                                                <Badge className={entry.status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}>
-                                                    {entry.status}
-                                                </Badge>
-                                            </div>
-                                            <Separator className="my-2 opacity-50" />
-                                            <div className="grid grid-cols-2 gap-2 text-mini text-slate-500 font-bold mb-3">
-                                                <div className="flex items-center gap-1"><Clock className="h-3 w-3" /> {format(new Date(entry.inspected_at), 'dd MMM, HH:mm')}</div>
-                                                <div className="flex items-center gap-1 justify-end"><User className="h-3 w-3" /> {entry.operator_id}</div>
-                                                <div className="flex items-center gap-1"><Package className="h-3 w-3" /> {entry.spp_batch_no}</div>
-                                                <div className="flex items-center gap-1 justify-end"><Weight className="h-3 w-3" /> {entry.transfer_qty?.toFixed(3)} Kg</div>
-                                            </div>
-                                            <Button
-                                                variant="outline"
-                                                className="w-full font-black uppercase text-mini h-8 gap-2 border-2 hover:bg-slate-50 rounded-lg"
-                                                onClick={() => handleReprint(entry)}
-                                            >
-                                                <Printer className="h-3.5 w-3.5" /> Reprint Barcode
-                                            </Button>
-                                        </div>
-                                    ))
-                                )}
-                            </div>
-                        </SheetContent>
-                    </Sheet>
-
-                    {onCancel && (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white"
-                            onClick={onCancel}
-                        >
-                            Cancel
-                        </Button>
-                    )}
-                    <Button
-                        size="sm"
-                        onClick={handleSubmit}
-                        disabled={
-                            isSubmitting ||
-                            !compoundInfo ||
-                            !operatorName ||
-                            readings.some(r => r.observed === '') ||
-                            (compoundInfo?.is_retest && !retestReason.trim()) ||
-                            (noEnoughAging && !approverName)
-                        }
-                        className="h-9 gap-2 px-6 bg-emerald-500 hover:bg-emerald-600 text-white shadow-[0_0_15px_rgba(16,185,129,0.3)] transition-all border-none disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed"
-                    >
-                        {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                        <span className="text-xs font-black uppercase tracking-widest">Submit</span>
-                    </Button>
-                </div>
-            </div>
-
-            {/* ─── Scrollable Body ─── */}
-            <div className="flex-1 px-4 py-4 overflow-y-auto flex flex-col gap-4 min-h-0">
+            {/* ─── Body ─── */}
+            <>
 
                 {/* Scan Zone — Inspector + Barcode */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1232,31 +1193,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                     </div>
                 </div>
             )}
-            </div>
-
-            {/* ─── Footer Status Strip (WP-style) ─── */}
-            {compoundInfo && (
-                <div className="px-4 py-1.5 bg-card border-t flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-muted-foreground shrink-0">
-                    <div className="flex gap-4 items-center">
-                        <span>{readings.filter(r => r.observed !== '').length}/{readings.length} Readings</span>
-                        <span>Sample {sampleWeight || '—'}g</span>
-                        <span>Transfer {transferQty.toFixed(3)} Kg</span>
-                        {status && (
-                            <Badge className={`text-[10px] font-black px-2 py-0 h-4 ${status === 'Accepted' ? 'bg-emerald-600' : 'bg-rose-600'} text-white`}>
-                                {status}
-                            </Badge>
-                        )}
-                    </div>
-                    <button
-                        type="button"
-                        onClick={handleReset}
-                        disabled={isSubmitting}
-                        className="hover:text-foreground transition-colors disabled:opacity-50"
-                    >
-                        Reset Form
-                    </button>
-                </div>
-            )}
-        </div>
+            </>
+        </ProcessScreen>
     )
 }

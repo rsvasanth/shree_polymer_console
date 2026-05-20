@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { BOMPanel } from '@/components/shared/BOMPanel'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import { Clock, User, Package, Weight, CheckCircle2, AlertCircle, AlertTriangle, Search, Circle, Database, Printer, Factory, FileText, Settings2 } from 'lucide-react'
 import { format } from 'date-fns'
 import {
@@ -823,7 +824,33 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
     const legacyWipWarehouse = wipConfig?.legacy_warehouse || template.wip_warehouse || ""
 
     return (
-        <div className="h-full flex flex-col overflow-hidden relative">
+        <ProcessScreen
+            icon={Clock}
+            title="Final Batch Mixing"
+            subtitle="Compound Prep — Factory Floor"
+            date={startDate}
+            onDateChange={setStartDate}
+            time={startTime}
+            onTimeChange={setStartTime}
+            canEditDateTime={isSystemManager || isAdministrator}
+            onCancel={onCancel}
+            footer={{
+                left: (
+                    <>
+                        <Badge className={`text-[10px] font-black px-2 py-0 h-4 ${currentStep === 'complete' ? 'bg-emerald-600' : currentStep === 'scanning' ? 'bg-blue-600' : 'bg-slate-500'} text-white`}>
+                            {currentStep === 'complete' ? 'Mixing Complete' : currentStep === 'scanning' ? 'Scanning' : 'Awaiting Setup'}
+                        </Badge>
+                        {operator && <span>Operator: {operator}</span>}
+                        {producedItem && <span>Producing: {producedItem}</span>}
+                        {scannedItems.length > 0 && <span>{scannedItems.length} Materials Scanned</span>}
+                        {producedQty && <span>Yield: {producedQty} Kg</span>}
+                    </>
+                ),
+                right: (operator || producedItem || scannedItems.length > 0)
+                    ? { label: 'Reset Process', onClick: handleReset, disabled: isSubmitting }
+                    : undefined,
+            }}
+        >
             <Dialog open={showSuccessModal} onOpenChange={(open) => {
                 if (!open) {
                     setShowSuccessModal(false)
@@ -926,67 +953,8 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                 />
             )}
 
-            {/* ─── Dark Header Strip (WP-style) ─── */}
-            <div className="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-4 shadow-lg z-10">
-                <div className="flex items-center gap-3">
-                    <div className="bg-primary p-2 rounded-lg shadow-inner">
-                        <Clock className="w-5 h-5 text-white" />
-                    </div>
-                    <div>
-                        <h1 className="text-sm font-black leading-none text-white tracking-tight">FINAL BATCH MIXING</h1>
-                        <p className="text-[10px] text-slate-400 mt-0.5 font-bold uppercase tracking-widest">Compound Prep — Factory Floor</p>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-6">
-                    <div className="flex items-center gap-2">
-                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Date</Label>
-                        {isSystemManager || isAdministrator ? (
-                            <Input
-                                type="date"
-                                value={startDate}
-                                onChange={(e) => setStartDate(e.target.value)}
-                                className="h-8 py-0 text-xs w-36 bg-slate-800 border-slate-700 text-white font-bold focus:ring-primary/50"
-                            />
-                        ) : (
-                            <Badge variant="outline" className="h-8 px-3 text-xs font-bold bg-slate-800 text-white border-slate-700">
-                                {format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}
-                            </Badge>
-                        )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Time</Label>
-                        {isSystemManager || isAdministrator ? (
-                            <Input
-                                type="time"
-                                value={startTime}
-                                onChange={(e) => setStartTime(e.target.value)}
-                                className="h-8 py-0 text-xs w-28 bg-slate-800 border-slate-700 text-white font-bold focus:ring-primary/50"
-                            />
-                        ) : (
-                            <Badge variant="outline" className="h-8 px-3 text-xs font-bold bg-slate-800 text-white border-slate-700">
-                                {startTime}
-                            </Badge>
-                        )}
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                    {onCancel && (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white"
-                            onClick={onCancel}
-                        >
-                            Cancel
-                        </Button>
-                    )}
-                </div>
-            </div>
-
-            {/* ─── Body Container ─── */}
-            <div className="flex-1 flex flex-col p-4 gap-4 overflow-hidden min-h-0">
+            {/* ─── Body ─── */}
+            <>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
@@ -1123,30 +1091,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                     <BOMPanel bomInfo={bomInfo} scannedItems={scannedItems} />
                 </div>
                 </div>
-            </div>
-
-            {/* ─── Footer Status Strip ─── */}
-            <div className="px-4 py-1.5 bg-card border-t flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-muted-foreground shrink-0">
-                <div className="flex gap-4 items-center">
-                    <Badge className={`text-[10px] font-black px-2 py-0 h-4 ${currentStep === 'complete' ? 'bg-emerald-600' : currentStep === 'scanning' ? 'bg-blue-600' : 'bg-slate-500'} text-white`}>
-                        {currentStep === 'complete' ? 'Mixing Complete' : currentStep === 'scanning' ? 'Scanning' : 'Awaiting Setup'}
-                    </Badge>
-                    {operator && <span>Operator: {operator}</span>}
-                    {producedItem && <span>Producing: {producedItem}</span>}
-                    {scannedItems.length > 0 && <span>{scannedItems.length} Materials Scanned</span>}
-                    {producedQty && <span>Yield: {producedQty} Kg</span>}
-                </div>
-                {(operator || producedItem || scannedItems.length > 0) && (
-                    <button
-                        type="button"
-                        onClick={handleReset}
-                        disabled={isSubmitting}
-                        className="hover:text-foreground transition-colors disabled:opacity-50"
-                    >
-                        Reset Process
-                    </button>
-                )}
-            </div>
+            </>
 
             <div style={{ display: 'none' }}>
                 <div ref={labelRef}>
@@ -1164,7 +1109,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                     }} />
                 </div>
             </div>
-        </div>
+        </ProcessScreen>
     )
 }
 
