@@ -4180,7 +4180,7 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         existing = frappe.db.get_value(
             "Console Transaction Log",
             {
-                "process_type": "COMPOUND_INSPECTION",
+                "process_code": "COMPOUND_INSPECTION",
                 "status": ["in", ["Success", "Pending"]],
                 "request_payload": ["like", f'%"{barcode}"%']
             },

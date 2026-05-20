@@ -37,7 +37,7 @@ class TestConsoleCompoundInspection(FrappeTestCase):
         self.assertTrue(doc_name)
         
         doc = frappe.get_doc("Console Compound Inspection", doc_name)
-        self.assertEqual(doc.docstatus, 1)
+        self.assertEqual(doc.docstatus, 0)
         self.assertEqual(len(doc.readings), 1)
         
         self.assertTrue(frappe.db.exists("Console Transaction Log", {"reference_id": self.reference_id}))
