@@ -780,7 +780,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                     <Button
                         size="sm"
                         variant="outline"
-                        className="h-9 px-4 text-white border-slate-600 hover:bg-slate-800"
+                        className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white"
                         onClick={() => setView('list')}
                     >
                         Cancel
@@ -800,7 +800,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
             <div className="flex-1 flex flex-col p-4 overflow-hidden gap-4">
                 {/* Main Card */}
                 <Card className="flex-1 flex flex-col shadow-2xl border-none overflow-hidden rounded-xl">
-                    <div className="p-4 bg-slate-100 border-b flex items-center justify-between shadow-inner">
+                    <div className="p-4 border-b flex items-center justify-between">
                         <div className="flex items-center gap-4 flex-1">
                             <div className="grid grid-cols-4 gap-4 flex-1">
                                 <div className="space-y-1">
