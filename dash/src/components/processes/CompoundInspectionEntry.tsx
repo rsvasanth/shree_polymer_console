@@ -16,8 +16,8 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import {
     User, FlaskConical, Weight, CheckCircle2,
-    AlertCircle, Search, Package, Database, Clock, 
-    AlertTriangle, History, Printer, ArrowRight, FileText, ChevronRight, ShieldCheck, UserCheck
+    AlertCircle, Search, Package, Database, Clock,
+    AlertTriangle, History, Printer, ArrowRight, FileText, ChevronRight, ShieldCheck, UserCheck, Loader2
 } from 'lucide-react'
 import {
     Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger,
@@ -842,6 +842,22 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                             Cancel
                         </Button>
                     )}
+                    <Button
+                        size="sm"
+                        onClick={handleSubmit}
+                        disabled={
+                            isSubmitting ||
+                            !compoundInfo ||
+                            !operatorName ||
+                            readings.some(r => r.observed === '') ||
+                            (compoundInfo?.is_retest && !retestReason.trim()) ||
+                            (noEnoughAging && !approverName)
+                        }
+                        className="h-9 gap-2 px-6 bg-emerald-500 hover:bg-emerald-600 text-white shadow-[0_0_15px_rgba(16,185,129,0.3)] transition-all border-none disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed"
+                    >
+                        {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                        <span className="text-xs font-black uppercase tracking-widest">Submit</span>
+                    </Button>
                 </div>
             </div>
 
@@ -1178,9 +1194,15 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         </Card>
                         
                         {/* Attachments Section */}
-                        <Card className="border-2 border-dashed border-muted/50 bg-muted/5 shadow-none hover:border-primary/30 transition-colors duration-300">
-                            <CardContent className="pt-4">
-                                <AttachmentSection 
+                        <Card>
+                            <CardHeader className="pb-2">
+                                <CardTitle className="text-mini font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                                    <Package className="h-4 w-4" />
+                                    Attachments
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <AttachmentSection
                                     urls={attachments}
                                     onAdd={(url) => setAttachments(prev => [...prev, url])}
                                     onRemove={(url) => setAttachments(prev => prev.filter(u => u !== url))}
@@ -1189,49 +1211,52 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                             </CardContent>
                         </Card>
 
-
                         {/* Additional Remarks Section */}
-                        <Card className="border-2 border-primary/10 bg-primary/5 shadow-sm rounded-xl overflow-hidden">
-                            <CardHeader className="pb-2 bg-primary/5 border-b border-primary/10">
-                                <CardTitle className="text-mini font-black uppercase tracking-widest text-primary/70 flex items-center gap-2">
+                        <Card>
+                            <CardHeader className="pb-2">
+                                <CardTitle className="text-mini font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
                                     <FileText className="h-4 w-4" />
                                     Additional Remarks
                                 </CardTitle>
                             </CardHeader>
-                            <CardContent className="pt-3">
-                                <Textarea 
+                            <CardContent>
+                                <Textarea
                                     placeholder="Enter any additional observations or notes..."
                                     value={remarks}
                                     onChange={(e) => setRemarks(e.target.value)}
-                                    className="bg-white border-primary/20 focus:border-primary font-bold min-h-[80px] shadow-none resize-none placeholder:text-muted-foreground/30"
+                                    className="font-medium min-h-[80px] shadow-none resize-none"
                                 />
                             </CardContent>
                         </Card>
 
-                        {/* Action Buttons */}
-                        <div className="flex flex-col gap-2">
-                            <Button
-                                id="submit-button"
-                                onClick={handleSubmit}
-                                disabled={isSubmitting || !compoundInfo || !operatorName || (compoundInfo.is_retest && !retestReason)}
-                                className="w-full h-12 text-base font-black uppercase tracking-wide bg-primary hover:bg-primary/90"
-                            >
-                                {isSubmitting ? 'Submitting...' : 'Submit Inspection'}
-                            </Button>
-                            <Button
-                                id="reset-button"
-                                onClick={handleReset}
-                                variant="outline"
-                                disabled={isSubmitting}
-                                className="w-full h-10 font-bold uppercase tracking-wide text-muted-foreground"
-                            >
-                                Reset Form
-                            </Button>
-                        </div>
                     </div>
                 </div>
             )}
             </div>
+
+            {/* ─── Footer Status Strip (WP-style) ─── */}
+            {compoundInfo && (
+                <div className="px-4 py-1.5 bg-card border-t flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-muted-foreground shrink-0">
+                    <div className="flex gap-4 items-center">
+                        <span>{readings.filter(r => r.observed !== '').length}/{readings.length} Readings</span>
+                        <span>Sample {sampleWeight || '—'}g</span>
+                        <span>Transfer {transferQty.toFixed(3)} Kg</span>
+                        {status && (
+                            <Badge className={`text-[10px] font-black px-2 py-0 h-4 ${status === 'Accepted' ? 'bg-emerald-600' : 'bg-rose-600'} text-white`}>
+                                {status}
+                            </Badge>
+                        )}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={handleReset}
+                        disabled={isSubmitting}
+                        className="hover:text-foreground transition-colors disabled:opacity-50"
+                    >
+                        Reset Form
+                    </button>
+                </div>
+            )}
         </div>
     )
 }
