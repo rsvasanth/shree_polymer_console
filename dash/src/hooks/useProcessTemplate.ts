@@ -42,6 +42,14 @@ interface ProcessTemplate {
     master_batch_target_warehouse?: string;
     final_batch_target_warehouse?: string;
     custom_config?: string;
+    // Legacy fallback fields — older templates store warehouses on the doc
+    // directly rather than via the structured `warehouses` child table. New
+    // templates should use `warehouses[]` with purpose=Source/Target/WIP, but
+    // these stay as fallbacks until all templates are migrated.
+    source_warehouse?: string;
+    target_warehouse?: string;
+    wip_warehouse?: string;
+    company?: string;
 }
 
 export function useProcessTemplate(processCode: string) {
