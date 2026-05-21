@@ -1660,6 +1660,9 @@ def validate_cut_bit_asset(barcode):
     # 3. If found locally, return success with metadata
     mapping = clip_mapping[0] if clip_mapping else (bin_mapping[0] if bin_mapping else None)
     if mapping:
+        # Wrap in frappe._dict so .attr access works regardless of whether
+        # get_all returned plain dict or _dict on this Frappe build.
+        mapping = frappe._dict(mapping)
         asset_type = "Clip" if clip_mapping else "Bin"
         source_warehouse = "Sheeting - SPP" if asset_type == "Clip" else "PreForming - SPP"
         
