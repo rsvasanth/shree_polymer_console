@@ -978,6 +978,9 @@ def run():
         "entry_role": "Blanker",
         "output_doctypes": "Stock Entry",
         "sync_strategy": "Both (Parallel)",
+        "custom_config": json.dumps({
+          "item_groups": ["Mat"]
+        }),
         "actions": [
           {
             "action_id": "ops_blanking_mt",

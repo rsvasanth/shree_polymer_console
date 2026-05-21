@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
+import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/shared/IconButton'
@@ -54,7 +55,17 @@ interface BlankingDraftItem {
     item_to_produce: string;
 }
 
-export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps) {
+export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
+    const { template } = useProcessTemplate(processCode)
+    const processConfig = useMemo(() => {
+        try {
+            return template?.custom_config ? JSON.parse(template.custom_config) : {}
+        } catch {
+            return {}
+        }
+    }, [template])
+    const itemGroups: string[] = processConfig.item_groups || ['Mat']
+
     const [draftItems, setDraftItems] = useState<BlankingDraftItem[]>([])
     const [operator, setOperator] = useState<string>('')
     const [itemToProduce, setItemToProduce] = useState<string>('')
@@ -93,13 +104,10 @@ export function BlankingDCEntry({ onComplete, onCancel }: ProcessComponentProps)
     const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
     
     const { data: availableItems } = useFrappeGetCall<any[]>(
-        'frappe.client.get_list',
-        {
-            doctype: 'Console Item',
-            filters: { item_group: 'Compound' },
-            fields: ['name', 'item_name'],
-            limit: 1000
-        }
+        'shree_polymer_console.shree_polymer_console.api.get_available_items',
+        { item_groups: JSON.stringify(itemGroups) },
+        `items_${processCode}_${JSON.stringify(itemGroups)}`,
+        { revalidateOnFocus: false, revalidateOnMount: true }
     )
     const itemsList = Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []
 
