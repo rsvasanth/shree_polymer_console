@@ -545,6 +545,7 @@ def get_available_moulds(item_code=None) -> list:
                 SELECT DISTINCT
                     ca.name,
                     ca.asset_name,
+                    ms.name         AS spec_name,
                     ms.spp_ref      AS item_code,
                     ca.item_name,
                     ms.mould_status
@@ -555,7 +556,7 @@ def get_available_moulds(item_code=None) -> list:
                   AND ms.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
                 ORDER BY
                     FIELD(ms.mould_status, 'ACTIVE', 'SPARE', 'DEV'),
-                    ca.asset_name
+                    ms.name
             """, {"item_code": item_code}, as_dict=True)
 
         # No item filter — full list of ACTIVE/SPARE/DEV moulds.
@@ -563,13 +564,15 @@ def get_available_moulds(item_code=None) -> list:
             SELECT DISTINCT
                 ca.name,
                 ca.asset_name,
+                ms.name         AS spec_name,
                 ca.item_code,
-                ca.item_name
+                ca.item_name,
+                ms.mould_status
             FROM `tabConsole Asset` ca
             INNER JOIN `tabConsole Mould Specification` ms
                 ON ms.mould_ref = ca.name
             WHERE ms.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
-            ORDER BY ca.asset_name
+            ORDER BY ms.name
         """, as_dict=True)
     except Exception:
         frappe.log_error(title="get_available_moulds", message=frappe.get_traceback())

@@ -339,7 +339,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
             work_station: editingWorkstation,
             workstation_name: wsData?.workstation_name || editingWorkstation,
             mould: editingMould,
-            mould_name: mData?.asset_name || editingMould,
+            mould_name: mData?.spec_name || mData?.asset_name || editingMould,
             bom: itemData?.default_bom,
             planned_qty: editingQty
         }
@@ -792,9 +792,9 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                     />
                                 </div>
                                 <div className="space-y-1">
-                                    <Label className="text-[9px] font-black uppercase text-slate-500 ml-1">Mould Asset</Label>
+                                    <Label className="text-[9px] font-black uppercase text-slate-500 ml-1">Mould</Label>
                                     <SearchableSelect
-                                        options={normalizedMoulds.map((m: any) => ({ value: m.name, label: m.asset_name }))}
+                                        options={normalizedMoulds.map((m: any) => ({ value: m.name, label: m.spec_name || m.asset_name }))}
                                         value={editingMould}
                                         onChange={setEditingMould}
                                         placeholder={editingItem ? 'Select Mould...' : 'Select Item First...'}
