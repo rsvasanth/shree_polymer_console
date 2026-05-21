@@ -800,6 +800,11 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                         placeholder={editingItem ? 'Select Mould...' : 'Select Item First...'}
                                         className="h-10 text-xs bg-white border-slate-200 shadow-sm text-slate-900"
                                     />
+                                    {editingItem && normalizedMoulds.length === 0 && (
+                                        <p className="text-[9px] text-amber-600 font-bold ml-1 mt-0.5">
+                                            No moulds configured for this item. Add a Console Mould Specification first.
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="space-y-1">
                                     <Label className="text-[9px] font-black uppercase text-slate-500 ml-1">Planned Qty</Label>

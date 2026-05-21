@@ -525,18 +525,23 @@ def get_available_moulds(item_code=None) -> list:
     via Console Mould Specification so the status filter and the item-to-mould
     mapping both come from the authoritative spec table.
 
-    If `item_code` is provided only moulds linked to that item via spp_ref are
-    returned.  Falls back to all ACTIVE/SPARE/DEV moulds when no item is given
-    or when no spec linkage is found, so the dropdown is never empty.
+    When `item_code` is provided, ONLY moulds linked to that item via Mould
+    Specification `spp_ref` are returned.  If no linkage exists, an empty
+    list is returned — the operator must not be allowed to pick an unrelated
+    mould just because the spec table is incomplete.  Earlier revisions of
+    this endpoint fell back to "all moulds" in that case; that fallback let
+    operators silently attach the wrong mould to a Work Planning row (see
+    bug: GASKET T.TBH005 showing ACC-ASS-2021-00013 etc.).
+
+    When no `item_code` is provided, returns the full list of ACTIVE/SPARE/DEV
+    moulds — used for browse / lookup screens, not for production binding.
     """
     try:
         if item_code:
             # Use Mould Specification as the authoritative mould→item mapping.
             # Console Asset.item_code is historically set to the mould name itself
             # (not the production item), so querying via the spec relation is reliable.
-            # Primary: moulds linked to this item via mould spec spp_ref
-            # with a legacy-valid mould status (ACTIVE, SPARE, or DEV).
-            linked = frappe.db.sql("""
+            return frappe.db.sql("""
                 SELECT DISTINCT
                     ca.name,
                     ca.asset_name,
@@ -552,12 +557,8 @@ def get_available_moulds(item_code=None) -> list:
                     FIELD(ms.mould_status, 'ACTIVE', 'SPARE', 'DEV'),
                     ca.asset_name
             """, {"item_code": item_code}, as_dict=True)
-            if linked:
-                return linked
-            # No spec linkage found - fall through to the full list so the
-            # operator can still pick a mould manually.
 
-        # Fallback: all moulds that appear in at least one ACTIVE/SPARE/DEV spec
+        # No item filter — full list of ACTIVE/SPARE/DEV moulds.
         return frappe.db.sql("""
             SELECT DISTINCT
                 ca.name,
@@ -1343,7 +1344,7 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
 
         # Update Log atomically to avoid TimestampMismatchError
         captured_msg = res.get("message", {})
-        detailed_err_val = err or captured_msg.get("sync_error")
+        detailed_err_val = err or captured_msg.get("sync_error") or (captured_msg.get("message") if status == "Failed" else None)
         error_msg_val = (detailed_err_val[:140] if detailed_err_val else None) if status == "Failed" else None
         
         # Extract metadata and capture mix_barcode/FG batch info
@@ -2197,14 +2198,6 @@ def _safe_local_create(doctype, fields, reference_id, log_label, child_rows=None
             log.process_code = doc.process_code
             log.status = "Pending"
             log.save(ignore_permissions=True)
-        else:
-            frappe.get_doc({
-                "doctype": "Console Transaction Log",
-                "reference_id": reference_id,
-                "process_code": doc.process_code,
-                "status": "Pending",
-                "target_system": doc.target_system or "Both"
-            }).insert(ignore_permissions=True)
 
         return doc.name
     except Exception:
@@ -3803,18 +3796,31 @@ def retry_pending_transactions():
             from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user, build_legacy_bridge_headers
             settings = frappe.get_single("Console Device Settings")
             
-            if log.site_url == settings.legacy_bridge_url:
+            # Resolve base_url dynamically to prevent None URL crashes
+            base_url = log.site_url
+            if not base_url:
+                if log.target_system == "Legacy":
+                    base_url = settings.legacy_bridge_url
+                else:
+                    base_url = settings.ops_site_url or frappe.get_site_config().get("ops_site_url")
+            
+            if not base_url:
+                frappe.log_error(title=f"Failed to retry transaction {log.name}", message="No site URL configured for target")
+                continue
+
+            if log.target_system == "Legacy":
                 current_headers, _ = build_legacy_bridge_headers()
             else:
                 current_headers, _ = build_erp_headers_for_user(log.submitted_by)
 
             response = requests.post(
-                f"{log.site_url}/api/method/{method}",
+                f"{base_url}/api/method/{method}",
                 headers=current_headers,
                 json=json.loads(log.request_payload) if isinstance(log.request_payload, str) and log.request_payload.startswith("{") else {"payload": log.request_payload},
                 timeout=60
             )
             
+            msg = {}
             if response.status_code == 200:
                 api_res = response.json()
                 msg = api_res.get("message", {})
@@ -3840,6 +3846,16 @@ def retry_pending_transactions():
                 log.detailed_error = response.text
                 log.error_message = (response.text[:140] if response.text else None)
                 log.save(ignore_permissions=True)
+            
+            # Propagate updated status to parent record
+            update_local_domain_record(
+                process_type=log.process_code,
+                reference_id=log.reference_id,
+                status=log.status,
+                target=log.target_system,
+                captured_msg=msg,
+                detailed_err_val=log.detailed_error
+            )
             
             frappe.db.commit()
                 
