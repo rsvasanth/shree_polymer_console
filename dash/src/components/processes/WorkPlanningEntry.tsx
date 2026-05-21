@@ -234,7 +234,8 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
         if (editingItem && currentShiftData?.start_time) {
             getCalculatedQty({
                 item_code: editingItem,
-                shift_time: currentShiftData.start_time
+                shift_time: currentShiftData.start_time,
+                shift_series: currentShiftData.shift_series
             }).then((res: any) => {
                 const qtyData = res?.message || res
                 if (qtyData && qtyData.actual_weight) {

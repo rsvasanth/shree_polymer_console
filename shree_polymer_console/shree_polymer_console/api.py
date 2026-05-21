@@ -5421,7 +5421,7 @@ def validate_work_planning_business_rules(payload: dict) -> dict:
             if item_code and shift_time:
                 target_qty = 0.0
                 try:
-                    target_info = get_work_planning_item_target(item_code, str(shift_time))
+                    target_info = get_work_planning_item_target(item_code, str(shift_time), shift_series)
                     if target_info and isinstance(target_info, dict):
                         target_qty = flt(target_info.get("target_qty"))
                 except Exception:
@@ -5488,7 +5488,7 @@ def save_local_work_planning(payload: dict, reference_id: str, doc_name: str = N
             target_qty = flt(row.get("target_qty"))
             if not target_qty and item_code and doc.shift_time:
                 try:
-                    target_info = get_work_planning_item_target(item_code, str(doc.shift_time))
+                    target_info = get_work_planning_item_target(item_code, str(doc.shift_time), doc.shift_series)
                     if target_info and isinstance(target_info, dict):
                         target_qty = flt(target_info.get("target_qty"))
                 except Exception:
@@ -5869,14 +5869,14 @@ def cancel_work_planning(reference_id_or_name: str) -> dict:
 
 
 @frappe.whitelist()
-def get_work_planning_item_target(item_code: str, shift_time: str) -> dict:
+def get_work_planning_item_target(item_code: str, shift_time: str, shift_series: str | None = None) -> dict:
     """
     Retrieve target qty and calculated actual weight for a given item + shift.
 
     Strategy (offline-first):
       1. Query local Console Work Plan Item Target cache (synced from 25spp.local via master sync).
-         Checks exact item + shift_type match; also tries stripped prefixes (e.g. "t.T7056" → "T7056")
-         and normalized shift_time variants (leading-zero or without).
+         Checks exact item + shift_type match, then item + shift_series fallback; also tries
+         stripped prefixes (e.g. "t.T7056" → "T7056") and normalized shift_time variants.
       2. If cache has no record (e.g. first run before sync), fall back to a live call to
          call_ops_api — result is still not written back to cache here; the next master sync will.
 
@@ -5899,6 +5899,20 @@ def get_work_planning_item_target(item_code: str, shift_time: str) -> dict:
             elif not hr.startswith("0") and len(hr) == 1:
                 shift_candidates.append(f"0{hr}:{mn}:{sc}")
 
+    shift_series_candidates = []
+    if shift_series:
+        shift_series_candidates.append(str(shift_series))
+
+    if not shift_series_candidates:
+        for shift_cand in shift_candidates:
+            resolved_series = frappe.db.get_value(
+                "Console Shift Type",
+                {"start_time": shift_cand},
+                "shift_series"
+            )
+            if resolved_series and resolved_series not in shift_series_candidates:
+                shift_series_candidates.append(str(resolved_series))
+
     # Build item_code candidates — strip common prefixes like "t.", "dev."
     item_candidates = [item_code]
     if item_code and "." in item_code:
@@ -5920,6 +5934,19 @@ def get_work_planning_item_target(item_code: str, shift_time: str) -> dict:
             if target_val:
                 break
 
+    if not target_val:
+        for item_cand in item_candidates:
+            if target_val:
+                break
+            for series_cand in shift_series_candidates:
+                target_val = frappe.db.get_value(
+                    "Console Work Plan Item Target",
+                    {"item": item_cand, "shift_series": series_cand},
+                    "target_qty"
+                )
+                if target_val:
+                    break
+
     if target_val:
         target_qty = flt(target_val, 3)
         return {
@@ -5934,7 +5961,8 @@ def get_work_planning_item_target(item_code: str, shift_time: str) -> dict:
         res = call_ops_api(
             "shree_polymer_ops.sync_api.get_item_target_and_actual_weight",
             item_code=item_code,
-            shift_time=shift_time
+            shift_time=shift_time,
+            shift_series=shift_series
         )
         return res or {"target_qty": 0.0, "multiplier": multiplier, "actual_weight": 0.0}
     except Exception as e:
@@ -5943,4 +5971,3 @@ def get_work_planning_item_target(item_code: str, shift_time: str) -> dict:
             "get_work_planning_item_target"
         )
         return {"target_qty": 0.0, "multiplier": multiplier, "actual_weight": 0.0}
-
