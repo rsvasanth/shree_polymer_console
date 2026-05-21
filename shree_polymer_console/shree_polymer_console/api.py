@@ -4092,17 +4092,19 @@ def generate_compound_mix_barcode(posting_date=None) -> dict:
         dd  = date_str[8:10]             # "04"
         month_letter = month_map.get(mm, mm)
         prefix = f"C_{yy}{month_letter}{dd}X"
+        shift_series = "MIX"
 
         # Console-local daily serial counter
-        # Uses a lightweight custom doctype "Console Batch Serial"
-        # (same structure as Legacy's SPP Batch Serial):
-        #   posted_date (Date), serial_no (Int), compound_code (Data)
+        # Uses "Console Batch Serial". This DocType is also used by Work
+        # Planning, where shift_series is mandatory. Keep Final Batch Mixing
+        # in its own fixed series so the daily compound counter remains
+        # independent from moulding/work-planning shift counters.
         if not frappe.db.exists("DocType", "Console Batch Serial"):
             serial_no = 1
             while _compound_mix_barcode_exists(f"{prefix}{serial_no}"):
                 serial_no += 1
         else:
-            lock_name = f"console_mix_barcode_{date_str}"
+            lock_name = f"console_mix_barcode_{date_str}_{shift_series}"
             lock_result = frappe.db.sql("SELECT GET_LOCK(%s, 10)", (lock_name,))
             if not lock_result or lock_result[0][0] != 1:
                 return {"status": "Error", "message": "Could not reserve compound barcode serial"}
@@ -4110,7 +4112,7 @@ def generate_compound_mix_barcode(posting_date=None) -> dict:
             try:
                 serial_nos = frappe.db.get_all(
                     "Console Batch Serial",
-                    filters={"posted_date": barcode_date},
+                    filters={"posted_date": barcode_date, "shift_series": shift_series},
                     fields=["serial_no"],
                     order_by="serial_no desc",
                     limit=1
@@ -4122,8 +4124,10 @@ def generate_compound_mix_barcode(posting_date=None) -> dict:
                 # Reserve the serial number immediately to prevent duplicate on concurrent calls
                 sl = frappe.new_doc("Console Batch Serial")
                 sl.posted_date = barcode_date
+                sl.shift_series = shift_series
                 sl.serial_no = serial_no
-                sl.compound_code = "CONSOLE"
+                if frappe.get_meta("Console Batch Serial").has_field("compound_code"):
+                    sl.compound_code = "CONSOLE"
                 sl.insert(ignore_permissions=True)
                 frappe.db.commit()
             finally:
@@ -5936,5 +5940,4 @@ def get_work_planning_item_target(item_code: str, shift_time: str) -> dict:
             "get_work_planning_item_target"
         )
         return {"target_qty": 0.0, "multiplier": multiplier, "actual_weight": 0.0}
-
 

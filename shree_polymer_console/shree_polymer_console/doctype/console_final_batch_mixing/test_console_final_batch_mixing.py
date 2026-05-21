@@ -84,7 +84,7 @@ class TestConsoleFinalBatchMixing(FrappeTestCase):
         self.assertEqual(result["mix_barcode"], "C_24D05X1")
         self.assertTrue(frappe.db.exists(
             "Console Batch Serial",
-            {"posted_date": posting_date, "serial_no": 1},
+            {"posted_date": posting_date, "shift_series": "MIX", "serial_no": 1},
         ))
 
     def test_generate_mix_barcode_skips_existing_backdated_identity(self):
@@ -107,7 +107,7 @@ class TestConsoleFinalBatchMixing(FrappeTestCase):
         self.assertEqual(result["mix_barcode"], "C_24D05X2")
         self.assertTrue(frappe.db.exists(
             "Console Batch Serial",
-            {"posted_date": posting_date, "serial_no": 2},
+            {"posted_date": posting_date, "shift_series": "MIX", "serial_no": 2},
         ))
 
     def _cleanup_barcode_date(self, posting_date, barcodes):
