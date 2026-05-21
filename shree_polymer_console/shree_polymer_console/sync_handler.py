@@ -411,7 +411,8 @@ def sync_master_data(is_background=False, force=False):
 			"Mould Specification": _sync_mould_specifications,
 			"Press Mould Specification": _sync_press_mould_specifications,
 			"Quality Inspection": lambda d: _sync_quality_inspections(d, data.get("quality_inspection_readings", [])),
-			"Shift Type": _sync_shift_types
+			"Shift Type": _sync_shift_types,
+			"Work Plan Item Target": _sync_work_plan_item_targets
 		}
 		
 		for config in sync_configs:
@@ -1105,3 +1106,22 @@ def _sync_press_mould_specifications(specs):
 			"low_pressure_setting": s.get("low_pressure_setting"),
 			"high_pressure_setting": s.get("high_pressure_setting")
 		})
+
+
+def _sync_work_plan_item_targets(targets):
+	"""
+	Sync Work Plan Item Target records from Ops into the local
+	Console Work Plan Item Target cache.
+	Each record is keyed by its ops name (e.g. 'WPIT-0001').
+	The Work Planning screen queries this cache to auto-fill Planned Qty.
+	"""
+	print(f"- Work Plan Item Targets ({len(targets)})")
+	for t in targets:
+		_upsert_doc("Console Work Plan Item Target", t["name"], {
+			"ops_name": t["name"],
+			"item": t.get("item"),
+			"shift_type": t.get("shift_type"),
+			"shift_series": t.get("shift_series"),
+			"target_qty": t.get("target_qty") or 0.0
+		})
+

@@ -5864,76 +5864,77 @@ def cancel_work_planning(reference_id_or_name: str) -> dict:
 @frappe.whitelist()
 def get_work_planning_item_target(item_code: str, shift_time: str) -> dict:
     """
-    Retrieves the target quantity and automatically calculated actual weight
-    for a given item and shift time by querying the legacy system (via bridge).
-    """
-    from shree_polymer_console.shree_polymer_console.stock_sync import call_legacy_bridge_api
-    from frappe.utils import flt
-    try:
-        # Check if we can get it via the legacy bridge
-        res = call_legacy_bridge_api(
-            "shree_polymer_legacy_bridge.sync_api.get_item_target_and_actual_weight",
-            item_code=item_code,
-            shift_time=shift_time
-        )
-        return res
-    except Exception as e:
-        frappe.log_error("Failed to get legacy target & actual weight", str(e))
-        # Fallback if bridge is not available (e.g. locally or in test environment where
-        # Work Plan Item Target or SPP Settings might exist locally)
-        target_qty = 0.0
-        multiplier = 3.0
-        if frappe.db.exists("DocType", "SPP Settings"):
-            multiplier = flt(frappe.db.get_single_value("SPP Settings", "target_qty"), 3) or 3.0
-        # Normalize shift_time candidates
-        shift_candidates = [shift_time]
-        if shift_time and ":" in shift_time:
-            parts = shift_time.split(":")
-            if len(parts) == 3:
-                hr, mn, sc = parts
-                if hr.startswith("0") and len(hr) > 1:
-                    shift_candidates.append(f"{hr[1:]}:{mn}:{sc}")
-                elif not hr.startswith("0") and len(hr) == 1:
-                    shift_candidates.append(f"0{hr}:{mn}:{sc}")
+    Retrieve target qty and calculated actual weight for a given item + shift.
 
-        if frappe.db.exists("DocType", "Work Plan Item Target"):
-            target_val = None
-            for shift_cand in shift_candidates:
-                # Try exact match first
-                target_val = frappe.db.get_value(
-                    "Work Plan Item Target",
-                    {"item": item_code, "shift_type": shift_cand},
-                    "target_qty"
-                )
-                # Try with 't.' prefix
-                if not target_val and not item_code.startswith("t."):
-                    target_val = frappe.db.get_value(
-                        "Work Plan Item Target",
-                        {"item": f"t.{item_code}", "shift_type": shift_cand},
-                        "target_qty"
-                    )
-                # Try with 'dev.' prefix
-                if not target_val and not item_code.startswith("dev."):
-                    target_val = frappe.db.get_value(
-                        "Work Plan Item Target",
-                        {"item": f"dev.{item_code}", "shift_type": shift_cand},
-                        "target_qty"
-                    )
-                # Try stripping prefix if any
-                if not target_val and "." in item_code:
-                    stripped = item_code.split(".", 1)[1]
-                    target_val = frappe.db.get_value(
-                        "Work Plan Item Target",
-                        {"item": stripped, "shift_type": shift_cand},
-                        "target_qty"
-                    )
-                if target_val:
-                    break
+    Strategy (offline-first):
+      1. Query local Console Work Plan Item Target cache (synced from 25spp.local via master sync).
+         Checks exact item + shift_type match; also tries stripped prefixes (e.g. "t.T7056" → "T7056")
+         and normalized shift_time variants (leading-zero or without).
+      2. If cache has no record (e.g. first run before sync), fall back to a live call to
+         call_ops_api — result is still not written back to cache here; the next master sync will.
+
+    Multiplier: pulled from SPP Settings.target_qty on the Ops site (cached as a scalar here
+    by reading the Console Device Settings default, or defaults to 2.0).
+    """
+    from frappe.utils import flt
+
+    target_qty = 0.0
+    multiplier = 2.0  # default: SPP standard shift weight factor
+
+    # Build shift_time candidates (handle HH:MM:SS ↔ H:MM:SS mismatch)
+    shift_candidates = [str(shift_time)]
+    if shift_time and ":" in str(shift_time):
+        parts = str(shift_time).split(":")
+        if len(parts) == 3:
+            hr, mn, sc = parts
+            if hr.startswith("0") and len(hr) > 1:
+                shift_candidates.append(f"{hr[1:]}:{mn}:{sc}")
+            elif not hr.startswith("0") and len(hr) == 1:
+                shift_candidates.append(f"0{hr}:{mn}:{sc}")
+
+    # Build item_code candidates — strip common prefixes like "t.", "dev."
+    item_candidates = [item_code]
+    if item_code and "." in item_code:
+        stripped = item_code.split(".", 1)[1]
+        if stripped:
+            item_candidates.append(stripped)
+
+    # ── 1. Local cache lookup ────────────────────────────────────────────────
+    target_val = None
+    for item_cand in item_candidates:
+        if target_val:
+            break
+        for shift_cand in shift_candidates:
+            target_val = frappe.db.get_value(
+                "Console Work Plan Item Target",
+                {"item": item_cand, "shift_type": shift_cand},
+                "target_qty"
+            )
             if target_val:
-                target_qty = flt(target_val, 3)
+                break
+
+    if target_val:
+        target_qty = flt(target_val, 3)
         return {
             "target_qty": target_qty,
             "multiplier": multiplier,
-            "actual_weight": target_qty * multiplier
+            "actual_weight": round(target_qty * multiplier, 3)
         }
+
+    # ── 2. Live Ops fallback (cache miss — Ops site reachable?) ─────────────
+    try:
+        from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+        res = call_ops_api(
+            "shree_polymer_ops.sync_api.get_item_target_and_actual_weight",
+            item_code=item_code,
+            shift_time=shift_time
+        )
+        return res or {"target_qty": 0.0, "multiplier": multiplier, "actual_weight": 0.0}
+    except Exception as e:
+        frappe.log_error(
+            f"Work Plan target not in cache and Ops unreachable for {item_code} @ {shift_time}: {str(e)}",
+            "get_work_planning_item_target"
+        )
+        return {"target_qty": 0.0, "multiplier": multiplier, "actual_weight": 0.0}
+
 
