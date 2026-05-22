@@ -239,7 +239,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
         >
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1">
                             <User className="h-3 w-3" /> Process Operator
                         </Label>
                         <SearchableSelect
@@ -250,7 +250,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                             }))}
                             value={operator}
                             onChange={handleOperatorSelect}
-                            className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500"
+                            className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-sm shadow-none placeholder:text-slate-500"
                         />
                         {operatorListEmpty ? (
                             <p className="text-[10px] text-amber-300 mt-1">
@@ -262,7 +262,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                         ) : null}
                     </div>
                     <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1">
                             <Barcode className="h-3 w-3" /> Scan Asset Barcode
                         </Label>
                         <form onSubmit={handleScan} className="flex gap-2">
@@ -276,11 +276,11 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                                         if (error) setError('')
                                     }}
                                     disabled={!operator || isValidating}
-                                    className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500 px-4"
+                                    className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-sm shadow-none placeholder:text-slate-500 px-4"
                                     autoFocus
                                 />
                             </div>
-                            <Button type="submit" size="lg" disabled={isValidating || !operator} className="bg-blue-600 hover:bg-blue-700 font-black px-6 shadow-lg shadow-blue-900/20">
+                            <Button type="submit" size="lg" disabled={isValidating || !operator} className="bg-blue-600 hover:bg-blue-700 font-semibold px-6/20">
                                 {isValidating ? 'CHECKING...' : 'ADD ASSET'}
                             </Button>
                         </form>
@@ -288,7 +288,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                 </div>
 
             {error && (
-                <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 shadow-2xl font-black animate-in zoom-in-95 duration-200">
+                <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 font-semibold animate-in zoom-in-95 duration-200">
                     <AlertCircle className="h-5 w-5 text-white" />
                     <AlertDescription className="text-sm text-white ml-2 uppercase tracking-wide">
                         {error}
@@ -298,28 +298,28 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
 
             <div className="flex-1 overflow-hidden flex flex-col gap-4">
                 <div className="flex justify-between items-center px-2">
-                    <Label className="text-mini font-black text-slate-400 uppercase tracking-[0.2em]">
+                    <Label className="text-mini font-semibold text-slate-400 uppercase tracking-[0.2em]">
                         Assets Ready for Transfer ({scannedAssets.length})
                     </Label>
                     {scannedAssets.length > 0 && (
                         <button
                             onClick={() => setScannedAssets([])}
-                            className="text-mini text-destructive hover:underline font-black uppercase tracking-tighter"
+                            className="text-mini text-destructive hover:underline font-semibold uppercase tracking-tighter"
                         >
                             Clear Entire Batch
                         </button>
                     )}
                 </div>
 
-                <div className="flex-1 border rounded-2xl overflow-hidden bg-white shadow-sm flex flex-col border-slate-200">
+                <div className="flex-1 border rounded-sm overflow-hidden bg-white shadow-sm flex flex-col border-slate-200">
                     <div className="overflow-auto flex-1">
                         <table className="w-full text-xs">
                             <thead className="bg-table-header border-b-2 border-slate-100 sticky top-0 z-10">
                                 <tr>
-                                    <th className="text-left p-4 font-black uppercase text-mini text-slate-400 tracking-[0.1em]">Asset / Type</th>
-                                    <th className="text-left p-4 font-black uppercase text-mini text-slate-400 tracking-[0.1em]">Material / Batch</th>
-                                    <th className="text-left p-4 font-black uppercase text-mini text-slate-400 tracking-[0.1em]">Source WH</th>
-                                    <th className="text-right p-4 font-black uppercase text-mini text-slate-400 tracking-[0.1em]">Transfer Qty (Kg)</th>
+                                    <th className="text-left p-4 font-semibold uppercase text-mini text-slate-400 tracking-[0.1em]">Asset / Type</th>
+                                    <th className="text-left p-4 font-semibold uppercase text-mini text-slate-400 tracking-[0.1em]">Material / Batch</th>
+                                    <th className="text-left p-4 font-semibold uppercase text-mini text-slate-400 tracking-[0.1em]">Source WH</th>
+                                    <th className="text-right p-4 font-semibold uppercase text-mini text-slate-400 tracking-[0.1em]">Transfer Qty (Kg)</th>
                                     <th className="w-10"></th>
                                 </tr>
                             </thead>
@@ -329,14 +329,14 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                                         <td colSpan={5} className="p-24 text-center">
                                             <div className="flex flex-col items-center opacity-30">
                                                 <SearchCheck className="h-16 w-16 mb-4 text-slate-400" />
-                                                <p className="font-black uppercase tracking-widest text-xs italic">Awaiting Asset Scan</p>
+                                                <p className="font-semibold uppercase tracking-widest text-xs">Awaiting Asset Scan</p>
                                             </div>
                                         </td>
                                     </tr>
                                 ) : (
                                     scannedAssets.map((asset) => (
                                         <tr key={asset.asset_id} className="hover:bg-blue-50/30 transition-colors group">
-                                            <td className="p-4 font-black text-sm text-slate-900 italic tracking-tight">
+                                            <td className="p-4 font-semibold text-sm text-slate-900 tracking-tight">
                                                 <div className="flex flex-col">
                                                     <span>{asset.asset_id}</span>
                                                     <span className="text-tiny text-blue-500 font-bold uppercase">{asset.asset_type}</span>
@@ -345,11 +345,11 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                                             <td className="p-4">
                                                 <div className="flex flex-col">
                                                     <span className="font-bold text-slate-700">{asset.item_name}</span>
-                                                    <span className="text-tiny font-mono text-slate-400 uppercase font-black">{asset.spp_batch_number}</span>
+                                                    <span className="text-tiny font-mono text-slate-400 uppercase font-semibold">{asset.spp_batch_number}</span>
                                                 </div>
                                             </td>
                                             <td className="p-4">
-                                                <Badge variant="outline" className="text-tiny h-5 font-black uppercase border-slate-200 text-slate-500 bg-slate-50 px-2">{asset.source_warehouse}</Badge>
+                                                <Badge variant="outline" className="text-tiny h-5 font-semibold uppercase border-slate-200 text-slate-500 bg-slate-50 px-2">{asset.source_warehouse}</Badge>
                                             </td>
                                             <td className="p-4 text-right">
                                                 <div className="flex items-center justify-end gap-2">
@@ -360,7 +360,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                                                         step="any"
                                                         value={asset.qty}
                                                         onChange={(e) => updateAssetQty(asset.asset_id, e.target.value)}
-                                                        className="h-8 w-24 text-right font-black text-blue-600 border-blue-200 bg-blue-50 focus:border-blue-500 rounded-lg"
+                                                        className="h-8 w-24 text-right font-semibold text-blue-600 border-blue-200 bg-blue-50 focus:border-blue-500 rounded-lg"
                                                     />
                                                     <span className="text-mini text-slate-400 font-bold">/ {asset.available_qty}</span>
                                                 </div>
@@ -385,12 +385,12 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                 </div>
 
                 <div className="pt-2 flex gap-4">
-                    <Button variant="outline" size="lg" className="flex-1 h-16 text-lg font-black uppercase tracking-widest border-2" onClick={() => onCancel?.()}>
+                    <Button variant="outline" size="lg" className="flex-1 h-16 text-lg font-semibold uppercase tracking-widest border-2" onClick={() => onCancel?.()}>
                         Exit
                     </Button>
                     <Button
                         size="lg"
-                        className="flex-[2] h-16 text-xl font-black bg-primary hover:bg-primary/90 shadow-2xl shadow-blue-500/20 uppercase tracking-[0.2em]"
+                        className="flex-[2] h-16 text-xl font-semibold bg-primary hover:bg-primary/90/20 uppercase tracking-[0.2em]"
                         disabled={scannedAssets.length === 0 || isSubmitting || !operator}
                         onClick={handleSubmit}
                     >
@@ -410,7 +410,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                                 <CheckCircle2 className="h-12 w-12 text-green-500" />
                             </div>
                         </div>
-                        <DialogTitle className="text-center text-3xl font-black uppercase italic tracking-tighter">Consolidation Successful</DialogTitle>
+                        <DialogTitle className="text-center text-3xl font-semibold uppercase tracking-tighter">Consolidation Successful</DialogTitle>
                         <DialogDescription className="text-center font-bold text-slate-500 mt-2">
                             Assets have been successfully moved to the consolidated warehouse.
                         </DialogDescription>
@@ -418,43 +418,43 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
 
                     <div className="space-y-4 py-4 px-2">
                         {/* Summary Metrics */}
-                        <div className="bg-table-header p-6 rounded-2xl border border-slate-100 flex items-center justify-between italic">
+                        <div className="bg-table-header p-6 rounded-sm border border-slate-100 flex items-center justify-between">
                             <div className="space-y-1">
-                                <Label className="text-mini font-black uppercase tracking-widest text-slate-400 block mb-1">Transfer Metric</Label>
-                                <p className="font-black text-2xl text-blue-600 leading-none">{completedAssetCount} <span className="text-xs text-slate-400 uppercase tracking-tighter ml-1">Assets Moved</span></p>
+                                <Label className="text-mini font-semibold uppercase tracking-widest text-slate-400 block mb-1">Transfer Metric</Label>
+                                <p className="font-semibold text-2xl text-blue-600 leading-none">{completedAssetCount} <span className="text-xs text-slate-400 uppercase tracking-tighter ml-1">Assets Moved</span></p>
                             </div>
-                            <div className="h-12 w-12 bg-blue-500/10 rounded-xl flex items-center justify-center text-blue-600 border border-blue-500/20">
+                            <div className="h-12 w-12 bg-blue-500/10 rounded-sm flex items-center justify-center text-blue-600 border border-blue-500/20">
                                 <Package className="h-6 w-6" />
                             </div>
                         </div>
 
                         {/* Orchestration Status */}
                         <div className="space-y-3 pt-2">
-                             <Label className="text-mini font-black uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
+                             <Label className="text-mini font-semibold uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
                                 <Search className="h-3 w-3" />
                                 Orchestration Status
                             </Label>
                             <div className="space-y-1.5">
                                 {(submissionResult?.results || []).map((res: any, idx: number) => (
-                                    <div key={idx} className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' :
+                                    <div key={idx} className={`flex items-center justify-between p-4 rounded-sm border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' :
                                         res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' :
                                         res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'
                                         }`}>
                                         <div className="flex items-center gap-4">
-                                            <div className={`h-10 w-10 rounded-xl flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' :
+                                            <div className={`h-10 w-10 rounded-sm flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' :
                                                 res.status === 'Processing' ? 'bg-orange-500/10 border-orange-500/20 text-orange-600' :
                                                 res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'
                                                 }`}>
                                                 {res.target === 'Legacy' ? <Database className="h-5 w-5" /> : <Package className="h-5 w-5" />}
                                             </div>
                                             <div>
-                                                <div className="text-xs font-black uppercase tracking-tight italic">{res.target} System</div>
-                                                <div className="text-mini text-muted-foreground font-black uppercase tracking-tighter opacity-60">
+                                                <div className="text-xs font-semibold uppercase tracking-tight">{res.target} System</div>
+                                                <div className="text-mini text-muted-foreground font-semibold uppercase tracking-tighter opacity-60">
                                                     {res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}
                                                 </div>
                                             </div>
                                         </div>
-                                        <Badge variant="secondary" className={`font-black uppercase tracking-tighter text-tiny h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}>
+                                        <Badge variant="secondary" className={`font-semibold uppercase tracking-tighter text-tiny h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}>
                                             {res.status}
                                         </Badge>
                                     </div>
@@ -464,7 +464,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                     </div>
 
                     <Button
-                        className="w-full h-14 text-lg font-black uppercase tracking-widest shadow-lg bg-slate-900 hover:bg-slate-800"
+                        className="w-full h-14 text-lg font-semibold uppercase tracking-widest bg-slate-900 hover:bg-slate-800"
                         onClick={handleStartNextBatch}
                     >
                         Start Next Batch

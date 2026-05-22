@@ -285,7 +285,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                 {/* Employee Selection */}
                 <Card className="border-slate-200 shadow-sm">
                     <CardContent className="p-4 space-y-3">
-                        <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                        <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                             01. Employee
                         </Label>
                         <div className="flex gap-2">
@@ -296,7 +296,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                     options={employeesList.map((emp: any) => ({ value: emp.name, label: emp.employee_name || emp.name }))}
                                     value={operator}
                                     onChange={setOperator}
-                                    className="pl-9 h-10 font-black text-slate-700 border-slate-200 focus:border-blue-500"
+                                    className="pl-9 h-10 font-semibold text-slate-700 border-slate-200 focus:border-blue-500"
                                 />
                             </div>
                         </div>
@@ -309,8 +309,8 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                     <Card className="border-slate-200 shadow-sm">
                         <CardContent className="p-4 space-y-4">
                             {/* Step 2: Lot Scan */}
-                            <div className={`space-y-2 p-3 rounded-xl border-2 transition-all ${activeJobCard ? 'border-emerald-500/30 bg-emerald-50/20' : 'border-slate-100'}`}>
-                                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                            <div className={`space-y-2 p-3 rounded-sm border-2 transition-all ${activeJobCard ? 'border-emerald-500/30 bg-emerald-50/20' : 'border-slate-100'}`}>
+                                <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                     02. Scan Production Lot
                                 </Label>
                                 <div className="flex gap-2">
@@ -321,7 +321,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                             value={productionLotBarcode}
                                             onChange={e => setProductionLotBarcode(e.target.value)}
                                             placeholder="Scan lot barcode"
-                                            className="pl-9 h-10 font-black text-lg text-blue-600 border-slate-200 focus:border-blue-500"
+                                            className="pl-9 h-10 font-semibold text-lg text-blue-600 border-slate-200 focus:border-blue-500"
                                             onKeyDown={e => { if (e.key === 'Enter') handleLotScan() }}
                                             disabled={!!activeJobCard}
                                         />
@@ -329,7 +329,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                     <Button
                                         onClick={handleLotScan}
                                         disabled={!productionLotBarcode || isValidating || !!activeJobCard}
-                                        className="h-10 px-6 bg-blue-600 hover:bg-blue-700 font-black uppercase italic tracking-widest text-[10px]"
+                                        className="h-10 px-6 bg-blue-600 hover:bg-blue-700 font-semibold uppercase tracking-widest text-[10px]"
                                     >
                                         {isValidating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Lookup'}
                                     </Button>
@@ -338,8 +338,8 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                 {activeJobCard && (
                                     <div className="bg-slate-900 rounded-lg p-3 space-y-2">
                                         <div className="flex items-center justify-between">
-                                            <Badge className="bg-emerald-600 text-[10px] font-black uppercase">JC: {activeJobCard.name}</Badge>
-                                            <span className="text-[10px] font-black uppercase text-emerald-400 italic">Valid</span>
+                                            <Badge className="bg-emerald-600 text-[10px] font-semibold uppercase">JC: {activeJobCard.name}</Badge>
+                                            <span className="text-[10px] font-semibold uppercase text-emerald-400">Valid</span>
                                         </div>
                                         <div className="grid grid-cols-2 gap-2 text-[10px] font-bold">
                                             <div className="text-slate-400 uppercase">Item</div>
@@ -364,8 +364,8 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                             </div>
 
                             {/* Step 3: Bin Scan */}
-                            <div className={`space-y-2 p-3 rounded-xl border-2 transition-all ${activeBinData ? 'border-emerald-500/30 bg-emerald-50/20' : 'border-slate-100 opacity-40'}`}>
-                                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                            <div className={`space-y-2 p-3 rounded-sm border-2 transition-all ${activeBinData ? 'border-emerald-500/30 bg-emerald-50/20' : 'border-slate-100 opacity-40'}`}>
+                                <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                     03. Scan Bin
                                 </Label>
                                 <div className="flex gap-2">
@@ -376,7 +376,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                             value={binBarcode}
                                             onChange={e => setBinBarcode(e.target.value)}
                                             placeholder="Scan bin barcode"
-                                            className="pl-9 h-10 font-black text-lg text-blue-600 border-slate-200 focus:border-blue-500"
+                                            className="pl-9 h-10 font-semibold text-lg text-blue-600 border-slate-200 focus:border-blue-500"
                                             onKeyDown={e => { if (e.key === 'Enter') handleBinScan() }}
                                             disabled={!activeJobCard || !!activeBinData}
                                         />
@@ -384,7 +384,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                     <Button
                                         onClick={handleBinScan}
                                         disabled={!binBarcode || isValidating || !activeJobCard || !!activeBinData}
-                                        className="h-10 px-6 bg-blue-600 hover:bg-blue-700 font-black uppercase italic tracking-widest text-[10px]"
+                                        className="h-10 px-6 bg-blue-600 hover:bg-blue-700 font-semibold uppercase tracking-widest text-[10px]"
                                     >
                                         {isValidating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Validate'}
                                     </Button>
@@ -393,8 +393,8 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                 {activeBinData && (
                                     <div className="bg-slate-900 rounded-lg p-3 space-y-2">
                                         <div className="flex items-center justify-between">
-                                            <Badge className="bg-emerald-600 text-[10px] font-black uppercase">Bin: {activeBinData.name}</Badge>
-                                            <span className="text-[10px] font-black uppercase text-emerald-400 italic">Valid</span>
+                                            <Badge className="bg-emerald-600 text-[10px] font-semibold uppercase">Bin: {activeBinData.name}</Badge>
+                                            <span className="text-[10px] font-semibold uppercase text-emerald-400">Valid</span>
                                         </div>
                                         <div className="grid grid-cols-2 gap-2 text-[10px] font-bold">
                                             <div className="text-slate-400 uppercase">Compound</div>
@@ -420,7 +420,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                             <Button
                                 onClick={handleAddDraft}
                                 disabled={!activeJobCard || !activeBinData}
-                                className="w-full h-12 bg-blue-600 hover:bg-blue-700 font-black uppercase italic tracking-widest text-[11px]"
+                                className="w-full h-12 bg-blue-600 hover:bg-blue-700 font-semibold uppercase tracking-widest text-[11px]"
                             >
                                 <PlusCircle className="w-4 h-4 mr-2" />
                                 Add Bin to Issue List
@@ -433,12 +433,12 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                         <div className="p-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
                             <div className="flex items-center gap-2">
                                 <LayoutGrid className="w-4 h-4 text-blue-400" />
-                                <span className="font-black uppercase tracking-tighter italic text-sm">Draft Issue</span>
-                                <Badge className="bg-blue-600 text-[10px] font-black ml-2 rounded-md">{draftItems.length}</Badge>
+                                <span className="font-semibold uppercase tracking-tighter text-sm">Draft Issue</span>
+                                <Badge className="bg-blue-600 text-[10px] font-semibold ml-2 rounded-md">{draftItems.length}</Badge>
                             </div>
                             <div className="flex items-center gap-3">
-                                <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest italic">Total Bin Weight</span>
-                                <div className="bg-slate-800 px-3 py-1 rounded-lg text-emerald-400 font-black font-mono text-sm border border-slate-700">
+                                <span className="text-[10px] font-semibold uppercase text-slate-400 tracking-widest">Total Bin Weight</span>
+                                <div className="bg-slate-800 px-3 py-1 rounded-lg text-emerald-400 font-semibold font-mono text-sm border border-slate-700">
                                     {totalBinWeight.toFixed(2)} Kgs
                                 </div>
                             </div>
@@ -449,13 +449,13 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                 <div className="h-full flex flex-col items-center justify-center p-12 text-center space-y-6">
                                     <div className="relative">
                                         <div className="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full scale-150 animate-pulse" />
-                                        <div className="relative h-24 w-24 rounded-2xl bg-white border border-slate-100 shadow-xl flex items-center justify-center transform -rotate-6">
+                                        <div className="relative h-24 w-24 rounded-sm bg-white border border-slate-100 flex items-center justify-center transform -rotate-6">
                                             <Box className="h-10 w-10 text-slate-200" />
                                         </div>
                                     </div>
                                     <div className="space-y-2 max-w-xs">
-                                        <h4 className="text-sm font-black uppercase tracking-tight text-slate-900 italic">No Bins Issued</h4>
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-relaxed italic">
+                                        <h4 className="text-sm font-semibold uppercase tracking-tight text-slate-900">No Bins Issued</h4>
+                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-relaxed">
                                             Scan production lot and bin to build your issue manifest.
                                         </p>
                                     </div>
@@ -465,14 +465,14 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                     {draftItems.map((asset, index) => (
                                         <div key={asset.id} className="p-4 hover:bg-white transition-all group flex items-center justify-between gap-6">
                                             <div className="flex items-center gap-4">
-                                                <div className="h-10 w-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-black text-xs italic border-b-2 border-blue-600 shrink-0">
+                                                <div className="h-10 w-10 rounded-sm bg-slate-900 text-white flex items-center justify-center font-semibold text-xs border-b-2 border-blue-600 shrink-0">
                                                     #{draftItems.length - index}
                                                 </div>
                                                 <div className="space-y-1">
                                                     <div className="flex items-center gap-2">
-                                                        <span className="font-black text-slate-900 italic uppercase tracking-tighter text-lg">{asset.bin}</span>
+                                                        <span className="font-semibold text-slate-900 uppercase tracking-tighter text-lg">{asset.bin}</span>
                                                     </div>
-                                                    <Badge variant="outline" className="text-[9px] font-black uppercase bg-white border-slate-200 text-slate-500 rounded-sm">
+                                                    <Badge variant="outline" className="text-[9px] font-semibold uppercase bg-white border-slate-200 text-slate-500 rounded-sm">
                                                         {asset.compound}
                                                     </Badge>
                                                 </div>
@@ -480,16 +480,16 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
 
                                             <div className="flex items-center gap-8">
                                                 <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-right">
-                                                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-300 italic">Batch</span>
-                                                    <span className="text-xs font-black text-slate-600 italic tracking-tighter">{asset.spp_batch_number}</span>
-                                                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-300 italic">Weight</span>
-                                                    <span className="text-xs font-black text-slate-600 italic tracking-tighter">{asset.bin_weight} KG</span>
+                                                    <span className="text-[9px] font-semibold uppercase tracking-widest text-slate-300">Batch</span>
+                                                    <span className="text-xs font-semibold text-slate-600 tracking-tighter">{asset.spp_batch_number}</span>
+                                                    <span className="text-[9px] font-semibold uppercase tracking-widest text-slate-300">Weight</span>
+                                                    <span className="text-xs font-semibold text-slate-600 tracking-tighter">{asset.bin_weight} KG</span>
                                                 </div>
                                                 <IconButton
                                                     aria-label="Remove item"
                                                     variant="destructive"
                                                     onClick={() => handleRemoveAsset(asset.id)}
-                                                    className="opacity-0 group-hover:opacity-100 transition-all rounded-xl h-10 w-10 bg-red-500/10 text-red-500 border-0 hover:bg-red-500 hover:text-white"
+                                                    className="opacity-0 group-hover:opacity-100 transition-all rounded-sm h-10 w-10 bg-red-500/10 text-red-500 border-0 hover:bg-red-500 hover:text-white"
                                                 >
                                                     <Trash2 className="w-4 h-4" />
                                                 </IconButton>
@@ -505,13 +505,13 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                 variant="ghost"
                                 onClick={onCancel}
                                 disabled={isSubmitting}
-                                className="font-black uppercase tracking-widest text-[10px] italic text-slate-400 hover:text-slate-600 h-12 px-6"
+                                className="font-semibold uppercase tracking-widest text-[10px] text-slate-400 hover:text-slate-600 h-12 px-6"
                             >
                                 Abort Process
                             </Button>
 
                             <Button
-                                className="h-12 px-8 bg-slate-900 hover:bg-slate-800 text-white font-black uppercase tracking-widest italic text-[11px] rounded-xl shadow-xl shadow-slate-900/10 flex items-center gap-3 transition-all active:scale-95"
+                                className="h-12 px-8 bg-slate-900 hover:bg-slate-800 text-white font-semibold uppercase tracking-widest text-[11px] rounded-sm/10 flex items-center gap-3 transition-all active:scale-95"
                                 onClick={handleSubmit}
                                 disabled={draftItems.length === 0 || isSubmitting}
                             >
@@ -534,7 +534,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                 </div>
 
                 {error && (
-                    <Alert variant="destructive" className="bg-red-50 border-red-200 rounded-xl">
+                    <Alert variant="destructive" className="bg-red-50 border-red-200 rounded-sm">
                         <AlertCircle className="h-4 w-4 text-red-600" />
                         <AlertDescription className="text-xs font-bold text-red-700 uppercase tracking-tight leading-none pl-2">
                             {error}
@@ -549,19 +549,19 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                     <div className="flex flex-col items-center justify-center p-8 text-center space-y-6">
                         <div className="relative">
                             <div className="absolute inset-0 bg-emerald-500/20 blur-3xl rounded-full scale-150 animate-pulse" />
-                            <div className="relative h-20 w-20 rounded-full bg-emerald-500 flex items-center justify-center shadow-2xl shadow-emerald-500/20">
+                            <div className="relative h-20 w-20 rounded-full bg-emerald-500 flex items-center justify-center/20">
                                 <CheckCircle2 className="w-10 h-10 text-white" />
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <h3 className="text-2xl font-black uppercase tracking-tighter italic leading-none">Bin Issue Committed</h3>
-                            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest italic opacity-70 leading-relaxed max-w-[200px]">
+                            <h3 className="text-2xl font-semibold uppercase tracking-tighter leading-none">Bin Issue Committed</h3>
+                            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest opacity-70 leading-relaxed max-w-[200px]">
                                 Bin reservation queued for Ops synchronization.
                             </p>
                         </div>
                         <Button
                             onClick={handleSuccessClose}
-                            className="w-full h-12 bg-white text-slate-900 hover:bg-slate-100 font-black uppercase tracking-widest italic rounded-xl"
+                            className="w-full h-12 bg-white text-slate-900 hover:bg-slate-100 font-semibold uppercase tracking-widest rounded-sm"
                         >
                             Return to Desk
                         </Button>

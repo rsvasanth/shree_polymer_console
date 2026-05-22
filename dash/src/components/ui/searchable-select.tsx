@@ -51,7 +51,7 @@ export function SearchableSelect({
     const selectedOption = options.find((option) => option.value === value)
 
     return (
-        <div className="space-y-2">
+        <div className="space-y-1.5">
             {label && (
                 <Label>
                     {label}
@@ -61,14 +61,12 @@ export function SearchableSelect({
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
                     <Button
+                        variant="outline"
                         role="combobox"
                         aria-expanded={open}
                         className={cn(
-                            "w-full h-12 justify-between rounded-none border-2 px-4 transition-all",
-                            "bg-slate-900 border-slate-700 text-white font-black uppercase tracking-tight",
-                            "hover:bg-slate-800 hover:text-white hover:border-slate-600",
-                            "focus-visible:border-emerald-500 focus-visible:ring-emerald-500/30 focus-visible:ring-[3px]",
-                            !value && "text-slate-400",
+                            "w-full justify-between font-normal",
+                            !value && "text-muted-foreground",
                             error && "border-destructive",
                             className
                         )}
@@ -80,20 +78,20 @@ export function SearchableSelect({
                             : selectedOption
                                 ? selectedOption.label
                                 : placeholder}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-white" />
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-70 text-muted-foreground" />
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white border-2 border-slate-200 shadow-xl" align="start">
-                    <Command className="bg-white">
-                        <div className="flex items-center border-b-2 border-slate-200 px-3 bg-slate-50">
-                            <Search className="mr-2 h-4 w-4 shrink-0 text-slate-500" />
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                    <Command>
+                        <div className="flex items-center border-b border-border px-2.5 bg-muted/40">
+                            <Search className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
                             <CommandInput
                                 placeholder={placeholder}
-                                className="flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none text-slate-800 placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="flex h-8 w-full rounded-sm bg-transparent py-1 text-sm outline-none text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
                             />
                         </div>
-                        <CommandList className="bg-white max-h-[300px]">
-                            <CommandEmpty className="text-slate-500 py-6 text-center">{emptyMessage}</CommandEmpty>
+                        <CommandList className="max-h-[300px]">
+                            <CommandEmpty className="text-muted-foreground py-6 text-center text-sm">{emptyMessage}</CommandEmpty>
                             <CommandGroup>
                                 {options.map((option) => (
                                     <CommandItem
@@ -103,11 +101,11 @@ export function SearchableSelect({
                                             onChange(option.value)
                                             setOpen(false)
                                         }}
-                                        className="text-slate-800 hover:bg-blue-50 aria-selected:bg-blue-100 aria-selected:text-blue-900"
+                                        className="text-foreground hover:bg-accent aria-selected:bg-accent aria-selected:text-accent-foreground"
                                     >
                                         <Check
                                             className={cn(
-                                                "mr-2 h-4 w-4 text-blue-600",
+                                                "mr-2 h-4 w-4 text-primary",
                                                 value === option.value
                                                     ? "opacity-100"
                                                     : "opacity-0"

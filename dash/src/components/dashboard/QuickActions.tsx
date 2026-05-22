@@ -36,7 +36,7 @@ export function QuickActions({ onNavigate }: QuickActionsProps) {
                     className={`${action.color} h-24 flex flex-col items-center justify-center gap-2 rounded-none border-4 border-white/10 text-white transition-all hover:scale-[1.02] shadow-none`}
                 >
                     <action.icon className="h-6 w-6" />
-                    <span className="font-black uppercase tracking-tighter text-xs">{action.label}</span>
+                    <span className="font-semibold uppercase tracking-tighter text-xs">{action.label}</span>
                 </Button>
             ))}
         </div>

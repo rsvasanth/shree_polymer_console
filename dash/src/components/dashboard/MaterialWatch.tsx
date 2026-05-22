@@ -21,7 +21,7 @@ export function MaterialWatch() {
     return (
         <Card className="border-4 border-rose-900/20 bg-background/50 rounded-none shadow-none">
             <CardHeader className="border-b-2 border-rose-900/10 py-3">
-                <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
                     <AlertTriangle className="h-4 w-4 text-rose-500" />
                     Material Watch
                 </CardTitle>
@@ -38,12 +38,12 @@ export function MaterialWatch() {
                                 <div className="flex items-center gap-3 truncate mr-2">
                                     <Package2 className="h-3.5 w-3.5 opacity-40 shrink-0" />
                                     <div className="flex flex-col truncate">
-                                        <span className="text-mini font-black uppercase truncate">{item.item_name || item.item_code}</span>
+                                        <span className="text-mini font-semibold uppercase truncate">{item.item_name || item.item_code}</span>
                                         <span className="text-tiny font-bold opacity-50 uppercase">{item.item_code}</span>
                                     </div>
                                 </div>
                                 <div className="flex flex-col items-end shrink-0">
-                                    <span className="text-sm font-black text-rose-500 tabular-nums">{item.available_qty}</span>
+                                    <span className="text-sm font-semibold text-rose-500 tabular-nums">{item.available_qty}</span>
                                     <span className="text-[8px] font-bold uppercase opacity-60">{item.stock_uom}</span>
                                 </div>
                             </div>

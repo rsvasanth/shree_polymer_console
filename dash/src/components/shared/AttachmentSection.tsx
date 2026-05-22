@@ -105,7 +105,7 @@ export function AttachmentSection({
     return (
         <div className="space-y-3">
             <div className="flex items-center justify-between">
-                <label className="text-mini uppercase tracking-widest text-muted-foreground font-black flex items-center gap-2">
+                <label className="text-mini uppercase tracking-widest text-muted-foreground font-semibold flex items-center gap-2">
                     <Paperclip className="h-3 w-3" />
                     {title}
                 </label>
@@ -130,7 +130,7 @@ export function AttachmentSection({
 
             {isUploading && (
                 <div className="space-y-1.5 animate-in fade-in zoom-in duration-200">
-                    <div className="flex items-center justify-between text-tiny font-bold text-primary italic">
+                    <div className="flex items-center justify-between text-tiny font-bold text-primary">
                         <span>Uploading to Ops ERP...</span>
                         <span>{uploadProgress}%</span>
                     </div>
@@ -140,7 +140,7 @@ export function AttachmentSection({
 
             <div className="flex flex-wrap gap-2">
                 {urls.length === 0 && !isUploading && (
-                    <div className="w-full py-4 border-2 border-dashed border-muted/50 rounded-xl flex flex-col items-center justify-center gap-1 opacity-50">
+                    <div className="w-full py-4 border-2 border-dashed border-muted/50 rounded-sm flex flex-col items-center justify-center gap-1 opacity-50">
                         <Paperclip className="h-5 w-5 text-muted-foreground" />
                         <span className="text-tiny uppercase tracking-tighter font-bold">No documents attached</span>
                     </div>

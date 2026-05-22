@@ -1,7 +1,6 @@
 import * as React from "react"
 import { type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 
 export interface ProcessHeaderProps {
@@ -25,16 +24,13 @@ export function ProcessHeaderTimestamp({
   value,
 }: ProcessHeaderTimestampProps) {
   return (
-    <div className="flex flex-col items-end gap-1 text-slate-400">
-      <Label className="text-mini uppercase font-black tracking-widest flex items-center gap-1 opacity-70">
+    <div className="flex flex-col items-end gap-0.5">
+      <Label className="text-mini text-muted-foreground flex items-center gap-1">
         <Icon className="h-3 w-3" aria-hidden="true" /> {label}
       </Label>
-      <Badge
-        variant="outline"
-        className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg border-0"
-      >
+      <span className="font-medium text-sm text-foreground tabular">
         {value}
-      </Badge>
+      </span>
     </div>
   )
 }
@@ -50,27 +46,27 @@ export function ProcessHeader({
   return (
     <header
       className={cn(
-        "p-6 rounded-2xl bg-process-header shadow-xl border-b-4 border-blue-900/30 space-y-6",
+        "px-4 py-3 bg-card border-b border-border space-y-3",
         className
       )}
     >
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20 text-white">
-              <Icon className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="size-9 flex items-center justify-center bg-primary text-primary-foreground rounded-sm shrink-0">
+            <Icon className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="space-y-0.5">
+            <h2 className="text-base font-semibold leading-tight text-foreground">
               {title}
             </h2>
+            {subtitle && (
+              <div className="text-mini text-muted-foreground">
+                {subtitle}
+              </div>
+            )}
           </div>
-          {subtitle && (
-            <div className="text-mini text-slate-400 font-bold uppercase tracking-widest pl-14">
-              {subtitle}
-            </div>
-          )}
         </div>
-        {actions && <div className="flex items-center gap-3">{actions}</div>}
+        {actions && <div className="flex items-center gap-2">{actions}</div>}
       </div>
       {children}
     </header>

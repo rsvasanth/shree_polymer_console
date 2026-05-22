@@ -734,7 +734,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
     if (!template) {
         return (
             <div className="p-6 text-center">
-                <Alert className="mb-4 bg-red-50 border-l-4 border-red-600 shadow-lg font-bold">
+                <Alert className="mb-4 bg-red-50 border-l-4 border-red-600 font-bold">
                     <AlertCircle className="h-5 w-5 text-red-600" />
                     <AlertDescription className="text-red-900 ml-2">Failed to load process template for {processCode}</AlertDescription>
                 </Alert>
@@ -814,7 +814,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
             footer={{
                 left: (
                     <>
-                        <Badge className={`text-[10px] font-black px-2 py-0 h-4 ${currentStep === 'complete' ? 'bg-emerald-600' : currentStep === 'scanning' ? 'bg-blue-600' : 'bg-slate-500'} text-white`}>
+                        <Badge className={`text-[10px] font-semibold px-2 py-0 h-4 ${currentStep === 'complete' ? 'bg-emerald-600' : currentStep === 'scanning' ? 'bg-blue-600' : 'bg-slate-500'} text-white`}>
                             {currentStep === 'complete' ? 'Mixing Complete' : currentStep === 'scanning' ? 'Scanning' : 'Awaiting Setup'}
                         </Badge>
                         {operator && <span>Operator: {operator}</span>}
@@ -852,43 +852,43 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                     </DialogHeader>
                     <div className="space-y-6 py-4">
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="p-4 rounded-xl bg-muted/30 border">
+                            <div className="p-4 rounded-sm bg-muted/30 border">
                                 <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Produced</Label>
                                 <div className="flex items-baseline gap-2">
-                                    <span className="text-2xl font-black">{producedQty}</span>
+                                    <span className="text-2xl font-semibold">{producedQty}</span>
                                     <span className="text-sm font-bold text-muted-foreground uppercase">{bomInfo?.bom.uom || 'Kg'}</span>
                                 </div>
                                 <div className="text-xs font-medium mt-1 truncate">{producedItem}</div>
                             </div>
-                            <div className="p-4 rounded-xl bg-muted/30 border">
+                            <div className="p-4 rounded-sm bg-muted/30 border">
                                 <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Consumed</Label>
                                 <div className="flex items-baseline gap-2">
-                                    <span className="text-2xl font-black text-orange-600">{scannedItems.length}</span>
+                                    <span className="text-2xl font-semibold text-orange-600">{scannedItems.length}</span>
                                     <span className="text-sm font-bold text-muted-foreground uppercase">Items</span>
                                 </div>
                                 <div className="text-xs font-medium mt-1">Total Input: {scannedItems.reduce((sum, item) => sum + (item.qty || 0), 0).toFixed(3)} Kg</div>
                             </div>
                         </div>
                         <div className="space-y-3">
-                            <Label className="text-mini font-black uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2"><Search className="h-3 w-3" />Orchestration Status</Label>
+                            <Label className="text-mini font-semibold uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2"><Search className="h-3 w-3" />Orchestration Status</Label>
                             <div className="grid grid-cols-1 gap-2">
                                 {(submissionResult?.results || []).map((res: SubmissionStepResult, idx: number) => (
-                                    <div key={idx} className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' : res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' : res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'}`}>
+                                    <div key={idx} className={`flex items-center justify-between p-4 rounded-sm border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' : res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' : res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'}`}>
                                         <div className="flex items-center gap-4">
-                                            <div className={`h-10 w-10 rounded-xl flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' : res.status === 'Processing' ? 'bg-orange-500/10 border-orange-500/20 text-orange-600' : res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'}`}>{res.target === 'Legacy' ? <Database className="h-5 w-5" /> : <Package className="h-5 w-5" />}</div>
+                                            <div className={`h-10 w-10 rounded-sm flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' : res.status === 'Processing' ? 'bg-orange-500/10 border-orange-500/20 text-orange-600' : res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'}`}>{res.target === 'Legacy' ? <Database className="h-5 w-5" /> : <Package className="h-5 w-5" />}</div>
                                             <div>
-                                                <div className="text-xs font-black uppercase tracking-tight italic">{res.target} System</div>
-                                                <div className="text-mini text-muted-foreground font-black uppercase tracking-tighter opacity-60">{res.status === 'Processing' ? 'Synchronizing payload...' : res.status === 'Pending' ? 'Queued for delivery' : res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}</div>
+                                                <div className="text-xs font-semibold uppercase tracking-tight">{res.target} System</div>
+                                                <div className="text-mini text-muted-foreground font-semibold uppercase tracking-tighter opacity-60">{res.status === 'Processing' ? 'Synchronizing payload...' : res.status === 'Pending' ? 'Queued for delivery' : res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}</div>
                                             </div>
                                         </div>
-                                        <Badge variant="secondary" className={`font-black uppercase tracking-tighter text-tiny h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' : res.status === 'Processing' ? 'bg-orange-500 text-white animate-pulse' : res.status === 'Pending' ? 'bg-slate-500 text-white' : 'bg-red-500 text-white'}`}>{res.status}</Badge>
+                                        <Badge variant="secondary" className={`font-semibold uppercase tracking-tighter text-tiny h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' : res.status === 'Processing' ? 'bg-orange-500 text-white animate-pulse' : res.status === 'Pending' ? 'bg-slate-500 text-white' : 'bg-red-500 text-white'}`}>{res.status}</Badge>
                                     </div>
                                 ))}
                             </div>
                         </div>
                         <div className="space-y-3">
                             <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-2"><Database className="h-3 w-3" />Updated Local Stock Balances</Label>
-                            <div className="border rounded-xl overflow-hidden">
+                            <div className="border rounded-sm overflow-hidden">
                                 <table className="w-full text-xs">
                                     <thead className="bg-muted/50 border-b"><tr><th className="p-3 text-left font-bold uppercase tracking-tighter text-tiny">Item / Warehouse</th><th className="p-3 text-left font-bold uppercase tracking-tighter text-tiny">Batch</th><th className="p-3 text-right font-bold uppercase tracking-tighter text-tiny">New Balance</th></tr></thead>
                                     <tbody className="divide-y">
@@ -896,7 +896,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                                             <tr key={idx} className="hover:bg-muted/30">
                                                 <td className="p-3"><div className="font-bold">{balance.item_code}</div><div className="text-tiny text-muted-foreground opacity-70 uppercase">{balance.warehouse}</div></td>
                                                 <td className="p-3"><div className="font-mono text-mini">{balance.batch_no || 'No Batch'}</div></td>
-                                                <td className="p-3 text-right"><div className="font-black text-primary text-sm">{(balance.actual_qty || 0).toFixed(3)}</div><div className="text-tiny text-muted-foreground uppercase font-medium">{balance.stock_uom}</div></td>
+                                                <td className="p-3 text-right"><div className="font-semibold text-primary text-sm">{(balance.actual_qty || 0).toFixed(3)}</div><div className="text-tiny text-muted-foreground uppercase font-medium">{balance.stock_uom}</div></td>
                                             </tr>
                                         ))}
                                     </tbody>
@@ -913,7 +913,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
 
             {isSubmitting && (
                 <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">
-                    <div className="flex flex-col items-center gap-6 p-8 rounded-2xl bg-card border shadow-2xl scale-in-95 animate-in">
+                    <div className="flex flex-col items-center gap-6 p-8 rounded-sm bg-card border scale-in-95 animate-in">
                         <div className="relative"><div className="h-16 w-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div><Package className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-6 w-6 text-primary animate-pulse" /></div>
                         <div className="text-center space-y-2"><h3 className="text-lg font-bold tracking-tight">Syncing with ERP</h3><p className="text-sm text-muted-foreground max-w-[200px]">Creating documents and updating inventory...</p></div>
                     </div>
@@ -964,7 +964,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                     </div>
                 </div>
 
-                {error && <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 shadow-xl font-black animate-in zoom-in-95 duration-200"><AlertCircle className="h-5 w-5 text-white" /><AlertDescription className="text-sm text-white ml-2 uppercase tracking-wide">{error}</AlertDescription></Alert>}
+                {error && <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 font-semibold animate-in zoom-in-95 duration-200"><AlertCircle className="h-5 w-5 text-white" /><AlertDescription className="text-sm text-white ml-2 uppercase tracking-wide">{error}</AlertDescription></Alert>}
 
                 <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0 overflow-hidden">
                 <div className="lg:col-span-8 flex flex-col gap-6 overflow-hidden">
@@ -980,7 +980,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                             <CardContent className="flex-1 overflow-hidden p-0 flex flex-col">
                                 <div>
                                     <div className="px-4 py-2 bg-primary">
-                                        <h3 className="text-sm font-black text-white uppercase tracking-widest">Material Scanning</h3>
+                                        <h3 className="text-sm font-semibold text-white uppercase tracking-widest">Material Scanning</h3>
                                     </div>
                                     <div className="px-4 py-3 border-b bg-muted/40">
                                         <div className="flex items-center gap-4">
@@ -1029,7 +1029,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                                                 <tr key={idx} className="hover:bg-muted/30 transition-colors">
                                                     <td className="p-4"><div className="font-bold text-lg text-slate-900">{item.item_code}</div><div className="text-sm text-slate-700 max-w-[300px] truncate">{item.item_name}</div></td>
                                                     <td className="p-4"><div className="font-mono text-base font-bold text-slate-800">{item.batch_no}</div></td>
-                                                    <td className="p-4 text-right"><div className="flex flex-col items-end gap-1"><Input type="number" step="0.001" value={item.qty} onChange={(e) => updateScannedItemQty(idx, e.target.value)} disabled={!item.isEditingQty} className="h-10 w-32 text-right font-black text-2xl border-2 border-blue-500/30 focus:border-blue-700 bg-blue-50/50 text-blue-700 disabled:opacity-70 disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300" /><div className="flex items-center gap-2 justify-end w-full mt-1"><label className="flex items-center gap-1 cursor-pointer group"><input type="checkbox" checked={item.isEditingQty || false} onChange={(e) => toggleEditQty(idx, e.target.checked)} className="h-3 w-3 accent-blue-600 cursor-pointer" /><span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider group-hover:text-blue-600">Change Weight</span></label><span className="text-[10px] text-slate-400">|</span><span className="text-[11px] text-slate-700 uppercase font-bold tracking-wider">{item.uom || 'Kg'}</span></div></div></td>
+                                                    <td className="p-4 text-right"><div className="flex flex-col items-end gap-1"><Input type="number" step="0.001" value={item.qty} onChange={(e) => updateScannedItemQty(idx, e.target.value)} disabled={!item.isEditingQty} className="h-10 w-32 text-right font-semibold text-2xl border-2 border-blue-500/30 focus:border-blue-700 bg-blue-50/50 text-blue-700 disabled:opacity-70 disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300" /><div className="flex items-center gap-2 justify-end w-full mt-1"><label className="flex items-center gap-1 cursor-pointer group"><input type="checkbox" checked={item.isEditingQty || false} onChange={(e) => toggleEditQty(idx, e.target.checked)} className="h-3 w-3 accent-blue-600 cursor-pointer" /><span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider group-hover:text-blue-600">Change Weight</span></label><span className="text-[10px] text-slate-400">|</span><span className="text-[11px] text-slate-700 uppercase font-bold tracking-wider">{item.uom || 'Kg'}</span></div></div></td>
                                                 </tr>
                                             ))}</tbody>
                                         </table>
@@ -1051,8 +1051,8 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                                                 } else { setShowPreview(false); setFullPayload(null); }
                                             }} variant="outline" size="lg" className="font-bold border-white/20 bg-slate-800/40 text-white hover:bg-slate-800/60" disabled={isPreviewLoading}>{isPreviewLoading ? 'GENERATING...' : 'PREVIEW PAYLOAD'}</Button>
                                         )}
-                                        {currentStep === 'scanning' && <Button onClick={handleMixingComplete} size="lg" className="px-8 bg-white text-primary hover:bg-white/90 shadow-lg font-black" disabled={!isBOMSatisfied()}><CheckCircle2 className="mr-2 h-5 w-5" />COMPLETE MIXING</Button>}
-                                        {currentStep === 'complete' && <Button onClick={handleSubmit} size="lg" className="px-8 bg-green-600 hover:bg-green-700 shadow-green-200 shadow-lg font-bold"><CheckCircle2 className="mr-2 h-5 w-5" />SUBMIT TO ERP</Button>}
+                                        {currentStep === 'scanning' && <Button onClick={handleMixingComplete} size="lg" className="px-8 bg-white text-primary hover:bg-white/90 font-semibold" disabled={!isBOMSatisfied()}><CheckCircle2 className="mr-2 h-5 w-5" />COMPLETE MIXING</Button>}
+                                        {currentStep === 'complete' && <Button onClick={handleSubmit} size="lg" className="px-8 bg-green-600 hover:bg-green-700 font-bold"><CheckCircle2 className="mr-2 h-5 w-5" />SUBMIT TO ERP</Button>}
                                     </div>
                                 </div>
                             </CardFooter>
@@ -1060,7 +1060,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                     )}
                 </div>
                 <div className="lg:col-span-4 flex flex-col gap-4 overflow-hidden">
-                    {currentStep === 'complete' && <div className="p-4 rounded-lg bg-completion text-white shadow-lg flex items-center justify-between"><div className="flex items-center gap-2"><Clock className="h-5 w-5 text-completion-accent" /><span className="text-sm font-bold uppercase tracking-wide">Total Duration</span></div><span className="text-2xl font-black text-completion-accent">{duration} min</span></div>}
+                    {currentStep === 'complete' && <div className="p-4 rounded-lg bg-completion text-white flex items-center justify-between"><div className="flex items-center gap-2"><Clock className="h-5 w-5 text-completion-accent" /><span className="text-sm font-bold uppercase tracking-wide">Total Duration</span></div><span className="text-2xl font-semibold text-completion-accent">{duration} min</span></div>}
                     <BOMPanel bomInfo={bomInfo} scannedItems={scannedItems} />
                 </div>
                 </div>
@@ -1093,27 +1093,27 @@ interface PrintableLabelProps { data: { batch_no: string; mix_barcode?: string; 
 const PrintableLabel = ({ data }: PrintableLabelProps) => {
     return (
         <div className="w-[75mm] h-[75mm] bg-white text-black p-4 border-2 border-black flex flex-col justify-between overflow-hidden">
-            <div className="border-b-2 border-black pb-1 flex justify-between items-center text-mini font-black tracking-tighter"><span>MASTER BATCH AGGREGATION</span><span>{format(new Date(), 'dd-MM-yyyy')}</span></div>
+            <div className="border-b-2 border-black pb-1 flex justify-between items-center text-mini font-semibold tracking-tighter"><span>MASTER BATCH AGGREGATION</span><span>{format(new Date(), 'dd-MM-yyyy')}</span></div>
             <div className="flex flex-col items-center justify-center py-2 flex-1">
-                {data.barcode_image ? <img src={data.barcode_image.startsWith('http') ? data.barcode_image : `${window.location.origin}${data.barcode_image}`} alt="Barcode" className="w-full h-auto object-contain max-h-[25mm]" /> : <div className="w-full border-2 border-black p-2 text-center text-xl font-black font-mono">{data.batch_no}</div>}
+                {data.barcode_image ? <img src={data.barcode_image.startsWith('http') ? data.barcode_image : `${window.location.origin}${data.barcode_image}`} alt="Barcode" className="w-full h-auto object-contain max-h-[25mm]" /> : <div className="w-full border-2 border-black p-2 text-center text-xl font-semibold font-mono">{data.batch_no}</div>}
             </div>
             <div className="space-y-1 py-2 border-t-2 border-black">
-                <div className="flex items-baseline leading-none"><span className="w-20 font-black text-tiny uppercase tracking-tight">Mix Formula</span><span className="text-[11px] font-bold">: {data.item_code}</span></div>
-                <div className="flex items-baseline leading-none"><span className="w-20 font-black text-tiny uppercase tracking-tight">Mix Center</span><span className="text-mini font-bold truncate">: {data.mix_center}</span></div>
-                <div className="flex items-center bg-gray-100 p-1 rounded"><span className="w-20 font-black text-[12px] uppercase tracking-tighter">Cum WT</span><span className="text-[18px] font-black">: {data.qty.toFixed(3)} <span className="text-mini">{data.uom}</span></span></div>
-                <div className="flex items-baseline leading-none"><span className="w-20 font-black text-tiny uppercase tracking-tight">Mix Barcode</span><span className="text-mini font-mono font-black">: {data.mix_barcode || data.batch_no}</span></div>
+                <div className="flex items-baseline leading-none"><span className="w-20 font-semibold text-tiny uppercase tracking-tight">Mix Formula</span><span className="text-[11px] font-bold">: {data.item_code}</span></div>
+                <div className="flex items-baseline leading-none"><span className="w-20 font-semibold text-tiny uppercase tracking-tight">Mix Center</span><span className="text-mini font-bold truncate">: {data.mix_center}</span></div>
+                <div className="flex items-center bg-gray-100 p-1 rounded"><span className="w-20 font-semibold text-[12px] uppercase tracking-tighter">Cum WT</span><span className="text-[18px] font-semibold">: {data.qty.toFixed(3)} <span className="text-mini">{data.uom}</span></span></div>
+                <div className="flex items-baseline leading-none"><span className="w-20 font-semibold text-tiny uppercase tracking-tight">Mix Barcode</span><span className="text-mini font-mono font-semibold">: {data.mix_barcode || data.batch_no}</span></div>
                 <div className="flex justify-between items-end pt-2">
                     <div className="flex flex-col">
-                        <span className="text-[7px] font-black tracking-widest text-gray-600">EXPIRY DATE</span>
-                        <span className="text-tiny font-black">{data.expiry_date ? (data.expiry_date.split(' ')[0].split('-').length === 3 && data.expiry_date.split(' ')[0].split('-')[0].length === 4 ? data.expiry_date.split(' ')[0].split('-').reverse().join('-') : data.expiry_date) : format(new Date(), 'dd-MM-yyyy')}</span>
+                        <span className="text-[7px] font-semibold tracking-widest text-gray-600">EXPIRY DATE</span>
+                        <span className="text-tiny font-semibold">{data.expiry_date ? (data.expiry_date.split(' ')[0].split('-').length === 3 && data.expiry_date.split(' ')[0].split('-')[0].length === 4 ? data.expiry_date.split(' ')[0].split('-').reverse().join('-') : data.expiry_date) : format(new Date(), 'dd-MM-yyyy')}</span>
                     </div>
                     <div className="flex flex-col text-right">
-                        <span className="text-[7px] font-black tracking-widest text-gray-600">PRINTED AT</span>
-                        <span className="text-tiny font-black">{format(new Date(), 'HH:mm:ss')}</span>
+                        <span className="text-[7px] font-semibold tracking-widest text-gray-600">PRINTED AT</span>
+                        <span className="text-tiny font-semibold">{format(new Date(), 'HH:mm:ss')}</span>
                     </div>
                 </div>
             </div>
-            <div className="border-t border-black pt-1 text-center font-black text-mini uppercase tracking-[0.1em] bg-black text-white py-0.5">SHREE POLYMER PRODUCTS</div>
+            <div className="border-t border-black pt-1 text-center font-semibold text-mini uppercase tracking-[0.1em] bg-black text-white py-0.5">SHREE POLYMER PRODUCTS</div>
         </div>
     )
 }

@@ -456,7 +456,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             onTimeChange={setPostingTime}
             canEditDateTime={isSystemManager || isAdministrator}
             headerExtra={(
-                <Badge className="h-8 px-3 bg-amber-500/20 text-amber-300 border border-amber-500/30 font-black uppercase tracking-widest text-[10px] gap-1.5">
+                <Badge className="h-8 px-3 bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold uppercase tracking-widest text-[10px] gap-1.5">
                     <AlertTriangle className="h-3 w-3" />
                     {pendingInspections.length} Pending
                 </Badge>
@@ -470,7 +470,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                     className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white gap-2"
                 >
                     <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-                    <span className="text-xs font-black uppercase tracking-widest">Refresh</span>
+                    <span className="text-xs font-semibold uppercase tracking-widest">Refresh</span>
                 </Button>
             )}
             onCancel={onCancel}
@@ -485,7 +485,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                             </>
                         )}
                         {approverName && (
-                            <Badge className="text-[10px] font-black px-2 py-0 h-4 bg-blue-600 text-white">
+                            <Badge className="text-[10px] font-semibold px-2 py-0 h-4 bg-blue-600 text-white">
                                 QM: {approverName}
                             </Badge>
                         )}
@@ -529,14 +529,14 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             
             {isTemplateLoading && (
                  <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">
-                     <p className="text-muted-foreground animate-pulse font-black uppercase tracking-widest text-mini">Loading template...</p>
+                     <p className="text-muted-foreground animate-pulse font-semibold uppercase tracking-widest text-mini">Loading template...</p>
                  </div>
             )}
 
             {/* ── Submitting overlay ── */}
             {isSubmitting && (
                 <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">
-                    <div className="flex flex-col items-center gap-6 p-8 rounded-2xl bg-card border shadow-2xl">
+                    <div className="flex flex-col items-center gap-6 p-8 rounded-sm bg-card border">
                         <div className="relative">
                             <div className="h-16 w-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
                             <AlertTriangle className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-6 w-6 text-primary animate-pulse" />
@@ -552,7 +552,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             {/* ─── Body ─── */}
             <>
                 {error && (
-                    <Alert className="py-3 px-4 bg-red-50 border-l-4 border-red-600 shadow-xl font-bold animate-in">
+                    <Alert className="py-3 px-4 bg-red-50 border-l-4 border-red-600 font-bold animate-in">
                         <AlertCircle className="h-5 w-5 text-red-600" />
                         <AlertDescription className="text-sm text-red-900 ml-2">{error}</AlertDescription>
                     </Alert>
@@ -562,12 +562,12 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0 overflow-hidden">
                 
                 {/* ── Left col: Queue List ── */}
-                <div className="lg:col-span-4 flex flex-col gap-2 overflow-hidden border bg-card rounded-xl p-2 shadow-sm">
+                <div className="lg:col-span-4 flex flex-col gap-2 overflow-hidden border bg-card rounded-sm p-2 shadow-sm">
                     <div className="flex items-center justify-between p-2">
-                        <Label className="text-xs uppercase font-black text-muted-foreground flex items-center gap-2">
+                        <Label className="text-xs uppercase font-semibold text-muted-foreground flex items-center gap-2">
                             <FlaskConical className="h-4 w-4 text-primary" /> Pending Deviations
                         </Label>
-                        <Badge variant="outline" className="text-[10px] font-black tracking-tight">
+                        <Badge variant="outline" className="text-[10px] font-semibold tracking-tight">
                             {pendingInspections.length}
                         </Badge>
                     </div>
@@ -582,14 +582,14 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                 <button
                                     key={idx}
                                     onClick={() => setCompoundInfo(ci)}
-                                    className={`w-full text-left p-3 rounded-lg border flex flex-col gap-1 transition-all ${compoundInfo?.qi_name === ci.qi_name ? 'bg-primary border-primary shadow-md text-primary-foreground' : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'}`}
+                                    className={`w-full text-left p-3 rounded-lg border flex flex-col gap-1 transition-all ${compoundInfo?.qi_name === ci.qi_name ? 'bg-primary border-primary text-primary-foreground' : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'}`}
                                 >
                                     <div className="flex items-center justify-between">
-                                        <span className="font-black text-sm">{ci.batch_no}</span>
+                                        <span className="font-semibold text-sm">{ci.batch_no}</span>
                                         <div className="flex flex-col items-end">
                                             <span className="text-mini uppercase font-bold px-1.5 py-0.5 rounded bg-black/10">{ci.qty} kg</span>
                                             {ci.available_qty < ci.qty && (
-                                                <span className="text-[8px] font-black text-red-600 uppercase mt-0.5 animate-pulse">Available: {ci.available_qty}</span>
+                                                <span className="text-[8px] font-semibold text-red-600 uppercase mt-0.5 animate-pulse">Available: {ci.available_qty}</span>
                                             )}
                                         </div>
                                     </div>
@@ -598,7 +598,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                             <span className="opacity-50 uppercase text-[8px]">Mix:</span> {ci.mix_barcode}
                                         </div>
                                         {ci.spp_batch_no && (
-                                            <div className="text-tiny font-black text-emerald-600 truncate flex items-center gap-1">
+                                            <div className="text-tiny font-semibold text-emerald-600 truncate flex items-center gap-1">
                                                 <span className="opacity-50 uppercase text-[8px]">SPP:</span> {ci.spp_batch_no}
                                             </div>
                                         )}
@@ -606,7 +606,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                     <div className="text-xs opacity-80 font-medium truncate mt-1">{ci.item_code}</div>
                                     {ci.deviation_sync_status && (
                                         <div className="mt-1">
-                                            <Badge variant="outline" className={`text-[10px] font-black tracking-tight ${ci.deviation_sync_status === 'Failed' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                                            <Badge variant="outline" className={`text-[10px] font-semibold tracking-tight ${ci.deviation_sync_status === 'Failed' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
                                                 <XCircle className="h-3 w-3 mr-1 inline text-rose-600 animate-pulse" />
                                                 Sync {ci.deviation_sync_status}
                                             </Badge>
@@ -622,7 +622,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 {/* ── Right col: Detail View & Actions ── */}
                 <div className="lg:col-span-8 overflow-y-auto">
                     {!compoundInfo ? (
-                        <div className="h-full border-2 border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60 rounded-xl bg-slate-50">
+                        <div className="h-full border-2 border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60 rounded-sm bg-slate-50">
                             <div className="h-max p-4 rounded-full bg-slate-200 mb-4">
                                 <Search className="h-10 w-10 text-slate-500" />
                             </div>
@@ -635,19 +635,19 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                         <div className="space-y-4">
                              {/* Availability Warning */}
                             {compoundInfo.available_qty < compoundInfo.qty && (
-                                <Alert className="bg-amber-50 border-amber-500 shadow-md animate-in slide-in-from-top-4">
+                                <Alert className="bg-amber-50 border-amber-500 animate-in slide-in-from-top-4">
                                     <AlertTriangle className="h-4 w-4 text-amber-600" />
                                     <AlertDescription className="text-xs text-amber-900 font-bold ml-2">
                                         <span className="uppercase text-mini block mb-1">Stock Availability Alert</span>
-                                        Only <span className="text-rose-600 font-black">{compoundInfo.available_qty} KG</span> is currently available in the inspection warehouse. 
-                                        The remaining <span className="font-black">{(compoundInfo.qty - compoundInfo.available_qty).toFixed(3)} KG</span> may be locked in other transactions. 
+                                        Only <span className="text-rose-600 font-semibold">{compoundInfo.available_qty} KG</span> is currently available in the inspection warehouse. 
+                                        The remaining <span className="font-semibold">{(compoundInfo.qty - compoundInfo.available_qty).toFixed(3)} KG</span> may be locked in other transactions. 
                                         The deviation will only process the <span className="underlineDecoration">available</span> quantity.
                                     </AlertDescription>
                                 </Alert>
                             )}
 
                             {compoundInfo.no_enough_aging === 1 && (
-                                <Alert className="bg-orange-50 border-orange-500 shadow-md animate-in slide-in-from-top-4">
+                                <Alert className="bg-orange-50 border-orange-500 animate-in slide-in-from-top-4">
                                     <AlertTriangle className="h-4 w-4 text-orange-600" />
                                     <AlertDescription className="text-xs text-orange-900 font-bold ml-2">
                                         <span className="uppercase text-mini block mb-1">Maturation Alert</span>
@@ -658,10 +658,10 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                             )}
 
                             {compoundInfo.deviation_sync_status && (
-                                <Alert className="bg-red-50 border-red-500 shadow-md animate-in slide-in-from-top-4">
+                                <Alert className="bg-red-50 border-red-500 animate-in slide-in-from-top-4">
                                     <XCircle className="h-4 w-4 text-red-600 animate-bounce" />
                                     <AlertDescription className="text-xs text-red-955 font-bold ml-2">
-                                        <span className="uppercase text-mini text-red-600 font-black block mb-1">Deviation Sync {compoundInfo.deviation_sync_status}</span>
+                                        <span className="uppercase text-mini text-red-600 font-semibold block mb-1">Deviation Sync {compoundInfo.deviation_sync_status}</span>
                                         A deviation entry was already made for this batch, but sync to ERPNext failed.
                                         {compoundInfo.deviation_legacy_error && (
                                             <div className="mt-1 bg-white/60 p-1.5 rounded border border-red-100 font-mono text-[10px] text-red-900">
@@ -692,12 +692,12 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                             <div className="flex items-start justify-between gap-4">
                                                 <div className="min-w-0">
                                                     <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1">Batch No.</div>
-                                                    <div className="text-2xl font-black font-mono leading-none text-foreground truncate">{compoundInfo.batch_no}</div>
+                                                    <div className="text-2xl font-semibold font-mono leading-none text-foreground truncate">{compoundInfo.batch_no}</div>
                                                     <div className="text-mini text-muted-foreground mt-1 truncate">{compoundInfo.item_code}</div>
                                                 </div>
                                                 <div className="text-right shrink-0">
                                                     <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1">Qty</div>
-                                                    <div className="text-2xl font-black tabular-nums text-foreground leading-none">
+                                                    <div className="text-2xl font-semibold tabular-nums text-foreground leading-none">
                                                         {compoundInfo.qty}
                                                         <span className="text-sm font-bold text-muted-foreground ml-1">Kg</span>
                                                     </div>
@@ -726,7 +726,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                     {/* Quality Specifications */}
                                     <Card>
                                         <CardHeader className="pb-3">
-                                            <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                                            <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
                                                 <AlertCircle className="h-4 w-4 text-rose-600" /> Why It Failed
                                                 <Badge className="ml-auto bg-rose-100 text-rose-700 border-rose-200 font-bold text-mini">
                                                     {compoundInfo.readings?.filter(r => {
@@ -758,7 +758,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                                                     </div>
                                                                 </td>
                                                                 <td className="px-4 py-2.5 text-center text-muted-foreground tabular-nums">{r.min_value} – {r.max_value}</td>
-                                                                <td className={`px-4 py-2.5 text-right font-black tabular-nums ${isOut ? 'text-rose-700 text-base' : 'text-foreground'}`}>
+                                                                <td className={`px-4 py-2.5 text-right font-semibold tabular-nums ${isOut ? 'text-rose-700 text-base' : 'text-foreground'}`}>
                                                                     {r.reading_1 || '—'}
                                                                 </td>
                                                             </tr>
@@ -772,9 +772,9 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
                                 {/* ── Action column ── */}
                                 <div className="lg:col-span-5 space-y-4">
-                                    <Card className="border-primary/40 shadow-md">
+                                    <Card className="border-primary/40">
                                         <CardHeader className="pb-3 border-b bg-muted/30">
-                                            <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                                            <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
                                                 <ShieldCheck className="h-4 w-4 text-primary" /> Resolve Deviation
                                             </CardTitle>
                                         </CardHeader>
@@ -783,7 +783,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                             {/* Step 1 — Justification */}
                                             <div className="space-y-1.5">
                                                 <Label className="text-mini uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5">
-                                                    <span className="h-4 w-4 rounded-full bg-primary text-white text-[9px] font-black flex items-center justify-center">1</span>
+                                                    <span className="h-4 w-4 rounded-full bg-primary text-white text-[9px] font-semibold flex items-center justify-center">1</span>
                                                     Justification
                                                 </Label>
                                                 <Textarea
@@ -803,7 +803,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                             {/* Step 2 — Attachments (compact) */}
                                             <div className="space-y-1.5">
                                                 <Label className="text-mini uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5">
-                                                    <span className="h-4 w-4 rounded-full bg-muted text-muted-foreground text-[9px] font-black flex items-center justify-center">2</span>
+                                                    <span className="h-4 w-4 rounded-full bg-muted text-muted-foreground text-[9px] font-semibold flex items-center justify-center">2</span>
                                                     Attachments
                                                     <span className="text-[10px] font-normal text-muted-foreground/70 normal-case tracking-normal ml-1">(optional)</span>
                                                 </Label>
@@ -818,7 +818,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                             {/* Step 3 — QM scan */}
                                             <div className="space-y-1.5">
                                                 <Label className="text-mini uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5">
-                                                    <span className={`h-4 w-4 rounded-full text-[9px] font-black flex items-center justify-center ${approverName ? 'bg-emerald-600 text-white' : 'bg-primary text-white'}`}>3</span>
+                                                    <span className={`h-4 w-4 rounded-full text-[9px] font-semibold flex items-center justify-center ${approverName ? 'bg-emerald-600 text-white' : 'bg-primary text-white'}`}>3</span>
                                                     Quality Manager Approval
                                                 </Label>
                                                 {approverName ? (
@@ -852,7 +852,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                             {/* Step 4 — Verdict */}
                                             <div className="pt-2 border-t space-y-2">
                                                 <Label className="text-mini uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5">
-                                                    <span className="h-4 w-4 rounded-full bg-primary text-white text-[9px] font-black flex items-center justify-center">4</span>
+                                                    <span className="h-4 w-4 rounded-full bg-primary text-white text-[9px] font-semibold flex items-center justify-center">4</span>
                                                     Verdict
                                                 </Label>
                                                 {(!reason || !approverName) && (
@@ -865,7 +865,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                                 <Button
                                                     onClick={() => handleSubmit('Accepted')}
                                                     disabled={isSubmitting || !approverName || !reason}
-                                                    className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase tracking-wider gap-2 disabled:bg-muted disabled:text-muted-foreground"
+                                                    className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold uppercase tracking-wider gap-2 disabled:bg-muted disabled:text-muted-foreground"
                                                 >
                                                     <CheckCircle2 className="h-5 w-5" />
                                                     Accept — Release for Use

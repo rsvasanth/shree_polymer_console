@@ -20,16 +20,16 @@ export function DeflashingEntry({ onCancel }: ProcessComponentProps) {
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-6">
                 <div className="relative">
                     <div className="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full scale-150 animate-pulse" />
-                    <div className="relative h-40 w-40 rounded-3xl bg-card border shadow-xl flex items-center justify-center">
+                    <div className="relative h-40 w-40 rounded-sm bg-card border flex items-center justify-center">
                         <Construction className="h-20 w-20 text-muted-foreground/30" />
-                        <Badge className="absolute -bottom-3 -left-3 bg-blue-600 text-white font-black px-4 py-1 rounded-lg shadow-md uppercase tracking-widest text-mini">
+                        <Badge className="absolute -bottom-3 -left-3 bg-blue-600 text-white font-semibold px-4 py-1 rounded-lg uppercase tracking-widest text-mini">
                             Under Construction
                         </Badge>
                     </div>
                 </div>
 
                 <div className="max-w-md space-y-4">
-                    <h3 className="text-3xl font-black uppercase tracking-tighter text-foreground leading-none">
+                    <h3 className="text-3xl font-semibold uppercase tracking-tighter text-foreground leading-none">
                         Deflashing Ops <span className="text-blue-600">Pending</span>
                     </h3>
                     <p className="text-sm font-medium text-muted-foreground leading-relaxed">

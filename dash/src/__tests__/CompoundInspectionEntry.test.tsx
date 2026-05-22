@@ -362,7 +362,7 @@ describe('CompoundInspectionEntry', () => {
         await userEvent.type(qcInputs[1], '1.2')
 
         // Click submit
-        const submitBtn = screen.getByText('Submit Inspection')
+        const submitBtn = screen.getByText('Submit')
         await act(async () => { fireEvent.click(submitBtn) })
 
         await waitFor(() => {

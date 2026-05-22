@@ -82,7 +82,7 @@ function DashboardContent({ onNavigate }: { onNavigate: (page: Page, processCode
             <div className="flex flex-col gap-6">
               <ShiftProgress />
               <div className="flex-1 p-6 border-4 border-primary/10 bg-primary/5 flex flex-col justify-center">
-                <h3 className="text-lg font-black uppercase tracking-tighter mb-2">Industrial Policy</h3>
+                <h3 className="text-lg font-semibold uppercase tracking-tighter mb-2">Industrial Policy</h3>
                 <p className="text-[11px] font-bold opacity-70 leading-relaxed uppercase">
                   All shopfloor transitions must be logged in real-time. Scan barcodes for 100% accuracy. Zero-shadow mode active for visibility.
                 </p>

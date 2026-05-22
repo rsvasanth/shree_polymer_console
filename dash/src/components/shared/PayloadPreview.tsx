@@ -27,7 +27,7 @@ export const PayloadPreview = ({ payload, onClose }: PayloadPreviewProps) => {
                     </div>
                     <div>
                         <h3 className="text-lg font-bold uppercase tracking-tight">Full Payload Preview</h3>
-                        <p className="text-mini text-muted-foreground font-black uppercase tracking-widest leading-none">Developer Transaction Inspection</p>
+                        <p className="text-mini text-muted-foreground font-semibold uppercase tracking-widest leading-none">Developer Transaction Inspection</p>
                     </div>
                 </div>
                 <div className="flex items-center gap-2">

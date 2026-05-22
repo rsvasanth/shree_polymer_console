@@ -600,12 +600,12 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             <SheetTrigger asChild>
                 <Button size="sm" variant="outline" className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white gap-2">
                     <History className="h-4 w-4" />
-                    <span className="text-xs font-black uppercase tracking-widest">History</span>
+                    <span className="text-xs font-semibold uppercase tracking-widest">History</span>
                 </Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-[450px] sm:w-[540px] bg-slate-50 p-0 border-l-4 border-blue-600">
                 <SheetHeader className="p-6 bg-blue-600 text-white">
-                    <SheetTitle className="text-white font-black uppercase tracking-tighter flex items-center gap-2">
+                    <SheetTitle className="text-white font-semibold uppercase tracking-tighter flex items-center gap-2">
                         <History className="h-5 w-5" /> Recent Inspections
                     </SheetTitle>
                 </SheetHeader>
@@ -617,11 +617,11 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         </div>
                     ) : (
                         history.map((entry, idx) => (
-                            <div key={idx} className="bg-white p-4 rounded-xl border-2 border-slate-200 shadow-sm hover:border-blue-600 transition-all group">
+                            <div key={idx} className="bg-white p-4 rounded-sm border-2 border-slate-200 shadow-sm hover:border-blue-600 transition-all group">
                                 <div className="flex justify-between items-start mb-3">
                                     <div>
-                                        <div className="text-mini font-black text-blue-600 uppercase tracking-widest mb-0.5">{entry.name}</div>
-                                        <div className="text-sm font-black text-slate-800 leading-tight">{entry.item_name}</div>
+                                        <div className="text-mini font-semibold text-blue-600 uppercase tracking-widest mb-0.5">{entry.name}</div>
+                                        <div className="text-sm font-semibold text-slate-800 leading-tight">{entry.item_name}</div>
                                         <div className="text-tiny font-bold text-slate-400 uppercase">{entry.item_code}</div>
                                     </div>
                                     <Badge className={entry.status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}>
@@ -637,7 +637,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                 </div>
                                 <Button
                                     variant="outline"
-                                    className="w-full font-black uppercase text-mini h-8 gap-2 border-2 hover:bg-slate-50 rounded-lg"
+                                    className="w-full font-semibold uppercase text-mini h-8 gap-2 border-2 hover:bg-slate-50 rounded-lg"
                                     onClick={() => handleReprint(entry)}
                                 >
                                     <Printer className="h-3.5 w-3.5" /> Reprint Barcode
@@ -675,7 +675,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         <span>Sample {sampleWeight || '—'}g</span>
                         <span>Transfer {transferQty.toFixed(3)} Kg</span>
                         {status && (
-                            <Badge className={`text-[10px] font-black px-2 py-0 h-4 ${status === 'Accepted' ? 'bg-emerald-600' : 'bg-rose-600'} text-white`}>
+                            <Badge className={`text-[10px] font-semibold px-2 py-0 h-4 ${status === 'Accepted' ? 'bg-emerald-600' : 'bg-rose-600'} text-white`}>
                                 {status}
                             </Badge>
                         )}
@@ -712,26 +712,26 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                     <div className="space-y-6 py-4">
                         {/* Summary grid */}
                         <div className="grid grid-cols-3 gap-4">
-                            <div className="p-4 rounded-xl bg-muted/30 border">
+                            <div className="p-4 rounded-sm bg-muted/30 border">
                                 <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Item</Label>
-                                <div className="font-black text-sm truncate">{compoundInfo?.item_code}</div>
+                                <div className="font-semibold text-sm truncate">{compoundInfo?.item_code}</div>
                                 <div className="text-mini text-muted-foreground mt-1">{compoundInfo?.batch_no}</div>
                             </div>
-                            <div className="p-4 rounded-xl bg-muted/30 border">
+                            <div className="p-4 rounded-sm bg-muted/30 border">
                                 <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Sample Wt.</Label>
-                                <div className="text-2xl font-black">{sampleWeight}<span className="text-sm font-bold text-muted-foreground ml-1">g</span></div>
+                                <div className="text-2xl font-semibold">{sampleWeight}<span className="text-sm font-bold text-muted-foreground ml-1">g</span></div>
                             </div>
-                            <div className="p-4 rounded-xl bg-muted/30 border">
+                            <div className="p-4 rounded-sm bg-muted/30 border">
                                 <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Result</Label>
-                                <Badge className={`text-sm font-black ${status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}`}>{status || '–'}</Badge>
+                                <Badge className={`text-sm font-semibold ${status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}`}>{status || '–'}</Badge>
                                 {status === 'Accepted' && <div className="text-mini text-muted-foreground mt-1">→ {opsTargetWarehouse}</div>}
                             </div>
                         </div>
 
                         {submissionResult?.name && (
-                            <div className="flex flex-col items-center justify-center p-8 bg-blue-50/50 rounded-2xl border-2 border-dashed border-blue-200">
-                                <div className="text-mini font-black text-blue-600 uppercase tracking-widest mb-1">Unique Reference ID</div>
-                                <div className="text-2xl font-black text-blue-900 font-mono tracking-tighter">
+                            <div className="flex flex-col items-center justify-center p-8 bg-blue-50/50 rounded-sm border-2 border-dashed border-blue-200">
+                                <div className="text-mini font-semibold text-blue-600 uppercase tracking-widest mb-1">Unique Reference ID</div>
+                                <div className="text-2xl font-semibold text-blue-900 font-mono tracking-tighter">
                                     {submissionResult.name}
                                 </div>
                             </div>
@@ -739,32 +739,32 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
                         {/* Per-target sync status */}
                         <div className="space-y-3">
-                            <Label className="text-mini font-black uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
+                            <Label className="text-mini font-semibold uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
                                 <Search className="h-3 w-3" />
                                 Orchestration Status
                             </Label>
                             {(submissionResult?.results || []).map((res: any, idx: number) => (
-                                <div key={idx} className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' :
+                                <div key={idx} className={`flex items-center justify-between p-4 rounded-sm border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' :
                                     res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' : 
                                     res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'
                                     }`}>
                                     <div className="flex items-center gap-4">
-                                        <div className={`h-10 w-10 rounded-xl flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' :
+                                        <div className={`h-10 w-10 rounded-sm flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' :
                                             res.status === 'Processing' ? 'bg-orange-500/10 border-orange-500/20 text-orange-600' :
                                             res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'
                                             }`}>
                                             {res.target === 'Legacy' ? <Database className="h-5 w-5" /> : <Package className="h-5 w-5" />}
                                         </div>
                                         <div>
-                                            <div className="text-xs font-black uppercase tracking-tight italic">{res.target} System</div>
-                                            <div className="text-mini font-black text-muted-foreground uppercase opacity-60 tracking-tighter">
+                                            <div className="text-xs font-semibold uppercase tracking-tight">{res.target} System</div>
+                                            <div className="text-mini font-semibold text-muted-foreground uppercase opacity-60 tracking-tighter">
                                                 {res.status === 'Processing' ? 'Synchronizing payload...' :
                                                     res.status === 'Pending' ? 'Queued for delivery' : 
                                                     res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}
                                             </div>
                                         </div>
                                     </div>
-                                    <Badge variant="secondary" className={`font-black uppercase tracking-tighter text-tiny h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' :
+                                    <Badge variant="secondary" className={`font-semibold uppercase tracking-tighter text-tiny h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' :
                                         res.status === 'Processing' ? 'bg-orange-500 text-white animate-pulse' :
                                             res.status === 'Pending' ? 'bg-slate-500 text-white' : 'bg-red-500 text-white'
                                         }`}>
@@ -809,7 +809,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             {/* ── Submitting overlay ── */}
             {isSubmitting && (
                 <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">
-                    <div className="flex flex-col items-center gap-6 p-8 rounded-2xl bg-card border shadow-2xl">
+                    <div className="flex flex-col items-center gap-6 p-8 rounded-sm bg-card border">
                         <div className="relative">
                             <div className="h-16 w-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
                             <FlaskConical className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-6 w-6 text-primary animate-pulse" />
@@ -841,18 +841,18 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                     onChange={e => setOperatorId(e.target.value)}
                                     onKeyDown={e => e.key === 'Enter' && handleOperatorScan()}
                                     disabled={!!operatorName}
-                                    className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-xl shadow-none transition-all"
+                                    className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-sm shadow-none transition-all"
                                 />
                                 <Button
                                     onClick={handleOperatorScan}
                                     disabled={!!operatorName}
-                                    className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-xl transition-all"
+                                    className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-sm transition-all"
                                 >
                                     {operatorName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
                                 </Button>
                             </div>
                             {operatorName && (
-                                <Badge className="h-12 px-4 text-sm font-bold bg-green-500 text-white border-0 rounded-xl flex items-center gap-2 shadow-green-100 shadow-lg shrink-0 max-w-[240px]">
+                                <Badge className="h-12 px-4 text-sm font-bold bg-green-500 text-white border-0 rounded-sm flex items-center gap-2 shrink-0 max-w-[240px]">
                                     <CheckCircle2 className="h-4 w-4 shrink-0" />
                                     <span className="truncate">{operatorName}</span>
                                 </Badge>
@@ -874,18 +874,18 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                     onChange={e => setBarcodeInput(e.target.value)}
                                     onKeyDown={e => e.key === 'Enter' && handleBarcodeScan()}
                                     disabled={!!compoundInfo || !operatorName}
-                                    className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-xl shadow-none transition-all"
+                                    className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-sm shadow-none transition-all"
                                 />
                                 <Button
                                     onClick={handleBarcodeScan}
                                     disabled={!!compoundInfo || !operatorName}
-                                    className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-xl transition-all"
+                                    className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-sm transition-all"
                                 >
                                     {compoundInfo ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
                                 </Button>
                             </div>
                             {compoundInfo && (
-                                <Badge className="h-12 px-6 text-base font-black bg-blue-600 text-white border-0 rounded-xl flex items-center gap-3 shadow-blue-100 shadow-xl shrink-0 max-w-[400px] animate-in slide-in-from-right-2 duration-300">
+                                <Badge className="h-12 px-6 text-base font-semibold bg-blue-600 text-white border-0 rounded-sm flex items-center gap-3 shrink-0 max-w-[400px] animate-in slide-in-from-right-2 duration-300">
                                     <div className="p-1 bg-white/20 rounded-lg">
                                         <CheckCircle2 className="h-5 w-5 text-white" />
                                     </div>
@@ -898,7 +898,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
             {/* ── Error banner ── */}
             {error && (
-                <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 shadow-2xl font-black animate-in zoom-in-95 duration-200">
+                <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 font-semibold animate-in zoom-in-95 duration-200">
                     <AlertCircle className="h-5 w-5 text-white" />
                     <AlertDescription className="text-sm text-white ml-2 uppercase tracking-wide">
                         {error}
@@ -926,30 +926,30 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         {/* Compound details */}
                         <Card>
                             <CardHeader className="pb-3">
-                                <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                                <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
                                     <FlaskConical className="h-4 w-4 text-primary" />
                                     Compound Details
                                 </CardTitle>
                             </CardHeader>
                             <CardContent>
                                 <div className="grid grid-cols-2 gap-4 text-sm">
-                                    <div><Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold">Item Code</Label><div className="font-black mt-0.5">{compoundInfo.item_code}</div></div>
+                                    <div><Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold">Item Code</Label><div className="font-semibold mt-0.5">{compoundInfo.item_code}</div></div>
                                     <div><Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold">Batch No.</Label><div className="font-mono font-bold mt-0.5">{compoundInfo.batch_no}</div></div>
                                     
-                                    <div className="col-span-2 my-2 p-4 bg-slate-50 border-2 border-blue-100 rounded-2xl shadow-inner relative overflow-hidden group">
+                                    <div className="col-span-2 my-2 p-4 bg-slate-50 border-2 border-blue-100 rounded-sm relative overflow-hidden group">
                                         <div className="absolute top-0 right-0 p-2 opacity-10 group-hover:opacity-20 transition-opacity">
                                             <FlaskConical className="h-12 w-12 text-blue-900" />
                                         </div>
-                                        <Label className="text-mini uppercase tracking-[0.3em] text-blue-600 font-black flex items-center gap-2">
+                                        <Label className="text-mini uppercase tracking-[0.3em] text-blue-600 font-semibold flex items-center gap-2">
                                             <div className="h-1.5 w-1.5 rounded-full bg-blue-600 animate-pulse" />
                                             SPP Batch No. / Mix Barcode
                                         </Label>
-                                        <div className="font-mono text-3xl tracking-tighter text-blue-900 font-black mt-2 break-all leading-none selection:bg-blue-200">
+                                        <div className="font-mono text-3xl tracking-tighter text-blue-900 font-semibold mt-2 break-all leading-none selection:bg-blue-200">
                                             {compoundInfo.spp_batch_no || compoundInfo.mix_barcode || '—'}
                                         </div>
                                     </div>
 
-                                    <div><Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold">Batch Qty</Label><div className="font-black mt-0.5">{compoundInfo.qty} Kg</div></div>
+                                    <div><Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold">Batch Qty</Label><div className="font-semibold mt-0.5">{compoundInfo.qty} Kg</div></div>
                                     <div><Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold">Warehouse</Label><div className="font-medium text-xs mt-0.5 truncate">{compoundInfo.warehouse}</div></div>
                                     <div><Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold">DC Receipt</Label><div className="font-mono text-xs mt-0.5">{compoundInfo.dc_receipt_id || '—'}</div></div>
                                     <div><Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold">QC Template</Label><div className="font-mono text-xs mt-0.5">{compoundInfo.qc_template || '—'}</div></div>
@@ -970,7 +970,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         {/* Sample Weight + Cavity + Transfer Qty */}
                         <Card>
                             <CardHeader className="pb-3">
-                                <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                                <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
                                     <Weight className="h-4 w-4 text-primary" />
                                     Sample &amp; Cavity
                                 </CardTitle>
@@ -1016,7 +1016,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                     <div className="space-y-1.5">
                                         <Label className="text-mini uppercase tracking-widest font-bold text-muted-foreground">Transfer Qty</Label>
                                         <div className="h-10 flex items-center px-3 bg-muted/50 rounded-md border">
-                                            <span className="font-black text-primary">{transferQty.toFixed(3)}</span>
+                                            <span className="font-semibold text-primary">{transferQty.toFixed(3)}</span>
                                             <span className="text-xs text-muted-foreground ml-1">Kg</span>
                                         </div>
                                         <p className="text-mini text-muted-foreground">Batch − Sample</p>
@@ -1027,9 +1027,9 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
                         {/* Maturation Approver (conditional) */}
                         {agingChecked && noEnoughAging && (
-                            <Card className="border-2 border-orange-200 bg-orange-50/20 backdrop-blur-sm shadow-sm rounded-xl overflow-hidden">
+                            <Card className="border-2 border-orange-200 bg-orange-50/20 backdrop-blur-sm shadow-sm rounded-sm overflow-hidden">
                                 <CardHeader className="pb-3 bg-orange-50 border-b-2 border-orange-100">
-                                    <CardTitle className="text-sm font-black uppercase tracking-widest text-orange-700 flex items-center gap-2">
+                                    <CardTitle className="text-sm font-semibold uppercase tracking-widest text-orange-700 flex items-center gap-2">
                                         <AlertTriangle className="h-4 w-4" />
                                         Maturation Approver
                                     </CardTitle>
@@ -1047,18 +1047,18 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                                 onChange={e => setApproverId(e.target.value)}
                                                 onKeyDown={e => e.key === 'Enter' && handleApproverScan()}
                                                 disabled={!!approverName}
-                                                className="h-12 font-bold bg-white border-2 border-orange-200 focus:border-orange-500 text-slate-900 placeholder:text-slate-300 rounded-xl shadow-none transition-all"
+                                                className="h-12 font-bold bg-white border-2 border-orange-200 focus:border-orange-500 text-slate-900 placeholder:text-slate-300 rounded-sm shadow-none transition-all"
                                             />
                                             <Button 
                                                 onClick={handleApproverScan} 
                                                 disabled={!!approverName}
-                                                className="h-12 w-12 bg-white hover:bg-orange-50 text-orange-400 border-2 border-orange-200 rounded-xl transition-all"
+                                                className="h-12 w-12 bg-white hover:bg-orange-50 text-orange-400 border-2 border-orange-200 rounded-sm transition-all"
                                             >
                                                 {approverName ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Search className="h-5 w-5" />}
                                             </Button>
                                         </div>
                                         {approverName && (
-                                            <Badge className="h-12 px-4 text-sm font-bold bg-green-500 text-white border-0 rounded-xl flex items-center gap-2 shadow-green-100 shadow-lg shrink-0 w-full overflow-hidden">
+                                            <Badge className="h-12 px-4 text-sm font-bold bg-green-500 text-white border-0 rounded-sm flex items-center gap-2 shrink-0 w-full overflow-hidden">
                                                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                                                 <span className="truncate">{approverName}</span>
                                             </Badge>
@@ -1075,7 +1075,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         {compoundInfo.is_retest && (
                             <Card className="border-2 border-dashed border-orange-200 bg-orange-50/30 overflow-hidden shadow-sm">
                                 <CardHeader className="pb-2 bg-orange-100/50 border-b border-orange-200">
-                                    <CardTitle className="text-mini uppercase tracking-widest text-orange-700 font-black flex items-center gap-2">
+                                    <CardTitle className="text-mini uppercase tracking-widest text-orange-700 font-semibold flex items-center gap-2">
                                         <AlertTriangle className="h-4 w-4" />
                                         Mandatory Retest Reason
                                     </CardTitle>
@@ -1085,7 +1085,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                         Previously REJECTED on {format(new Date(compoundInfo.previous_rejection_date!), 'dd MMM, HH:mm')}.
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label className="text-tiny uppercase tracking-widest text-orange-700 font-black ml-1">Rationale</Label>
+                                        <Label className="text-tiny uppercase tracking-widest text-orange-700 font-semibold ml-1">Rationale</Label>
                                         <Input
                                             placeholder="Why is this being re-tested?"
                                             value={retestReason}
@@ -1101,12 +1101,12 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         <Card>
                             <CardHeader className="pb-3">
                                 <div className="flex items-center justify-between">
-                                    <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                                    <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
                                         <Clock className="h-4 w-4 text-primary" />
                                         QC Readings
                                     </CardTitle>
                                     {status && (
-                                        <Badge className={`font-black text-sm px-3 ${status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}`}>
+                                        <Badge className={`font-semibold text-sm px-3 ${status === 'Accepted' ? 'bg-green-600' : 'bg-red-600'}`}>
                                             {status}
                                         </Badge>
                                     )}
@@ -1121,7 +1121,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                     return (
                                         <div key={idx} className={`p-3 rounded-lg border ${oor ? 'border-red-300 bg-red-50/30' : r.observed ? 'border-green-300 bg-green-50/30' : 'border-border bg-muted/10'}`}>
                                             <div className="flex items-center justify-between mb-2">
-                                                <Label className="text-xs font-black uppercase tracking-tight">{r.specification}</Label>
+                                                <Label className="text-xs font-semibold uppercase tracking-tight">{r.specification}</Label>
                                                 <div className="flex items-center gap-2">
                                                     {r.numeric === 1 && (
                                                         <span className="text-mini text-muted-foreground font-mono">
@@ -1157,7 +1157,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         {/* Attachments Section */}
                         <Card>
                             <CardHeader className="pb-2">
-                                <CardTitle className="text-mini font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                                <CardTitle className="text-mini font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
                                     <Package className="h-4 w-4" />
                                     Attachments
                                 </CardTitle>
@@ -1175,7 +1175,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         {/* Additional Remarks Section */}
                         <Card>
                             <CardHeader className="pb-2">
-                                <CardTitle className="text-mini font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                                <CardTitle className="text-mini font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
                                     <FileText className="h-4 w-4" />
                                     Additional Remarks
                                 </CardTitle>

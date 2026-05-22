@@ -211,7 +211,7 @@ export default function HistoryPage() {
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-bold uppercase tracking-tight text-primary/70">{log.process_type}</span>
                                                     {log.target_system && (
-                                                        <Badge variant="outline" className={`text-[8px] px-1.5 h-3.5 font-black uppercase tracking-tighter border-none ${log.target_system === 'Legacy' ? 'bg-amber-500/10 text-amber-600' : 'bg-indigo-500/10 text-indigo-600'
+                                                        <Badge variant="outline" className={`text-[8px] px-1.5 h-3.5 font-semibold uppercase tracking-tighter border-none ${log.target_system === 'Legacy' ? 'bg-amber-500/10 text-amber-600' : 'bg-indigo-500/10 text-indigo-600'
                                                             }`}>
                                                             {log.target_system}
                                                         </Badge>
@@ -243,7 +243,7 @@ export default function HistoryPage() {
                                                     </span>
                                                 </div>
                                             ) : (
-                                                <span className="text-mini text-muted-foreground/30 italic">Unprocessed</span>
+                                                <span className="text-mini text-muted-foreground/30">Unprocessed</span>
                                             )}
                                         </TableCell>
                                         <TableCell className="text-right">
@@ -302,7 +302,7 @@ export default function HistoryPage() {
             </Card>
 
             <footer className="flex items-center justify-between px-2 py-4 border-t">
-                <div className="text-mini text-muted-foreground font-black uppercase tracking-[0.2em] opacity-40">
+                <div className="text-mini text-muted-foreground font-semibold uppercase tracking-[0.2em] opacity-40">
                     Audit Log v1.0 • Page {page}
                 </div>
                 <div className="flex gap-4">
@@ -311,7 +311,7 @@ export default function HistoryPage() {
                         size="sm"
                         onClick={() => setPage(Math.max(1, page - 1))}
                         disabled={page === 1}
-                        className="h-9 px-4 text-mini uppercase font-black tracking-widest gap-2"
+                        className="h-9 px-4 text-mini uppercase font-semibold tracking-widest gap-2"
                     >
                         Previous
                     </Button>
@@ -321,7 +321,7 @@ export default function HistoryPage() {
                         size="sm"
                         onClick={() => setPage(page + 1)}
                         disabled={!transactionLogs || transactionLogs.length < pageSize}
-                        className="h-9 px-4 text-mini uppercase font-black tracking-widest gap-2"
+                        className="h-9 px-4 text-mini uppercase font-semibold tracking-widest gap-2"
                     >
                         Next
                     </Button>
@@ -338,7 +338,7 @@ export default function HistoryPage() {
                                     <StatusBadge status={selectedLog.status as TransactionStatus} />
                                     <span className="text-mini font-mono font-medium text-muted-foreground/60">{selectedLog.name}</span>
                                 </div>
-                                <SheetTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
+                                <SheetTitle className="text-2xl font-semibold uppercase tracking-tight flex items-center gap-2">
                                     {selectedLog.process_type}
                                     <ArrowRight className="h-5 w-5 text-muted-foreground/30" />
                                 </SheetTitle>
@@ -348,11 +348,11 @@ export default function HistoryPage() {
 
                                 <div className="mt-6 flex flex-wrap gap-3">
                                     <div className="flex items-center gap-2 px-3 py-2 bg-muted/20 rounded-lg border border-border/50">
-                                        <div className="p-1 px-1.5 bg-background rounded text-mini font-black text-muted-foreground/70 tracking-widest">USER</div>
+                                        <div className="p-1 px-1.5 bg-background rounded text-mini font-semibold text-muted-foreground/70 tracking-widest">USER</div>
                                         <span className="text-xs font-bold uppercase tracking-tight">{selectedLog.submitted_by || 'Unknown'}</span>
                                     </div>
                                     <div className="flex items-center gap-2 px-3 py-2 bg-muted/20 rounded-lg border border-border/50">
-                                        <div className="p-1 px-1.5 bg-background rounded text-mini font-black text-muted-foreground/70 tracking-widest">MODE</div>
+                                        <div className="p-1 px-1.5 bg-background rounded text-mini font-semibold text-muted-foreground/70 tracking-widest">MODE</div>
                                         <ModeBadge mode={selectedLog.submission_mode as SubmissionMode | null} />
                                     </div>
                                     {selectedLog.remote_reference_name && (
@@ -386,7 +386,7 @@ export default function HistoryPage() {
                                     <TabsContent value="summary" className="flex-1 overflow-auto mt-0 data-[state=inactive]:hidden outline-none">
                                         <div className="space-y-6 animate-in fade-in duration-500 p-2">
                                             {selectedLog.detailed_error && (
-                                                <div className="p-4 bg-danger-soft/50 border border-danger/20 rounded-xl">
+                                                <div className="p-4 bg-danger-soft/50 border border-danger/20 rounded-sm">
                                                     <div className="flex items-center gap-2 mb-2">
                                                         <AlertCircle className="h-4 w-4 text-danger" />
                                                         <span className="text-sm font-semibold text-danger">Traceback Details</span>
@@ -398,16 +398,16 @@ export default function HistoryPage() {
                                             )}
 
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                <div className="p-4 bg-muted/10 rounded-xl border border-border/50">
-                                                    <span className="text-mini font-black text-muted-foreground/50 uppercase tracking-[0.2em] mb-3 block">Operation Details</span>
+                                                <div className="p-4 bg-muted/10 rounded-sm border border-border/50">
+                                                    <span className="text-mini font-semibold text-muted-foreground/50 uppercase tracking-[0.2em] mb-3 block">Operation Details</span>
                                                     <div className="space-y-4">
                                                         <div className="flex justify-between items-end border-b pb-2 border-dashed border-border/70">
                                                             <span className="text-mini font-bold text-muted-foreground uppercase">Process</span>
-                                                            <span className="text-sm font-black text-foreground">{selectedLog.process_type}</span>
+                                                            <span className="text-sm font-semibold text-foreground">{selectedLog.process_type}</span>
                                                         </div>
                                                         <div className="flex justify-between items-end border-b pb-2 border-dashed border-border/70">
                                                             <span className="text-mini font-bold text-muted-foreground uppercase">Target System</span>
-                                                            <Badge variant="outline" className={`text-tiny font-black h-4 px-2 tracking-widest border-none ${selectedLog.target_system === 'Legacy' ? 'bg-amber-500/10 text-amber-600' : 'bg-indigo-500/10 text-indigo-600'
+                                                            <Badge variant="outline" className={`text-tiny font-semibold h-4 px-2 tracking-widest border-none ${selectedLog.target_system === 'Legacy' ? 'bg-amber-500/10 text-amber-600' : 'bg-indigo-500/10 text-indigo-600'
                                                                 }`}>
                                                                 {selectedLog.target_system || 'Unspecified'}
                                                             </Badge>
@@ -423,8 +423,8 @@ export default function HistoryPage() {
                                                     </div>
                                                 </div>
 
-                                                <div className="p-4 bg-muted/10 rounded-xl border border-border/50">
-                                                    <span className="text-mini font-black text-muted-foreground/50 uppercase tracking-[0.2em] mb-3 block">Process Status</span>
+                                                <div className="p-4 bg-muted/10 rounded-sm border border-border/50">
+                                                    <span className="text-mini font-semibold text-muted-foreground/50 uppercase tracking-[0.2em] mb-3 block">Process Status</span>
                                                     <div className="space-y-4">
                                                         <div className="p-3 bg-background rounded-lg border border-border/70">
                                                             <div className="flex justify-between items-center mb-1">
@@ -465,7 +465,7 @@ export default function HistoryPage() {
                             </div>
 
                             <div className="p-4 border-t bg-muted/5 flex justify-end items-center gap-4">
-                                <span className="text-tiny font-black text-muted-foreground/30 flex items-center gap-1.5 grayscale opacity-50">
+                                <span className="text-tiny font-semibold text-muted-foreground/30 flex items-center gap-1.5 grayscale opacity-50">
                                     <AlertCircle className="h-3 w-3" /> MISSION CRITICAL AUDIT LOG
                                 </span>
                                 <Button variant="outline" size="sm" className="h-9 px-6 font-bold uppercase text-mini" onClick={() => setIsSheetOpen(false)}>

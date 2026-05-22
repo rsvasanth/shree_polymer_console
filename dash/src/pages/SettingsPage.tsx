@@ -377,7 +377,7 @@ export default function SettingsPage() {
                                                         <span className="text-muted-foreground uppercase font-medium">Last Sync:</span>
                                                         <span className="font-mono text-mini">{settings?.last_sync_time ? format(new Date(settings.last_sync_time), 'HH:mm:ss') : 'Never'}</span>
                                                     </div>
-                                                    <div className="p-3 bg-muted/40 rounded border border-dashed text-mini text-muted-foreground leading-relaxed italic">
+                                                    <div className="p-3 bg-muted/40 rounded border border-dashed text-mini text-muted-foreground leading-relaxed">
                                                         Real-time updates are handled via secure webhooks from the Ops site.
                                                     </div>
                                                 </div>
@@ -435,7 +435,7 @@ export default function SettingsPage() {
                                                     </TableRow>
                                                 )) : (
                                                     <TableRow>
-                                                        <TableCell colSpan={6} className="h-32 text-center text-muted-foreground italic">No sync logs found.</TableCell>
+                                                        <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">No sync logs found.</TableCell>
                                                     </TableRow>
                                                 )}
                                             </TableBody>
@@ -477,14 +477,14 @@ export default function SettingsPage() {
                                                         <TableCell className="font-medium whitespace-nowrap px-4">{format(new Date(log.submission_time), 'yyyy-MM-dd HH:mm:ss')}</TableCell>
                                                         <TableCell className="px-4 uppercase font-semibold text-mini">{log.process_type}</TableCell>
                                                         <TableCell className="px-4 font-mono text-primary/70">{log.reference_id}</TableCell>
-                                                        <TableCell className="px-4 text-muted-foreground italic">{log.submitted_by}</TableCell>
+                                                        <TableCell className="px-4 text-muted-foreground">{log.submitted_by}</TableCell>
                                                         <TableCell className="px-4">
                                                             <StatusBadge status={log.status as TransactionStatus} size="sm" />
                                                         </TableCell>
                                                     </TableRow>
                                                 )) : (
                                                     <TableRow>
-                                                        <TableCell colSpan={5} className="h-32 text-center text-muted-foreground italic">No transaction records found.</TableCell>
+                                                        <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">No transaction records found.</TableCell>
                                                     </TableRow>
                                                 )}
                                             </TableBody>

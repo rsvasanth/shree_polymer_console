@@ -483,26 +483,26 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
             >
                 <div className="flex-1 overflow-auto">
                     {/* Premium, Interactive Filter Bar */}
-                    <div className="mb-6 grid grid-cols-1 md:grid-cols-4 gap-4 bg-white p-5 rounded-2xl border border-slate-200/60 shadow-sm transition-all duration-300">
+                    <div className="mb-6 grid grid-cols-1 md:grid-cols-4 gap-4 bg-white p-5 rounded-sm border border-slate-200/60 shadow-sm transition-all duration-300">
                         <div className="flex flex-col gap-1.5">
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Search Plans</label>
+                            <label className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider">Search Plans</label>
                             <div className="relative">
                                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                                 <Input
                                     placeholder="Search ref, supervisor, ID..."
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="pl-9 h-10 rounded-xl border-slate-200 bg-slate-50/50 focus:bg-white text-xs font-semibold text-slate-700 transition-all focus:border-indigo-500"
+                                    className="pl-9 h-10 rounded-sm border-slate-200 bg-slate-50/50 focus:bg-white text-xs font-semibold text-slate-700 transition-all focus:border-indigo-500"
                                 />
                             </div>
                         </div>
 
                         <div className="flex flex-col gap-1.5">
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Status</label>
+                            <label className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider">Status</label>
                             <select
                                 value={statusFilter}
                                 onChange={(e) => setStatusFilter(e.target.value)}
-                                className="h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                                className="h-10 px-3 rounded-sm border border-slate-200 bg-slate-50/50 hover:bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
                             >
                                 <option value="all">All Statuses</option>
                                 <option value="draft">Draft</option>
@@ -512,11 +512,11 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                         </div>
 
                         <div className="flex flex-col gap-1.5">
-                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Shift</label>
+                            <label className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider">Shift</label>
                             <select
                                 value={shiftFilter}
                                 onChange={(e) => setShiftFilter(e.target.value)}
-                                className="h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                                className="h-10 px-3 rounded-sm border border-slate-200 bg-slate-50/50 hover:bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
                             >
                                 <option value="all">All Shifts</option>
                                 <option value="X">Shift A (X)</option>
@@ -528,12 +528,12 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                         <div className="flex flex-col gap-1.5 justify-end">
                             <div className="flex gap-2">
                                 <div className="flex-1 flex flex-col gap-1.5">
-                                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Date</label>
+                                    <label className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider">Date</label>
                                     <Input
                                         type="date"
                                         value={dateFilter}
                                         onChange={(e) => setDateFilter(e.target.value)}
-                                        className="h-10 rounded-xl border-slate-200 bg-slate-50/50 text-xs font-bold text-slate-700 focus:border-indigo-500 transition-all"
+                                        className="h-10 rounded-sm border-slate-200 bg-slate-50/50 text-xs font-bold text-slate-700 focus:border-indigo-500 transition-all"
                                     />
                                 </div>
                                 {(searchQuery || statusFilter !== 'all' || shiftFilter !== 'all' || dateFilter) && (
@@ -545,7 +545,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                             setDateFilter('')
                                         }}
                                         variant="outline"
-                                        className="h-10 px-3 rounded-xl text-slate-500 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 mt-auto text-xs font-black uppercase tracking-wider transition-all"
+                                        className="h-10 px-3 rounded-sm text-slate-500 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 mt-auto text-xs font-semibold uppercase tracking-wider transition-all"
                                     >
                                         Reset
                                     </Button>
@@ -554,7 +554,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                         </div>
                     </div>
 
-                    <Card className="shadow-2xl border-none overflow-hidden rounded-xl bg-white">
+                    <Card className="border border-border overflow-hidden rounded-sm bg-card">
                         <Table>
                             <TableHeader className="bg-slate-50">
                                 <TableRow>
@@ -569,7 +569,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                             <TableBody>
                                 {drafts.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="h-32 text-center text-muted-foreground italic">
+                                        <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
                                             No plans found. Click "New Plan" to get started.
                                         </TableCell>
                                     </TableRow>
@@ -582,11 +582,11 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                             <TableCell className="font-mono text-[11px] text-slate-400">{draft.reference_id}</TableCell>
                                             <TableCell>
                                                 {draft.docstatus === 0 ? (
-                                                    <Badge className="bg-slate-200 text-slate-700 border-none font-black text-[9px] px-2 py-0.5">DRAFT</Badge>
+                                                    <Badge className="bg-slate-200 text-slate-700 border-none font-semibold text-[9px] px-2 py-0.5">DRAFT</Badge>
                                                 ) : draft.job_card_wo === 1 ? (
-                                                    <Badge className="bg-emerald-100 text-emerald-700 border-none font-black text-[9px] px-2 py-0.5">COMPLETED</Badge>
+                                                    <Badge className="bg-emerald-100 text-emerald-700 border-none font-semibold text-[9px] px-2 py-0.5">COMPLETED</Badge>
                                                 ) : (
-                                                    <Badge className="bg-amber-100 text-amber-700 border-none font-black text-[9px] px-2 py-0.5 animate-pulse">SUBMITTED / PENDING WO</Badge>
+                                                    <Badge className="bg-amber-100 text-amber-700 border-none font-semibold text-[9px] px-2 py-0.5 animate-pulse">SUBMITTED / PENDING WO</Badge>
                                                 )}
                                             </TableCell>
                                             <TableCell className="text-right space-x-2">
@@ -650,9 +650,9 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                         setSubmissionResult(null)
                     }
                 }}>
-                    <DialogContent className="sm:max-w-md bg-white border border-slate-200 shadow-2xl rounded-2xl p-6">
+                    <DialogContent className="sm:max-w-md bg-white border border-slate-200 rounded-sm p-6">
                         <DialogHeader>
-                            <DialogTitle className="flex items-center gap-2 text-lg font-black tracking-tight">
+                            <DialogTitle className="flex items-center gap-2 text-lg font-semibold tracking-tight">
                                 {submissionResult?.orchestration?.every((r: any) => r.status === 'Success') ? (
                                     <>
                                         <CheckCircle2 className="w-6 h-6 text-emerald-600" />
@@ -672,21 +672,21 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
 
                         {/* Leg Status Breakdown */}
                         <div className="mt-4 space-y-2">
-                            <h4 className="text-xs font-black uppercase text-slate-400 tracking-widest">Sync Targets Status</h4>
+                            <h4 className="text-xs font-semibold uppercase text-slate-400 tracking-widest">Sync Targets Status</h4>
                             {submissionResult?.orchestration?.map((r: any) => (
-                                <div key={r.target} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100 shadow-sm">
+                                <div key={r.target} className="flex items-center justify-between p-3 bg-slate-50 rounded-sm border border-slate-100 shadow-sm">
                                     <div className="flex flex-col">
-                                        <span className="text-sm font-black text-slate-700">{r.target} System</span>
+                                        <span className="text-sm font-semibold text-slate-700">{r.target} System</span>
                                         {r.log && (
                                             <span className="text-[10px] font-bold text-slate-400">Log: {r.log}</span>
                                         )}
                                     </div>
                                     {r.status === 'Success' ? (
-                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800">
+                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
                                             ✓ Synced
                                         </span>
                                     ) : (
-                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black bg-red-100 text-red-800">
+                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800">
                                             ✗ Failed
                                         </span>
                                     )}
@@ -716,7 +716,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
             headerExtra={(
                 <>
                     <div className="flex items-center gap-2 w-48">
-                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Shift</Label>
+                        <Label className="text-[10px] font-semibold uppercase text-slate-400 tracking-tighter">Shift</Label>
                         <SearchableSelect
                             options={normalizedShiftTypes.map((s: any) => ({
                                 value: s.name,
@@ -729,7 +729,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                         />
                     </div>
                     <div className="flex items-center gap-2 w-64">
-                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Supervisor</Label>
+                        <Label className="text-[10px] font-semibold uppercase text-slate-400 tracking-tighter">Supervisor</Label>
                         <SearchableSelect
                             options={normalizedEmployees.map((e: any) => ({
                                 value: e.employee_id || e.name,
@@ -742,7 +742,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                         />
                     </div>
                     <div className="flex items-center gap-2 px-3 border-l border-slate-700 ml-2">
-                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">Add-on</Label>
+                        <Label className="text-[10px] font-semibold uppercase text-slate-400 tracking-tighter">Add-on</Label>
                         <Switch
                             checked={isAddOn}
                             onCheckedChange={setIsAddOn}
@@ -768,12 +768,12 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
             }}
         >
                 {/* Main Card */}
-                <Card className="flex-1 flex flex-col shadow-2xl border-none overflow-hidden rounded-xl">
+                <Card className="flex-1 flex flex-col border-none overflow-hidden rounded-sm">
                     <div className="p-4 border-b flex items-center justify-between">
                         <div className="flex items-center gap-4 flex-1">
                             <div className="grid grid-cols-4 gap-4 flex-1">
                                 <div className="space-y-1">
-                                    <Label className="text-[9px] font-black uppercase text-slate-500 ml-1">Item Selection</Label>
+                                    <Label className="text-[9px] font-semibold uppercase text-slate-500 ml-1">Item Selection</Label>
                                     <SearchableSelect
                                         options={normalizedItems.map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` })) || []}
                                         value={editingItem}
@@ -783,7 +783,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                     />
                                 </div>
                                 <div className="space-y-1">
-                                    <Label className="text-[9px] font-black uppercase text-slate-500 ml-1">Workstation</Label>
+                                    <Label className="text-[9px] font-semibold uppercase text-slate-500 ml-1">Workstation</Label>
                                     <SearchableSelect
                                         options={normalizedWorkstations.map((w: any) => ({ value: w.name, label: w.workstation_name })) || []}
                                         value={editingWorkstation}
@@ -793,7 +793,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                     />
                                 </div>
                                 <div className="space-y-1">
-                                    <Label className="text-[9px] font-black uppercase text-slate-500 ml-1">Mould</Label>
+                                    <Label className="text-[9px] font-semibold uppercase text-slate-500 ml-1">Mould</Label>
                                     <SearchableSelect
                                         options={normalizedMoulds.map((m: any) => ({ value: m.name, label: m.spec_name || m.asset_name }))}
                                         value={editingMould}
@@ -808,7 +808,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                     )}
                                 </div>
                                 <div className="space-y-1">
-                                    <Label className="text-[9px] font-black uppercase text-slate-500 ml-1">Planned Qty</Label>
+                                    <Label className="text-[9px] font-semibold uppercase text-slate-500 ml-1">Planned Qty</Label>
                                     <Input
                                         type="number"
                                         value={editingQty}
@@ -824,7 +824,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                 </div>
                             </div>
                             <div className="pt-5">
-                                <Button onClick={handleAddItem} size="sm" className="h-10 gap-2 shadow-lg px-6 bg-slate-900 hover:bg-slate-800 text-white">
+                                <Button onClick={handleAddItem} size="sm" className="h-10 gap-2 px-6 bg-slate-900 hover:bg-slate-800 text-white">
                                     <Plus className="w-4 h-4" /> 
                                     <span className="font-bold uppercase tracking-tight">Add Row</span>
                                 </Button>
@@ -849,7 +849,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                             <TableBody>
                                 {planItems.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={8} className="h-32 text-center text-muted-foreground italic text-xs">
+                                        <TableCell colSpan={8} className="h-32 text-center text-muted-foreground text-xs">
                                             No items added to the plan yet
                                         </TableCell>
                                     </TableRow>
@@ -892,7 +892,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                                 )}
                                             </TableCell>
                                             <TableCell className="py-1 h-8 text-right">
-                                                <span className="text-xs font-black text-slate-900">{item.planned_qty || 0}</span>
+                                                <span className="text-xs font-semibold text-slate-900">{item.planned_qty || 0}</span>
                                             </TableCell>
                                             <TableCell className="py-1 h-8 text-right">
                                                 <Button

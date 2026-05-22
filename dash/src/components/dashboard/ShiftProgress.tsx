@@ -24,23 +24,23 @@ export function ShiftProgress() {
     return (
         <Card className="bg-background/50">
             <CardHeader className="border-b-2 border-primary/10 py-3">
-                <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center justify-between">
+                <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center justify-between">
                     <div className="flex items-center gap-2">
                         <Target className="h-4 w-4 text-purple-500" />
                         Shift Progress
                     </div>
-                    <span className="text-xs font-black text-purple-500">{percentage}%</span>
+                    <span className="text-xs font-semibold text-purple-500">{percentage}%</span>
                 </CardTitle>
             </CardHeader>
             <CardContent className="p-4">
                 <div className="flex items-center justify-between mb-4">
                     <div className="flex flex-col">
-                        <span className="text-3xl font-black tabular-nums">{count}</span>
+                        <span className="text-3xl font-semibold tabular-nums">{count}</span>
                         <span className="text-mini font-bold uppercase opacity-60">Actual Batches</span>
                     </div>
                     <TrendingUp className="h-8 w-8 text-primary/20" />
                     <div className="flex flex-col items-end">
-                        <span className="text-3xl font-black tabular-nums">{target}</span>
+                        <span className="text-3xl font-semibold tabular-nums">{target}</span>
                         <span className="text-mini font-bold uppercase opacity-60">Daily Target</span>
                     </div>
                 </div>

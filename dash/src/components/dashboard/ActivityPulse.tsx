@@ -22,7 +22,7 @@ export function ActivityPulse() {
     return (
         <Card className="flex-1 flex flex-col bg-background/50">
             <CardHeader className="border-b-2 border-primary/10 py-3">
-                <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
                     <Activity className="h-4 w-4 text-emerald-500" />
                     Live Activity Pulse
                 </CardTitle>
@@ -50,7 +50,7 @@ export function ActivityPulse() {
                                 </div>
                                 <div className="flex-1 min-w-0">
                                     <div className="flex justify-between items-start">
-                                        <span className="text-xs font-black uppercase truncate">{log.process_type.replace('_', ' ')}</span>
+                                        <span className="text-xs font-semibold uppercase truncate">{log.process_type.replace('_', ' ')}</span>
                                         <span className="text-mini font-bold opacity-60 tabular-nums whitespace-nowrap ml-2">
                                             {formatDistanceToNow(new Date(log.submission_time), { addSuffix: true })}
                                         </span>

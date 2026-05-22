@@ -325,7 +325,7 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                 {/* Operator Selection */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
+                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
                             <User className="w-3.5 h-3.5" /> Material Handler
                         </Label>
                         <SearchableSelect
@@ -348,7 +348,7 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
 
             {/* Error banner */}
             {error && (
-                <Alert className="mx-4 mt-4 py-2 px-4 bg-red-600 border-2 border-red-900 shadow-2xl font-black animate-in zoom-in-95 duration-200">
+                <Alert className="mx-4 mt-4 py-2 px-4 bg-red-600 border-2 border-red-900 font-semibold animate-in zoom-in-95 duration-200">
                     <AlertCircle className="h-4 w-4 mr-2" />
                     <AlertDescription>{error}</AlertDescription>
                 </Alert>
@@ -358,7 +358,7 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                 {/* Bin Scan */}
                 <Card className="border-slate-200 shadow-sm">
                     <CardContent className="p-4 space-y-3">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
+                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
                             <Barcode className="w-3.5 h-3.5" /> Scan Filled Bin
                         </Label>
                         <form onSubmit={handleBinScan} className="flex gap-2">
@@ -393,10 +393,10 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
 
                 {/* Scanned Bin Info */}
                 {scannedBin && (
-                    <Card className="border-emerald-300 bg-emerald-50/30 shadow-md">
+                    <Card className="border-emerald-300 bg-emerald-50/30">
                         <CardContent className="p-4 space-y-3">
                             <div className="flex items-center justify-between">
-                                <Label className="text-mini uppercase font-black text-emerald-700 tracking-widest flex items-center gap-1.5">
+                                <Label className="text-mini uppercase font-semibold text-emerald-700 tracking-widest flex items-center gap-1.5">
                                     <CheckCircle2 className="w-3.5 h-3.5" /> Bin Verified
                                 </Label>
                                 <Button variant="ghost" size="sm" onClick={reset} className="text-xs">
@@ -439,13 +439,13 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
 
                 {/* Path Toggle */}
                 {scannedBin && (
-                    <Card className={`border-2 shadow-md transition-colors ${moveToCutBit
+                    <Card className={`border-2 transition-colors ${moveToCutBit
                         ? 'border-amber-400 bg-amber-50/30'
                         : 'border-emerald-300 bg-emerald-50/20'
                         }`}>
                         <CardContent className="p-4 space-y-4">
                             <div className="flex items-center justify-between">
-                                <Label className="text-mini uppercase font-black text-slate-600 tracking-widest flex items-center gap-1.5">
+                                <Label className="text-mini uppercase font-semibold text-slate-600 tracking-widest flex items-center gap-1.5">
                                     <Layers className="w-3.5 h-3.5" /> Movement Path
                                 </Label>
                                 <Button
@@ -499,7 +499,7 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                 {scannedBin && (
                     <Card className="border-slate-200 shadow-sm">
                         <CardContent className="p-4 space-y-3">
-                            <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
+                            <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
                                 <Scale className="w-3.5 h-3.5" /> Net Weight Confirmation
                             </Label>
                             <Input
@@ -543,7 +543,7 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                         <Button
                             onClick={handleSubmit}
                             disabled={isSubmitting}
-                            className="bg-slate-900 hover:bg-slate-800 font-black uppercase tracking-wider"
+                            className="bg-slate-900 hover:bg-slate-800 font-semibold uppercase tracking-wider"
                         >
                             {isSubmitting ? (
                                 <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...</>
@@ -621,7 +621,7 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                                 </div>
 
                                 <Button
-                                    className="w-full h-14 font-black uppercase tracking-widest bg-white text-slate-900 hover:bg-slate-100"
+                                    className="w-full h-14 font-semibold uppercase tracking-widest bg-white text-slate-900 hover:bg-slate-100"
                                     onClick={() => {
                                         setShowSuccessModal(false)
                                         reset()

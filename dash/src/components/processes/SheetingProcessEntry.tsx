@@ -332,7 +332,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     if (isLoading) {
         return (
             <div className="flex items-center justify-center h-full">
-                <p className="text-muted-foreground animate-pulse font-black uppercase tracking-widest text-mini">Loading template...</p>
+                <p className="text-muted-foreground animate-pulse font-semibold uppercase tracking-widest text-mini">Loading template...</p>
             </div>
         )
     }
@@ -386,7 +386,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
         >
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1">
                             <User className="h-3 w-3" /> System Operator
                         </Label>
                         <SearchableSelect
@@ -398,7 +398,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                             value={operator}
                             onChange={handleOperatorSelect}
                             disabled={currentStep !== 'operator'}
-                            className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500"
+                            className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-sm shadow-none placeholder:text-slate-500"
                         />
                         {operatorListEmpty ? (
                             <p className="text-[10px] text-amber-300 mt-1">
@@ -410,7 +410,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                         ) : null}
                     </div>
                     <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1">
+                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1">
                             <Barcode className="h-3 w-3" /> Compound Batch Barcode
                         </Label>
                         <form onSubmit={handleGlobalScan} className="flex gap-2">
@@ -419,15 +419,15 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                 value={mixBatchBarcode || (currentStep === 'mix_batch' ? barcodeInput : '')}
                                 onChange={(e) => setBarcodeInput(e.target.value)}
                                 disabled={currentStep !== 'mix_batch' && currentStep !== 'operator'}
-                                className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500 px-4"
+                                className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-sm shadow-none placeholder:text-slate-500 px-4"
                             />
                             {currentStep === 'mix_batch' && (
-                                <Button type="submit" className="h-12 bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-6 font-bold shadow-lg shadow-blue-900/20">
+                                <Button type="submit" className="h-12 bg-blue-600 hover:bg-blue-700 text-white rounded-sm px-6 font-bold/20">
                                     {isScanning ? 'CHECKING...' : 'VALIDATE'}
                                 </Button>
                             )}
                             {mixBatchBarcode && currentStep !== 'mix_batch' && (
-                                <div className="h-12 w-12 flex items-center justify-center bg-green-500 text-white rounded-xl shadow-lg shadow-green-900/20">
+                                <div className="h-12 w-12 flex items-center justify-center bg-green-500 text-white rounded-sm/20">
                                     <CheckCircle2 className="h-6 w-6" />
                                 </div>
                             )}
@@ -436,7 +436,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                 </div>
 
             {error && (
-                <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 shadow-2xl font-black animate-in zoom-in-95 duration-200">
+                <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 font-semibold animate-in zoom-in-95 duration-200">
                     <AlertCircle className="h-5 w-5 text-white" />
                     <AlertDescription className="text-sm text-white ml-2 uppercase tracking-wide">
                         {error}
@@ -451,7 +451,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                             <div className="h-max p-4 rounded-full bg-muted mb-4">
                                 <User className="h-12 w-12 text-muted-foreground" />
                             </div>
-                            <h3 className="text-xl font-semibold mb-2 italic uppercase">Operator Identification Required</h3>
+                            <h3 className="text-xl font-semibold mb-2 uppercase">Operator Identification Required</h3>
                             <p className="max-w-[300px] text-sm text-muted-foreground">
                                 Please select or scan your operator identity in the header to unlock the sheeting process.
                             </p>
@@ -463,7 +463,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                             <div className="h-max p-4 rounded-full bg-muted mb-4 text-blue-600">
                                 <Barcode className="h-12 w-12" />
                             </div>
-                            <h3 className="text-xl font-semibold mb-2 italic uppercase">Scan Compound Batch</h3>
+                            <h3 className="text-xl font-semibold mb-2 uppercase">Scan Compound Batch</h3>
                             <p className="max-w-[300px] text-sm text-muted-foreground">
                                 Ensure the batch is currently located in the [U3-Store] before scanning.
                             </p>
@@ -473,15 +473,15 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     {(currentStep === 'clip_tagging' || currentStep === 'submitting') && (
                         <div className="flex-1 flex flex-col gap-4 animate-in fade-in slide-in-from-right-4 overflow-hidden">
                             {/* Scanned Items Section */}
-                            <div className="border rounded-2xl overflow-hidden bg-white shadow-sm border-slate-200">
+                            <div className="border rounded-sm overflow-hidden bg-white shadow-sm border-slate-200">
                                 <div className="bg-table-header px-4 py-2 border-b border-slate-100 flex items-center justify-between">
-                                    <span className="text-mini font-black uppercase tracking-[0.15em] text-slate-400">Scanned Items</span>
-                                    <span className="text-mini font-black uppercase text-blue-600">Total: {totalQty} Kg</span>
+                                    <span className="text-mini font-semibold uppercase tracking-[0.15em] text-slate-400">Scanned Items</span>
+                                    <span className="text-mini font-semibold uppercase text-blue-600">Total: {totalQty} Kg</span>
                                 </div>
                                 <div className="divide-y divide-slate-50">
                                     {scannedItems.map(item => (
                                         <div key={item.barcode} className="flex items-center gap-4 p-3">
-                                            <Badge variant={item.is_cut_bit ? 'secondary' : 'default'} className={`text-tiny font-black uppercase px-2 py-0.5 ${item.is_cut_bit ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
+                                            <Badge variant={item.is_cut_bit ? 'secondary' : 'default'} className={`text-tiny font-semibold uppercase px-2 py-0.5 ${item.is_cut_bit ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
                                                 {item.is_cut_bit ? 'Cut Bit' : 'Compound'}
                                             </Badge>
                                             <div className="flex-1">
@@ -496,7 +496,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                                     max={item.available_qty}
                                                     value={item.qty}
                                                     onChange={(e) => handleItemQtyChange(item.barcode, e.target.value)}
-                                                    className="w-28 h-8 text-sm font-black text-blue-600 text-right bg-blue-50 border-blue-200 rounded-lg"
+                                                    className="w-28 h-8 text-sm font-semibold text-blue-600 text-right bg-blue-50 border-blue-200 rounded-lg"
                                                 />
                                                 <span className="text-mini text-slate-400 font-bold">/ {item.available_qty} Kg</span>
                                                 {item.is_cut_bit && (
@@ -512,16 +512,16 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
                             {/* Scan input for clips or cut bit */}
                             <div className="flex gap-4">
-                                <div className="flex-1 p-3 rounded-2xl bg-card border-2 border-dashed border-primary/20">
+                                <div className="flex-1 p-3 rounded-sm bg-card border-2 border-dashed border-primary/20">
                                     <form onSubmit={handleGlobalScan} className="flex gap-2">
                                         <Input
                                             placeholder="SCAN CLIP OR CUT BIT BARCODE (CB_)..."
                                             value={barcodeInput}
                                             onChange={(e) => setBarcodeInput(e.target.value)}
-                                            className="h-10 text-xs font-black border-primary/20 bg-primary/5 focus:border-primary shadow-inner"
+                                            className="h-10 text-xs font-semibold border-primary/20 bg-primary/5 focus:border-primary"
                                             autoFocus
                                         />
-                                        <Button size="sm" type="submit" disabled={isScanning} className="font-black bg-primary">
+                                        <Button size="sm" type="submit" disabled={isScanning} className="font-semibold bg-primary">
                                             {isScanning ? '...' : <PlusCircle className="h-4 w-4" />}
                                         </Button>
                                     </form>
@@ -529,30 +529,30 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                             </div>
 
                             {/* Clips Table */}
-                            <div className="flex-1 border rounded-2xl overflow-hidden bg-white shadow-sm flex flex-col border-slate-200">
+                            <div className="flex-1 border rounded-sm overflow-hidden bg-white shadow-sm flex flex-col border-slate-200">
                                 <div className="overflow-auto flex-1">
                                     <table className="w-full text-xs">
                                         <thead className="bg-table-header border-b-2 border-slate-100 sticky top-0 z-10">
                                             <tr>
-                                                <th className="text-left p-4 font-black uppercase text-mini text-slate-400 tracking-[0.1em]">Clip Name</th>
-                                                <th className="text-left p-4 font-black uppercase text-mini text-slate-400 tracking-[0.1em]">Parent Batch</th>
+                                                <th className="text-left p-4 font-semibold uppercase text-mini text-slate-400 tracking-[0.1em]">Clip Name</th>
+                                                <th className="text-left p-4 font-semibold uppercase text-mini text-slate-400 tracking-[0.1em]">Parent Batch</th>
                                                 <th className="w-10"></th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-50">
                                             {taggedClips.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={3} className="p-16 text-center text-slate-300 italic">
+                                                    <td colSpan={3} className="p-16 text-center text-slate-300">
                                                         <div className="flex flex-col items-center opacity-40">
                                                             <SearchCheck className="h-10 w-10 mb-2" />
-                                                            <p className="font-black uppercase text-mini tracking-widest">Scan clips to tag</p>
+                                                            <p className="font-semibold uppercase text-mini tracking-widest">Scan clips to tag</p>
                                                         </div>
                                                     </td>
                                                 </tr>
                                             ) : (
                                                 taggedClips.map(clip => (
                                                     <tr key={clip.sheeting_clip} className="hover:bg-blue-50/30 transition-colors group">
-                                                        <td className="p-4 font-black text-sm text-blue-900 italic tracking-tight">{clip.clip_no}</td>
+                                                        <td className="p-4 font-semibold text-sm text-blue-900 tracking-tight">{clip.clip_no}</td>
                                                         <td className="p-4 font-mono text-slate-500 font-bold">{mixBatchBarcode}</td>
                                                         <td className="p-4">
                                                             <IconButton aria-label="Remove clip" variant="ghost" size="icon-sm" onClick={() => removeClip(clip.sheeting_clip)} className="text-slate-300 hover:text-red-500 hover:bg-red-50">
@@ -569,7 +569,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
                             <Button
                                 onClick={handleSubmit}
-                                className="w-full h-16 text-xl font-black uppercase tracking-[0.2em] shadow-2xl shadow-blue-500/20 bg-primary hover:bg-primary/90 mt-2"
+                                className="w-full h-16 text-xl font-semibold uppercase tracking-[0.2em]/20 bg-primary hover:bg-primary/90 mt-2"
                                 disabled={taggedClips.length === 0 || !totalQty || currentStep === 'submitting'}
                             >
                                 {currentStep === 'submitting' ? 'Orchestrating Systems...' : 'Confirm Sheeting & Transfer'}
@@ -590,10 +590,10 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     <DialogHeader>
                         <div className="flex justify-center mb-4">
                             <div className="h-20 w-20 bg-green-500/10 rounded-full flex items-center justify-center border-4 border-green-500/20">
-                                <CheckCircle2 className="h-12 w-12 text-green-500 font-black" />
+                                <CheckCircle2 className="h-12 w-12 text-green-500 font-semibold" />
                             </div>
                         </div>
-                        <DialogTitle className="text-center text-3xl font-black uppercase italic tracking-tighter">Sheeting Execution Success</DialogTitle>
+                        <DialogTitle className="text-center text-3xl font-semibold uppercase tracking-tighter">Sheeting Execution Success</DialogTitle>
                         <DialogDescription className="text-center font-bold text-slate-500">
                             The material has been securely moved to maturation and systems are in sync.
                         </DialogDescription>
@@ -601,49 +601,49 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
                     <div className="space-y-4 py-4 px-2">
                         {/* Batch Transfer Info */}
-                        <div className="bg-slate-900 text-white p-4 rounded-2xl space-y-2">
-                            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-slate-400">
+                        <div className="bg-slate-900 text-white p-4 rounded-sm space-y-2">
+                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
                                 <Layers className="h-3 w-3" />
                                 Batch Transfer
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-1">
-                                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Source Batch</span>
-                                    <p className="font-mono font-black text-green-400 text-lg">{mixBatchInfo?.batch_no || mixBatchBarcode}</p>
+                                    <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Source Batch</span>
+                                    <p className="font-mono font-semibold text-green-400 text-lg">{mixBatchInfo?.batch_no || mixBatchBarcode}</p>
                                 </div>
                                 <div className="space-y-1 text-right border-l-2 border-slate-700 pl-4">
-                                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Warming Batch</span>
-                                    <p className="font-mono font-black text-amber-400 text-lg">{mixBatchBarcode}-N <span className="text-xs text-slate-500 font-bold">(generated on Legacy)</span></p>
+                                    <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Warming Batch</span>
+                                    <p className="font-mono font-semibold text-amber-400 text-lg">{mixBatchBarcode}-N <span className="text-xs text-slate-500 font-bold">(generated on Legacy)</span></p>
                                 </div>
                             </div>
                         </div>
 
                         {/* Summary Card */}
-                        <div className="grid grid-cols-2 gap-4 text-xs bg-table-header p-5 rounded-2xl border border-slate-100 italic">
+                        <div className="grid grid-cols-2 gap-4 text-xs bg-table-header p-5 rounded-sm border border-slate-100">
                             <div className="space-y-1">
-                                <span className="text-slate-400 font-black uppercase tracking-widest text-tiny">Clips Linked</span>
-                                <p className="font-black text-blue-600 text-lg">{taggedClips.length} <span className="text-mini text-slate-400 uppercase tracking-tighter font-bold">Units</span></p>
+                                <span className="text-slate-400 font-semibold uppercase tracking-widest text-tiny">Clips Linked</span>
+                                <p className="font-semibold text-blue-600 text-lg">{taggedClips.length} <span className="text-mini text-slate-400 uppercase tracking-tighter font-bold">Units</span></p>
                             </div>
                             <div className="space-y-1 text-right">
-                                <span className="text-slate-400 font-black uppercase tracking-widest text-tiny">Consolidated Wt</span>
-                                <p className="font-black text-blue-600 text-lg">{totalQty} <span className="text-mini text-slate-400 uppercase tracking-tighter font-bold">Kg</span></p>
+                                <span className="text-slate-400 font-semibold uppercase tracking-widest text-tiny">Consolidated Wt</span>
+                                <p className="font-semibold text-blue-600 text-lg">{totalQty} <span className="text-mini text-slate-400 uppercase tracking-tighter font-bold">Kg</span></p>
                             </div>
                         </div>
 
                         {/* Orchestration Log Style View */}
                         <div className="space-y-2 pt-2">
-                            <Label className="text-mini font-black uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
+                            <Label className="text-mini font-semibold uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
                                 <Search className="h-3 w-3" />
                                 Orchestration Status
                             </Label>
                             <div className="space-y-1.5">
                                 {(submissionResult?.results || []).map((res: any, idx: number) => (
-                                    <div key={idx} className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' :
+                                    <div key={idx} className={`flex items-center justify-between p-4 rounded-sm border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' :
                                         res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' :
                                             res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'
                                         }`}>
                                         <div className="flex items-center gap-4">
-                                            <div className={`h-10 w-10 rounded-xl flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' :
+                                            <div className={`h-10 w-10 rounded-sm flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' :
                                                 res.status === 'Processing' ? 'bg-orange-500/10 border-orange-500/20 text-orange-600' :
                                                     res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'
                                                 }`}>
@@ -651,13 +651,13 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                                     <Package className="h-5 w-5" />}
                                             </div>
                                             <div>
-                                                <div className="text-xs font-black uppercase tracking-tight italic">{res.target} System</div>
-                                                <div className="text-mini text-muted-foreground font-black uppercase tracking-tighter opacity-60">
+                                                <div className="text-xs font-semibold uppercase tracking-tight">{res.target} System</div>
+                                                <div className="text-mini text-muted-foreground font-semibold uppercase tracking-tighter opacity-60">
                                                     {res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}
                                                 </div>
                                             </div>
                                         </div>
-                                        <Badge variant="secondary" className={`font-black uppercase tracking-tighter text-tiny h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}>
+                                        <Badge variant="secondary" className={`font-semibold uppercase tracking-tighter text-tiny h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}>
                                             {res.status}
                                         </Badge>
                                     </div>
@@ -667,7 +667,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     </div>
 
                     <div className="flex flex-col gap-2 pt-4">
-                        <Button className="w-full h-14 font-black uppercase tracking-widest bg-slate-900 hover:bg-slate-800" onClick={() => {
+                        <Button className="w-full h-14 font-semibold uppercase tracking-widest bg-slate-900 hover:bg-slate-800" onClick={() => {
                             setShowSuccessModal(false)
                             setMixBatchBarcode('')
                             setMixBatchInfo(null)

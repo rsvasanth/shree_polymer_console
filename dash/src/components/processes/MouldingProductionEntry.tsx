@@ -369,7 +369,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
 
                             <form onSubmit={handleLotScan} className="space-y-4">
                                 <div className="space-y-2">
-                                    <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                    <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                         Lot Barcode
                                     </Label>
                                     <Input
@@ -383,7 +383,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                 </div>
 
                                 {error && (
-                                    <Alert variant="destructive" className="bg-red-50 border-red-200 rounded-xl">
+                                    <Alert variant="destructive" className="bg-red-50 border-red-200 rounded-sm">
                                         <AlertTriangle className="w-4 h-4 mr-2" />
                                         {error}
                                     </Alert>
@@ -410,7 +410,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                         {/* Lot Info Card */}
                         <Card className="border-slate-200 shadow-sm">
                             <CardContent className="p-4 space-y-3">
-                                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                     Lot Information
                                 </Label>
                                 <div className="grid grid-cols-2 gap-3 text-sm">
@@ -437,13 +437,13 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                         {/* Production Details */}
                         <Card className="border-slate-200 shadow-sm">
                             <CardContent className="p-4 space-y-4">
-                                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                     Production Entry
                                 </Label>
 
                                 {/* Moulding Date */}
                                 <div className="space-y-1.5">
-                                    <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                    <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                         Moulding Date
                                     </Label>
                                     <Input
@@ -456,7 +456,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
 
                                 {/* Weight */}
                                 <div className="space-y-1.5">
-                                    <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                    <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                         Produced Weight (Kg)
                                     </Label>
                                     <Input
@@ -472,7 +472,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                 {/* Production Parameters */}
                                 <div className="grid grid-cols-3 gap-2">
                                     <div className="space-y-1.5">
-                                        <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                        <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                             Lifts
                                         </Label>
                                         <Input
@@ -484,7 +484,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                         />
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                        <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                             Cavities
                                         </Label>
                                         <Input
@@ -496,7 +496,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                         />
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                        <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                             Curing (min)
                                         </Label>
                                         <Input
@@ -527,7 +527,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                 {isInjectionMoulding && (
                                     <div className="grid grid-cols-2 gap-2">
                                         <div className="space-y-1.5">
-                                            <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                            <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                                 Purged (Kg)
                                             </Label>
                                             <Input
@@ -540,7 +540,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                             />
                                         </div>
                                         <div className="space-y-1.5">
-                                            <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                            <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                                 Leakage (Kg)
                                             </Label>
                                             <Input
@@ -560,12 +560,12 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                         {/* Operator Details */}
                         <Card className="border-slate-200 shadow-sm">
                             <CardContent className="p-4 space-y-4">
-                                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                     Operator & Supervisor
                                 </Label>
 
                                 <div className="space-y-1.5">
-                                    <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                    <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                         Operator
                                     </Label>
                                     {operatorListEmpty ? (
@@ -592,7 +592,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                    <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                         Supervisor (Optional)
                                     </Label>
                                     <SearchableSelect
@@ -615,7 +615,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                         <Card className="border-slate-200 shadow-sm">
                             <CardContent className="p-4 space-y-4">
                                 <div className="flex items-center justify-between">
-                                    <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                                    <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                         Balance Bins
                                     </Label>
                                     <div className="flex items-center space-x-2">
@@ -699,7 +699,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                 )}
 
                                 {noBalanceBin && (
-                                    <p className="text-xs text-slate-500 italic">
+                                    <p className="text-xs text-slate-500">
                                         No balance bin will be recorded for this production entry
                                     </p>
                                 )}
@@ -707,7 +707,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                         </Card>
 
                         {error && (
-                            <Alert variant="destructive" className="bg-red-50 border-red-200 rounded-xl py-2">
+                            <Alert variant="destructive" className="bg-red-50 border-red-200 rounded-sm py-2">
                                 <AlertTriangle className="w-4 h-4 mr-2" />
                                 <span className="text-sm">{error}</span>
                             </Alert>
@@ -725,19 +725,19 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                     {/* Right Panel - Batch Details Summary */}
                     <Card className="flex-1 border-slate-200 shadow-sm flex flex-col overflow-hidden bg-white">
                         <CardContent className="p-4 space-y-3 flex-1 overflow-auto">
-                            <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                            <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                 Batch Summary
                             </Label>
 
                             <div className="space-y-3">
                                 <div className="p-3 bg-slate-900 rounded-lg text-white">
                                     <div className="text-xs text-slate-400 uppercase tracking-wider">Lot Number</div>
-                                    <div className="text-xl font-mono font-black">{scanLotNumber}</div>
+                                    <div className="text-xl font-mono font-semibold">{scanLotNumber}</div>
                                 </div>
 
                                 <div className="p-3 bg-emerald-50 rounded-lg border border-emerald-100">
-                                    <div className="text-xs text-emerald-600 uppercase tracking-wider font-black">Produced Weight</div>
-                                    <div className="text-3xl font-black text-emerald-700">
+                                    <div className="text-xs text-emerald-600 uppercase tracking-wider font-semibold">Produced Weight</div>
+                                    <div className="text-3xl font-semibold text-emerald-700">
                                         {weight || '0.000'} <span className="text-lg">Kg</span>
                                     </div>
                                 </div>
@@ -745,15 +745,15 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                 <div className="grid grid-cols-3 gap-2">
                                     <div className="p-2 bg-slate-50 rounded-lg text-center">
                                         <div className="text-xs text-slate-500">Lifts</div>
-                                        <div className="text-lg font-black text-slate-700">{numberOfLifts || '-'}</div>
+                                        <div className="text-lg font-semibold text-slate-700">{numberOfLifts || '-'}</div>
                                     </div>
                                     <div className="p-2 bg-slate-50 rounded-lg text-center">
                                         <div className="text-xs text-slate-500">Cavities</div>
-                                        <div className="text-lg font-black text-slate-700">{noOfRunningCavities || '-'}</div>
+                                        <div className="text-lg font-semibold text-slate-700">{noOfRunningCavities || '-'}</div>
                                     </div>
                                     <div className="p-2 bg-slate-50 rounded-lg text-center">
                                         <div className="text-xs text-slate-500">Curing</div>
-                                        <div className="text-lg font-black text-slate-700">{curingTime || '-'}m</div>
+                                        <div className="text-lg font-semibold text-slate-700">{curingTime || '-'}m</div>
                                     </div>
                                 </div>
 
@@ -761,11 +761,11 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                     <div className="grid grid-cols-2 gap-2">
                                         <div className="p-2 bg-amber-50 rounded-lg text-center border border-amber-100">
                                             <div className="text-xs text-amber-600">Purged</div>
-                                            <div className="text-lg font-black text-amber-700">{purgedCompound || '0.000'} Kg</div>
+                                            <div className="text-lg font-semibold text-amber-700">{purgedCompound || '0.000'} Kg</div>
                                         </div>
                                         <div className="p-2 bg-amber-50 rounded-lg text-center border border-amber-100">
                                             <div className="text-xs text-amber-600">Leakage</div>
-                                            <div className="text-lg font-black text-amber-700">{compoundLeakage || '0.000'} Kg</div>
+                                            <div className="text-lg font-semibold text-amber-700">{compoundLeakage || '0.000'} Kg</div>
                                         </div>
                                     </div>
                                 )}
@@ -775,7 +775,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                 <div>
                                     <div className="text-xs text-slate-500 uppercase tracking-wider mb-2">Balance Bins ({balanceBins.length})</div>
                                     {balanceBins.length === 0 ? (
-                                        <p className="text-sm text-slate-400 italic">
+                                        <p className="text-sm text-slate-400">
                                             {noBalanceBin ? 'No balance bin (disabled)' : 'No bins added yet'}
                                         </p>
                                     ) : (
@@ -810,7 +810,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
 
                     {submissionResult?.results && (
                         <div className="space-y-3 pt-2">
-                            <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                            <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                 Sync Results
                             </Label>
                             {submissionResult.results.map((res, idx) => (

@@ -139,7 +139,7 @@ export function StockCacheTable() {
                                                     {record.batch_no}
                                                 </div>
                                             ) : (
-                                                <span className="text-xs text-muted-foreground italic">No Batch</span>
+                                                <span className="text-xs text-muted-foreground">No Batch</span>
                                             )}
                                             {record.spp_batch_no && (
                                                 <div className="text-tiny text-primary font-bold flex items-center gap-1">
@@ -162,7 +162,7 @@ export function StockCacheTable() {
                                                     {format(new Date(record.batch_expiry), 'MMM d, yyyy')}
                                                 </span>
                                             ) : (
-                                                <span className="text-mini text-muted-foreground italic">N/A</span>
+                                                <span className="text-mini text-muted-foreground">N/A</span>
                                             )}
                                         </div>
                                     </TableCell>

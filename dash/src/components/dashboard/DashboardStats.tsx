@@ -80,10 +80,10 @@ export function DashboardStats() {
                     className={`${stat.bgColor} border-4 ${stat.borderColor} p-4 transition-all hover:bg-opacity-20 flex flex-col justify-center relative overflow-hidden`}
                 >
                     <stat.icon className={`absolute -right-2 -bottom-2 h-16 w-16 opacity-10 ${stat.color} rotate-12`} />
-                    <div className={`text-3xl font-black tabular-nums ${stat.color}`}>
+                    <div className={`text-3xl font-semibold tabular-nums ${stat.color}`}>
                         {stat.value}
                     </div>
-                    <div className="text-mini uppercase font-black tracking-tighter opacity-70 mt-1">
+                    <div className="text-mini uppercase font-semibold tracking-tighter opacity-70 mt-1">
                         {stat.label}
                     </div>
                 </div>

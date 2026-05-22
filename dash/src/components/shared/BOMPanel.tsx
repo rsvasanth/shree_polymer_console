@@ -67,7 +67,7 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                             {bomInfo.bom?.name}
                         </Badge>
                     </div>
-                    <div className="text-sm font-black text-white truncate">
+                    <div className="text-sm font-semibold text-white truncate">
                         {bomInfo.bom?.item_name || bomInfo.bom?.item}
                     </div>
                 </div>
@@ -115,8 +115,8 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
 
                                 <div className="space-y-1.5">
                                     <div className="flex justify-between text-xs items-baseline font-medium">
-                                        <span className="text-slate-700">Target: <span className="text-slate-900 font-black">{itemQty.toFixed(3)} {item.uom}</span></span>
-                                        <span className={isComplete ? 'text-emerald-700 font-black text-base' : 'text-blue-700 font-black text-base'}>
+                                        <span className="text-slate-700">Target: <span className="text-slate-900 font-semibold">{itemQty.toFixed(3)} {item.uom}</span></span>
+                                        <span className={isComplete ? 'text-emerald-700 font-semibold text-base' : 'text-blue-700 font-semibold text-base'}>
                                             {scannedQty.toFixed(3)}
                                         </span>
                                     </div>
@@ -134,9 +134,9 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                 </CardContent>
                 <CardFooter className="p-4 border-t bg-primary">
                     <div className="w-full flex items-center justify-between text-xs px-1">
-                        <span className="text-white font-black uppercase tracking-tight text-sm">Total Items</span>
+                        <span className="text-white font-semibold uppercase tracking-tight text-sm">Total Items</span>
                         <div className="flex items-center gap-2">
-                            <span className="text-white font-black text-xl">
+                            <span className="text-white font-semibold text-xl">
                                 {(bomInfo.bom_items || []).filter(item => (scannedQtyMap[item.item_code] || 0) > 0).length} / {(bomInfo.bom_items || []).length}
                             </span>
                             <div className={`h-5 w-5 rounded-sm border-2 border-white/40 ${(bomInfo.bom_items || []).every(item => (scannedQtyMap[item.item_code] || 0) > 0) ? 'bg-emerald-500' : 'bg-white/20'}`} />
