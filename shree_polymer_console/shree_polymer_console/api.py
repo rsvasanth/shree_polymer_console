@@ -1591,11 +1591,16 @@ def submit_cut_bit_transfer(payload):
     cutbit_warehouse = "Cutbit - SPP"
 
     se_items = []
+    retire_barcodes = []
     for it in raw_items:
         item_code = it.get("item_code", "")
         batch_no  = it.get("native_batch_no") or it.get("batch_no", "")
         qty       = it.get("qty", 0)
         s_wh      = it.get("source_warehouse", "Sheeting - SPP")
+        for barcode_key in ("mapping_name", "clip_name", "asset_id"):
+            barcode = it.get(barcode_key)
+            if barcode and barcode not in retire_barcodes:
+                retire_barcodes.append(barcode)
 
         # Consumption row (source -> cut-bit warehouse)
         se_items.append({
@@ -1627,6 +1632,7 @@ def submit_cut_bit_transfer(payload):
         "posting_date": posting_date,
         "posting_time": posting_time,
     }
+    payload["retire_barcodes"] = retire_barcodes
 
     return submit_process(payload)
 

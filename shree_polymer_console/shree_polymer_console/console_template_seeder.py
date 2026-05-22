@@ -901,27 +901,7 @@ def run():
               "company": "{{config.company}}",
               "posting_date": "{{stock_entry_data.posting_date}}",
               "posting_time": "{{stock_entry_data.posting_time}}",
-              "items": [
-                {
-                  "item_code": "{{item_code}}",
-                  "s_warehouse": "{{source_warehouse}}",
-                  "qty": "{{transfer_qty}}",
-                  "batch_no": "{{batch_no}}",
-                  "use_serial_batch_fields": 1,
-                  "is_finished_item": 0,
-                  "allow_zero_valuation_rate": 1
-                },
-                {
-                  "item_code": "{{item_code}}",
-                  "t_warehouse": "{{target_warehouse}}",
-                  "qty": "{{transfer_qty}}",
-                  "batch_no": "Cutbit_{{item_code}}",
-                  "use_serial_batch_fields": 1,
-                  "is_finished_item": 1,
-                  "mix_barcode": "CB_{{item_code}}",
-                  "allow_zero_valuation_rate": 1
-                }
-              ],
+              "items": "{{stock_entry_data.items}}",
               "__submit": True
             })
           },
@@ -929,7 +909,7 @@ def run():
             "action_id": "retire_source_mapping",
             "action_type": "retire_mappings",
             "payload_template": json.dumps({
-              "barcodes": ["{{mapping_name}}", "{{clip_name}}", "{{asset_id}}"]
+              "barcodes": "{{retire_barcodes}}"
             })
           },
           {
