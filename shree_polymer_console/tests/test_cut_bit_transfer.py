@@ -42,6 +42,7 @@ from shree_polymer_console.shree_polymer_console.api import (
     validate_sheeting_clip,
     validate_cut_bit_asset,
     submit_cut_bit_transfer,
+    _normalise_cut_bit_transfer_payload,
     _write_clip_mappings_for_sheeting,
     _write_clip_mappings_for_cut_bit,
 )
@@ -51,6 +52,7 @@ _ITEM_COMPOUND = "TEST_CBT_COMPOUND_C60103"
 _CLIP_NAME     = "TEST_CBT_CLIP_138"          # Console Sheeting Clip doc name (= clip_name)
 _BARCODE       = "TEST_CBT_BARCODE_LAZ9"      # physical barcode (barcode_text)
 _SPP_BATCH     = "TEST_C_26D08X30-1"
+_NATIVE_BATCH  = "TEST_CBT_COMPOUND_C60103/26/05/23/001"
 _BIN_BARCODE   = "TEST_CBT_BIN_BIN001"        # Console Blanking Bin name (= barcode_text)
 _BIN_ITEM      = "TEST_CBT_BIN_ITEM"
 
@@ -94,6 +96,10 @@ def _clean_mappings():
     )
     frappe.db.sql(
         "DELETE FROM `tabConsole Item Bin Mapping` WHERE compound = %s",
+        (_ITEM_COMPOUND,)
+    )
+    frappe.db.sql(
+        "DELETE FROM `tabConsole Stock Cache` WHERE item_code = %s",
         (_ITEM_COMPOUND,)
     )
     frappe.db.commit()
@@ -386,6 +392,85 @@ class TestCutBitTransfer(FrappeTestCase):
         self.assertEqual(target_row["batch_no"], f"Cutbit_{_ITEM_COMPOUND}")
         self.assertEqual(target_row["is_finished_item"], 1)
         self.assertAlmostEqual(flt(target_row["qty"]), 3.89, places=2)
+
+    def test_cut_bit_payload_uses_native_batch_from_stock_cache_not_mix_barcode(self):
+        """
+        Cut Bit source row must use ERPNext's native Batch.name in batch_no.
+        The SPP mix barcode stays in spp_batch_number/mix_barcode only.
+        """
+        frappe.get_doc({
+            "doctype": "Console Stock Cache",
+            "item_code": _ITEM_COMPOUND,
+            "item_name": "Test CBT Compound",
+            "warehouse": "Sheeting - SPP",
+            "batch_no": _NATIVE_BATCH,
+            "spp_batch_no": _SPP_BATCH,
+            "mix_barcode": _SPP_BATCH,
+            "actual_qty": 12.0,
+            "available_qty": 12.0,
+            "stock_uom": "Kg",
+            "has_batch_no": 1,
+        }).insert(ignore_permissions=True)
+        frappe.db.commit()
+
+        payload = _normalise_cut_bit_transfer_payload({
+            "metadata": {"reference_id": "TEST_CBT_PAYLOAD_NATIVE"},
+            "items": [{
+                "item_code": _ITEM_COMPOUND,
+                "batch_no": "",
+                "native_batch_no": "",
+                "spp_batch_number": _SPP_BATCH,
+                "qty": 2.5,
+                "asset_id": _BARCODE,
+                "asset_type": "Clip",
+                "mapping_name": "TEST_MAPPING_NATIVE",
+                "source_warehouse": "Sheeting - SPP",
+                "clip_name": _BARCODE,
+            }],
+        })
+
+        source_row = payload["stock_entry_data"]["items"][0]
+        self.assertEqual(source_row["batch_no"], _NATIVE_BATCH)
+        self.assertEqual(source_row["spp_batch_number"], _SPP_BATCH)
+        self.assertEqual(source_row["mix_barcode"], _SPP_BATCH)
+        self.assertNotEqual(source_row["batch_no"], _SPP_BATCH)
+
+    def test_cut_bit_payload_uses_stock_cache_warehouse_when_mapping_warehouse_is_stale(self):
+        """Stock Cache is authoritative for the live source warehouse."""
+        frappe.get_doc({
+            "doctype": "Console Stock Cache",
+            "item_code": _ITEM_COMPOUND,
+            "item_name": "Test CBT Compound",
+            "warehouse": "Compound - SPP",
+            "batch_no": _NATIVE_BATCH,
+            "spp_batch_no": _SPP_BATCH,
+            "mix_barcode": _SPP_BATCH,
+            "actual_qty": 12.0,
+            "available_qty": 12.0,
+            "stock_uom": "Kg",
+            "has_batch_no": 1,
+        }).insert(ignore_permissions=True)
+        frappe.db.commit()
+
+        payload = _normalise_cut_bit_transfer_payload({
+            "metadata": {"reference_id": "TEST_CBT_PAYLOAD_CACHE_WH"},
+            "items": [{
+                "item_code": _ITEM_COMPOUND,
+                "batch_no": "",
+                "native_batch_no": "",
+                "spp_batch_number": _SPP_BATCH,
+                "qty": 2.5,
+                "asset_id": _BARCODE,
+                "asset_type": "Clip",
+                "mapping_name": "TEST_MAPPING_CACHE_WH",
+                "source_warehouse": "Sheeting - SPP",
+                "clip_name": _BARCODE,
+            }],
+        })
+
+        source_row = payload["stock_entry_data"]["items"][0]
+        self.assertEqual(source_row["batch_no"], _NATIVE_BATCH)
+        self.assertEqual(source_row["s_warehouse"], "Compound - SPP")
 
     # ── Group 6: Full chain — Sheeting → CBT ─────────────────────────────────
 

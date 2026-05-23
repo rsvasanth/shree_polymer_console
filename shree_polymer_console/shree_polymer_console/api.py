@@ -822,7 +822,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if not process_code:
         raise ValueError("Missing process_code in metadata")
 
-    # Normalize items in stock_entry_data (Raw Materials use scanned batch, Finished Items get generated)
+    # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
             item["allow_zero_valuation_rate"] = 1
@@ -830,7 +830,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
                 # Clear batch_no for finished items so ERPNext can generate it
                 if "batch_no" in item:
                     item["batch_no"] = None
-            else:
+            elif process_code != "CUT_BIT_TRANSFER":
                 # Ensure raw materials have the scanned batch
                 if not item.get("batch_no"):
                     if item.get("mix_barcode"):
@@ -1541,40 +1541,80 @@ def _backfill_ops_reference_for_clips(reference_id, impacted_clips):
 # this comment exists so a future contributor doesn't reintroduce the v1 forks.
 
 
-@frappe.whitelist()
-def submit_cut_bit_transfer(payload):
-    """
-    Standardized entry point for Cut Bit Transfer.
-    Forces 'Both (Parallel)' synchronization strategy.
+def _get_cut_bit_stock_from_cache(item_code, source_warehouse, mix_barcode):
+    """Resolve native batch and live warehouse for a Cut Bit source row."""
+    if not item_code or not mix_barcode:
+        return {}
 
-    Normalises the React payload before dispatch:
-    1. Extracts reference_id from metadata to top-level (required by
-       initialize_submission for idempotency and bridge call).
-    2. Builds stock_entry_data.items with both source (consumption) and
-       target (cut-bit production) rows so the Ops template can use
-       {{stock_entry_data.items}} instead of unresolvable {{item_code}} etc.
-    """
+    def _lookup(warehouse=None):
+        filters = {
+            "item_code": item_code,
+            "available_qty": [">", 0],
+        }
+        if warehouse:
+            filters["warehouse"] = warehouse
+
+        return frappe.get_all(
+            "Console Stock Cache",
+            filters=filters,
+            or_filters=[
+                ["Console Stock Cache", "mix_barcode", "=", mix_barcode],
+                ["Console Stock Cache", "spp_batch_no", "=", mix_barcode],
+                ["Console Stock Cache", "batch_no", "=", mix_barcode],
+            ],
+            fields=["batch_no", "mix_barcode", "spp_batch_no", "available_qty", "warehouse"],
+            order_by="available_qty desc, modified desc",
+            limit=1,
+        )
+
+    rows = _lookup(source_warehouse) or _lookup()
+    if not rows:
+        return {}
+
+    native_batch = rows[0].get("batch_no") or ""
+    # mix_barcode/spp_batch_no are scan identities, not ERPNext Batch links.
+    if native_batch == mix_barcode:
+        return {}
+    return {
+        "native_batch_no": native_batch,
+        "source_warehouse": rows[0].get("warehouse") or source_warehouse,
+        "available_qty": rows[0].get("available_qty"),
+    }
+
+
+def _normalise_cut_bit_transfer_payload(payload):
+    """Build the Console-to-Ops Cut Bit payload from scanned clip/bin rows."""
     import json as _json
     if isinstance(payload, str):
         payload = _json.loads(payload)
 
-    # 1. Ensure process_code is set
     payload.setdefault("metadata", {})["process_code"] = "CUT_BIT_TRANSFER"
 
-    # 2. Hoist reference_id to top-level so initialize_submission can read it
     if not payload.get("reference_id"):
         ref = payload.get("metadata", {}).get("reference_id")
         if ref:
             payload["reference_id"] = ref
 
-    # 3. Resolve native_batch_no for each item (Ops relay at submit time).
-    #    Ops submit_cut_bit_transfer validates: native_batch_no or batch_no must be present.
-    #    validate_cut_bit_asset returns "" for Console-local clips (deferred to here).
-    #    We relay now so the real ERPNext batch name flows into context.items before dispatch.
-    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
     raw_items = payload.get("items", [])
+
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
     for it in raw_items:
-        if not it.get("native_batch_no") and not it.get("batch_no"):
+        item_code = it.get("item_code", "")
+        source_warehouse = it.get("source_warehouse", "Sheeting - SPP")
+        mix_barcode = it.get("spp_batch_number") or it.get("mix_barcode") or ""
+
+        if not it.get("native_batch_no"):
+            stock_info = _get_cut_bit_stock_from_cache(
+                item_code,
+                source_warehouse,
+                mix_barcode,
+            )
+            if stock_info:
+                it["native_batch_no"] = stock_info.get("native_batch_no", "")
+                if stock_info.get("source_warehouse"):
+                    it["source_warehouse"] = stock_info.get("source_warehouse")
+
+        if not it.get("native_batch_no"):
             barcode = it.get("clip_name") or it.get("asset_id", "")
             if barcode:
                 try:
@@ -1582,41 +1622,47 @@ def submit_cut_bit_transfer(payload):
                         "shree_polymer_ops.api.validate_cut_bit_asset",
                         barcode=barcode
                     )
-                    if ops_res and ops_res.get("status") == "Success":
+                    if ops_res and ops_res.get("status") in ("Success", "Occupied"):
                         it["native_batch_no"] = ops_res.get("native_batch_no", "")
                 except Exception:
                     pass
 
-    # 4. Build stock_entry_data.items: one source row + one target row per item
+        if not it.get("native_batch_no"):
+            frappe.throw(
+                "Native batch not found for Cut Bit source item {0}, mix barcode {1}. "
+                "Console Stock Cache must contain the ERPNext batch_no for this mix barcode.".format(
+                    item_code,
+                    mix_barcode or it.get("batch_no") or "Unknown",
+                )
+            )
+
     cutbit_warehouse = "Cutbit - SPP"
 
     se_items = []
     retire_barcodes = []
     for it in raw_items:
         item_code = it.get("item_code", "")
-        batch_no  = it.get("native_batch_no") or it.get("batch_no", "")
-        qty       = it.get("qty", 0)
-        s_wh      = it.get("source_warehouse", "Sheeting - SPP")
+        native_batch_no = it.get("native_batch_no", "")
+        qty = it.get("qty", 0)
+        s_wh = it.get("source_warehouse", "Sheeting - SPP")
         for barcode_key in ("mapping_name", "clip_name", "asset_id"):
             barcode = it.get(barcode_key)
             if barcode and barcode not in retire_barcodes:
                 retire_barcodes.append(barcode)
 
-        # Consumption row (source -> cut-bit warehouse)
         se_items.append({
             "item_code": item_code,
             "s_warehouse": s_wh,
             "qty": qty,
-            "batch_no": batch_no,
+            "batch_no": native_batch_no,
             "spp_batch_number": it.get("spp_batch_number", ""),
+            "mix_barcode": it.get("spp_batch_number", ""),
             "is_finished_item": 0,
             "allow_zero_valuation_rate": 1,
-            # Bridge resolution fields
             "scan_barcode": it.get("clip_name") or it.get("asset_id", ""),
             "clip_name":    it.get("clip_name") or it.get("asset_id", ""),
             "asset_type":   it.get("asset_type", "Clip"),
         })
-        # Production row (into Cut-bit warehouse)
         se_items.append({
             "item_code": item_code,
             "t_warehouse": cutbit_warehouse,
@@ -1633,8 +1679,23 @@ def submit_cut_bit_transfer(payload):
         "posting_time": posting_time,
     }
     payload["retire_barcodes"] = retire_barcodes
+    return payload
 
-    return submit_process(payload)
+
+@frappe.whitelist()
+def submit_cut_bit_transfer(payload):
+    """
+    Standardized entry point for Cut Bit Transfer.
+    Forces 'Both (Parallel)' synchronization strategy.
+
+    Normalises the React payload before dispatch:
+    1. Extracts reference_id from metadata to top-level (required by
+       initialize_submission for idempotency and bridge call).
+    2. Builds stock_entry_data.items with both source (consumption) and
+       target (cut-bit production) rows so the Ops template can use
+       {{stock_entry_data.items}} instead of unresolvable {{item_code}} etc.
+    """
+    return submit_process(_normalise_cut_bit_transfer_payload(payload))
 
 @frappe.whitelist()
 def validate_cut_bit_asset(barcode):
