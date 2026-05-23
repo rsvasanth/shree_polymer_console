@@ -3,7 +3,10 @@
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from shree_polymer_console.shree_polymer_console.api import create_local_cut_bit_transfer
+from shree_polymer_console.shree_polymer_console.api import (
+    _normalise_cut_bit_transfer_payload,
+    create_local_cut_bit_transfer,
+)
 
 
 class TestConsoleCutBitTransfer(FrappeTestCase):
@@ -16,10 +19,13 @@ class TestConsoleCutBitTransfer(FrappeTestCase):
         self.reference_id = "TEST-CBT-DOD-001"
         self.partial_ref = "TEST-CBT-PARTIAL-001"
         self.mapping_ref = "TEST-CBT-MAPPING-001"
+        self.stock_item = "TEST-CBT-COMPOUND"
+        self.stock_mix_barcode = "TEST-CBT-MIX"
         for ref in (self.reference_id, self.partial_ref, self.mapping_ref):
             frappe.db.delete("Console Cut Bit Transfer", {"reference_id": ref})
             frappe.db.delete("Console Transaction Log", {"reference_id": ref})
         frappe.db.delete("Console Item Clip Mapping", {"sheeting_clip": ["in", ["TC_CLIP_A", "TC_CLIP_B"]]})
+        frappe.db.delete("Console Stock Cache", {"item_code": self.stock_item})
         frappe.db.commit()
 
     def tearDown(self):
@@ -27,7 +33,40 @@ class TestConsoleCutBitTransfer(FrappeTestCase):
             frappe.db.delete("Console Cut Bit Transfer", {"reference_id": ref})
             frappe.db.delete("Console Transaction Log", {"reference_id": ref})
         frappe.db.delete("Console Item Clip Mapping", {"sheeting_clip": ["in", ["TC_CLIP_A", "TC_CLIP_B"]]})
+        frappe.db.delete("Console Stock Cache", {"item_code": self.stock_item})
         frappe.db.commit()
+
+    def _insert_stock_cache(self, warehouse, qty=5, batch_no="TEST-CBT-BATCH-001"):
+        frappe.get_doc({
+            "doctype": "Console Stock Cache",
+            "item_code": self.stock_item,
+            "item_name": self.stock_item,
+            "item_group": "Compound",
+            "stock_uom": "Kg",
+            "has_batch_no": 1,
+            "warehouse": warehouse,
+            "batch_no": batch_no,
+            "spp_batch_no": self.stock_mix_barcode,
+            "mix_barcode": self.stock_mix_barcode,
+            "actual_qty": qty,
+            "available_qty": qty,
+            "projected_qty": qty,
+        }).insert(ignore_permissions=True)
+
+    def _make_normalise_payload(self, asset_type="Clip", source_warehouse="Sheeting - SPP"):
+        return {
+            "reference_id": "TEST-CBT-NORMALISE",
+            "metadata": {"run_as": "QA Tester"},
+            "items": [{
+                "item_code": self.stock_item,
+                "spp_batch_number": self.stock_mix_barcode,
+                "qty": 1,
+                "asset_id": "TEST-CBT-ASSET",
+                "asset_type": asset_type,
+                "clip_name": "TEST-CBT-ASSET",
+                "source_warehouse": source_warehouse,
+            }],
+        }
 
     def _make_clip_payload(self, ref):
         return {
@@ -106,32 +145,24 @@ class TestConsoleCutBitTransfer(FrappeTestCase):
         frappe.db.delete("Console Cut Bit Transfer", {"reference_id": "TEST-CBT-STRICT"})
         frappe.db.commit()
 
-    # --- W1-C3: Native Clip Mapping Tests ---
+    # --- Cut Bit mapping lifecycle tests ---
 
-    def test_cut_bit_creates_clip_mappings(self):
-        """W1-C3: Submitting a Cut Bit Transfer with 2 clips creates 2 mapping rows."""
+    def test_cut_bit_does_not_create_or_retire_clip_mappings(self):
+        """Cut Bit only reads clip balance; Blanking DC consumes/releases clips later."""
         payload = self._make_clip_payload(self.mapping_ref)
         create_local_cut_bit_transfer(payload, self.mapping_ref)
 
-        clip_a = frappe.db.get_value(
+        clip_a = frappe.db.exists(
             "Console Item Clip Mapping",
             {"sheeting_clip": "TC_CLIP_A", "spp_batch_number": "SPP-CBT-TEST-01"},
-            ["name", "is_retired", "qty"],
-            as_dict=True,
         )
-        clip_b = frappe.db.get_value(
+        clip_b = frappe.db.exists(
             "Console Item Clip Mapping",
             {"sheeting_clip": "TC_CLIP_B", "spp_batch_number": "SPP-CBT-TEST-02"},
-            ["name", "is_retired", "qty"],
-            as_dict=True,
         )
 
-        self.assertIsNotNone(clip_a, "Clip A mapping not created")
-        self.assertIsNotNone(clip_b, "Clip B mapping not created")
-        self.assertEqual(clip_a.is_retired, 0)
-        self.assertEqual(clip_b.is_retired, 0)
-        self.assertEqual(clip_a.qty, 30)
-        self.assertEqual(clip_b.qty, 20)
+        self.assertIsNone(clip_a, "Cut Bit should not create Clip A mapping")
+        self.assertIsNone(clip_b, "Cut Bit should not create Clip B mapping")
 
     def test_bins_are_skipped_during_mapping(self):
         """W1-C3: Bins scanned during Cut Bit Transfer do NOT create mapping rows."""
@@ -145,8 +176,8 @@ class TestConsoleCutBitTransfer(FrappeTestCase):
         )
         self.assertIsNone(bin_mapping, "Bin should NOT create a clip mapping row")
 
-    def test_cut_bit_mapping_is_idempotent(self):
-        """W1-C3: Retrying the same Cut Bit Transfer does not create duplicate mappings."""
+    def test_cut_bit_clip_handling_is_idempotent_noop(self):
+        """Retrying Cut Bit should still not create clip mappings."""
         payload = self._make_clip_payload(self.mapping_ref)
         create_local_cut_bit_transfer(payload, self.mapping_ref)
         # Retry with same reference (idempotency)
@@ -156,4 +187,51 @@ class TestConsoleCutBitTransfer(FrappeTestCase):
             "Console Item Clip Mapping",
             {"sheeting_clip": "TC_CLIP_A", "spp_batch_number": "SPP-CBT-TEST-01"},
         )
-        self.assertEqual(count, 1, "Idempotency violated: duplicate mapping rows found")
+        self.assertEqual(count, 0, "Cut Bit should not create clip mappings on retry")
+
+    def test_payload_normalise_does_not_switch_clip_to_other_stock_warehouse(self):
+        """Cut Bit stock lookup must not replace Sheeting source with any other warehouse."""
+        self._insert_stock_cache("Compound Inspection - SPP")
+
+        with self.assertRaises(frappe.ValidationError) as ctx:
+            _normalise_cut_bit_transfer_payload(self._make_normalise_payload())
+
+        message = str(ctx.exception)
+        self.assertIn("Sheeting - SPP", message)
+        self.assertIn("Compound Inspection - SPP", message)
+
+    def test_payload_normalise_does_not_allow_native_batch_to_bypass_source_check(self):
+        """Caller-supplied native batch cannot bypass the Sheeting source validation."""
+        self._insert_stock_cache("Compound Inspection - SPP", batch_no="OTHER-BATCH")
+        payload = self._make_normalise_payload()
+        payload["items"][0]["native_batch_no"] = "OTHER-BATCH"
+
+        with self.assertRaises(frappe.ValidationError) as ctx:
+            _normalise_cut_bit_transfer_payload(payload)
+
+        self.assertIn("Sheeting - SPP", str(ctx.exception))
+
+    def test_payload_normalise_uses_sheeting_for_clip_when_stock_exists_there(self):
+        """Clip leftovers move from Sheeting to Cutbit using the native batch from stock cache."""
+        self._insert_stock_cache("Compound Inspection - SPP", qty=9, batch_no="WRONG-WAREHOUSE-BATCH")
+        self._insert_stock_cache("Sheeting - SPP", qty=3, batch_no="SHEETING-BATCH")
+
+        payload = _normalise_cut_bit_transfer_payload(self._make_normalise_payload())
+
+        source_row = payload["stock_entry_data"]["items"][0]
+        target_row = payload["stock_entry_data"]["items"][1]
+        self.assertEqual(source_row["s_warehouse"], "Sheeting - SPP")
+        self.assertEqual(source_row["batch_no"], "SHEETING-BATCH")
+        self.assertEqual(target_row["t_warehouse"], "Cutbit - SPP")
+
+    def test_payload_normalise_derives_source_from_asset_type_not_input(self):
+        """The scanned asset type owns the Cut Bit source route, not caller-supplied drift."""
+        self._insert_stock_cache("PreForming - SPP", batch_no="BIN-BATCH")
+
+        payload = _normalise_cut_bit_transfer_payload(
+            self._make_normalise_payload(asset_type="Bin", source_warehouse="Compound Inspection - SPP")
+        )
+
+        source_row = payload["stock_entry_data"]["items"][0]
+        self.assertEqual(source_row["s_warehouse"], "PreForming - SPP")
+        self.assertEqual(source_row["batch_no"], "BIN-BATCH")

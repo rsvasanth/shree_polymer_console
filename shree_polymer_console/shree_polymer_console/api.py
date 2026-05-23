@@ -1541,33 +1541,66 @@ def _backfill_ops_reference_for_clips(reference_id, impacted_clips):
 # this comment exists so a future contributor doesn't reintroduce the v1 forks.
 
 
+CUT_BIT_TARGET_WAREHOUSE = "Cutbit - SPP"
+CUT_BIT_CLIP_SOURCE_WAREHOUSE = "Sheeting - SPP"
+CUT_BIT_BIN_SOURCE_WAREHOUSE = "PreForming - SPP"
+
+
+def _expected_cut_bit_source_warehouse(asset_type=None):
+    """Return the process-owned Cut Bit source warehouse for the scanned asset."""
+    if (asset_type or "Clip").strip().lower() == "bin":
+        return CUT_BIT_BIN_SOURCE_WAREHOUSE
+    return CUT_BIT_CLIP_SOURCE_WAREHOUSE
+
+
+def _find_cut_bit_stock_anywhere(item_code, mix_barcode):
+    """Find where stock exists only for diagnostics; never use it as the route."""
+    if not item_code or not mix_barcode:
+        return []
+
+    return frappe.get_all(
+        "Console Stock Cache",
+        filters={
+            "item_code": item_code,
+            "available_qty": [">", 0],
+        },
+        or_filters=[
+            ["Console Stock Cache", "mix_barcode", "=", mix_barcode],
+            ["Console Stock Cache", "spp_batch_no", "=", mix_barcode],
+            ["Console Stock Cache", "batch_no", "=", mix_barcode],
+        ],
+        fields=["batch_no", "mix_barcode", "spp_batch_no", "available_qty", "warehouse"],
+        order_by="available_qty desc, modified desc",
+        limit=5,
+    )
+
+
 def _get_cut_bit_stock_from_cache(item_code, source_warehouse, mix_barcode):
-    """Resolve native batch and live warehouse for a Cut Bit source row."""
+    """Resolve native batch for a Cut Bit row from its expected source warehouse.
+
+    Cut Bit is a process movement, not a stock-discovery workflow. The caller
+    decides the source warehouse from the scanned asset/process identity; stock
+    cache is used only to validate that source and resolve the ERPNext Batch No.
+    """
     if not item_code or not mix_barcode:
         return {}
 
-    def _lookup(warehouse=None):
-        filters = {
+    rows = frappe.get_all(
+        "Console Stock Cache",
+        filters={
             "item_code": item_code,
+            "warehouse": source_warehouse,
             "available_qty": [">", 0],
-        }
-        if warehouse:
-            filters["warehouse"] = warehouse
-
-        return frappe.get_all(
-            "Console Stock Cache",
-            filters=filters,
-            or_filters=[
-                ["Console Stock Cache", "mix_barcode", "=", mix_barcode],
-                ["Console Stock Cache", "spp_batch_no", "=", mix_barcode],
-                ["Console Stock Cache", "batch_no", "=", mix_barcode],
-            ],
-            fields=["batch_no", "mix_barcode", "spp_batch_no", "available_qty", "warehouse"],
-            order_by="available_qty desc, modified desc",
-            limit=1,
-        )
-
-    rows = _lookup(source_warehouse) or _lookup()
+        },
+        or_filters=[
+            ["Console Stock Cache", "mix_barcode", "=", mix_barcode],
+            ["Console Stock Cache", "spp_batch_no", "=", mix_barcode],
+            ["Console Stock Cache", "batch_no", "=", mix_barcode],
+        ],
+        fields=["batch_no", "mix_barcode", "spp_batch_no", "available_qty", "warehouse"],
+        order_by="available_qty desc, modified desc",
+        limit=1,
+    )
     if not rows:
         return {}
 
@@ -1577,7 +1610,7 @@ def _get_cut_bit_stock_from_cache(item_code, source_warehouse, mix_barcode):
         return {}
     return {
         "native_batch_no": native_batch,
-        "source_warehouse": rows[0].get("warehouse") or source_warehouse,
+        "source_warehouse": source_warehouse,
         "available_qty": rows[0].get("available_qty"),
     }
 
@@ -1597,46 +1630,40 @@ def _normalise_cut_bit_transfer_payload(payload):
 
     raw_items = payload.get("items", [])
 
-    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
     for it in raw_items:
         item_code = it.get("item_code", "")
-        source_warehouse = it.get("source_warehouse", "Sheeting - SPP")
+        source_warehouse = _expected_cut_bit_source_warehouse(it.get("asset_type"))
+        it["source_warehouse"] = source_warehouse
         mix_barcode = it.get("spp_batch_number") or it.get("mix_barcode") or ""
 
-        if not it.get("native_batch_no"):
-            stock_info = _get_cut_bit_stock_from_cache(
-                item_code,
-                source_warehouse,
-                mix_barcode,
-            )
-            if stock_info:
-                it["native_batch_no"] = stock_info.get("native_batch_no", "")
-                if stock_info.get("source_warehouse"):
-                    it["source_warehouse"] = stock_info.get("source_warehouse")
+        stock_info = _get_cut_bit_stock_from_cache(
+            item_code,
+            source_warehouse,
+            mix_barcode,
+        )
+        if stock_info:
+            it["native_batch_no"] = stock_info.get("native_batch_no", "")
+        else:
+            other_stock = _find_cut_bit_stock_anywhere(item_code, mix_barcode)
+            location_hint = ""
+            if other_stock:
+                locations = ", ".join(
+                    "{0} ({1} Kg)".format(row.get("warehouse"), row.get("available_qty"))
+                    for row in other_stock
+                    if row.get("warehouse")
+                )
+                if locations:
+                    location_hint = " Stock exists in other warehouse(s): {0}. Cut Bit will not consume from those warehouses.".format(locations)
 
-        if not it.get("native_batch_no"):
-            barcode = it.get("clip_name") or it.get("asset_id", "")
-            if barcode:
-                try:
-                    ops_res = call_ops_api(
-                        "shree_polymer_ops.api.validate_cut_bit_asset",
-                        barcode=barcode
-                    )
-                    if ops_res and ops_res.get("status") in ("Success", "Occupied"):
-                        it["native_batch_no"] = ops_res.get("native_batch_no", "")
-                except Exception:
-                    pass
-
-        if not it.get("native_batch_no"):
             frappe.throw(
-                "Native batch not found for Cut Bit source item {0}, mix barcode {1}. "
-                "Console Stock Cache must contain the ERPNext batch_no for this mix barcode.".format(
+                "Cut Bit stock not found for item {0}, mix barcode {1}, source warehouse {2}. "
+                "Console Stock Cache must contain the ERPNext batch_no in the expected source warehouse.{3}".format(
                     item_code,
                     mix_barcode or it.get("batch_no") or "Unknown",
+                    source_warehouse,
+                    location_hint,
                 )
             )
-
-    cutbit_warehouse = "Cutbit - SPP"
 
     se_items = []
     retire_barcodes = []
@@ -1644,7 +1671,8 @@ def _normalise_cut_bit_transfer_payload(payload):
         item_code = it.get("item_code", "")
         native_batch_no = it.get("native_batch_no", "")
         qty = it.get("qty", 0)
-        s_wh = it.get("source_warehouse", "Sheeting - SPP")
+        s_wh = _expected_cut_bit_source_warehouse(it.get("asset_type"))
+        it["source_warehouse"] = s_wh
         for barcode_key in ("mapping_name", "clip_name", "asset_id"):
             barcode = it.get(barcode_key)
             if barcode and barcode not in retire_barcodes:
@@ -1665,7 +1693,7 @@ def _normalise_cut_bit_transfer_payload(payload):
         })
         se_items.append({
             "item_code": item_code,
-            "t_warehouse": cutbit_warehouse,
+            "t_warehouse": CUT_BIT_TARGET_WAREHOUSE,
             "qty": qty,
             "batch_no": f"Cutbit_{item_code}",
             "is_finished_item": 1,
