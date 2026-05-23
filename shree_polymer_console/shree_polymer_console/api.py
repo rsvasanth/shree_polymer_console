@@ -5844,10 +5844,23 @@ def orchestrate_work_planning_sync(doc):
         
         if log_name:
             # Attempt immediate sync
+            req_params = {}
+            if target["type"] == "Legacy":
+                req_params = {
+                    "payload": json.dumps(target["payload"], default=str),
+                    "process_type": process_code,
+                    "reference_id": doc.reference_id,
+                }
+            elif target["type"] == "Ops":
+                req_params = {
+                    "payload": json.dumps(target["payload"], default=str),
+                }
+
             sync_res = execute_submission_step(log_name, {
                 "url": target["url"], 
                 "target": target["type"], 
-                "method": target["method"]
+                "method": target["method"],
+                "req_params": req_params,
             })
             results.append({
                 "target": target["type"],
