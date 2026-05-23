@@ -5682,20 +5682,27 @@ def orchestrate_work_planning_sync(doc):
         # Fetch technical parameters from Console master data
         cure_time = 0
         noof_cavities = 0
+        legacy_mould_id = item.mould
 
-        # 1. Mould Specs (Cure Time, Cavities)
-        mould_spec = frappe.db.get_all("Console Mould Specification", 
-            filters={"mould_ref": item.mould, "compound_code": item.item}, 
-            fields=["cure_time", "noof_cavities"])
-        
+        # 1. Mould Specs (Cure Time, Cavities, Legacy ID)
+        # Legacy keys its Work Planning row by the Mould Specification name
+        # (e.g. "MLD-5003-I-T5003"), NOT by the Console Asset code / mould_ref
+        # (e.g. "ACC-ASS-2025-00061"). Resolve mould_ref -> spec name here so
+        # the legacy_payload carries the value Legacy actually validates against.
+        mould_spec = frappe.db.get_all("Console Mould Specification",
+            filters={"mould_ref": item.mould, "compound_code": item.item},
+            fields=["name", "ops_name", "cure_time", "noof_cavities"])
+
         if mould_spec:
             cure_time = mould_spec[0].cure_time
             noof_cavities = mould_spec[0].noof_cavities
+            legacy_mould_id = mould_spec[0].ops_name or mould_spec[0].name or item.mould
 
         items.append({
             "item": item.item,
             "work_station": item.work_station,
-            "mould": item.mould,
+            "mould": item.mould,                 # Asset code — Ops Job Card.mould_reference
+            "legacy_mould": legacy_mould_id,     # Mould Spec name — Legacy WP row.mould
             "bom": item.bom,
             "lot_number": item.lot_number,
             "target_qty": item.target_qty,
@@ -5722,7 +5729,11 @@ def orchestrate_work_planning_sync(doc):
         legacy_shift_series = "Z"
         legacy_shift_time = "8:00:00"
 
-    # 1. LEGACY PAYLOAD
+    # 1. LEGACY PAYLOAD — swap mould (Asset code) for legacy_mould (Spec name)
+    legacy_items = [
+        {**it, "mould": it.get("legacy_mould") or it.get("mould")}
+        for it in items
+    ]
     legacy_payload = {
         "date": str(doc.date),
         "shift_type": legacy_shift_type,
@@ -5732,7 +5743,7 @@ def orchestrate_work_planning_sync(doc):
         "supervisor_id": doc.supervisor_id,
         "supervisor_name": doc.supervisor_name,
         "reference_id": doc.reference_id,
-        "items": items
+        "items": legacy_items
     }
 
     # 2. OPS PAYLOAD (Detailed Mixing-Style Sequence)
