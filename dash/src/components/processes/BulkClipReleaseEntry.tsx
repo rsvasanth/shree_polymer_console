@@ -123,7 +123,7 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
         try {
             const payload = {
                 metadata: {
-                    process_type: 'BULK_CLIP_RELEASE',
+                    process_code: 'BULK_CLIP_RELEASE',
                     reference_id: `BCR-${Date.now()}`,
                     run_as: operator
                 },
