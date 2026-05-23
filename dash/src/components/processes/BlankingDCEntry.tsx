@@ -357,7 +357,10 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                             <Package className="w-3.5 h-3.5" /> Item To Produce
                         </Label>
                         <SearchableSelect
-                            options={itemsList.map((e: any) => ({ value: e.name, label: e.item_name || e.name }))}
+                            options={itemsList.map((e: any) => ({
+                                value: e.name,
+                                label: e.item_code || e.name,
+                            }))}
                             value={itemToProduce}
                             onChange={setItemToProduce}
                             placeholder="Select item..."
