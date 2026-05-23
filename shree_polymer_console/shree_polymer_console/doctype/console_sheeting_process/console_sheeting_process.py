@@ -64,8 +64,8 @@ class ConsoleSheetingProcess(Document):
 
         # BCR-1: Backfill clip mappings if this is Ops success
         if target == 'Ops' and status == 'Success' and kwargs.get('impacted_clips'):
-            from shree_polymer_console.shree_polymer_console.api import _backfill_ops_reference_for_sheeting
-            _backfill_ops_reference_for_sheeting(self.reference_id, kwargs.get('impacted_clips'))
+            from shree_polymer_console.shree_polymer_console.api import _backfill_ops_reference_for_clips
+            _backfill_ops_reference_for_clips(self.reference_id, kwargs.get('impacted_clips'))
 
         frappe.db.set_value(self.doctype, self.name, payload, update_modified=False)
 

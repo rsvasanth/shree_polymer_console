@@ -8,4 +8,5 @@ shree_polymer_console.patches.backfill_cavity_no_default
 shree_polymer_console.patches.drop_deprecated_qc_doctypes
 shree_polymer_console.patches.seed_spp_defect_types
 shree_polymer_console.patches.seed_spp_default_templates
+shree_polymer_console.patches.update_sheeting_cutbit_payload_template
 # Patches added in this section will be executed after doctypes are migrated

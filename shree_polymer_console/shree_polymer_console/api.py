@@ -709,8 +709,14 @@ def submit_mixing_process(payload: dict) -> dict:
 
 @frappe.whitelist()
 def submit_sheeting_process(payload: dict) -> dict:
-    """Alias for submit_process to match frontend expectation."""
-    return submit_process(payload)
+    """Submit Sheeting after normalising fresh + cut-bit source rows."""
+    return submit_process(_normalise_sheeting_process_payload(payload))
+
+
+@frappe.whitelist()
+def preview_sheeting_process_payload(payload: dict) -> dict:
+    """Dry-run helper for Sheeting payload verification without submission."""
+    return _normalise_sheeting_process_payload(payload)
 
 
 @frappe.whitelist()
@@ -1544,6 +1550,233 @@ def _backfill_ops_reference_for_clips(reference_id, impacted_clips):
 CUT_BIT_TARGET_WAREHOUSE = "Cutbit - SPP"
 CUT_BIT_CLIP_SOURCE_WAREHOUSE = "Sheeting - SPP"
 CUT_BIT_BIN_SOURCE_WAREHOUSE = "PreForming - SPP"
+SHEETING_FRESH_SOURCE_WAREHOUSE = "Compound - SPP"
+SHEETING_CUT_BIT_SOURCE_WAREHOUSE = "Cutbit - SPP"
+SHEETING_TARGET_WAREHOUSE = "Sheeting - SPP"
+
+
+def _truthy(value):
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "yes", "y"}
+    return bool(value)
+
+
+def _stock_cache_match(item_code, warehouse, scan_identity):
+    """Resolve a scanned stock identity in one explicit warehouse."""
+    if not item_code or not warehouse or not scan_identity:
+        return {}
+
+    rows = frappe.get_all(
+        "Console Stock Cache",
+        filters={
+            "item_code": item_code,
+            "warehouse": warehouse,
+            "available_qty": [">", 0],
+        },
+        or_filters=[
+            ["Console Stock Cache", "mix_barcode", "=", scan_identity],
+            ["Console Stock Cache", "spp_batch_no", "=", scan_identity],
+            ["Console Stock Cache", "batch_no", "=", scan_identity],
+        ],
+        fields=["item_code", "item_name", "batch_no", "mix_barcode", "spp_batch_no", "available_qty", "warehouse", "stock_uom"],
+        order_by="available_qty desc, modified desc",
+        limit=1,
+    )
+    return rows[0] if rows else {}
+
+
+def _find_sheeting_stock_anywhere(item_code, scan_identity):
+    """Diagnostic lookup only; Sheeting routes are never derived from this."""
+    if not item_code or not scan_identity:
+        return []
+
+    return frappe.get_all(
+        "Console Stock Cache",
+        filters={
+            "item_code": item_code,
+            "available_qty": [">", 0],
+        },
+        or_filters=[
+            ["Console Stock Cache", "mix_barcode", "=", scan_identity],
+            ["Console Stock Cache", "spp_batch_no", "=", scan_identity],
+            ["Console Stock Cache", "batch_no", "=", scan_identity],
+        ],
+        fields=["warehouse", "batch_no", "mix_barcode", "spp_batch_no", "available_qty"],
+        order_by="available_qty desc, modified desc",
+        limit=5,
+    )
+
+
+def _normalise_sheeting_process_payload(payload):
+    """Build a Sheeting payload with explicit fresh and cut-bit source rows.
+
+    Legacy Sheeting can reuse cut-bit stock by consuming it from Cutbit and
+    producing one combined sheeting batch/clip mapping. Console keeps that same
+    route explicit here so templates do not collapse cut-bit into the fresh
+    compound source row.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    payload.setdefault("metadata", {})["process_code"] = "SHEETING_PROCESS"
+    if not payload.get("reference_id"):
+        ref = payload.get("metadata", {}).get("reference_id")
+        if ref:
+            payload["reference_id"] = ref
+
+    stock_entry_data = payload.setdefault("stock_entry_data", {})
+    raw_items = payload.get("items") or []
+    if not raw_items:
+        frappe.throw("Sheeting requires at least one scanned compound item.")
+
+    fresh_items = [it for it in raw_items if not _truthy(it.get("is_cut_bit_item"))]
+    cut_bit_items = [it for it in raw_items if _truthy(it.get("is_cut_bit_item"))]
+    if not fresh_items:
+        frappe.throw("Sheeting requires a primary compound batch before cut-bit reuse.")
+
+    primary_item_code = (
+        stock_entry_data.get("item_code")
+        or fresh_items[0].get("item_code")
+        or payload.get("metadata", {}).get("produced_item")
+    )
+    if not primary_item_code:
+        frappe.throw("Sheeting item_code is required.")
+
+    se_items = []
+    total_qty = 0
+
+    def _stock_error(item_code, scan_identity, warehouse, label):
+        other_stock = _find_sheeting_stock_anywhere(item_code, scan_identity)
+        location_hint = ""
+        if other_stock:
+            locations = ", ".join(
+                "{0} ({1} Kg)".format(row.get("warehouse"), row.get("available_qty"))
+                for row in other_stock
+                if row.get("warehouse")
+            )
+            if locations:
+                location_hint = " Stock exists in other warehouse(s): {0}. Sheeting will not consume from those warehouses.".format(locations)
+        frappe.throw(
+            "{0} stock not found for item {1}, barcode {2}, source warehouse {3}.{4}".format(
+                label,
+                item_code,
+                scan_identity or "Unknown",
+                warehouse,
+                location_hint,
+            )
+        )
+
+    def _append_source_row(raw, warehouse, label, is_cut_bit):
+        nonlocal total_qty
+        item_code = raw.get("item_code") or primary_item_code
+        scan_identity = raw.get("spp_batch_number") or raw.get("mix_barcode") or raw.get("batch_no")
+        qty = flt(raw.get("qty"))
+
+        if item_code != primary_item_code:
+            frappe.throw(
+                "{0} item {1} must match primary compound item {2}.".format(
+                    label,
+                    item_code,
+                    primary_item_code,
+                )
+            )
+        if qty <= 0:
+            frappe.throw("{0} qty must be greater than zero.".format(label))
+
+        supplied_warehouse = raw.get("s_warehouse") or raw.get("warehouse")
+        if supplied_warehouse and supplied_warehouse != warehouse:
+            frappe.throw(
+                "{0} source warehouse must be {1}; received {2}.".format(
+                    label,
+                    warehouse,
+                    supplied_warehouse,
+                )
+            )
+
+        stock = _stock_cache_match(item_code, warehouse, scan_identity)
+        if not stock:
+            _stock_error(item_code, scan_identity, warehouse, label)
+        if qty > flt(stock.get("available_qty")):
+            frappe.throw(
+                "{0} qty {1} exceeds available stock {2} for item {3}, barcode {4}, warehouse {5}.".format(
+                    label,
+                    qty,
+                    stock.get("available_qty"),
+                    item_code,
+                    scan_identity,
+                    warehouse,
+                )
+            )
+
+        raw["s_warehouse"] = warehouse
+        raw["batch_no"] = stock.get("batch_no") or raw.get("batch_no")
+        raw["qty"] = qty
+        total_qty += qty
+        se_items.append({
+            "item_code": item_code,
+            "qty": qty,
+            "s_warehouse": warehouse,
+            "batch_no": stock.get("batch_no") or raw.get("batch_no"),
+            "spp_batch_number": scan_identity,
+            "mix_barcode": scan_identity,
+            "is_finished_item": 0,
+            "is_cut_bit_item": 1 if is_cut_bit else 0,
+            "use_serial_batch_fields": 1,
+            "allow_zero_valuation_rate": 1,
+        })
+
+    for item in fresh_items:
+        _append_source_row(item, SHEETING_FRESH_SOURCE_WAREHOUSE, "Sheeting compound", False)
+    for item in cut_bit_items:
+        _append_source_row(item, SHEETING_CUT_BIT_SOURCE_WAREHOUSE, "Sheeting cut-bit", True)
+
+    posting_date, posting_time = _backdate_fields(payload)
+    target_warehouse = stock_entry_data.get("to_warehouse") or SHEETING_TARGET_WAREHOUSE
+    target_batch_identity = (
+        stock_entry_data.get("spp_batch_number")
+        or payload.get("mix_barcode")
+        or fresh_items[0].get("spp_batch_number")
+    )
+
+    se_items.append({
+        "item_code": primary_item_code,
+        "qty": total_qty,
+        "t_warehouse": target_warehouse,
+        "spp_batch_number": target_batch_identity,
+        "mix_barcode": target_batch_identity,
+        "is_finished_item": 1,
+        "use_serial_batch_fields": 1,
+        "allow_zero_valuation_rate": 1,
+    })
+
+    stock_entry_data.update({
+        "item_code": primary_item_code,
+        "qty": total_qty,
+        "from_warehouse": SHEETING_FRESH_SOURCE_WAREHOUSE,
+        "to_warehouse": target_warehouse,
+        "posting_date": posting_date,
+        "posting_time": posting_time,
+        "items": se_items,
+    })
+    payload["items"] = raw_items
+
+    legacy_payload = payload.setdefault("legacy_payload", {})
+    legacy_payload.setdefault("operator", payload.get("metadata", {}).get("run_as"))
+    legacy_payload.setdefault("mix_barcode", target_batch_identity)
+    legacy_payload["qty"] = total_qty
+    legacy_payload["items"] = [
+        {
+            "mix_barcode": it.get("spp_batch_number") or it.get("mix_barcode") or it.get("batch_no"),
+            "item_code": it.get("item_code") or primary_item_code,
+            "qty": flt(it.get("qty")),
+            "spp_batch_number": it.get("spp_batch_number") or it.get("mix_barcode") or it.get("batch_no"),
+            "is_cut_bit_item": 1 if _truthy(it.get("is_cut_bit_item")) else 0,
+        }
+        for it in raw_items
+    ]
+
+    return payload
 
 
 def _expected_cut_bit_source_warehouse(asset_type=None):
@@ -4996,21 +5229,26 @@ def validate_mix_batch_for_sheeting(barcode: str) -> dict:
 @frappe.whitelist()
 def validate_sheeting_barcode(barcode: str) -> dict:
     """
-    Validate a mix barcode for the sheeting process.
-    MUST be in 'Compound - SPP' warehouse.
+    Validate a stock barcode for the sheeting process.
+    Fresh compound must be in Compound; cut-bit reuse (CB_*) must be in Cutbit.
     """
+    warehouse = SHEETING_CUT_BIT_SOURCE_WAREHOUSE if (barcode or "").upper().startswith("CB_") else SHEETING_FRESH_SOURCE_WAREHOUSE
+
     # Use local stock cache
-    stock = frappe.db.get_all("Console Stock Cache", 
-        filters={
-            "mix_barcode": barcode,
-            "warehouse": "Compound - SPP"
-        },
+    stock = frappe.db.get_all(
+        "Console Stock Cache",
+        filters={"warehouse": warehouse, "available_qty": [">", 0]},
+        or_filters=[
+            ["Console Stock Cache", "mix_barcode", "=", barcode],
+            ["Console Stock Cache", "spp_batch_no", "=", barcode],
+            ["Console Stock Cache", "batch_no", "=", barcode],
+        ],
         fields=["item_code", "item_name", "batch_no", "spp_batch_no", "available_qty", "stock_uom"],
         limit=1
     )
     
     if not stock:
-        return {"status": "Failed", "message": f"Batch <b>{barcode}</b> not found in <b>Compound - SPP</b>. Please check stock."}
+        return {"status": "Failed", "message": f"Batch <b>{barcode}</b> not found in <b>{warehouse}</b>. Please check stock."}
     
     return {"status": "Success", "stock": stock[0]}
 

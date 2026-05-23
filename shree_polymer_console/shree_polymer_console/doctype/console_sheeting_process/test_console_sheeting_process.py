@@ -3,7 +3,12 @@
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from shree_polymer_console.shree_polymer_console.api import create_local_sheeting_process
+from shree_polymer_console.shree_polymer_console.api import (
+    _normalise_sheeting_process_payload,
+    build_transaction_payload,
+    create_local_sheeting_process,
+    validate_sheeting_barcode,
+)
 
 
 class TestConsoleSheetingProcess(FrappeTestCase):
@@ -12,16 +17,71 @@ class TestConsoleSheetingProcess(FrappeTestCase):
     def setUp(self):
         self.reference_id = "TEST-SHT-DOD-001"
         self.partial_ref = "TEST-SHT-PARTIAL-001"
+        self.stock_item = "TEST-SHT-COMPOUND"
+        self.fresh_barcode = "TEST-SHT-FRESH-MIX"
+        self.cutbit_barcode = "CB_TEST-SHT-COMPOUND"
         for ref in (self.reference_id, self.partial_ref):
             frappe.db.delete("Console Sheeting Process", {"reference_id": ref})
             frappe.db.delete("Console Transaction Log", {"reference_id": ref})
+        frappe.db.delete("Console Stock Cache", {"item_code": self.stock_item})
         frappe.db.commit()
 
     def tearDown(self):
         for ref in (self.reference_id, self.partial_ref):
             frappe.db.delete("Console Sheeting Process", {"reference_id": ref})
             frappe.db.delete("Console Transaction Log", {"reference_id": ref})
+        frappe.db.delete("Console Stock Cache", {"item_code": self.stock_item})
         frappe.db.commit()
+
+    def _insert_stock_cache(self, warehouse, mix_barcode, qty=5, batch_no=None, item_code=None):
+        item_code = item_code or self.stock_item
+        frappe.get_doc({
+            "doctype": "Console Stock Cache",
+            "item_code": item_code,
+            "item_name": item_code,
+            "item_group": "Compound",
+            "stock_uom": "Kg",
+            "has_batch_no": 1,
+            "warehouse": warehouse,
+            "batch_no": batch_no or f"BATCH-{mix_barcode}",
+            "spp_batch_no": mix_barcode,
+            "mix_barcode": mix_barcode,
+            "actual_qty": qty,
+            "available_qty": qty,
+            "projected_qty": qty,
+        }).insert(ignore_permissions=True)
+
+    def _make_normalise_payload(self, cutbit_qty=2, cutbit_item=None, cutbit_warehouse="Cutbit - SPP"):
+        items = [
+            {
+                "item_code": self.stock_item,
+                "batch_no": "FRESH-NATIVE-BATCH",
+                "qty": 3,
+                "spp_batch_number": self.fresh_barcode,
+                "is_cut_bit_item": 0,
+                "s_warehouse": "Compound - SPP",
+            }
+        ]
+        if cutbit_qty is not None:
+            items.append({
+                "item_code": cutbit_item or self.stock_item,
+                "batch_no": "CUTBIT-NATIVE-BATCH",
+                "qty": cutbit_qty,
+                "spp_batch_number": self.cutbit_barcode,
+                "is_cut_bit_item": 1,
+                "s_warehouse": cutbit_warehouse,
+            })
+        return {
+            "reference_id": "TEST-SHT-NORMALISE",
+            "metadata": {"run_as": "QA Tester", "reference_id": "TEST-SHT-NORMALISE"},
+            "stock_entry_data": {
+                "item_code": self.stock_item,
+                "spp_batch_number": self.fresh_barcode,
+                "to_warehouse": "Sheeting - SPP",
+            },
+            "items": items,
+            "tagged_clips": [{"sheeting_clip": "TEST-SHT-CLIP", "qty": 5}],
+        }
 
     def test_create_and_persist_sheeting_items(self):
         """Items[] from Sheeting payload must persist as Console Sheeting Item child rows.
@@ -80,6 +140,82 @@ class TestConsoleSheetingProcess(FrappeTestCase):
             }).insert(ignore_permissions=True)
         frappe.db.delete("Console Sheeting Process", {"reference_id": "TEST-SHT-STRICT"})
         frappe.db.commit()
+
+    def test_payload_normalise_builds_fresh_plus_cutbit_rows(self):
+        """Sheeting reuse consumes fresh compound + cutbit separately and produces one combined target row."""
+        self._insert_stock_cache("Compound - SPP", self.fresh_barcode, qty=3, batch_no="FRESH-NATIVE-BATCH")
+        self._insert_stock_cache("Cutbit - SPP", self.cutbit_barcode, qty=2, batch_no="CUTBIT-NATIVE-BATCH")
+
+        payload = _normalise_sheeting_process_payload(self._make_normalise_payload())
+        items = payload["stock_entry_data"]["items"]
+
+        self.assertEqual(len(items), 3)
+        self.assertEqual(items[0]["s_warehouse"], "Compound - SPP")
+        self.assertEqual(items[0]["batch_no"], "FRESH-NATIVE-BATCH")
+        self.assertEqual(items[1]["s_warehouse"], "Cutbit - SPP")
+        self.assertEqual(items[1]["batch_no"], "CUTBIT-NATIVE-BATCH")
+        self.assertEqual(items[2]["t_warehouse"], "Sheeting - SPP")
+        self.assertEqual(items[2]["qty"], 5)
+        self.assertEqual(payload["stock_entry_data"]["qty"], 5)
+        self.assertEqual(payload["legacy_payload"]["items"][1]["is_cut_bit_item"], 1)
+
+    def test_ops_payload_template_uses_normalised_sheeting_items(self):
+        """Persisted template must pass all normalised Stock Entry rows to Ops."""
+        self._insert_stock_cache("Compound - SPP", self.fresh_barcode, qty=3, batch_no="FRESH-NATIVE-BATCH")
+        self._insert_stock_cache("Cutbit - SPP", self.cutbit_barcode, qty=2, batch_no="CUTBIT-NATIVE-BATCH")
+
+        payload = _normalise_sheeting_process_payload(self._make_normalise_payload())
+        final_payload = build_transaction_payload(payload, target_system="Ops")
+        ops_step = next(step for step in final_payload["sequence"] if step["step_id"] == "ops_sheeting_entry")
+        stock_items = ops_step["params"]["items"]
+
+        self.assertEqual(len(stock_items), 3)
+        self.assertEqual(stock_items[0]["s_warehouse"], "Compound - SPP")
+        self.assertEqual(stock_items[1]["s_warehouse"], "Cutbit - SPP")
+        self.assertEqual(stock_items[2]["t_warehouse"], "Sheeting - SPP")
+
+    def test_payload_normalise_rejects_cutbit_item_mismatch(self):
+        """Legacy rule: cutbit item must match the primary compound item."""
+        self._insert_stock_cache("Compound - SPP", self.fresh_barcode, qty=3, batch_no="FRESH-NATIVE-BATCH")
+
+        with self.assertRaises(frappe.ValidationError) as ctx:
+            _normalise_sheeting_process_payload(
+                self._make_normalise_payload(cutbit_item="TEST-SHT-OTHER-COMPOUND")
+            )
+
+        self.assertIn("must match primary compound", str(ctx.exception))
+
+    def test_payload_normalise_rejects_cutbit_wrong_source_warehouse(self):
+        """Cutbit reuse must not silently consume from Compound or any other warehouse."""
+        self._insert_stock_cache("Compound - SPP", self.fresh_barcode, qty=3, batch_no="FRESH-NATIVE-BATCH")
+        self._insert_stock_cache("Compound - SPP", self.cutbit_barcode, qty=2, batch_no="WRONG-CUTBIT-BATCH")
+
+        with self.assertRaises(frappe.ValidationError) as ctx:
+            _normalise_sheeting_process_payload(
+                self._make_normalise_payload(cutbit_warehouse="Compound - SPP")
+            )
+
+        self.assertIn("Cutbit - SPP", str(ctx.exception))
+
+    def test_payload_normalise_rejects_cutbit_qty_above_cache(self):
+        """Cutbit row qty must be available in Cutbit warehouse stock cache."""
+        self._insert_stock_cache("Compound - SPP", self.fresh_barcode, qty=3, batch_no="FRESH-NATIVE-BATCH")
+        self._insert_stock_cache("Cutbit - SPP", self.cutbit_barcode, qty=1, batch_no="CUTBIT-NATIVE-BATCH")
+
+        with self.assertRaises(frappe.ValidationError) as ctx:
+            _normalise_sheeting_process_payload(self._make_normalise_payload(cutbit_qty=2))
+
+        self.assertIn("exceeds available stock", str(ctx.exception))
+
+    def test_validate_sheeting_barcode_routes_cb_to_cutbit(self):
+        """The UI validator must accept CB_* barcodes from Cutbit, not Compound."""
+        self._insert_stock_cache("Cutbit - SPP", self.cutbit_barcode, qty=2, batch_no="CUTBIT-NATIVE-BATCH")
+
+        res = validate_sheeting_barcode(self.cutbit_barcode)
+
+        self.assertEqual(res["status"], "Success")
+        self.assertEqual(res["stock"]["batch_no"], "CUTBIT-NATIVE-BATCH")
+
     def test_create_local_sheeting_process_writes_clip_mappings(self):
         """BCR-1: create_local_sheeting_process must write Console Item Clip Mapping rows immediately."""
         clip_barcode = "CLIP-BCR-1-TEST"
@@ -202,4 +338,3 @@ class TestConsoleSheetingProcess(FrappeTestCase):
         ops_ref = frappe.db.get_value("Console Item Clip Mapping",
             {"sheeting_clip": clip_barcode, "reference_id": self.reference_id}, "ops_reference")
         self.assertEqual(ops_ref, "OPS-MAP-123")
-
