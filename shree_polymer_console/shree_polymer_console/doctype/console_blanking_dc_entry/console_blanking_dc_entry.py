@@ -39,7 +39,7 @@ class ConsoleBlankingDCEntry(Document):
         Updates ops_sync_status / legacy_sync_status and backfills references.
         """
         field_prefix = 'ops' if target == 'Ops' else 'legacy'
-        leg_status = 'Synced' if status == 'Success' else 'Failed'
+        leg_status = 'Success' if status == 'Success' else 'Failed'
 
         frappe.db.set_value(self.doctype, self.name, {
             f'{field_prefix}_sync_status': leg_status,
@@ -56,19 +56,22 @@ class ConsoleBlankingDCEntry(Document):
         ops_st = row.get('ops_sync_status')
         legacy_st = row.get('legacy_sync_status')
 
-        if ops_st == 'Synced' and legacy_st == 'Synced':
+        if ops_st == 'Success' and legacy_st == 'Success':
             new_sync = 'Success'
         elif ops_st == 'Failed' or legacy_st == 'Failed':
             new_sync = 'Failed'
-        elif ops_st == 'Synced' or legacy_st == 'Synced':
+        elif ops_st == 'Success' or legacy_st == 'Success':
             new_sync = 'Partial'
         else:
             new_sync = 'Pending'
 
-        set_payload = {'sync_status': new_sync}
+        set_payload = {}
+        if self.meta.has_field('sync_status'):
+            set_payload['sync_status'] = new_sync
         if error:
             set_payload['error_log_summary'] = str(error).split('\n')[0][:140]
-        frappe.db.set_value(self.doctype, self.name, set_payload, update_modified=False)
+        if set_payload:
+            frappe.db.set_value(self.doctype, self.name, set_payload, update_modified=False)
         self.reload()
 
     # ------------------------------------------------------------------

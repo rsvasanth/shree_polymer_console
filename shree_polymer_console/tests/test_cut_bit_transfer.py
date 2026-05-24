@@ -435,8 +435,8 @@ class TestCutBitTransfer(FrappeTestCase):
         self.assertEqual(source_row["mix_barcode"], _SPP_BATCH)
         self.assertNotEqual(source_row["batch_no"], _SPP_BATCH)
 
-    def test_cut_bit_payload_uses_stock_cache_warehouse_when_mapping_warehouse_is_stale(self):
-        """Stock Cache is authoritative for the live source warehouse."""
+    def test_cut_bit_payload_rejects_stock_in_unexpected_warehouse(self):
+        """Cut Bit must not consume from a warehouse outside the asset-owned route."""
         frappe.get_doc({
             "doctype": "Console Stock Cache",
             "item_code": _ITEM_COMPOUND,
@@ -452,25 +452,25 @@ class TestCutBitTransfer(FrappeTestCase):
         }).insert(ignore_permissions=True)
         frappe.db.commit()
 
-        payload = _normalise_cut_bit_transfer_payload({
-            "metadata": {"reference_id": "TEST_CBT_PAYLOAD_CACHE_WH"},
-            "items": [{
-                "item_code": _ITEM_COMPOUND,
-                "batch_no": "",
-                "native_batch_no": "",
-                "spp_batch_number": _SPP_BATCH,
-                "qty": 2.5,
-                "asset_id": _BARCODE,
-                "asset_type": "Clip",
-                "mapping_name": "TEST_MAPPING_CACHE_WH",
-                "source_warehouse": "Sheeting - SPP",
-                "clip_name": _BARCODE,
-            }],
-        })
+        with self.assertRaises(frappe.ValidationError) as exc:
+            _normalise_cut_bit_transfer_payload({
+                "metadata": {"reference_id": "TEST_CBT_PAYLOAD_CACHE_WH"},
+                "items": [{
+                    "item_code": _ITEM_COMPOUND,
+                    "batch_no": "",
+                    "native_batch_no": "",
+                    "spp_batch_number": _SPP_BATCH,
+                    "qty": 2.5,
+                    "asset_id": _BARCODE,
+                    "asset_type": "Clip",
+                    "mapping_name": "TEST_MAPPING_CACHE_WH",
+                    "source_warehouse": "Sheeting - SPP",
+                    "clip_name": _BARCODE,
+                }],
+            })
 
-        source_row = payload["stock_entry_data"]["items"][0]
-        self.assertEqual(source_row["batch_no"], _NATIVE_BATCH)
-        self.assertEqual(source_row["s_warehouse"], "Compound - SPP")
+        self.assertIn("source warehouse Sheeting - SPP", str(exc.exception))
+        self.assertIn("Stock exists in other warehouse", str(exc.exception))
 
     # ── Group 6: Full chain — Sheeting → CBT ─────────────────────────────────
 

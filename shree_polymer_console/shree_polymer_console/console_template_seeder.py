@@ -920,31 +920,33 @@ def run():
       "BLANKING_DC_ENTRY": {
         "process_code": "BLANKING_DC_ENTRY",
         "template_name": "Blanking DC Entry",
-        "description": "Transfer mixed compound to blanking bins",
+        "description": "Record compound-filled blanking bins and move bin assets",
         "icon": "box",
         "is_active": 1,
         "company": "Shree Polymer Products",
         "component_name": "BlankingDCEntry",
         "entry_role": "Blanker",
-        "output_doctypes": "Stock Entry",
+        "output_doctypes": "Asset Movement",
         "sync_strategy": "Both (Parallel)",
         "custom_config": json.dumps({
-          "item_groups": ["Mat"]
+          "item_groups": ["Mat"],
+          "asset_source_location": "U3 - Ambattur",
+          "asset_target_location": "U2 - Ambattur"
         }),
         "actions": [
           {
-            "action_id": "ops_blanking_mt",
+            "action_id": "ops_blanking_asset_movement",
             "action_type": "create_doc",
-            "target_doctype": "Stock Entry",
+            "target_doctype": "Asset Movement",
             "condition": "target_system == 'Ops'",
             "payload_template": json.dumps({
-              "doctype": "Stock Entry",
-              "purpose": "Material Transfer",
-              "stock_entry_type": "Material Transfer",
+              "doctype": "Asset Movement",
               "company": "{{config.company}}",
-              "posting_date": "{{stock_entry_data.posting_date}}",
-              "posting_time": "{{stock_entry_data.posting_time}}",
-              "items": "{{stock_entry_data.items}}",
+              "purpose": "Transfer",
+              "transaction_date": "{{asset_movement_data.transaction_date}}",
+              "reference_doctype": "Console Blanking DC Entry",
+              "reference_name": "{{reference_id}}",
+              "assets": "{{asset_movement_data.assets}}",
               "__submit": True
             })
           },

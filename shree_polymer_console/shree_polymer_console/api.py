@@ -828,8 +828,8 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if not process_code:
         raise ValueError("Missing process_code in metadata")
 
-    if process_code == "BLANKING_DC_ENTRY" and not payload.get("stock_entry_data", {}).get("items"):
-        payload = _normalise_blanking_dc_entry_payload(payload)
+    if process_code == "BLANKING_DC_ENTRY" and not payload.get("asset_movement_data", {}).get("assets"):
+        payload = _normalise_blanking_dc_asset_movement_payload(payload)
         metadata = payload.get("metadata", {})
         reference_id = payload.get("reference_id")
 
@@ -904,6 +904,15 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     ops_wip = wip_wh_row.ops_warehouse if wip_wh_row else None
     ops_scrap = scrap_wh_row.ops_warehouse if scrap_wh_row else None
 
+    custom_config = {}
+    if template.custom_config:
+        try:
+            custom_config = json.loads(template.custom_config) if isinstance(template.custom_config, str) else template.custom_config
+        except (json.JSONDecodeError, TypeError):
+            custom_config = {}
+    if not isinstance(custom_config, dict):
+        custom_config = {}
+
     # Get config from resolved values
     config = {
         "legacy_source_warehouse": legacy_source,
@@ -922,7 +931,8 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
         "operation": operation or template.operation,
         "workstation": workstation or template.workstation,
         "company": template.company,
-        "naming_series_prefix": template.naming_series_prefix
+        "naming_series_prefix": template.naming_series_prefix,
+        **custom_config,
     }
 
     # Build sequence from actions
@@ -976,7 +986,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -1560,8 +1570,8 @@ CUT_BIT_BIN_SOURCE_WAREHOUSE = "PreForming - SPP"
 SHEETING_FRESH_SOURCE_WAREHOUSE = "Compound - SPP"
 SHEETING_CUT_BIT_SOURCE_WAREHOUSE = "Cutbit - SPP"
 SHEETING_TARGET_WAREHOUSE = "Sheeting - SPP"
-BLANKING_DC_SOURCE_WAREHOUSE = "Sheeting - SPP"
-BLANKING_DC_TARGET_WAREHOUSE = "PreForming - SPP"
+BLANKING_DC_ASSET_SOURCE_LOCATION = "U3 - Ambattur"
+BLANKING_DC_ASSET_TARGET_LOCATION = "U2 - Ambattur"
 
 
 def _truthy(value):
@@ -1657,8 +1667,55 @@ def _validate_blanking_bom_match(compound, item_to_produce):
     frappe.throw("No active Console BOM found for Item To Produce {0}.".format(item_to_produce))
 
 
-def _normalise_blanking_dc_entry_payload(payload):
-    """Build Ops Stock Entry rows for Blanking DC from scanned clip/bin rows."""
+def _get_blanking_dc_asset_locations():
+    source_location = BLANKING_DC_ASSET_SOURCE_LOCATION
+    target_location = BLANKING_DC_ASSET_TARGET_LOCATION
+
+    custom_config = frappe.db.get_value("Console Process Template", "BLANKING_DC_ENTRY", "custom_config")
+    if custom_config:
+        try:
+            config = json.loads(custom_config) if isinstance(custom_config, str) else custom_config
+            if not isinstance(config, dict):
+                config = {}
+            source_location = config.get("asset_source_location") or source_location
+            target_location = config.get("asset_target_location") or target_location
+        except (json.JSONDecodeError, TypeError):
+            pass
+
+    return source_location, target_location
+
+
+def _resolve_blanking_bin_asset(bin_code):
+    if not bin_code:
+        return None
+
+    bin_doc = frappe.db.get_value(
+        "Console Blanking Bin",
+        bin_code,
+        ["name", "barcode_text", "ops_name"],
+        as_dict=True,
+    )
+    if not bin_doc:
+        bin_doc = frappe.db.get_value(
+            "Console Blanking Bin",
+            {"barcode_text": bin_code},
+            ["name", "barcode_text", "ops_name"],
+            as_dict=True,
+        )
+
+    if bin_doc:
+        return bin_doc.get("ops_name") or bin_doc.get("name") or bin_doc.get("barcode_text")
+
+    asset_name = frappe.db.get_value(
+        "Console Asset",
+        {"barcode_text": bin_code},
+        "ops_name",
+    )
+    return asset_name or bin_code
+
+
+def _normalise_blanking_dc_asset_movement_payload(payload):
+    """Build the Ops Asset Movement rows for Blanking DC from scanned bin rows."""
     import json as _json
     if isinstance(payload, str):
         payload = _json.loads(payload)
@@ -1678,33 +1735,16 @@ def _normalise_blanking_dc_entry_payload(payload):
         frappe.throw("Blanking DC requires Item To Produce.")
 
     posting_date, posting_time = _backdate_fields(payload)
-    se_items = []
-
-    def _stock_error(item_code, scan_identity):
-        other_stock = _find_sheeting_stock_anywhere(item_code, scan_identity)
-        location_hint = ""
-        if other_stock:
-            locations = ", ".join(
-                "{0} ({1} Kg)".format(row.get("warehouse"), row.get("available_qty"))
-                for row in other_stock
-                if row.get("warehouse")
-            )
-            if locations:
-                location_hint = " Stock exists in other warehouse(s): {0}. Blanking DC will not consume from those warehouses.".format(locations)
-        frappe.throw(
-            "Blanking DC stock not found for compound {0}, batch {1}, source warehouse {2}.{3}".format(
-                item_code,
-                scan_identity or "Unknown",
-                BLANKING_DC_SOURCE_WAREHOUSE,
-                location_hint,
-            )
-        )
+    source_location, target_location = _get_blanking_dc_asset_locations()
+    asset_rows = []
+    seen_assets = set()
 
     for row in raw_items:
         compound = row.get("compound") or row.get("item_code")
         scan_identity = row.get("spp_batch_number") or row.get("mix_barcode") or row.get("batch_no")
         net_weight = flt(row.get("net_weight"))
         row_item_to_produce = row.get("item_to_produce") or item_to_produce
+        bin_code = row.get("bin_code") or row.get("blanking_bin") or row.get("blanking__bin")
 
         if not compound:
             frappe.throw("Blanking DC row is missing compound.")
@@ -1714,46 +1754,33 @@ def _normalise_blanking_dc_entry_payload(payload):
             frappe.throw("Blanking DC net weight must be greater than zero for {0}.".format(compound))
         if row_item_to_produce != item_to_produce:
             frappe.throw("All Blanking DC rows must use Item To Produce {0}.".format(item_to_produce))
+        if not bin_code:
+            frappe.throw("Blanking DC row for {0} is missing blanking bin.".format(compound))
 
         _validate_blanking_bom_match(compound, item_to_produce)
 
-        stock = _stock_cache_match(compound, BLANKING_DC_SOURCE_WAREHOUSE, scan_identity)
-        if not stock:
-            _stock_error(compound, scan_identity)
-        if net_weight > flt(stock.get("available_qty")):
-            frappe.throw(
-                "Blanking DC net weight {0} exceeds available stock {1} for compound {2}, batch {3}, warehouse {4}.".format(
-                    net_weight,
-                    stock.get("available_qty"),
-                    compound,
-                    scan_identity,
-                    BLANKING_DC_SOURCE_WAREHOUSE,
-                )
-            )
+        asset = _resolve_blanking_bin_asset(bin_code)
+        if not asset:
+            frappe.throw("Blanking DC row for {0} could not resolve bin asset {1}.".format(compound, bin_code))
+        if asset in seen_assets:
+            frappe.throw("Blanking DC bin asset {0} is repeated in the same entry.".format(asset))
+        seen_assets.add(asset)
 
-        row["batch_no"] = stock.get("batch_no") or row.get("batch_no")
         row["mix_barcode"] = row.get("mix_barcode") or scan_identity
         row["item_to_produce"] = item_to_produce
 
-        se_items.append({
-            "item_code": compound,
-            "qty": net_weight,
-            "s_warehouse": BLANKING_DC_SOURCE_WAREHOUSE,
-            "t_warehouse": BLANKING_DC_TARGET_WAREHOUSE,
-            "batch_no": row["batch_no"],
-            "spp_batch_number": scan_identity,
-            "mix_barcode": row["mix_barcode"],
-            "use_serial_batch_fields": 1,
-            "allow_zero_valuation_rate": 1,
+        asset_rows.append({
+            "asset": asset,
+            "source_location": source_location,
+            "target_location": target_location,
         })
 
     payload["item_to_produce"] = item_to_produce
-    payload["stock_entry_data"] = {
-        "posting_date": posting_date,
-        "posting_time": posting_time,
-        "from_warehouse": BLANKING_DC_SOURCE_WAREHOUSE,
-        "to_warehouse": BLANKING_DC_TARGET_WAREHOUSE,
-        "items": se_items,
+    payload["asset_movement_data"] = {
+        "transaction_date": "{0} {1}".format(posting_date, posting_time),
+        "source_location": source_location,
+        "target_location": target_location,
+        "assets": asset_rows,
     }
     payload["items"] = raw_items
     return payload

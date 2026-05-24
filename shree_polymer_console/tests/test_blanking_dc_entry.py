@@ -41,7 +41,7 @@ from frappe.utils import flt
 from shree_polymer_console.shree_polymer_console.api import (
     validate_blanking_clip_barcode,
     validate_blanking_bin_barcode,
-    _normalise_blanking_dc_entry_payload,
+    _normalise_blanking_dc_asset_movement_payload,
     build_transaction_payload,
     _write_bin_mappings_for_blanking_dc,
     _consume_clips_for_blanking_dc,
@@ -54,7 +54,6 @@ _BOM_NAME      = "TEST-BDC-BOM-6200"
 _CLIP_NAME     = "TEST_BDC_CLIP_200"          # Console Sheeting Clip doc name (= clip_name)
 _BARCODE       = "TEST_BDC_BARCODE_XYZ1"      # physical barcode (barcode_text)
 _SPP_BATCH     = "TEST_BDC_C_26D08X99-1"
-_NATIVE_BATCH  = "TEST-BDC-NATIVE-BATCH-001"
 _BIN_BARCODE   = "TEST_BDC_BIN_BIN200"        # Console Blanking Bin name (= barcode_text)
 
 
@@ -157,31 +156,6 @@ def _tear_down_bin_mapping():
         pluck="name",
     ):
         frappe.delete_doc("Console Item Bin Mapping", name, ignore_permissions=True, force=True)
-    frappe.db.commit()
-
-
-def _seed_sheeting_stock(qty=10.0):
-    frappe.db.delete("Console Stock Cache", {"item_code": _ITEM_COMPOUND, "batch_no": _NATIVE_BATCH})
-    frappe.get_doc({
-        "doctype": "Console Stock Cache",
-        "item_code": _ITEM_COMPOUND,
-        "item_name": _ITEM_COMPOUND,
-        "item_group": "Compound",
-        "stock_uom": "Kg",
-        "has_batch_no": 1,
-        "warehouse": "Sheeting - SPP",
-        "batch_no": _NATIVE_BATCH,
-        "spp_batch_no": _SPP_BATCH,
-        "mix_barcode": _SPP_BATCH,
-        "actual_qty": qty,
-        "available_qty": qty,
-        "projected_qty": qty,
-    }).insert(ignore_permissions=True)
-    frappe.db.commit()
-
-
-def _tear_down_sheeting_stock():
-    frappe.db.delete("Console Stock Cache", {"item_code": _ITEM_COMPOUND, "batch_no": _NATIVE_BATCH})
     frappe.db.commit()
 
 
@@ -444,66 +418,61 @@ class TestBDCPayloadShape(FrappeTestCase):
         self.assertAlmostEqual(flt(clip_mapping.qty), 5.5)
         self.assertEqual(clip_mapping.is_retired, 0)
 
-    def test_normalise_builds_ops_stock_transfer_rows(self):
-        """Blanking DC consumes compound from Sheeting and moves it to PreForming."""
-        _seed_sheeting_stock(qty=12.0)
-        try:
-            payload = _normalise_blanking_dc_entry_payload({
-                "metadata": {
-                    "process_code": "BLANKING_DC_ENTRY",
-                    "reference_id": "TEST-BDC-NORMALISE-001",
-                    "run_as": "test_operator",
-                    "produced_item": _ITEM_TO_PRODUCE,
-                },
+    def test_normalise_builds_ops_asset_movement_rows(self):
+        """Blanking DC moves the bin asset in Ops, without stock movement rows."""
+        payload = _normalise_blanking_dc_asset_movement_payload({
+            "metadata": {
+                "process_code": "BLANKING_DC_ENTRY",
+                "reference_id": "TEST-BDC-NORMALISE-001",
+                "run_as": "test_operator",
+                "produced_item": _ITEM_TO_PRODUCE,
+            },
+            "item_to_produce": _ITEM_TO_PRODUCE,
+            "items": [{
+                "sheeting_clip": _CLIP_NAME,
+                "compound": _ITEM_COMPOUND,
+                "spp_batch_number": _SPP_BATCH,
+                "bin_code": _BIN_BARCODE,
+                "bin_weight": 2.5,
+                "gross_weight": 9.0,
+                "net_weight": 6.5,
                 "item_to_produce": _ITEM_TO_PRODUCE,
-                "items": [{
-                    "sheeting_clip": _CLIP_NAME,
-                    "compound": _ITEM_COMPOUND,
-                    "spp_batch_number": _SPP_BATCH,
-                    "bin_code": _BIN_BARCODE,
-                    "bin_weight": 2.5,
-                    "gross_weight": 9.0,
-                    "net_weight": 6.5,
-                    "item_to_produce": _ITEM_TO_PRODUCE,
-                }]
-            })
-            stock_items = payload["stock_entry_data"]["items"]
-            self.assertEqual(len(stock_items), 1)
-            self.assertEqual(stock_items[0]["item_code"], _ITEM_COMPOUND)
-            self.assertEqual(stock_items[0]["s_warehouse"], "Sheeting - SPP")
-            self.assertEqual(stock_items[0]["t_warehouse"], "PreForming - SPP")
-            self.assertEqual(stock_items[0]["batch_no"], _NATIVE_BATCH)
-            self.assertAlmostEqual(flt(stock_items[0]["qty"]), 6.5)
-        finally:
-            _tear_down_sheeting_stock()
+            }]
+        })
+        assets = payload["asset_movement_data"]["assets"]
+        self.assertEqual(len(assets), 1)
+        self.assertEqual(assets[0]["asset"], _BIN_BARCODE)
+        self.assertEqual(assets[0]["source_location"], "U3 - Ambattur")
+        self.assertEqual(assets[0]["target_location"], "U2 - Ambattur")
+        self.assertNotIn("stock_entry_data", payload)
 
-    def test_ops_payload_template_uses_normalised_blanking_items(self):
-        """Persisted template must pass normalised Blanking DC Stock Entry rows to Ops."""
-        _seed_sheeting_stock(qty=12.0)
-        try:
-            final_payload = build_transaction_payload({
-                "metadata": {
-                    "process_code": "BLANKING_DC_ENTRY",
-                    "reference_id": "TEST-BDC-OPS-PAYLOAD-001",
-                    "run_as": "test_operator",
-                    "produced_item": _ITEM_TO_PRODUCE,
-                },
+    def test_ops_payload_template_creates_asset_movement_only(self):
+        """Persisted template must create an Ops Asset Movement, not Stock Entry or Item Bin Mapping."""
+        final_payload = build_transaction_payload({
+            "metadata": {
+                "process_code": "BLANKING_DC_ENTRY",
+                "reference_id": "TEST-BDC-OPS-PAYLOAD-001",
+                "run_as": "test_operator",
+                "produced_item": _ITEM_TO_PRODUCE,
+            },
+            "item_to_produce": _ITEM_TO_PRODUCE,
+            "items": [{
+                "sheeting_clip": _CLIP_NAME,
+                "compound": _ITEM_COMPOUND,
+                "spp_batch_number": _SPP_BATCH,
+                "bin_code": _BIN_BARCODE,
+                "bin_weight": 2.5,
+                "gross_weight": 9.0,
+                "net_weight": 6.5,
                 "item_to_produce": _ITEM_TO_PRODUCE,
-                "items": [{
-                    "sheeting_clip": _CLIP_NAME,
-                    "compound": _ITEM_COMPOUND,
-                    "spp_batch_number": _SPP_BATCH,
-                    "bin_code": _BIN_BARCODE,
-                    "bin_weight": 2.5,
-                    "gross_weight": 9.0,
-                    "net_weight": 6.5,
-                    "item_to_produce": _ITEM_TO_PRODUCE,
-                }]
-            }, target_system="Ops")
-            ops_step = next(step for step in final_payload["sequence"] if step["step_id"] == "ops_blanking_mt")
-            stock_items = ops_step["params"]["items"]
-            self.assertIsInstance(stock_items, list)
-            self.assertEqual(stock_items[0]["s_warehouse"], "Sheeting - SPP")
-            self.assertEqual(stock_items[0]["t_warehouse"], "PreForming - SPP")
-        finally:
-            _tear_down_sheeting_stock()
+            }]
+        }, target_system="Ops")
+        self.assertEqual(len(final_payload["sequence"]), 1)
+        ops_step = final_payload["sequence"][0]
+        self.assertEqual(ops_step["step_id"], "ops_blanking_asset_movement")
+        self.assertEqual(ops_step["params"]["doctype"], "Asset Movement")
+        self.assertEqual(ops_step["params"]["purpose"], "Transfer")
+        self.assertEqual(ops_step["params"]["reference_doctype"], "Console Blanking DC Entry")
+        self.assertEqual(ops_step["params"]["reference_name"], "TEST-BDC-OPS-PAYLOAD-001")
+        self.assertEqual(ops_step["params"]["assets"][0]["asset"], _BIN_BARCODE)
+        self.assertNotIn("items", ops_step["params"])
