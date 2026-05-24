@@ -43,14 +43,17 @@ class ConsoleBlankBinIssue(Document):
             return
 
         header_fields = {
-            "job_card": self.job_card,
-            "production_item": self.production_item,
-            "qty_to_manufacture": self.qty_to_manufacture,
-            "press": self.press,
-            "mould": self.mould,
-            "bin": self.bin,
+            "job_card": getattr(self, "job_card", None),
+            "production_item": getattr(self, "production_item", None),
+            "qty_to_manufacture": getattr(self, "qty_to_manufacture", None),
+            "press": getattr(self, "press", None),
+            "mould": getattr(self, "mould", None),
+            "bin": getattr(self, "bin", None),
+            "asset_name": getattr(self, "asset_name", None),
             "bin_weight": getattr(self, "bin_weight", None),
-            "compound": self.compound,
+            "compound": getattr(self, "compound", None),
+            "spp_batch_number": getattr(self, "spp_batch_number", None),
+            "qty": getattr(self, "qty", None),
         }
 
         for item in self.items:

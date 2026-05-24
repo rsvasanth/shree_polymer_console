@@ -313,10 +313,15 @@ def seed_blank_bin_issue_mapping():
         {"console_field": "scan_production_lot", "legacy_field": "scan_production_lot"},
         {"console_field": "job_card", "legacy_field": "job_card"},
         {"console_field": "production_item", "legacy_field": "production_item"},
+        {"console_field": "qty_to_manufacture", "legacy_field": "qty_to_manufacture"},
         {"console_field": "press", "legacy_field": "press"},
         {"console_field": "mould", "legacy_field": "mould"},
         {"console_field": "bin", "legacy_field": "bin"},
+        {"console_field": "asset_name", "legacy_field": "asset_name"},
+        {"console_field": "bin_weight", "legacy_field": "bin_weight"},
         {"console_field": "compound", "legacy_field": "compound"},
+        {"console_field": "spp_batch_number", "legacy_field": "spp_batch_number"},
+        {"console_field": "qty", "legacy_field": "qty"},
 
         # --- Child table: items (Console Blank Bin Issue Item → Blank Bin Issue Item) ---
         {"is_child_table": 1, "child_table_fieldname": "items",

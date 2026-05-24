@@ -995,16 +995,6 @@ def run():
         "sync_strategy": "Both (Parallel)",
         "actions": [
           {
-            "action_id": "ops_blank_bin_issue",
-            "action_type": "create_doc",
-            "target_doctype": "Console Blank Bin Issue",
-            "condition": "target_system == 'Ops'",
-            "payload_template": json.dumps({
-              "doctype": "Console Blank Bin Issue",
-              "reference_id": "{{reference_id}}"
-            })
-          },
-          {
             "action_id": "legacy_blank_bin_issue",
             "action_type": "call_method",
             "target_doctype": "Legacy Sync Mapping",

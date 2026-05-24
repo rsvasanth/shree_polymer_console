@@ -11,4 +11,5 @@ shree_polymer_console.patches.seed_spp_default_templates
 shree_polymer_console.patches.update_sheeting_cutbit_payload_template
 shree_polymer_console.patches.remove_cutbit_retire_mapping_action
 shree_polymer_console.patches.update_blanking_dc_asset_movement_action
+shree_polymer_console.patches.update_blank_bin_issue_template
 # Patches added in this section will be executed after doctypes are migrated

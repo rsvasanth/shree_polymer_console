@@ -2516,7 +2516,7 @@ def validate_blank_issue_barcode(barcode: str, scan_type: str, docname: str = No
             bin_doc = frappe.db.get_value(
                 "Console Blanking Bin",
                 {"barcode_text": barcode},
-                ["name", "bin_weight", "is_active"],
+                ["name", "barcode_text", "bin_weight", "is_active"],
                 as_dict=True
             )
 
@@ -2556,6 +2556,7 @@ def validate_blank_issue_barcode(barcode: str, scan_type: str, docname: str = No
                 "ok": True,
                 "message": {
                     "name": bin_doc.name,
+                    "barcode_text": bin_doc.barcode_text or barcode,
                     "bin_weight": bin_doc.bin_weight,
                     "compound": bin_mapping.compound,
                     "mat": bin_mapping.mat,
@@ -2576,23 +2577,39 @@ def validate_blank_issue_barcode(barcode: str, scan_type: str, docname: str = No
 
 
 def _validate_compound_for_production_item(production_item: str, bl_bin: dict) -> bool:
-    """Check if the compound in the bin is allowed for the production item via BOM."""
+    """Check whether the bin compound is allowed for the production item.
+
+    Blank Bin Issue is a Console flow. Use Console BOM as the source of truth;
+    do not query native ERPNext BOM tables from the Console site.
+    """
     if not production_item or not bl_bin:
         return True  # Skip validation if no production item specified
 
-    query = f"""
-        SELECT BI.item_code FROM `tabBOM` B
-        INNER JOIN `tabBOM Item` BI ON BI.parent = B.name
-        INNER JOIN `tabItem` I ON I.name = BI.item_code
-        WHERE I.item_group = 'Compound' AND B.is_active = 1 AND B.item = '{production_item}'
-    """
-    resp = frappe.db.sql(query, as_dict=True)
-    if resp:
-        for compound_in_bom in resp:
-            if compound_in_bom.item_code == bl_bin.compound:
-                return True
+    compound = bl_bin.get("compound") if hasattr(bl_bin, "get") else getattr(bl_bin, "compound", None)
+    if not compound:
         return False
-    return True  # No compound restriction found, allow
+
+    matched_bom = frappe.db.sql(
+        """
+        SELECT b.name
+        FROM `tabConsole BOM` b
+        INNER JOIN `tabConsole BOM Item` bi ON bi.parent = b.name
+        WHERE b.item = %(production_item)s
+          AND bi.item_code = %(compound)s
+          AND IFNULL(b.is_active, 1) = 1
+          AND IFNULL(b.is_active_bom, 1) = 1
+        LIMIT 1
+        """,
+        {"production_item": production_item, "compound": compound},
+        as_dict=True,
+    )
+    if matched_bom:
+        return True
+
+    # Preserve the prior permissive behavior when no active Console BOM exists.
+    # Blanking DC already validates compound vs item before creating the bin map.
+    any_bom = frappe.db.get_value("Console BOM", {"item": production_item, "is_active_bom": 1}, "name")
+    return not bool(any_bom)
 
 
 # --- Legacy Aliases and Compatibility Bridges ---
@@ -3347,6 +3364,10 @@ def create_local_blank_bin_issue(payload, reference_id):
     ctx = payload.get("context", {})
     posting_date, posting_time = _backdate_fields(ctx)
     items = ctx.get("items") or []
+    first_item = items[0] if items else {}
+
+    def _ctx_or_first(field, default=None):
+        return _pick(ctx, field) or first_item.get(field) or default
 
     local_doc = _safe_local_create(
         "Console Blank Bin Issue",
@@ -3358,12 +3379,17 @@ def create_local_blank_bin_issue(payload, reference_id):
             "process_type": "BLANK_BIN_ISSUE",
             "scan_production_lot": _pick(ctx, "scan_production_lot"),
             "scan_bin": _pick(ctx, "scan_bin"),
-            "job_card": _pick(ctx, "job_card"),
-            "production_item": _pick(ctx, "production_item"),
-            "press": _pick(ctx, "press"),
-            "mould": _pick(ctx, "mould"),
-            "bin": _pick(ctx, "bin"),
-            "compound": _pick(ctx, "compound"),
+            "job_card": _ctx_or_first("job_card"),
+            "production_item": _ctx_or_first("production_item"),
+            "qty_to_manufacture": flt(_ctx_or_first("qty_to_manufacture")),
+            "press": _ctx_or_first("press"),
+            "mould": _ctx_or_first("mould"),
+            "bin": _ctx_or_first("bin"),
+            "asset_name": _ctx_or_first("asset_name"),
+            "bin_weight": flt(_ctx_or_first("bin_weight")),
+            "compound": _ctx_or_first("compound"),
+            "spp_batch_number": _ctx_or_first("spp_batch_number"),
+            "qty": flt(_ctx_or_first("qty")),
             "payload_snapshot": json.dumps(payload, indent=1),
         },
         reference_id,
@@ -3381,6 +3407,7 @@ def _write_bin_mappings_for_blanking_dc(payload, reference_id):
         bin_code = row.get("bin_code")
         spp_batch = row.get("spp_batch_number")
         compound = row.get("compound")
+        item_to_produce = row.get("item_to_produce") or ctx.get("item_to_produce")
         net_weight = flt(row.get("net_weight"))
         
         if not bin_code or not spp_batch or not compound:
@@ -3397,6 +3424,7 @@ def _write_bin_mappings_for_blanking_dc(payload, reference_id):
         doc = frappe.get_doc({
             "doctype": "Console Item Bin Mapping",
             "compound": compound,
+            "mat": item_to_produce,
             "spp_batch_number": spp_batch,
             "blanking__bin": bin_code,
             "qty": net_weight,

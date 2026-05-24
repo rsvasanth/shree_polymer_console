@@ -38,6 +38,8 @@ import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 interface BBIDraftItem {
     id: string;
+    lot_number: string;
+    scan_bin: string;
     job_card: string;
     production_item: string;
     qty_to_manufacture: number;
@@ -160,9 +162,15 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
 
     const handleAddDraft = () => {
         if (!activeJobCard || !activeBinData) return
+        if (draftItems.length > 0) {
+            setError('Submit the current bin issue before adding another bin.')
+            return
+        }
 
         const newItem: BBIDraftItem = {
             id: `BBI-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            lot_number: activeJobCard.lot_number || productionLotBarcode,
+            scan_bin: activeBinData.barcode_text || activeBinData.name,
             job_card: activeJobCard.name,
             production_item: activeJobCard.production_item,
             qty_to_manufacture: activeJobCard.for_quantity,
@@ -200,13 +208,19 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                 },
                 context: {
                     operator_id: operator,
-                    scan_production_lot: draftItems[0]?.job_card,
-                    scan_bin: draftItems[0]?.bin,
+                    scan_production_lot: draftItems[0]?.lot_number,
+                    scan_bin: draftItems[0]?.scan_bin,
                     job_card: draftItems[0]?.job_card,
                     production_item: draftItems[0]?.production_item,
+                    qty_to_manufacture: draftItems[0]?.qty_to_manufacture,
                     press: draftItems[0]?.press,
                     mould: draftItems[0]?.mould,
+                    bin: draftItems[0]?.bin,
+                    asset_name: draftItems[0]?.bin,
+                    bin_weight: draftItems[0]?.bin_weight,
                     compound: draftItems[0]?.compound,
+                    spp_batch_number: draftItems[0]?.spp_batch_number,
+                    qty: draftItems[0]?.qty,
                     items: draftItems.map(d => ({
                         job_card: d.job_card,
                         production_item: d.production_item,
