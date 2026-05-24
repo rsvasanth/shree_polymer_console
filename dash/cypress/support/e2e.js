@@ -7,11 +7,12 @@
 Cypress.Commands.add('login', (username, password) => {
   const user = username || Cypress.env('consoleUsername');
   const pass = password || Cypress.env('consolePassword');
+  const siteRoot = Cypress.config('baseUrl').replace(/\/dash\/?$/, '');
   
-  cy.visit('/login');
+  cy.visit(`${siteRoot}/login`);
   cy.get('#login_email').clear().type(user);
   cy.get('#login_password').clear().type(pass);
-  cy.get('button[type="submit"]').click();
+  cy.get('button[type="submit"]:visible').first().click();
 });
 
 // Wait for Frappe to load

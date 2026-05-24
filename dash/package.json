@@ -13,8 +13,10 @@
     "test:watch": "vitest --config vitest.config.ts",
     "test:ui": "vitest --ui --config vitest.config.ts",
     "cypress": "cypress open",
+    "cypress:staging": "cypress open --config baseUrl=http://sppconsole-staging.local:8000/dash",
     "cypress:run": "cypress run",
-    "cypress:run:headless": "cypress run --headless"
+    "cypress:run:headless": "cypress run --headless",
+    "cypress:staging:run": "cypress run --config baseUrl=http://sppconsole-staging.local:8000/dash"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.11",

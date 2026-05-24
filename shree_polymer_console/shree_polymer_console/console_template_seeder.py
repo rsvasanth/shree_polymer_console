@@ -883,13 +883,6 @@ def run():
             })
           },
           {
-            "action_id": "retire_source_mapping",
-            "action_type": "retire_mappings",
-            "payload_template": json.dumps({
-              "barcodes": "{{retire_barcodes}}"
-            })
-          },
-          {
             "action_id": "legacy_cutbit_transfer",
             "action_type": "call_method",
             "target_doctype": "Legacy Sync Mapping",

@@ -5,6 +5,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from shree_polymer_console.shree_polymer_console.api import (
     _normalise_cut_bit_transfer_payload,
+    build_transaction_payload,
     create_local_cut_bit_transfer,
 )
 
@@ -223,6 +224,21 @@ class TestConsoleCutBitTransfer(FrappeTestCase):
         self.assertEqual(source_row["s_warehouse"], "Sheeting - SPP")
         self.assertEqual(source_row["batch_no"], "SHEETING-BATCH")
         self.assertEqual(target_row["t_warehouse"], "Cutbit - SPP")
+        self.assertEqual(target_row["batch_no"], f"Cutbit_{self.stock_item}")
+        self.assertEqual(target_row["mix_barcode"], f"CB_{self.stock_item}")
+
+    def test_ops_payload_preserves_cutbit_target_batch_identity(self):
+        """Cutbit target must stay scannable by the next Sheeting process."""
+        self._insert_stock_cache("Sheeting - SPP", qty=3, batch_no="SHEETING-BATCH")
+
+        payload = _normalise_cut_bit_transfer_payload(self._make_normalise_payload())
+        final_payload = build_transaction_payload(payload, target_system="Ops")
+        ops_step = next(step for step in final_payload["sequence"] if step["step_id"] == "ops_cutbit_entry")
+        target_row = ops_step["params"]["items"][1]
+
+        self.assertEqual(target_row["batch_no"], f"Cutbit_{self.stock_item}")
+        self.assertEqual(target_row["mix_barcode"], f"CB_{self.stock_item}")
+        self.assertEqual(target_row["spp_batch_number"], f"CB_{self.stock_item}")
 
     def test_payload_normalise_derives_source_from_asset_type_not_input(self):
         """The scanned asset type owns the Cut Bit source route, not caller-supplied drift."""

@@ -833,8 +833,10 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
         for item in payload["stock_entry_data"]["items"]:
             item["allow_zero_valuation_rate"] = 1
             if item.get("is_finished_item"):
-                # Clear batch_no for finished items so ERPNext can generate it
-                if "batch_no" in item:
+                # Clear batch_no for most finished items so ERPNext can generate it.
+                # Cut Bit is different: Sheeting reuses it through the stable
+                # Cutbit_<item> / CB_<item> identity, so preserve that target batch.
+                if "batch_no" in item and process_code != "CUT_BIT_TRANSFER":
                     item["batch_no"] = None
             elif process_code != "CUT_BIT_TRANSFER":
                 # Ensure raw materials have the scanned batch
@@ -1929,7 +1931,10 @@ def _normalise_cut_bit_transfer_payload(payload):
             "t_warehouse": CUT_BIT_TARGET_WAREHOUSE,
             "qty": qty,
             "batch_no": f"Cutbit_{item_code}",
+            "mix_barcode": f"CB_{item_code}",
+            "spp_batch_number": f"CB_{item_code}",
             "is_finished_item": 1,
+            "use_serial_batch_fields": 1,
             "allow_zero_valuation_rate": 1,
         })
 
