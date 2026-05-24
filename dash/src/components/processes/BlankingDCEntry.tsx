@@ -136,7 +136,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
         setError('')
 
         try {
-            const res = await validateClip({ barcode })
+            const res = await validateClip({ barcode, item_to_produce: itemToProduce })
             const result = res?.message || res
 
             if (result?.ok) {

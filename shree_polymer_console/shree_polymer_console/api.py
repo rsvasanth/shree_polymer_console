@@ -828,6 +828,11 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if not process_code:
         raise ValueError("Missing process_code in metadata")
 
+    if process_code == "BLANKING_DC_ENTRY" and not payload.get("stock_entry_data", {}).get("items"):
+        payload = _normalise_blanking_dc_entry_payload(payload)
+        metadata = payload.get("metadata", {})
+        reference_id = payload.get("reference_id")
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -1555,6 +1560,8 @@ CUT_BIT_BIN_SOURCE_WAREHOUSE = "PreForming - SPP"
 SHEETING_FRESH_SOURCE_WAREHOUSE = "Compound - SPP"
 SHEETING_CUT_BIT_SOURCE_WAREHOUSE = "Cutbit - SPP"
 SHEETING_TARGET_WAREHOUSE = "Sheeting - SPP"
+BLANKING_DC_SOURCE_WAREHOUSE = "Sheeting - SPP"
+BLANKING_DC_TARGET_WAREHOUSE = "PreForming - SPP"
 
 
 def _truthy(value):
@@ -1607,6 +1614,149 @@ def _find_sheeting_stock_anywhere(item_code, scan_identity):
         order_by="available_qty desc, modified desc",
         limit=5,
     )
+
+
+def _validate_blanking_bom_match(compound, item_to_produce):
+    """Validate that the scanned compound belongs to the selected blanking item BOM."""
+    if not item_to_produce:
+        frappe.throw("Select Item To Produce before scanning a Blanking DC clip.")
+    if not compound:
+        frappe.throw("Scanned clip has no compound mapping.")
+
+    bom = frappe.db.sql(
+        """
+        SELECT b.name
+        FROM `tabConsole BOM` b
+        INNER JOIN `tabConsole BOM Item` bi ON bi.parent = b.name
+        WHERE b.item = %(item_to_produce)s
+          AND bi.item_code = %(compound)s
+          AND IFNULL(b.is_active, 1) = 1
+          AND IFNULL(b.is_active_bom, 1) = 1
+        LIMIT 1
+        """,
+        {"item_to_produce": item_to_produce, "compound": compound},
+        as_dict=True,
+    )
+    if bom:
+        return bom[0].name
+
+    any_bom = frappe.db.get_value(
+        "Console BOM",
+        {"item": item_to_produce, "is_active_bom": 1},
+        "name",
+    )
+    if any_bom:
+        frappe.throw(
+            "The clip compound {0} is not associated with Item To Produce {1} in Console BOM {2}.".format(
+                compound,
+                item_to_produce,
+                any_bom,
+            )
+        )
+
+    frappe.throw("No active Console BOM found for Item To Produce {0}.".format(item_to_produce))
+
+
+def _normalise_blanking_dc_entry_payload(payload):
+    """Build Ops Stock Entry rows for Blanking DC from scanned clip/bin rows."""
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    payload.setdefault("metadata", {})["process_code"] = "BLANKING_DC_ENTRY"
+    if not payload.get("reference_id"):
+        ref = payload.get("metadata", {}).get("reference_id")
+        if ref:
+            payload["reference_id"] = ref
+
+    raw_items = payload.get("items") or []
+    if not raw_items:
+        frappe.throw("Blanking DC requires at least one scanned clip-bin row.")
+
+    item_to_produce = payload.get("item_to_produce") or payload.get("metadata", {}).get("produced_item")
+    if not item_to_produce:
+        frappe.throw("Blanking DC requires Item To Produce.")
+
+    posting_date, posting_time = _backdate_fields(payload)
+    se_items = []
+
+    def _stock_error(item_code, scan_identity):
+        other_stock = _find_sheeting_stock_anywhere(item_code, scan_identity)
+        location_hint = ""
+        if other_stock:
+            locations = ", ".join(
+                "{0} ({1} Kg)".format(row.get("warehouse"), row.get("available_qty"))
+                for row in other_stock
+                if row.get("warehouse")
+            )
+            if locations:
+                location_hint = " Stock exists in other warehouse(s): {0}. Blanking DC will not consume from those warehouses.".format(locations)
+        frappe.throw(
+            "Blanking DC stock not found for compound {0}, batch {1}, source warehouse {2}.{3}".format(
+                item_code,
+                scan_identity or "Unknown",
+                BLANKING_DC_SOURCE_WAREHOUSE,
+                location_hint,
+            )
+        )
+
+    for row in raw_items:
+        compound = row.get("compound") or row.get("item_code")
+        scan_identity = row.get("spp_batch_number") or row.get("mix_barcode") or row.get("batch_no")
+        net_weight = flt(row.get("net_weight"))
+        row_item_to_produce = row.get("item_to_produce") or item_to_produce
+
+        if not compound:
+            frappe.throw("Blanking DC row is missing compound.")
+        if not scan_identity:
+            frappe.throw("Blanking DC row for {0} is missing SPP batch number.".format(compound))
+        if net_weight <= 0:
+            frappe.throw("Blanking DC net weight must be greater than zero for {0}.".format(compound))
+        if row_item_to_produce != item_to_produce:
+            frappe.throw("All Blanking DC rows must use Item To Produce {0}.".format(item_to_produce))
+
+        _validate_blanking_bom_match(compound, item_to_produce)
+
+        stock = _stock_cache_match(compound, BLANKING_DC_SOURCE_WAREHOUSE, scan_identity)
+        if not stock:
+            _stock_error(compound, scan_identity)
+        if net_weight > flt(stock.get("available_qty")):
+            frappe.throw(
+                "Blanking DC net weight {0} exceeds available stock {1} for compound {2}, batch {3}, warehouse {4}.".format(
+                    net_weight,
+                    stock.get("available_qty"),
+                    compound,
+                    scan_identity,
+                    BLANKING_DC_SOURCE_WAREHOUSE,
+                )
+            )
+
+        row["batch_no"] = stock.get("batch_no") or row.get("batch_no")
+        row["mix_barcode"] = row.get("mix_barcode") or scan_identity
+        row["item_to_produce"] = item_to_produce
+
+        se_items.append({
+            "item_code": compound,
+            "qty": net_weight,
+            "s_warehouse": BLANKING_DC_SOURCE_WAREHOUSE,
+            "t_warehouse": BLANKING_DC_TARGET_WAREHOUSE,
+            "batch_no": row["batch_no"],
+            "spp_batch_number": scan_identity,
+            "mix_barcode": row["mix_barcode"],
+            "use_serial_batch_fields": 1,
+            "allow_zero_valuation_rate": 1,
+        })
+
+    payload["item_to_produce"] = item_to_produce
+    payload["stock_entry_data"] = {
+        "posting_date": posting_date,
+        "posting_time": posting_time,
+        "from_warehouse": BLANKING_DC_SOURCE_WAREHOUSE,
+        "to_warehouse": BLANKING_DC_TARGET_WAREHOUSE,
+        "items": se_items,
+    }
+    payload["items"] = raw_items
+    return payload
 
 
 def _normalise_sheeting_process_payload(payload):
@@ -2105,7 +2255,7 @@ def validate_clip_barcode(barcode, draft_barcodes=None):
 
 
 @frappe.whitelist()
-def validate_blanking_clip_barcode(barcode, item_to_produce):
+def validate_blanking_clip_barcode(barcode, item_to_produce=None):
     """
     Validates a sheeting clip scan for Blanking DC Entry.
     Returns the mapped compound and SPP batch number.
@@ -2131,6 +2281,11 @@ def validate_blanking_clip_barcode(barcode, item_to_produce):
 
     if flt(mapping.qty) <= 0:
         return {"ok": False, "error": f"Clip {barcode} has zero quantity."}
+
+    try:
+        _validate_blanking_bom_match(mapping.compound, item_to_produce)
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
 
     return {
         "ok": True,
