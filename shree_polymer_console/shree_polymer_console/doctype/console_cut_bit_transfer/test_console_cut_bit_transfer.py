@@ -20,20 +20,24 @@ class TestConsoleCutBitTransfer(FrappeTestCase):
         self.reference_id = "TEST-CBT-DOD-001"
         self.partial_ref = "TEST-CBT-PARTIAL-001"
         self.mapping_ref = "TEST-CBT-MAPPING-001"
+        self.repair_ref = "TEST-SHT-CBT-REPAIR"
+        self.repair_clip = "TEST-CBT-ASSET"
         self.stock_item = "TEST-CBT-COMPOUND"
         self.stock_mix_barcode = "TEST-CBT-MIX"
-        for ref in (self.reference_id, self.partial_ref, self.mapping_ref):
+        for ref in (self.reference_id, self.partial_ref, self.mapping_ref, self.repair_ref):
             frappe.db.delete("Console Cut Bit Transfer", {"reference_id": ref})
+            frappe.db.delete("Console Sheeting Process", {"reference_id": ref})
             frappe.db.delete("Console Transaction Log", {"reference_id": ref})
-        frappe.db.delete("Console Item Clip Mapping", {"sheeting_clip": ["in", ["TC_CLIP_A", "TC_CLIP_B"]]})
+        frappe.db.delete("Console Item Clip Mapping", {"sheeting_clip": ["in", ["TC_CLIP_A", "TC_CLIP_B", self.repair_clip]]})
         frappe.db.delete("Console Stock Cache", {"item_code": self.stock_item})
         frappe.db.commit()
 
     def tearDown(self):
-        for ref in (self.reference_id, self.partial_ref, self.mapping_ref):
+        for ref in (self.reference_id, self.partial_ref, self.mapping_ref, self.repair_ref):
             frappe.db.delete("Console Cut Bit Transfer", {"reference_id": ref})
+            frappe.db.delete("Console Sheeting Process", {"reference_id": ref})
             frappe.db.delete("Console Transaction Log", {"reference_id": ref})
-        frappe.db.delete("Console Item Clip Mapping", {"sheeting_clip": ["in", ["TC_CLIP_A", "TC_CLIP_B"]]})
+        frappe.db.delete("Console Item Clip Mapping", {"sheeting_clip": ["in", ["TC_CLIP_A", "TC_CLIP_B", self.repair_clip]]})
         frappe.db.delete("Console Stock Cache", {"item_code": self.stock_item})
         frappe.db.commit()
 
@@ -226,6 +230,108 @@ class TestConsoleCutBitTransfer(FrappeTestCase):
         self.assertEqual(target_row["t_warehouse"], "Cutbit - SPP")
         self.assertEqual(target_row["batch_no"], f"Cutbit_{self.stock_item}")
         self.assertEqual(target_row["mix_barcode"], f"CB_{self.stock_item}")
+
+    def test_payload_normalise_repairs_sheeting_cache_identity_from_sheeting_log(self):
+        """Older Sheeting cache rows without C_ identity are repaired from their exact clip mapping."""
+        if not frappe.db.exists("Console Item", self.stock_item):
+            frappe.get_doc({
+                "doctype": "Console Item",
+                "item_code": self.stock_item,
+                "item_name": self.stock_item,
+            }).insert(ignore_permissions=True)
+
+        if not frappe.db.exists("Console Sheeting Clip", self.repair_clip):
+            frappe.get_doc({
+                "doctype": "Console Sheeting Clip",
+                "clip_name": self.repair_clip,
+                "barcode_text": self.repair_clip,
+            }).insert(ignore_permissions=True)
+
+        frappe.get_doc({
+            "doctype": "Console Item Clip Mapping",
+            "sheeting_clip": self.repair_clip,
+            "compound": self.stock_item,
+            "spp_batch_number": self.stock_mix_barcode,
+            "qty": 2.847,
+            "is_retired": 0,
+            "reference_id": self.repair_ref,
+        }).insert(ignore_permissions=True)
+
+        frappe.get_doc({
+            "doctype": "Console Stock Cache",
+            "item_code": self.stock_item,
+            "item_name": self.stock_item,
+            "item_group": "Compound",
+            "stock_uom": "Kg",
+            "has_batch_no": 1,
+            "warehouse": "Sheeting - SPP",
+            "batch_no": "OPS-NATIVE-SHT-BATCH",
+            "actual_qty": 2.847,
+            "available_qty": 2.847,
+            "projected_qty": 2.847,
+        }).insert(ignore_permissions=True)
+
+        request_payload = {
+            "context": {
+                "stock_entry_data": {
+                    "item_code": self.stock_item,
+                    "to_warehouse": "Sheeting - SPP",
+                    "spp_batch_number": self.stock_mix_barcode,
+                    "items": [{
+                        "item_code": self.stock_item,
+                        "qty": 2.847,
+                        "t_warehouse": "Sheeting - SPP",
+                        "spp_batch_number": self.stock_mix_barcode,
+                        "is_finished_item": 1,
+                    }],
+                },
+                "mix_barcode": self.stock_mix_barcode,
+            }
+        }
+        response_payload = {
+            "message": {
+                "status": "success",
+                "impacted_balances": [{
+                    "item_code": self.stock_item,
+                    "warehouse": "Sheeting - SPP",
+                    "batch_no": "OPS-NATIVE-SHT-BATCH",
+                    "available_qty": 2.847,
+                    "actual_qty": 2.847,
+                    "item_name": self.stock_item,
+                    "item_group": "Compound",
+                    "stock_uom": "Kg",
+                    "has_batch_no": 1,
+                }],
+            }
+        }
+        frappe.get_doc({
+            "doctype": "Console Transaction Log",
+            "process_code": "SHEETING_PROCESS",
+            "reference_id": self.repair_ref,
+            "target_system": "Ops",
+            "status": "Success",
+            "request_payload": frappe.as_json(request_payload),
+            "response_payload": frappe.as_json(response_payload),
+        }).insert(ignore_permissions=True)
+        frappe.db.commit()
+
+        payload = _normalise_cut_bit_transfer_payload(self._make_normalise_payload())
+
+        source_row = payload["stock_entry_data"]["items"][0]
+        self.assertEqual(source_row["s_warehouse"], "Sheeting - SPP")
+        self.assertEqual(source_row["batch_no"], "OPS-NATIVE-SHT-BATCH")
+        cache_identity = frappe.db.get_value(
+            "Console Stock Cache",
+            {
+                "item_code": self.stock_item,
+                "warehouse": "Sheeting - SPP",
+                "batch_no": "OPS-NATIVE-SHT-BATCH",
+            },
+            ["spp_batch_no", "mix_barcode"],
+            as_dict=True,
+        )
+        self.assertEqual(cache_identity.spp_batch_no, self.stock_mix_barcode)
+        self.assertEqual(cache_identity.mix_barcode, self.stock_mix_barcode)
 
     def test_ops_payload_preserves_cutbit_target_batch_identity(self):
         """Cutbit target must stay scannable by the next Sheeting process."""

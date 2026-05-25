@@ -55,6 +55,29 @@ interface BlankingDraftItem {
     item_to_produce: string;
 }
 
+function getFrappeErrorMessage(err: any, fallback: string) {
+    const responseData = err?.response?.data || err?.data || {}
+    const serverMessages = responseData?._server_messages || err?._server_messages
+    if (serverMessages) {
+        try {
+            const parsed = JSON.parse(serverMessages)
+            const first = Array.isArray(parsed) ? parsed[0] : parsed
+            const message = typeof first === 'string' ? JSON.parse(first)?.message : first?.message
+            if (message) return message
+        } catch {
+            if (typeof serverMessages === 'string') return serverMessages
+        }
+    }
+
+    return (
+        responseData?.message?.error ||
+        responseData?.message?.message ||
+        responseData?.exception ||
+        err?.message ||
+        fallback
+    )
+}
+
 export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
     const { template } = useProcessTemplate(processCode)
     const processConfig = useMemo(() => {
@@ -146,7 +169,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                 setError(result?.error || 'Invalid clip')
             }
         } catch (err: any) {
-            setError(err.message || 'Validation failed')
+            setError(getFrappeErrorMessage(err, 'Clip validation failed'))
         } finally {
             setIsValidating(false)
         }
@@ -177,13 +200,18 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                 setError(result?.error || 'Invalid bin')
             }
         } catch (err: any) {
-            setError(err.message || 'Validation failed')
+            setError(getFrappeErrorMessage(err, 'Bin validation failed'))
         } finally {
             setIsValidating(false)
         }
     }
 
     const handleAddDraft = () => {
+        if (!activeClipData || !activeBinData) {
+            setError('Scan a valid clip and blanking bin before adding weight.')
+            return
+        }
+
         const gw = parseFloat(grossWeight)
         if (isNaN(gw) || gw <= 0) {
             setError('Please enter a valid Gross Weight')

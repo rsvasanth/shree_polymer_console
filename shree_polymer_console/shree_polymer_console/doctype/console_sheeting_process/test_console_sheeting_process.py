@@ -4,6 +4,7 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from shree_polymer_console.shree_polymer_console.api import (
+    _enrich_sheeting_impacted_balances,
     _normalise_sheeting_process_payload,
     build_transaction_payload,
     create_local_sheeting_process,
@@ -158,6 +159,50 @@ class TestConsoleSheetingProcess(FrappeTestCase):
         self.assertEqual(items[2]["qty"], 5)
         self.assertEqual(payload["stock_entry_data"]["qty"], 5)
         self.assertEqual(payload["legacy_payload"]["items"][1]["is_cut_bit_item"], 1)
+
+    def test_sheeting_impacted_balances_keep_console_batch_identity(self):
+        """Ops may create a new native batch; Console cache must keep C_ batch identity for Cut Bit."""
+        request_payload = {
+            "context": {
+                "stock_entry_data": {
+                    "item_code": self.stock_item,
+                    "to_warehouse": "Sheeting - SPP",
+                    "spp_batch_number": self.fresh_barcode,
+                    "items": [{
+                        "item_code": self.stock_item,
+                        "qty": 2.847,
+                        "t_warehouse": "Sheeting - SPP",
+                        "spp_batch_number": self.fresh_barcode,
+                        "is_finished_item": 1,
+                    }],
+                },
+                "mix_barcode": self.fresh_barcode,
+            }
+        }
+        balances = [
+            {
+                "item_code": self.stock_item,
+                "warehouse": "Sheeting - SPP",
+                "batch_no": "OPS-NATIVE-SHT-BATCH",
+                "available_qty": 2.847,
+                "spp_batch_no": None,
+                "mix_barcode": None,
+            },
+            {
+                "item_code": self.stock_item,
+                "warehouse": "Compound - SPP",
+                "batch_no": "FRESH-NATIVE-BATCH",
+                "available_qty": 0,
+                "spp_batch_no": None,
+                "mix_barcode": None,
+            },
+        ]
+
+        enriched = _enrich_sheeting_impacted_balances(balances, frappe.as_json(request_payload))
+
+        self.assertEqual(enriched[0]["spp_batch_no"], self.fresh_barcode)
+        self.assertEqual(enriched[0]["mix_barcode"], self.fresh_barcode)
+        self.assertIsNone(enriched[1]["spp_batch_no"])
 
     def test_ops_payload_template_uses_normalised_sheeting_items(self):
         """Persisted template must pass all normalised Stock Entry rows to Ops."""

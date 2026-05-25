@@ -1425,7 +1425,13 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
         if status == "Success":
             if captured_msg.get("impacted_balances"):
                 from shree_polymer_console.shree_polymer_console.stock_sync import update_cache_from_balances
-                update_cache_from_balances(captured_msg.get("impacted_balances"), trigger_type="Real-time", bundles=captured_msg.get("impacted_bundles"))
+                impacted_balances = captured_msg.get("impacted_balances")
+                if log.process_code == "SHEETING_PROCESS":
+                    impacted_balances = _enrich_sheeting_impacted_balances(
+                        impacted_balances,
+                        log.request_payload,
+                    )
+                update_cache_from_balances(impacted_balances, trigger_type="Real-time", bundles=captured_msg.get("impacted_bundles"))
             
             # G25: Sync impacted clips locally
             if captured_msg.get("impacted_clips"):
@@ -1958,6 +1964,81 @@ def _normalise_sheeting_process_payload(payload):
     return payload
 
 
+def _get_sheeting_target_identity(payload):
+    """Return the Console batch identity that the Sheeting target stock must carry."""
+    context = payload.get("context") if isinstance(payload.get("context"), dict) else payload
+    stock_entry_data = context.get("stock_entry_data") or {}
+    target_wh = (
+        stock_entry_data.get("to_warehouse")
+        or (context.get("config") or {}).get("ops_target_warehouse")
+        or SHEETING_TARGET_WAREHOUSE
+    )
+
+    target_row = {}
+    for row in stock_entry_data.get("items") or []:
+        if row.get("t_warehouse") == target_wh or _truthy(row.get("is_finished_item")):
+            target_row = row
+            break
+
+    target_identity = (
+        target_row.get("spp_batch_number")
+        or target_row.get("mix_barcode")
+        or stock_entry_data.get("spp_batch_number")
+        or stock_entry_data.get("mix_barcode")
+        or context.get("mix_barcode")
+        or (context.get("legacy_payload") or {}).get("mix_barcode")
+    )
+    item_code = (
+        target_row.get("item_code")
+        or stock_entry_data.get("item_code")
+        or ((context.get("items") or [{}])[0].get("item_code") if context.get("items") else None)
+    )
+
+    return {
+        "item_code": item_code,
+        "target_warehouse": target_wh,
+        "target_identity": target_identity,
+        "target_qty": flt(target_row.get("qty") or stock_entry_data.get("qty")),
+    }
+
+
+def _enrich_sheeting_impacted_balances(balances, request_payload):
+    """Keep Sheeting's Console batch identity on the target cache row.
+
+    Ops creates a native ERPNext Batch for the Sheeting inward row. That native
+    batch is required for ledger posting, but the next Cut Bit/Blanking scans
+    resolve by the Console SPP batch identity (for example C_26E05X2). When Ops
+    returns impacted balances without that identity, enrich only the Sheeting
+    target row before writing Console Stock Cache.
+    """
+    if not balances:
+        return balances
+
+    try:
+        payload = json.loads(request_payload) if isinstance(request_payload, str) else (request_payload or {})
+    except Exception:
+        payload = {}
+
+    identity = _get_sheeting_target_identity(payload)
+    item_code = identity.get("item_code")
+    target_wh = identity.get("target_warehouse")
+    target_identity = identity.get("target_identity")
+    if not item_code or not target_wh or not target_identity:
+        return balances
+
+    for row in balances:
+        if row.get("item_code") != item_code or row.get("warehouse") != target_wh:
+            continue
+        if not row.get("batch_no"):
+            continue
+        if not row.get("spp_batch_no"):
+            row["spp_batch_no"] = target_identity
+        if not row.get("mix_barcode") and not row.get("barcode"):
+            row["mix_barcode"] = target_identity
+
+    return balances
+
+
 def _expected_cut_bit_source_warehouse(asset_type=None):
     """Return the process-owned Cut Bit source warehouse for the scanned asset."""
     if (asset_type or "Clip").strip().lower() == "bin":
@@ -2027,6 +2108,130 @@ def _get_cut_bit_stock_from_cache(item_code, source_warehouse, mix_barcode):
     }
 
 
+def _resolve_clip_mapping_for_cut_bit(row, item_code, mix_barcode):
+    mapping_name = row.get("mapping_name")
+    if mapping_name and frappe.db.exists("Console Item Clip Mapping", mapping_name):
+        mapping = frappe.db.get_value(
+            "Console Item Clip Mapping",
+            mapping_name,
+            ["name", "sheeting_clip", "compound", "spp_batch_number", "qty", "reference_id"],
+            as_dict=True,
+        )
+        if mapping and mapping.compound == item_code and mapping.spp_batch_number == mix_barcode:
+            return mapping
+
+    clip_identity = row.get("clip_name") or row.get("asset_id")
+    sheeting_clip = None
+    if clip_identity:
+        sheeting_clip = frappe.db.get_value("Console Sheeting Clip", {"barcode_text": clip_identity}, "name")
+        if not sheeting_clip and frappe.db.exists("Console Sheeting Clip", clip_identity):
+            sheeting_clip = clip_identity
+
+    filters = {
+        "compound": item_code,
+        "spp_batch_number": mix_barcode,
+        "is_retired": 0,
+    }
+    if sheeting_clip:
+        filters["sheeting_clip"] = sheeting_clip
+
+    return frappe.db.get_value(
+        "Console Item Clip Mapping",
+        filters,
+        ["name", "sheeting_clip", "compound", "spp_batch_number", "qty", "reference_id"],
+        as_dict=True,
+    )
+
+
+def _repair_cut_bit_sheeting_cache_identity(row, item_code, source_warehouse, mix_barcode):
+    """Repair older Sheeting cache rows that missed their Console SPP identity.
+
+    This is deliberately tied to the active Console Item Clip Mapping and its
+    originating Sheeting reference_id, so it does not turn into an "any
+    warehouse" fallback. It only annotates stock already in Sheeting - SPP.
+    """
+    if source_warehouse != CUT_BIT_CLIP_SOURCE_WAREHOUSE or not mix_barcode:
+        return {}
+
+    mapping = _resolve_clip_mapping_for_cut_bit(row, item_code, mix_barcode)
+    if not mapping or not mapping.get("reference_id"):
+        return {}
+
+    log = frappe.db.get_value(
+        "Console Transaction Log",
+        {
+            "process_code": "SHEETING_PROCESS",
+            "reference_id": mapping.reference_id,
+            "target_system": "Ops",
+            "status": "Success",
+        },
+        ["request_payload", "response_payload"],
+        as_dict=True,
+        order_by="creation desc",
+    )
+    if not log or not log.get("response_payload"):
+        return {}
+
+    try:
+        response = json.loads(log.response_payload)
+    except Exception:
+        return {}
+
+    balances = (response.get("message") or {}).get("impacted_balances") or []
+    balances = _enrich_sheeting_impacted_balances(balances, log.get("request_payload"))
+
+    candidates = [
+        bal for bal in balances
+        if bal.get("item_code") == item_code
+        and bal.get("warehouse") == source_warehouse
+        and bal.get("batch_no")
+        and bal.get("batch_no") != mix_barcode
+        and flt(bal.get("available_qty")) > 0
+    ]
+    if not candidates:
+        return {}
+
+    expected_qty = flt(mapping.get("qty"))
+    exact_qty = [
+        bal for bal in candidates
+        if expected_qty and abs(flt(bal.get("available_qty")) - expected_qty) <= 0.001
+    ]
+    balance = (exact_qty or candidates)[0]
+
+    cache_key = {
+        "item_code": item_code,
+        "warehouse": source_warehouse,
+        "batch_no": balance.get("batch_no"),
+    }
+    values = {
+        "item_name": balance.get("item_name") or item_code,
+        "item_group": balance.get("item_group"),
+        "stock_uom": balance.get("stock_uom"),
+        "has_batch_no": balance.get("has_batch_no", 1),
+        "actual_qty": balance.get("actual_qty", 0),
+        "available_qty": balance.get("available_qty", 0),
+        "projected_qty": balance.get("projected_qty", 0),
+        "valuation_rate": balance.get("valuation_rate", 0),
+        "batch_expiry": balance.get("batch_expiry"),
+        "batch_manufacturing_date": balance.get("batch_manufacturing_date"),
+        "spp_batch_no": mix_barcode,
+        "mix_barcode": mix_barcode,
+        "synced_at": now(),
+    }
+    existing = frappe.db.get_value("Console Stock Cache", cache_key, "name")
+    if existing:
+        frappe.db.set_value("Console Stock Cache", existing, values)
+    else:
+        frappe.get_doc({
+            "doctype": "Console Stock Cache",
+            **cache_key,
+            **values,
+        }).insert(ignore_permissions=True, ignore_mandatory=True)
+    frappe.db.commit()
+
+    return _get_cut_bit_stock_from_cache(item_code, source_warehouse, mix_barcode)
+
+
 def _normalise_cut_bit_transfer_payload(payload):
     """Build the Console-to-Ops Cut Bit payload from scanned clip/bin rows."""
     import json as _json
@@ -2053,6 +2258,13 @@ def _normalise_cut_bit_transfer_payload(payload):
             source_warehouse,
             mix_barcode,
         )
+        if not stock_info:
+            stock_info = _repair_cut_bit_sheeting_cache_identity(
+                it,
+                item_code,
+                source_warehouse,
+                mix_barcode,
+            )
         if stock_info:
             it["native_batch_no"] = stock_info.get("native_batch_no", "")
         else:
@@ -2332,6 +2544,12 @@ def validate_blanking_bin_barcode(barcode):
     """
     if not barcode:
         return {"ok": False, "error": "Barcode is empty."}
+
+    if not frappe.db.count("Console Blanking Bin"):
+        return {
+            "ok": False,
+            "error": "Blanking bin master is not synced in Console. Please sync Blanking Bin master data from Ops.",
+        }
 
     bin_doc = frappe.db.get_value(
         "Console Blanking Bin",
