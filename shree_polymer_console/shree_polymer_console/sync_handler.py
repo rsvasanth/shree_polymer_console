@@ -1060,24 +1060,27 @@ def _ensure_qi_sync_config(settings):
 
 	existing = [c.sync_doctype for c in settings.sync_configurations]
 
-	if "Quality Inspection" not in existing:
-		settings.append("sync_configurations", {
-			"sync_doctype": "Quality Inspection",
-			"is_enabled": 1,
-			"sync_priority": 0
-		})
-		updated = True
-		print("✅ [SYNC] Auto-added 'Quality Inspection' to Device Settings")
-
-	for dt in ["SPP Defect Type", "SPP Inspection Template", "SPP Inspection Template Defect"]:
-		if dt not in existing:
+	required = [
+		("Quality Inspection", 0),
+		("SPP Defect Type", 0),
+		("SPP Inspection Template", 0),
+		("SPP Inspection Template Defect", 0),
+		("Blanking Bin", 28),
+	]
+	for dt, priority in required:
+		row = next((c for c in settings.sync_configurations if c.sync_doctype == dt), None)
+		if not row:
 			settings.append("sync_configurations", {
 				"sync_doctype": dt,
 				"is_enabled": 1,
-				"sync_priority": 0
+				"sync_priority": priority
 			})
 			updated = True
 			print(f"✅ [SYNC] Auto-added '{dt}' to Device Settings")
+		elif not row.is_enabled:
+			row.is_enabled = 1
+			updated = True
+			print(f"✅ [SYNC] Re-enabled '{dt}' in Device Settings")
 
 	if updated:
 		settings.save(ignore_permissions=True)
@@ -1124,4 +1127,3 @@ def _sync_work_plan_item_targets(targets):
 			"shift_series": t.get("shift_series"),
 			"target_qty": t.get("target_qty") or 0.0
 		})
-

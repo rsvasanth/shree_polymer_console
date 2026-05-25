@@ -33,6 +33,7 @@ def seed_sync_configurations():
         {"doctype": "Batch", "priority": 40},
         {"doctype": "Shift Type", "priority": 35},
         {"doctype": "Asset", "priority": 30},
+        {"doctype": "Blanking Bin", "priority": 28},
         {"doctype": "Mould Specification", "priority": 25},
         {"doctype": "Work Plan Item Target", "priority": 20},
     ]
