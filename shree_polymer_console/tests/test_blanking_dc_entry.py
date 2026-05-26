@@ -474,5 +474,7 @@ class TestBDCPayloadShape(FrappeTestCase):
         self.assertEqual(ops_step["params"]["purpose"], "Transfer")
         self.assertEqual(ops_step["params"]["reference_doctype"], "Console Blanking DC Entry")
         self.assertEqual(ops_step["params"]["reference_name"], "TEST-BDC-OPS-PAYLOAD-001")
+        self.assertTrue(ops_step["params"]["reference_doctype"])
+        self.assertTrue(ops_step["params"]["reference_name"])
         self.assertEqual(ops_step["params"]["assets"][0]["asset"], _BIN_BARCODE)
         self.assertNotIn("items", ops_step["params"])
