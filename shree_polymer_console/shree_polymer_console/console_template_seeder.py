@@ -1158,6 +1158,68 @@ def run():
           {"idx": 3, "label": "Compound Scan", "settings": "{\"input_type\": \"barcode_list\"}"}
         ]
       },
+      "SUB_LOT_PROCESS": {
+        "process_code": "SUB_LOT_PROCESS",
+        "template_name": "Sub Lot Process",
+        "process_category": "Finishing",
+        "sequence": 55,
+        "description": "Split moulded production lots into finishing sub-lots and trigger Smart Screen sub-lot business logic",
+        "icon": "split",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "SubLotProcessEntry",
+        "entry_role": "Finishing Operator",
+        "output_doctypes": "Sub Lot Process, Sub Lot Entry, Work Order, Job Card",
+        "sync_strategy": "New ERP Only",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "ops_warehouse": "Moulding Unit - SPP",
+            "legacy_warehouse": "Moulding Unit - SPP INDIA"
+          },
+          {
+            "purpose": "Target",
+            "ops_warehouse": "Moulding Unit - SPP",
+            "legacy_warehouse": "Moulding Unit - SPP INDIA"
+          }
+        ],
+        "actions": [
+          {
+            "action_id": "create_sub_lot_process",
+            "action_type": "create_doc",
+            "target_doctype": "Sub Lot Process",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "doctype": "Sub Lot Process",
+              "company": "{{config.company}}",
+              "posting_date": "{{posting_date}}",
+              "posting_time": "{{posting_time}}",
+              "spp_batch_number": "{{spp_batch_number}}",
+              "batch_no": "{{batch_no}}",
+              "sub_lot_number": "{{sub_lot_number}}",
+              "barcode": "{{barcode}}",
+              "item_code": "{{item_code}}",
+              "warehouse": "{{warehouse}}",
+              "target_warehouse": "{{target_warehouse}}",
+              "available_quantity": "{{available_quantity}}",
+              "inspection_quantity": "{{sublot_qty}}",
+              "sublot_qty": "{{sublot_qty}}",
+              "inspector_code": "{{operator_id}}",
+              "inspector_name": "{{operator_name}}",
+              "operations": "{{operations}}",
+              "__set_missing_values": True,
+              "__submit": True
+            }),
+            "error_handling": "Halt"
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Source Lot", "settings": "{\"input_type\": \"scan\"}", "output_mapping": "barcode,batch_no,item_code,warehouse,available_quantity"},
+          {"idx": 2, "label": "Sub Lot Quantity", "settings": "{\"input_type\": \"number\"}", "output_mapping": "sublot_qty"},
+          {"idx": 3, "label": "Finishing Operations", "settings": "{\"input_type\": \"multi_select\"}", "output_mapping": "operations"},
+          {"idx": 4, "label": "Submit", "settings": "{\"trigger\": \"submit\"}"}
+        ]
+      },
       "DEFLASHING": {
         "process_code": "DEFLASHING",
         "template_name": "Deflashing Receipt",
@@ -1219,6 +1281,24 @@ def run():
         ],
         "actions": [
           {
+            "action_id": "final_visual_workflow",
+            "action_type": "call_function",
+            "target_doctype": "smart_screens.smart_screens.api.quality_inspection.complete_final_visual_inspection_workflow",
+            "condition": "target_system == 'Ops' and inspection_type == 'Final Visual Inspection'",
+            "payload_template": json.dumps({
+              "method": "smart_screens.smart_screens.api.quality_inspection.complete_final_visual_inspection_workflow",
+              "args": {
+                "lot_no": "{{lot_no}}",
+                "inspector_id": "{{inspector_id}}",
+                "inspected_qty": "{{inspected_qty}}",
+                "rejected_qty": "{{rejected_qty}}",
+                "rejection_items": "{{rejection_items}}",
+                "warehouse": "{{warehouse}}"
+              }
+            }),
+            "error_handling": "Halt"
+          },
+          {
             "action_id": "legacy_sync",
             "action_type": "call_method",
             "target_doctype": "Legacy Sync Mapping",
@@ -1232,7 +1312,7 @@ def run():
             "action_id": "ops_rejection_stock_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
-            "condition": "target_system == 'Ops' and total_rejected_qty > 0",
+            "condition": "target_system == 'Ops' and total_rejected_qty > 0 and inspection_type != 'Final Visual Inspection'",
             "payload_template": json.dumps({
               "doctype": "Stock Entry",
               "company": "{{config.company}}",

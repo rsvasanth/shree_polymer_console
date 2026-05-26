@@ -15,6 +15,7 @@ import { BlankingDCEntry } from '@/components/processes/BlankingDCEntry';
 import { BlankBinIssueEntry } from '@/components/processes/BlankBinIssueEntry';
 import { BlankBinInwardEntry } from '@/components/processes/BlankBinInwardEntry';
 import { MouldingProductionEntry } from '@/components/processes/MouldingProductionEntry';
+import { SubLotProcessEntry } from '@/components/processes/SubLotProcessEntry';
 import { DeflashingEntry } from '@/components/processes/DeflashingEntry';
 import { QualityControlEntry } from '@/components/processes/QualityControlEntry';
 import { PackingEntry } from '@/components/processes/PackingEntry';
@@ -74,6 +75,8 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'MOULDING_PRODUCTION': MouldingProductionEntry,
     'MouldingProductionEntry': MouldingProductionEntry,
     'MOULDING_PRODUCTION_ENTRY': MouldingProductionEntry,
+    'SUB_LOT_PROCESS': SubLotProcessEntry,
+    'SubLotProcessEntry': SubLotProcessEntry,
     'DEFLASHING': DeflashingEntry,
     'DeflashingEntry': DeflashingEntry,
     'QUALITY_CONTROL': QualityControlEntry,

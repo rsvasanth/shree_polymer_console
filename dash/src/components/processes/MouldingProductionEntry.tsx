@@ -368,49 +368,70 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
 
             {/* Phase 1: Lot Scan */}
             {formPhase === 'lot_scan' && (
-                <div className="flex-1 flex flex-col items-center justify-center p-8 space-y-6">
-                    <Card className="w-full max-w-md border-slate-200 shadow-sm">
-                        <CardContent className="p-8 space-y-6">
-                            <div className="flex flex-col items-center space-y-4">
-                                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
-                                    <Scan className="w-8 h-8 text-blue-600" />
-                                </div>
-                                <h2 className="text-lg font-bold text-slate-900">Scan Lot Barcode</h2>
-                                <p className="text-sm text-slate-500 text-center">
-                                    Scan the lot barcode to pre-fill production data from Job Card and Inspection chain
-                                </p>
+                <div className="grid grid-cols-1 xl:grid-cols-[420px_minmax(0,1fr)] gap-4 min-h-full">
+                    <Card className="border-slate-200 shadow-sm overflow-hidden h-fit">
+                        <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-sm font-semibold">
+                                <Scan className="w-4 h-4 text-blue-300" />
+                                Scan Sequence
                             </div>
-
-                            <form onSubmit={handleLotScan} className="space-y-4">
-                                <div className="space-y-2">
-                                    <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
-                                        Lot Barcode
-                                    </Label>
+                            <span className="text-[10px] font-semibold text-slate-400 tracking-[0.18em]">STEP 1 / 2</span>
+                        </div>
+                        <CardContent className="p-5 space-y-4">
+                            <div className="border border-blue-300 bg-blue-50 rounded-sm p-4">
+                                <Label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                                    01. Production Lot
+                                </Label>
+                                <form onSubmit={handleLotScan} className="mt-3 space-y-3">
                                     <Input
                                         ref={lotInputRef}
                                         value={scanLotNumber}
                                         onChange={(e) => setScanLotNumber(e.target.value.toUpperCase())}
                                         placeholder="Scan or enter lot barcode..."
-                                        className="text-center text-lg font-mono h-12"
+                                        className="h-12 font-mono text-base font-semibold"
                                         autoFocus
                                     />
-                                </div>
 
-                                {error && (
-                                    <Alert variant="destructive" className="bg-red-50 border-red-200 rounded-sm">
-                                        <AlertTriangle className="w-4 h-4 mr-2" />
-                                        {error}
-                                    </Alert>
-                                )}
+                                    {error && (
+                                        <Alert variant="destructive" className="bg-red-50 border-red-200 rounded-sm">
+                                            <AlertTriangle className="w-4 h-4 mr-2" />
+                                            {error}
+                                        </Alert>
+                                    )}
 
-                                <Button
-                                    type="submit"
-                                    className="w-full h-12 text-base font-bold"
-                                    disabled={!scanLotNumber.trim() || isLoading}
-                                >
-                                    {isLoading ? 'Validating...' : 'Validate Lot'}
-                                </Button>
-                            </form>
+                                    <Button
+                                        type="submit"
+                                        className="w-full h-11 text-sm font-bold"
+                                        disabled={!scanLotNumber.trim() || isLoading}
+                                    >
+                                        {isLoading ? 'Validating...' : 'Validate Lot'}
+                                    </Button>
+                                </form>
+                            </div>
+
+                            <div className="border border-slate-200 bg-white rounded-sm p-4 opacity-70">
+                                <Label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                                    02. Production Entry
+                                </Label>
+                                <div className="mt-2 text-sm font-semibold text-slate-500">Waiting for valid lot</div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="border-slate-200 shadow-sm overflow-hidden min-h-[360px]">
+                        <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-sm font-semibold">
+                                <Package className="w-4 h-4 text-blue-300" />
+                                Draft Payload
+                            </div>
+                            <span className="text-[10px] font-semibold text-slate-400 tracking-[0.18em]">MPE</span>
+                        </div>
+                        <CardContent className="h-[300px] flex flex-col items-center justify-center text-center">
+                            <Package className="w-10 h-10 text-slate-300 mb-4" />
+                            <div className="text-sm font-bold text-slate-900">No Lot Loaded</div>
+                            <div className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 mt-2">
+                                Scan a lot to build production entry
+                            </div>
                         </CardContent>
                     </Card>
                 </div>
@@ -418,9 +439,9 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
 
             {/* Phase 2: Production Entry */}
             {formPhase === 'production' && (
-                <div className="flex-1 flex flex-col md:flex-row gap-4 p-4 overflow-hidden">
+                <div className="flex-1 flex flex-col xl:flex-row gap-4 min-h-0 overflow-hidden">
                     {/* Left Panel - Form */}
-                    <div className="w-full md:w-[400px] flex flex-col gap-4 overflow-auto shrink-0">
+                    <div className="w-full xl:w-[430px] flex flex-col gap-4 overflow-auto shrink-0">
                         {/* Lot Info Card */}
                         <Card className="border-slate-200 shadow-sm">
                             <CardContent className="p-4 space-y-3">
@@ -738,10 +759,16 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
 
                     {/* Right Panel - Batch Details Summary */}
                     <Card className="flex-1 border-slate-200 shadow-sm flex flex-col overflow-hidden bg-white">
+                        <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-sm font-semibold">
+                                <Package className="w-4 h-4 text-blue-300" />
+                                Draft Payload
+                            </div>
+                            <span className="text-[10px] font-semibold text-slate-400 tracking-[0.18em]">
+                                {batchDetails.length} BATCHES
+                            </span>
+                        </div>
                         <CardContent className="p-4 space-y-3 flex-1 overflow-auto">
-                            <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
-                                Batch Summary
-                            </Label>
 
                             <div className="space-y-3">
                                 <div className="p-3 bg-slate-900 rounded-lg text-white">

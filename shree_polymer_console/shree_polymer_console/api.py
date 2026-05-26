@@ -266,6 +266,120 @@ def get_available_batches(item_code: str, warehouse: str = None) -> dict:
 
 
 @frappe.whitelist()
+def validate_sub_lot_source_lot(barcode: str, stage: str = None, warehouse: str = None) -> dict:
+    """Validate a finishing/sub-lot source lot from Console Stock Cache.
+
+    Smart Screen legacy validated against Stock Entry Detail + Stock Ledger on the
+    target site. Console must not query target-native tables directly, so this
+    uses the synced stock cache and returns the exact source context needed to
+    create a Sub Lot Process payload.
+    """
+    try:
+        if not barcode:
+            return {"status": "Failed", "message": "Lot barcode is required"}
+
+        conditions = [
+            "(mix_barcode = %(barcode)s OR spp_batch_no = %(barcode)s OR batch_no = %(barcode)s)",
+            "available_qty > 0",
+        ]
+        params = {"barcode": barcode}
+
+        if stage:
+            conditions.append("item_group = %(stage)s")
+            params["stage"] = stage
+
+        if warehouse:
+            conditions.append("warehouse = %(warehouse)s")
+            params["warehouse"] = warehouse
+
+        rows = frappe.db.sql(
+            f"""
+            SELECT
+                name,
+                item_code,
+                item_name,
+                item_group,
+                warehouse,
+                batch_no,
+                spp_batch_no,
+                mix_barcode,
+                available_qty,
+                stock_uom
+            FROM `tabConsole Stock Cache`
+            WHERE {' AND '.join(conditions)}
+            ORDER BY synced_at DESC, modified DESC
+            LIMIT 10
+            """,
+            params,
+            as_dict=True,
+        )
+
+        if not rows:
+            return {
+                "status": "Failed",
+                "message": f"No available stock found for lot {barcode}",
+            }
+
+        row = rows[0]
+        return {
+            "status": "Success",
+            "lot": {
+                "item_code": row.item_code,
+                "item_name": row.item_name,
+                "item_group": row.item_group,
+                "warehouse": row.warehouse,
+                "batch_no": row.batch_no,
+                "spp_batch_no": row.spp_batch_no,
+                "mix_barcode": row.mix_barcode,
+                "available_qty": flt(row.available_qty),
+                "uom": row.stock_uom,
+            },
+            "matches": rows,
+        }
+    except Exception:
+        frappe.log_error(title="validate_sub_lot_source_lot", message=frappe.get_traceback())
+        return {"status": "Failed", "message": "Failed to validate sub-lot source lot"}
+
+
+@frappe.whitelist()
+def get_finishing_operations(item_code: str = None) -> dict:
+    """Return finishing operations for the Sub Lot Process UI.
+
+    Prefer operations from active Console BOMs when available; fall back to the
+    Smart Screen finishing defaults.
+    """
+    defaults = ["Post Curing", "OD Trimming", "ID Trimming", "Final Visual Inspection"]
+    try:
+        operations = []
+        if item_code:
+            bom_names = frappe.get_all(
+                "Console BOM",
+                filters={"item": item_code, "is_active": 1},
+                pluck="name",
+                limit=5,
+            )
+            if bom_names:
+                operations = frappe.get_all(
+                    "Console BOM Operation",
+                    filters={"parent": ["in", bom_names]},
+                    pluck="operation",
+                    order_by="idx asc",
+                )
+
+        seen = set()
+        normalized = []
+        for op in list(operations or []) + defaults:
+            if op and op not in seen:
+                seen.add(op)
+                normalized.append({"value": op, "label": op})
+
+        return {"status": "Success", "operations": normalized}
+    except Exception:
+        frappe.log_error(title="get_finishing_operations", message=frappe.get_traceback())
+        return {"status": "Success", "operations": [{"value": op, "label": op} for op in defaults]}
+
+
+@frappe.whitelist()
 def validate_rm_barcode(
     barcode: str,
     bom_items: str = None, # JSON list of item codes from chosen BOM
@@ -1122,6 +1236,19 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
         },
         "sequence": sequence
     }
+
+
+@frappe.whitelist()
+def preview_transaction_payload(payload: dict, target_system: str = None) -> dict:
+    """Build a transaction payload without creating logs or submitting targets."""
+    try:
+        return {
+            "status": "Success",
+            "payload": build_transaction_payload(payload, target_system=target_system),
+        }
+    except Exception as e:
+        frappe.log_error(title="Preview Transaction Payload Error", message=frappe.get_traceback())
+        return {"status": "Failed", "message": str(e)}
 
 
 @frappe.whitelist()
@@ -2704,10 +2831,10 @@ def validate_blank_issue_barcode(barcode: str, scan_type: str, docname: str = No
     
     BBI Flow in Console:
     1. Scan lot_number (barcode) → Console Work Plan Item.lot_number
-    2. Get job_card from that row (synced from Ops after Work Planning submission)
-    3. Validate job_card status is "Work In Progress"
-    4. Scan bin → validate compound
-    5. Add to BBI draft items
+    2. Use the Console Work Plan Item context directly. The Console site does
+       not own native ERPNext Job Card rows; Ops owns those.
+    3. Scan bin → validate compound
+    4. Add to BBI draft items
     """
     if not barcode:
         return {"ok": False, "error": "Barcode is empty."}
@@ -2719,7 +2846,7 @@ def validate_blank_issue_barcode(barcode: str, scan_type: str, docname: str = No
             work_plan_item = frappe.db.get_value(
                 "Console Work Plan Item",
                 {"lot_number": barcode},
-                ["name", "parent", "item", "work_station", "mould", "job_card", "lot_number"],
+                ["name", "parent", "item", "work_station", "mould", "job_card", "lot_number", "planned_qty", "target_qty"],
                 as_dict=True
             )
 
@@ -2729,35 +2856,15 @@ def validate_blank_issue_barcode(barcode: str, scan_type: str, docname: str = No
             if not work_plan_item.job_card:
                 return {"ok": False, "error": f"Lot <b>{barcode}</b> has no Job Card assigned yet. Work Planning may not be submitted to Ops."}
 
-            # Get full Job Card details
-            job_card = frappe.db.get_value(
-                "Job Card",
-                {"name": work_plan_item.job_card},
-                ["name", "production_item", "for_quantity", "workstation", "mould_reference", "status"],
-                as_dict=True
-            )
-
-            if not job_card:
-                return {"ok": False, "error": f"Job Card <b>{work_plan_item.job_card}</b> not found."}
-
-            if job_card.status != "Work In Progress":
-                return {"ok": False, "error": f"Job Card <b>{job_card.name}</b> is {job_card.status}. Must be 'Work In Progress'."}
-
-            # Resolve mould reference to asset item_code
-            if job_card.mould_reference:
-                job_card["mould_reference"] = frappe.db.get_value(
-                    "Asset", {"name": job_card.mould_reference}, "item_code"
-                ) or job_card.mould_reference
-
             return {
                 "ok": True,
                 "message": {
-                    "name": job_card.name,
-                    "production_item": job_card.production_item,
-                    "for_quantity": job_card.for_quantity,
-                    "workstation": job_card.workstation,
-                    "mould_reference": job_card.mould_reference,
-                    "status": job_card.status,
+                    "name": work_plan_item.job_card,
+                    "production_item": work_plan_item.item,
+                    "for_quantity": flt(work_plan_item.get("target_qty") or work_plan_item.get("planned_qty")),
+                    "workstation": work_plan_item.work_station,
+                    "mould_reference": work_plan_item.mould,
+                    "status": "Work Planned",
                     "lot_number": work_plan_item.lot_number,
                     "work_plan_item": work_plan_item.name,
                     "workstation_link": work_plan_item.work_station,

@@ -17,6 +17,7 @@ import {
     Search, ScanBarcode, Plus, Trash2, Clock, ShieldCheck
 } from 'lucide-react'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -325,29 +326,72 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
     }
 
     return (
-        <div className="flex flex-col h-full overflow-y-auto p-4 gap-4">
-            {/* Header */}
-            <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
-                    <Activity className="w-5 h-5 text-blue-600" />
-                </div>
-                <div>
-                    <h2 className="font-semibold text-lg">Production Inspection Entry</h2>
-                    <p className="text-xs text-muted-foreground">
-                        {inspectionType
-                            ? { LINE_INSPECTION: 'Line Inspection', PATROL_INSPECTION: 'Patrol Inspection', LOT_INSPECTION: 'Lot Inspection' }[inspectionType]
-                            : 'Select inspection type'}
-                        {lotContext && ` • Lot: ${lotContext.lot_no}`}
-                    </p>
-                </div>
-                {lotContext && (
-                    <Badge variant="outline" className="ml-auto">
-                        {lotContext.workstation || lotContext.operation || 'Moulding'}
-                    </Badge>
-                )}
-            </div>
+        <ProcessScreen
+            icon={Activity}
+            title="Production Inspection Entry"
+            subtitle={
+                inspectionType
+                    ? { LINE_INSPECTION: 'Line Inspection', PATROL_INSPECTION: 'Patrol Inspection', LOT_INSPECTION: 'Lot Inspection' }[inspectionType]
+                    : 'Line, patrol, and lot inspection'
+            }
+            onCancel={onCancel}
+            bodyScrollable
+        >
+            <div className="grid grid-cols-1 xl:grid-cols-[360px_minmax(0,1fr)] gap-4 min-h-full">
+                <Card className="border-slate-200 shadow-sm overflow-hidden h-fit">
+                    <CardHeader className="bg-slate-900 text-white py-4">
+                        <CardTitle className="text-sm flex items-center justify-between">
+                            <span className="flex items-center gap-2">
+                                <Search className="w-4 h-4 text-blue-300" />
+                                Scan Sequence
+                            </span>
+                            <span className="text-[10px] font-semibold text-slate-400 tracking-[0.18em]">
+                                STEP {step === 'operator' ? '1' : step === 'lot' ? '2' : step === 'type' ? '3' : step === 'defects' ? '4' : '5'} / 5
+                            </span>
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-4 space-y-3">
+                        {[
+                            { label: 'Operator', value: operatorName || operatorId, done: Boolean(operatorName), active: step === 'operator' },
+                            { label: 'Production Lot', value: lotContext?.lot_no || lotInput, done: Boolean(lotContext), active: step === 'lot' },
+                            {
+                                label: 'Inspection Type',
+                                value: inspectionType ? { LINE_INSPECTION: 'Line Inspection', PATROL_INSPECTION: 'Patrol Inspection', LOT_INSPECTION: 'Lot Inspection' }[inspectionType] : '',
+                                done: Boolean(inspectionType),
+                                active: step === 'type',
+                            },
+                            { label: 'Defect Entry', value: defects.length ? `${defects.length} row(s)` : '', done: defects.length > 0, active: step === 'defects' },
+                            { label: 'Review & Submit', value: status, done: step === 'review', active: step === 'review' },
+                        ].map((item, index) => (
+                            <div
+                                key={item.label}
+                                className={`border rounded-sm p-3 ${item.active ? 'border-blue-300 bg-blue-50' : item.done ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'}`}
+                            >
+                                <div className="flex items-center justify-between gap-3">
+                                    <div>
+                                        <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                                            {String(index + 1).padStart(2, '0')}. {item.label}
+                                        </div>
+                                        <div className="mt-1 min-h-5 text-sm font-semibold text-slate-900 truncate">
+                                            {item.value || 'Pending'}
+                                        </div>
+                                    </div>
+                                    {item.done && <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />}
+                                </div>
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
 
-            <Separator />
+                <div className="min-w-0 flex flex-col gap-4">
+                    {lotContext && (
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
+                            <Badge variant="outline" className="font-mono">{lotContext.lot_no}</Badge>
+                            <span>{lotContext.production_item || lotContext.item_code || 'Item pending'}</span>
+                            <span>•</span>
+                            <span>{lotContext.workstation || lotContext.operation || 'Moulding'}</span>
+                        </div>
+                    )}
 
             {/* Step: Operator Scan */}
             {step === 'operator' && (
@@ -636,6 +680,8 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                     </div>
                 </div>
             )}
-        </div>
+                </div>
+            </div>
+        </ProcessScreen>
     )
 }
