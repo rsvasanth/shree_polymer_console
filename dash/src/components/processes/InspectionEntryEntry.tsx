@@ -110,7 +110,8 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
         if (!empId) return
 
         setOperatorError('')
-        const res = await validateOperatorCall({ employee_id: empId, required_role: 'Quality Inspector,Quality Manager' })
+        const apiRes = await validateOperatorCall({ employee_id: empId, required_role: 'Quality Inspector,Quality Manager' }) as any
+        const res = apiRes?.message || apiRes
         if (res?.status === 'Failed') {
             setOperatorError(res.message || 'Operator validation failed')
             return
@@ -127,7 +128,8 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
         if (!lot) return
 
         setLotError('')
-        const res = await validateLotCall({ lot_no: lot }) as any
+        const apiRes = await validateLotCall({ lot_no: lot }) as any
+        const res = apiRes?.message || apiRes
         if (!res || res.status === 'Failed' || !res.ok) {
             setLotError(res?.error || `Lot ${lot} not found`)
             return
@@ -234,13 +236,14 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
         try {
             // Step 1: Initialize submission
             const initRes = await submitCall({ payload }) as any
-            if (initRes?.status === 'Error') {
-                setSubmitError(initRes.message || 'Submission initialization failed')
+            const initData = initRes?.message || initRes
+            if (initData?.status !== 'Success') {
+                setSubmitError(initData?.message || 'Submission initialization failed')
                 setIsSubmitting(false)
                 return
             }
 
-            const targetLogs = initRes?.target_logs || []
+            const targetLogs = initData?.target_logs || []
             if (!targetLogs.length) {
                 setSubmitError('No sync targets configured')
                 setIsSubmitting(false)
@@ -250,15 +253,18 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             // Step 2: Live Feedback — Promise.all on all target logs
             const results = await Promise.all(
                 targetLogs.map((log: any) =>
-                    executeCall({ log_name: log.log_name, target_info: log }).then(r => ({
-                        target: log.target,
-                        result: r,
-                    }))
+                    executeCall({ log_name: log.log_name, target_info: log }).then(r => {
+                        const result = (r as any)?.message || r
+                        return {
+                            target: log.target,
+                            result,
+                        }
+                    })
                 )
             )
 
             const allSuccess = results.every((r: any) => r.result?.status === 'Success')
-            const anyFailed = results.some((r: any) => r.result?.status === 'Failed')
+            const anyFailed = results.some((r: any) => r.result?.status !== 'Success')
 
             if (allSuccess) {
                 setSuccessData({ reference_id: referenceId, results })

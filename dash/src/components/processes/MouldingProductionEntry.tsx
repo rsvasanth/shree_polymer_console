@@ -219,6 +219,11 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
             return
         }
 
+        if (!compound) {
+            setError('No issued compound found for this lot. Complete Blank Bin Issue before MPE.')
+            return
+        }
+
         if (!noBalanceBin && balanceBins.length === 0) {
             setError('At least one balance bin is required, or enable "No Balance Bin"')
             return
@@ -261,26 +266,35 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
             const initData = initRes?.message || initRes
             const referenceId = initData?.context?.reference_id || initData?.reference_id
 
+            if (initData?.status !== 'Success') {
+                throw new Error(initData?.message || 'Submission initialization failed')
+            }
+
             if (!referenceId) {
                 throw new Error('No reference_id returned from initialize_submission')
             }
 
             // Step 2: execute_submission_step for both Legacy and Ops in parallel
-            const targets = initData?.targets || []
+            const targets = initData?.target_logs || []
+            if (!targets.length) {
+                throw new Error('No sync targets configured')
+            }
 
             const stepPromises = targets.map(async (target: any) => {
                 try {
                     const stepRes = await frappe.call(
                         'shree_polymer_console.shree_polymer_console.api.execute_submission_step',
                         {
-                            log_name: referenceId,
+                            log_name: target.log_name,
                             target_info: target,
                         }
                     ) as any
+                    const stepData = stepRes?.message || stepRes
                     return {
                         target: target.type || target.url,
-                        status: 'Success',
-                        remote_name: stepRes?.message?.remote_name || referenceId,
+                        status: stepData?.status === 'Success' ? 'Success' : 'Failed',
+                        remote_name: stepData?.remote_name || referenceId,
+                        error: stepData?.status === 'Success' ? undefined : stepData?.message,
                     }
                 } catch (err: any) {
                     return {

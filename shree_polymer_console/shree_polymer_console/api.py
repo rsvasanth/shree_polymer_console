@@ -3932,6 +3932,8 @@ def create_local_spp_qc_inspection(payload, reference_id):
     """
     ctx = payload.get("context", {}) or {}
     posting_date, posting_time = _backdate_fields(ctx)
+    raw_process_code = _pick(ctx, "metadata.process_code", "process_code")
+    inspection_type = _normalize_production_inspection_type(_pick(ctx, "inspection_type") or raw_process_code)
 
     # Extract defect rows from payload
     items_raw = ctx.get("items") or ctx.get("defects") or []
@@ -3941,8 +3943,8 @@ def create_local_spp_qc_inspection(payload, reference_id):
             {
                 "defect_type": r.get("defect_type"),
                 "defect_label": r.get("defect_label"),
-                "rejected_qty": cint(r.get("rejected_qty") or 0),
-                "rejected_qty_kg": flt(r.get("rejected_qty_kg") or 0),
+                "rejected_qty": cint(r.get("rejected_qty") or r.get("rejected_nos") or 0),
+                "rejected_qty_kg": flt(r.get("rejected_qty_kg") or r.get("rejected_kg") or 0),
                 "machine_no": r.get("machine_no"),
                 "operator_name": r.get("operator_name"),
                 "inspector_name": r.get("inspector_name"),
@@ -3957,10 +3959,10 @@ def create_local_spp_qc_inspection(payload, reference_id):
 
     fields = {
         # Identity & metadata
-        "inspection_type": _pick(ctx, "inspection_type"),
+        "inspection_type": inspection_type,
         "lot_no": _pick(ctx, "lot_no"),
         "scan_production_lot": _pick(ctx, "scan_production_lot", "lot_no"),
-        "product_ref_no": _pick(ctx, "product_ref_no", "item_code"),
+        "product_ref_no": _pick(ctx, "product_ref_no", "production_item", "item_code"),
         "batch_no": _pick(ctx, "batch_no"),
         "spp_batch_number": _pick(ctx, "spp_batch_number"),
         "sample_or_trial": cint(_pick(ctx, "sample_or_trial") or 0),
@@ -3970,11 +3972,11 @@ def create_local_spp_qc_inspection(payload, reference_id):
 
         # Scans / employees / machine
         "scan_inspector": _pick(ctx, "scan_inspector"),
-        "inspector_code": _pick(ctx, "inspector_code", "inspector"),
+        "inspector_code": _pick(ctx, "inspector_code", "inspector", "operator_id"),
         "inspector_name": _pick(ctx, "inspector_name"),
         "operator_name": _pick(ctx, "operator_name", "operator"),
         "machine_no": _pick(ctx, "machine_no", "workstation"),
-        "mould_reference": _pick(ctx, "mould_reference"),
+        "mould_reference": _pick(ctx, "mould_reference", "mould"),
 
         # Quantities — bidirectional UoM
         "uom": _pick(ctx, "uom"),
@@ -4013,7 +4015,7 @@ def create_local_spp_qc_inspection(payload, reference_id):
         "remarks": _pick(ctx, "remarks"),
         # Use the actual process_code from payload so Line/Patrol/Lot
         # are correctly distinguished in the Transaction Log.
-        "process_code": _pick(ctx, "metadata.process_code", "process_code") or "QUALITY_CONTROL",
+        "process_code": raw_process_code or "QUALITY_CONTROL",
     }
 
     child_rows = {"items": defect_rows}
@@ -4025,6 +4027,16 @@ def create_local_spp_qc_inspection(payload, reference_id):
         "SPP QC Inspection Creation",
         child_rows=child_rows,
     )
+
+
+def _normalize_production_inspection_type(value: str = None) -> str:
+    """Map process codes from Dash to legacy/SPP QC inspection labels."""
+    mapping = {
+        "LINE_INSPECTION": "Line Inspection",
+        "PATROL_INSPECTION": "Patrol Inspection",
+        "LOT_INSPECTION": "Lot Inspection",
+    }
+    return mapping.get(value, value)
 
 
 def create_local_inspection(payload, reference_id):  # DECOMMISSIONED — do not call
@@ -4377,39 +4389,65 @@ def validate_lot_number(lot_no: str) -> dict:
     if not lot_no:
         return {"ok": False, "error": "Lot number is empty"}
 
-    # lot_no on Console side is stored as batch_code on the Job Card
-    job_card_name = frappe.db.get_value(
-        "Job Card", {"batch_code": lot_no}, "name"
-    )
-    if not job_card_name:
-        return {"ok": False, "error": f"Lot number {lot_no} not found in any Job Card"}
-
-    jc = frappe.db.get_value(
-        "Job Card", job_card_name,
-        ["name", "work_order", "production_item", "item_code",
-         "operation", "workstation", "mould"],
+    work_plan_item = frappe.db.get_value(
+        "Console Work Plan Item",
+        {"lot_number": lot_no},
+        ["name", "parent", "item", "work_station", "mould", "job_card", "lot_number"],
         as_dict=True,
     )
-    if not jc:
-        return {"ok": False, "error": f"Job Card {job_card_name} not found"}
+    if not work_plan_item:
+        return {"ok": False, "status": "Failed", "error": f"Lot number {lot_no} not found in Console Work Planning"}
 
-    # Resolve mould one_no_qty_equal_kgs for kg conversion
+    if not work_plan_item.job_card:
+        return {"ok": False, "status": "Failed", "error": f"Lot number {lot_no} has no Ops Job Card synced yet"}
+
+    mould_spec = _resolve_work_planning_mould_spec(work_plan_item.mould, work_plan_item.item)
     one_no_qty_equal_kgs = None
-    if jc.get("mould"):
+    if mould_spec:
         one_no_qty_equal_kgs = frappe.db.get_value(
-            "Console Mould Specification", jc.mould, "one_no_qty_equal_kgs"
+            "Console Mould Specification", mould_spec.name, "one_no_qty_equal_kgs"
+        )
+
+    bbi = frappe.db.get_value(
+        "Console Blank Bin Issue",
+        {
+            "scan_production_lot": lot_no,
+            "docstatus": ["!=", 2],
+        },
+        ["name", "compound", "spp_batch_number", "qty", "bin"],
+        as_dict=True,
+        order_by="creation desc",
+    )
+    batch_details = []
+    if bbi:
+        batch_details.append(
+            {
+                "blank_bin_issue": bbi.name,
+                "compound": bbi.compound,
+                "spp_batch_number": bbi.spp_batch_number,
+                "qty": flt(bbi.qty),
+                "bin": bbi.bin,
+            }
         )
 
     return {
         "ok": True,
+        "status": "Success",
         "lot_no": lot_no,
-        "job_card": jc.name,
-        "work_order": jc.work_order,
-        "production_item": jc.production_item,
-        "item_code": jc.item_code,
-        "operation": jc.operation,
-        "workstation": jc.workstation,
-        "mould": jc.mould,
+        "job_card": work_plan_item.job_card,
+        "work_order": work_plan_item.parent,
+        "production_item": work_plan_item.item,
+        "item_code": work_plan_item.item,
+        "operation": "Moulding",
+        "workstation": work_plan_item.work_station,
+        "mould": work_plan_item.mould,
+        "mould_reference": work_plan_item.mould,
+        "compound": bbi.compound if bbi else None,
+        "spp_batch_number": bbi.spp_batch_number if bbi else None,
+        "available_qty": flt(bbi.qty) if bbi else 0,
+        "batch_details": batch_details,
+        "bin_objects": [],
+        "is_injection_moulding": 0,
         "one_no_qty_equal_kgs": one_no_qty_equal_kgs,
     }
 
