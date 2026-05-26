@@ -802,6 +802,27 @@ def resolve_warehouse_config(purpose, template, payload):
     return None
 
 
+def _get_console_target_urls():
+    """Read downstream site URLs without loading encrypted settings fields."""
+    ops_site_url = None
+    legacy_bridge_url = None
+
+    try:
+        ops_site_url = frappe.db.get_single_value("Console Device Settings", "ops_site_url")
+    except Exception:
+        frappe.log_error(title="_get_console_target_urls: ops URL lookup failed", message=frappe.get_traceback())
+
+    try:
+        legacy_bridge_url = frappe.db.get_single_value("Console Device Settings", "legacy_bridge_url")
+    except Exception:
+        frappe.log_error(title="_get_console_target_urls: legacy URL lookup failed", message=frappe.get_traceback())
+
+    return {
+        "ops_site_url": ops_site_url or frappe.get_site_config().get("ops_site_url"),
+        "legacy_bridge_url": legacy_bridge_url or frappe.get_site_config().get("legacy_bridge_url"),
+    }
+
+
 def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     """Helper to build the full sequence-based payload from raw context."""
     import json
@@ -1120,8 +1141,15 @@ def initialize_submission(payload: dict) -> dict:
         reference_id = context.get("reference_id") or context.get("metadata", {}).get("reference_id")
         process_code = context.get("metadata", {}).get("process_code")
 
-        from shree_polymer_console.shree_polymer_console.oauth_client import get_user_erp_token
-        erp_token = get_user_erp_token()
+        try:
+            from shree_polymer_console.shree_polymer_console.oauth_client import get_user_erp_token
+            erp_token = get_user_erp_token()
+        except Exception:
+            frappe.log_error(
+                title="initialize_submission: ERP token lookup failed",
+                message=frappe.get_traceback(),
+            )
+            erp_token = None
         erp_user_identity = erp_token["erp_user"] if erp_token else frappe.session.user
         payload["submitted_by"] = erp_user_identity
         payload["run_as"] = erp_user_identity
@@ -1154,11 +1182,11 @@ def initialize_submission(payload: dict) -> dict:
         elif process_code == "MOULDING_PRODUCTION_ENTRY":
             create_local_moulding_production_entry(prelim_payload, reference_id)
 
-        settings = frappe.get_single("Console Device Settings")
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
         
-        ops_site_url = settings.ops_site_url or frappe.get_site_config().get("ops_site_url")
-        bridge_url = settings.legacy_bridge_url
+        target_urls = _get_console_target_urls()
+        ops_site_url = target_urls.get("ops_site_url")
+        bridge_url = target_urls.get("legacy_bridge_url")
         
         targets = []
         
@@ -1231,9 +1259,17 @@ def initialize_submission(payload: dict) -> dict:
                     )
 
         # Create 'Pending' logs for all targets
-        from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user, build_legacy_bridge_headers
-        ops_headers, ops_auth_method = build_erp_headers_for_user()
-        legacy_headers, legacy_auth_method = build_legacy_bridge_headers()
+        ops_auth_method = "Unavailable"
+        legacy_auth_method = "Unavailable"
+        try:
+            from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user, build_legacy_bridge_headers
+            _, ops_auth_method = build_erp_headers_for_user()
+            _, legacy_auth_method = build_legacy_bridge_headers()
+        except Exception:
+            frappe.log_error(
+                title="initialize_submission: auth method lookup failed",
+                message=frappe.get_traceback(),
+            )
 
         target_logs = []
         for target in targets:
@@ -6366,8 +6402,8 @@ def orchestrate_work_planning_sync(doc):
     import json
     
     process_code = "WORK_PLANNING"
-    settings = frappe.get_single("Console Device Settings")
     sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Both (Parallel)"
+    target_urls = _get_console_target_urls()
     
     # Ensure lot numbers exist (should have been generated in submit_work_planning)
     for item in doc.items:
@@ -6388,14 +6424,12 @@ def orchestrate_work_planning_sync(doc):
         # (e.g. "MLD-5003-I-T5003"), NOT by the Console Asset code / mould_ref
         # (e.g. "ACC-ASS-2025-00061"). Resolve mould_ref -> spec name here so
         # the legacy_payload carries the value Legacy actually validates against.
-        mould_spec = frappe.db.get_all("Console Mould Specification",
-            filters={"mould_ref": item.mould, "compound_code": item.item},
-            fields=["name", "ops_name", "cure_time", "noof_cavities"])
+        mould_spec = _resolve_work_planning_mould_spec(item.mould, item.item)
 
         if mould_spec:
-            cure_time = mould_spec[0].cure_time
-            noof_cavities = mould_spec[0].noof_cavities
-            legacy_mould_id = mould_spec[0].ops_name or mould_spec[0].name or item.mould
+            cure_time = mould_spec.cure_time
+            noof_cavities = mould_spec.noof_cavities
+            legacy_mould_id = mould_spec.ops_name or mould_spec.name or item.mould
 
         items.append({
             "item": item.item,
@@ -6524,7 +6558,7 @@ def orchestrate_work_planning_sync(doc):
     # Re-ordered: Ops (New ERP) first to capture Job Card IDs for Legacy enrichment
     if sync_strategy in ["New ERP Only", "Both (Parallel)"]:
         targets.append({
-            "url": settings.ops_site_url,
+            "url": target_urls.get("ops_site_url"),
             "type": "Ops",
             "method": "shree_polymer_ops.api.process_transaction",
             "payload": ops_payload
@@ -6532,7 +6566,7 @@ def orchestrate_work_planning_sync(doc):
         
     if sync_strategy in ["Legacy Bridge Only", "Both (Parallel)"]:
         targets.append({
-            "url": settings.legacy_bridge_url,
+            "url": target_urls.get("legacy_bridge_url"),
             "type": "Legacy",
             "method": "shree_polymer_legacy_bridge.sync_api.sync_process_transaction",
             "payload": legacy_payload
@@ -6600,6 +6634,46 @@ def orchestrate_work_planning_sync(doc):
                     frappe.db.set_value("Console Work Planning", doc.name, "job_card_wo", 1, update_modified=False)
             
     return results
+
+
+def _resolve_work_planning_mould_spec(mould_ref: str, produced_item: str = None):
+    """Resolve Console asset mould id to the legacy mould specification row.
+
+    `Console Work Plan Item.mould` stores the ERP Asset id used by Ops Job Card
+    (`ACC-ASS-*`). Legacy Work Planning validates the child row against the
+    Mould Specification name (`MLD-*`, `TI-*`). The master sync stores the
+    produced item in `spp_ref`; `compound_code` is the compound and must not be
+    used for Work Planning item matching.
+    """
+    if not mould_ref:
+        return None
+
+    specs = frappe.db.get_all(
+        "Console Mould Specification",
+        filters={"mould_ref": mould_ref, "is_active": 1},
+        fields=["name", "ops_name", "spp_ref", "cure_time", "noof_cavities"],
+        order_by="modified desc",
+    )
+    if not specs:
+        return None
+
+    if produced_item:
+        for spec in specs:
+            if spec.spp_ref == produced_item:
+                return spec
+
+    if len(specs) == 1:
+        return specs[0]
+
+    frappe.log_error(
+        title="Work Planning mould spec fallback",
+        message=(
+            f"Multiple Console Mould Specification rows found for mould_ref={mould_ref}; "
+            f"no exact spp_ref match for produced_item={produced_item}. "
+            f"Using {specs[0].name}."
+        ),
+    )
+    return specs[0]
 
 
 @frappe.whitelist()
