@@ -540,7 +540,7 @@ def get_stock_cache_data(start=0, page_length=20, filters=None):
     else:
         filters = {}
 
-    fields = ["name", "item_code", "item_name", "warehouse", "batch_no", "spp_batch_no", "barcode", "actual_qty", "reserved_qty", "available_qty", "stock_uom", "batch_expiry", "modified"]
+    fields = ["name", "item_code", "item_name", "warehouse", "batch_no", "spp_batch_no", "mix_barcode as barcode", "actual_qty", "reserved_qty", "available_qty", "stock_uom", "batch_expiry", "modified"]
     
     data = frappe.get_all("Console Stock Cache", 
         fields=fields,
@@ -556,6 +556,37 @@ def get_stock_cache_data(start=0, page_length=20, filters=None):
         "data": data,
         "total": total_count
     }
+
+
+@frappe.whitelist()
+def get_stock_cache_filters():
+    """Get unique warehouses and item groups present in the stock cache for UI filtering."""
+    try:
+        warehouses = [
+            row.warehouse
+            for row in frappe.get_all(
+                "Console Stock Cache",
+                fields=["warehouse"],
+                group_by="warehouse",
+            )
+            if row.warehouse
+        ]
+        item_groups = [
+            row.item_group
+            for row in frappe.get_all(
+                "Console Stock Cache",
+                fields=["item_group"],
+                group_by="item_group",
+            )
+            if row.item_group
+        ]
+        return {
+            "status": "Success",
+            "warehouses": sorted(warehouses),
+            "item_groups": sorted(item_groups),
+        }
+    except Exception as e:
+        return {"status": "Failed", "error": str(e)}
 
 
 @frappe.whitelist()

@@ -4,6 +4,7 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { LoginPage } from "@/pages/LoginPage"
 import SettingsPage from "@/pages/SettingsPage"
 import HistoryPage from "@/pages/HistoryPage"
+import StockExplorerPage from "@/pages/StockExplorerPage"
 import InspectionReview from "@/components/processes/InspectionReview"
 import { getProcessComponent } from "@/lib/processRegistry"
 import { QuickActions } from "@/components/dashboard/QuickActions"
@@ -16,7 +17,7 @@ import { PageShell, type PageBreadcrumbItem } from "@/components/shared/PageShel
 import { useEffect, useState } from 'react'
 import { useFrappeGetCall } from 'frappe-react-sdk'
 
-type Page = 'dashboard' | 'process' | 'settings' | 'history' | 'review'
+type Page = 'dashboard' | 'process' | 'settings' | 'history' | 'review' | 'stock'
 
 interface AppState {
   activePage: Page
@@ -196,6 +197,12 @@ function App() {
         {appState.activePage === 'settings' && (
           <PageShell breadcrumb={[backToDashboard, { label: 'Console Management' }]}>
             <SettingsPage />
+          </PageShell>
+        )}
+
+        {appState.activePage === 'stock' && (
+          <PageShell breadcrumb={[backToDashboard, { label: 'Stock Cache Explorer' }]}>
+            <StockExplorerPage />
           </PageShell>
         )}
 

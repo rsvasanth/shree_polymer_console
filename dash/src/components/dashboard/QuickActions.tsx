@@ -17,7 +17,7 @@ export function QuickActions({ onNavigate }: QuickActionsProps) {
             label: "Stock Inquiry",
             icon: Search,
             color: "bg-purple-600 hover:bg-purple-700",
-            onClick: () => onNavigate('settings') // For now, cache is in settings
+            onClick: () => onNavigate('stock')
         },
         {
             label: "Exit Console",

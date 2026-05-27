@@ -71,6 +71,11 @@ const STATIC_BOTTOM: any[] = [
     ],
   },
   {
+    title: "Stock Explorer",
+    url: "/stock",
+    icon: Package,
+  },
+  {
     title: "Settings",
     url: "/settings",
     icon: Settings2,
@@ -91,7 +96,7 @@ interface ProcessGroup {
 }
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
-  onNavigate?: (page: "dashboard" | "process" | "settings" | "history" | "review", processCode?: string) => void
+  onNavigate?: (page: "dashboard" | "process" | "settings" | "history" | "review" | "stock", processCode?: string) => void
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -140,6 +145,8 @@ export function AppSidebar({ onNavigate, ...props }: AppSidebarProps) {
       onNavigate?.("dashboard")
     } else if (url === "/settings") {
       onNavigate?.("settings")
+    } else if (url === "/stock") {
+      onNavigate?.("stock")
     } else if (url === "/transactions" || url === "/audit") {
       onNavigate?.("history")
     } else if (url === "/review") {
