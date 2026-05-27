@@ -180,12 +180,6 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
         const barcode = binBarcode.trim()
         if (!barcode || isValidating) return
 
-        if (draftItems.find(d => d.bin_code === barcode)) {
-            setError(`Bin ${barcode} is already in the draft list.`)
-            setBinBarcode('')
-            return
-        }
-
         setIsValidating(true)
         setError('')
 
@@ -194,6 +188,13 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
             const result = res?.message || res
 
             if (result?.ok) {
+                // FIX: Dedup against resolved bin_code (not raw scan barcode)
+                // Handles cases where "BLB 1" and "BLB -00001" resolve to the same bin
+                if (draftItems.find(d => d.bin_code === result.bin_code)) {
+                    setError(`Bin ${result.bin_code} is already in the draft list.`)
+                    setBinBarcode('')
+                    return
+                }
                 setActiveBinData(result)
                 setTimeout(() => weightInputRef.current?.focus(), 100)
             } else {
@@ -383,6 +384,12 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                     <div className="space-y-1.5">
                         <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
                             <Package className="w-3.5 h-3.5" /> Item To Produce
+                            {/* FIX: Show lock indicator when rows are in draft */}
+                            {draftItems.length > 0 && (
+                                <span className="ml-auto text-[9px] font-semibold uppercase tracking-widest text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-sm border border-amber-500/20">
+                                    Locked
+                                </span>
+                            )}
                         </Label>
                         <SearchableSelect
                             options={itemsList.map((e: any) => ({
@@ -393,6 +400,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                             onChange={setItemToProduce}
                             placeholder="Select item..."
                             className="bg-slate-900 border-slate-700 text-white"
+                            disabled={draftItems.length > 0}
                         />
                     </div>
                 </div>
@@ -475,7 +483,8 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                                 ) : (
                                     <div className="bg-white p-2.5 rounded-lg border border-emerald-100 flex justify-between items-center shadow-sm">
                                         <div className="space-y-0.5">
-                                            <div className="font-semibold text-slate-900 text-sm">{activeBinData.barcode_text || activeBinData.name}</div>
+                                            {/* FIX: Use bin_code which is what the API actually returns */}
+                                            <div className="font-semibold text-slate-900 text-sm">{activeBinData.bin_code}</div>
                                             <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
                                                 Tare Wt: {activeBinData.bin_weight} Kgs
                                             </div>
