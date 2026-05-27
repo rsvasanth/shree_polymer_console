@@ -117,7 +117,7 @@ Context:
 
 Fixes:
 - **Frontend (Console/Dash)**: Implemented 3 critical frontend fixes in [BlankingDCEntry.tsx](file:///Users/alphaworkz/frappe-bench/apps/shree_polymer_console/dash/src/components/processes/BlankingDCEntry.tsx): (1) locks "Item To Produce" dropdown once draft items exist, (2) uses actual `bin_code` returned from API instead of undefined barcode_text, (3) dedupes scans after API barcode resolution to handle aliases. Pushed to `shree_polymer_console` `develop` (Commit: `b74a0a3`, `50c1f35` 🚀).
-- **Backend (Ops)**: Dynamic link validation for `reference_name` failed because its `reference_doctype` (`Console Blanking DC Entry`) doesn't exist on the target Ops site. Updated `TransactionEngine._prepare_asset_movement_reference` in `apps/shree_polymer_ops/shree_polymer_ops/api.py` to gracefully fall back to native `"MES Transaction Log"` and `self.log.name` if the Console doctype is missing. Pushed to `shree_polymer_ops` `main` (Commit: `abc29d4` 🚀).
+- **Backend (Ops)**: Dynamic link validation for `reference_name` failed because its `reference_doctype` (`Console Blanking DC Entry`) doesn't exist on the target Ops site. Updated `TransactionEngine._prepare_asset_movement_reference` in `apps/shree_polymer_ops/shree_polymer_ops/api.py` to completely clear both reference fields (`reference_doctype = None`, `reference_name = None`) if the Console doctype does not exist locally. This skips dynamic link validation entirely and avoids linking on the Ops side. Pushed to `shree_polymer_ops` `main` (Commit: `dd0ebb5` 🚀).
 
 Verification:
 - `bench --site sppconsole-staging.local run-tests --app shree_polymer_console --module shree_polymer_console.tests.test_blanking_dc_entry` passed: 16 tests.
