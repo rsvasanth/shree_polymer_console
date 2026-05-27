@@ -4,7 +4,7 @@
 import frappe
 import json
 from frappe import _
-from frappe.utils import flt, cint, now
+from frappe.utils import flt, cint, cstr, now
 
 
 @frappe.whitelist(allow_guest=False)
@@ -1885,9 +1885,18 @@ def _get_blanking_dc_asset_locations():
     return source_location, target_location
 
 
+def _canonical_blanking_bin_asset_name(bin_code):
+    parts = cstr(bin_code).strip().split()
+    if len(parts) == 2 and parts[0].upper() == "BLB" and parts[1].isdigit():
+        return "BLB -{0}".format(parts[1].zfill(5))
+    return None
+
+
 def _resolve_blanking_bin_asset(bin_code):
     if not bin_code:
         return None
+
+    fallback_asset = _canonical_blanking_bin_asset_name(bin_code) or bin_code
 
     bin_doc = frappe.db.get_value(
         "Console Blanking Bin",
@@ -1904,14 +1913,16 @@ def _resolve_blanking_bin_asset(bin_code):
         )
 
     if bin_doc:
-        return bin_doc.get("ops_name") or bin_doc.get("name") or bin_doc.get("barcode_text")
+        candidate = bin_doc.get("ops_name") or bin_doc.get("name") or bin_doc.get("barcode_text")
+        if candidate and candidate != bin_code:
+            return candidate
 
     asset_name = frappe.db.get_value(
         "Console Asset",
         {"barcode_text": bin_code},
         "ops_name",
     )
-    return asset_name or bin_code
+    return asset_name or fallback_asset
 
 
 def _normalise_blanking_dc_asset_movement_payload(payload):
@@ -1920,11 +1931,16 @@ def _normalise_blanking_dc_asset_movement_payload(payload):
     if isinstance(payload, str):
         payload = _json.loads(payload)
 
-    payload.setdefault("metadata", {})["process_code"] = "BLANKING_DC_ENTRY"
+    metadata = payload.setdefault("metadata", {})
+    metadata["process_code"] = "BLANKING_DC_ENTRY"
     if not payload.get("reference_id"):
-        ref = payload.get("metadata", {}).get("reference_id")
+        ref = metadata.get("reference_id")
         if ref:
             payload["reference_id"] = ref
+    if payload.get("reference_id"):
+        metadata.setdefault("reference_id", payload["reference_id"])
+        metadata["reference_doctype"] = metadata.get("reference_doctype") or "Console Blanking DC Entry"
+        metadata["reference_name"] = metadata.get("reference_name") or payload["reference_id"]
 
     raw_items = payload.get("items") or []
     if not raw_items:

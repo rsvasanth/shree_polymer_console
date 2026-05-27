@@ -444,7 +444,42 @@ class TestBDCPayloadShape(FrappeTestCase):
         self.assertEqual(assets[0]["asset"], _BIN_BARCODE)
         self.assertEqual(assets[0]["source_location"], "U3 - Ambattur")
         self.assertEqual(assets[0]["target_location"], "U2 - Ambattur")
+        self.assertEqual(payload["metadata"]["reference_doctype"], "Console Blanking DC Entry")
+        self.assertEqual(payload["metadata"]["reference_name"], "TEST-BDC-NORMALISE-001")
         self.assertNotIn("stock_entry_data", payload)
+
+    def test_normalise_resolves_legacy_blanking_bin_asset_name(self):
+        """Console scans BLB barcodes, while legacy/ERPNext Asset names use BLB -00000 format."""
+        bin_barcode = "BLB 99998"
+        if not frappe.db.exists("Console Blanking Bin", bin_barcode):
+            frappe.get_doc({
+                "doctype": "Console Blanking Bin",
+                "barcode_text": bin_barcode,
+                "ops_name": bin_barcode,
+                "bin_weight": 2.5,
+                "is_active": 1,
+            }).insert(ignore_permissions=True)
+
+        payload = _normalise_blanking_dc_asset_movement_payload({
+            "metadata": {
+                "process_code": "BLANKING_DC_ENTRY",
+                "reference_id": "TEST-BDC-BLB-ASSET-001",
+                "produced_item": _ITEM_TO_PRODUCE,
+            },
+            "item_to_produce": _ITEM_TO_PRODUCE,
+            "items": [{
+                "sheeting_clip": _CLIP_NAME,
+                "compound": _ITEM_COMPOUND,
+                "spp_batch_number": _SPP_BATCH,
+                "bin_code": bin_barcode,
+                "bin_weight": 2.5,
+                "gross_weight": 9.0,
+                "net_weight": 6.5,
+                "item_to_produce": _ITEM_TO_PRODUCE,
+            }]
+        })
+
+        self.assertEqual(payload["asset_movement_data"]["assets"][0]["asset"], "BLB -99998")
 
     def test_ops_payload_template_creates_asset_movement_only(self):
         """Persisted template must create an Ops Asset Movement, not Stock Entry or Item Bin Mapping."""
