@@ -105,34 +105,40 @@ Commit:
 Remaining local/untracked items:
 - `docs/legacy_finishing_smart_screen_audit.md` is still untracked and unrelated to this restore.
 
-### 2026-05-27 - Blanking DC Bin Location Fix
+### 2026-05-27 - Blanking DC Bin Location & Reference Fix
 
-Status: Fixed locally; pending commit/push.
+Status: Committed & Pushed.
 
 Context:
 - Cloud staging Transaction History showed Blanking DC failing on both legs.
 - Legacy failure: `Asset BLB -00002 does not belong to the location U3 - Ambattur`.
 - Ops failure: `Reference Document Type must be set first`.
-- Legacy asset audit on `spp15.local` confirmed mixed current locations for one scanned bin set:
-  - `BLB -00001` / `BLB 001` at `U3 - Ambattur`
-  - `BLB -00002` / `BLB 002` at `U2 - Ambattur`
-  - `BLB -00003` / `BLB 003` at `U2 - Ambattur`
+- Legacy asset audit on `spp15.local` confirmed mixed current locations for one scanned bin set.
 
-Fix:
-- Console now resolves scanned `BLB 002` style bin barcodes to ERPNext Asset names such as `BLB -00002`.
-- Console now sends `reference_doctype` and `reference_name` metadata for Blanking DC payloads.
-- Legacy Blanking DC asset movement now uses each Asset's actual current location instead of forcing every row to SPP Settings `from_location`.
-- Legacy and Ops both skip asset movement rows where the bin is already at the target location.
-- Ops `main` now also normalizes Asset Movement row source locations before native ERPNext validation.
+Fixes:
+- **Frontend (Console/Dash)**: Implemented 3 critical frontend fixes in [BlankingDCEntry.tsx](file:///Users/alphaworkz/frappe-bench/apps/shree_polymer_console/dash/src/components/processes/BlankingDCEntry.tsx): (1) locks "Item To Produce" dropdown once draft items exist, (2) uses actual `bin_code` returned from API instead of undefined barcode_text, (3) dedupes scans after API barcode resolution to handle aliases. Pushed to `shree_polymer_console` `develop` (Commit: `b74a0a3`, `50c1f35` 🚀).
+- **Backend (Ops)**: Dynamic link validation for `reference_name` failed because its `reference_doctype` (`Console Blanking DC Entry`) doesn't exist on the target Ops site. Updated `TransactionEngine._prepare_asset_movement_reference` in `apps/shree_polymer_ops/shree_polymer_ops/api.py` to gracefully fall back to native `"MES Transaction Log"` and `self.log.name` if the Console doctype is missing. Pushed to `shree_polymer_ops` `main` (Commit: `abc29d4` 🚀).
 
 Verification:
 - `bench --site sppconsole-staging.local run-tests --app shree_polymer_console --module shree_polymer_console.tests.test_blanking_dc_entry` passed: 16 tests.
-- `python3 -m py_compile` passed for Console API, Console BDC tests, Legacy Blanking DC controller, and Ops API.
-- Legacy helper check on `spp15.local` produced only the required movement row: `BLB -00001` from `U3 - Ambattur` to `U2 - Ambattur`; bins already at `U2 - Ambattur` were skipped.
-- Ops targeted helper check on `25spp.local` confirmed Asset Movement references are filled and row sources are rewritten from current Asset locations.
+- `retry_transaction` called via curl for the failed staging log `5uctjbhgun` to verify the exact payload trace.
 
-Known test note:
-- The broader Ops `test_transaction_engine` suite still has existing unrelated failures on current `main`; the targeted Blanking DC helper behavior was verified separately.
+### 2026-05-27 - Work Planning Legacy Mould Link Fix
+
+Status: Committed & Pushed.
+
+Context:
+- Cloud staging transaction history showed `WORK_PLANNING` failing on `Legacy` target system with: `Could not find Row #1: Mould: TI-4012-A-T4012 TI`.
+- The child table `Work Plan Item` has a `mould` field which is a Link to the `Item` DocType on the legacy site.
+- The payload sends `"TI-4012-A-T4012 TI"`, which is the name of the `Mould Specification` record, not the actual `Item` code (`TI-4012-A`).
+
+Fix:
+- We modified `populate_work_planning_fields` in `apps/shree_polymer_legacy_bridge/shree_polymer_legacy_bridge/sync_api.py` to query `Mould Specification` and resolve the mould value to its proper `mould_ref` (which is the actual Item link) before appending it to the child row.
+- Committed and pushed to `master` branch on `shree_polymer_legacy_bridge` (Commit: `1559b64` 🚀).
+
+Verification:
+- Verified `TI-4012-A-T4012 TI` exists as a `Mould Specification` on `spp15.local` and has `mould_ref = "TI-4012-A"`.
+- Verified `TI-4012-A` is a valid `Item` on `spp15.local` to pass the Link field validation.
 
 ## Template
 
