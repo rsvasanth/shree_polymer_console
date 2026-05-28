@@ -63,7 +63,7 @@ import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 
 export function SheetingProcessEntry({ processCode, onComplete, onCancel }: ProcessComponentProps) {
     const { template, isLoading } = useProcessTemplate(processCode)
-    const [currentStep, setCurrentStep] = useState<'operator' | 'mix_batch' | 'clip_tagging' | 'submitting'>('operator')
+    const [currentStep, setCurrentStep] = useState<'operator' | 'mix_batch' | 'cut_bit' | 'clip_tagging' | 'submitting'>('operator')
     const [operator, setOperator] = useState<string>('')
     const [operatorName, setOperatorName] = useState<string>('')
     const [mixBatchBarcode, setMixBatchBarcode] = useState<string>('')
@@ -147,6 +147,8 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     const newTotal = scannedItems.reduce((sum, i) => sum + i.qty, 0) + stockQty
                     setAvailableQty(newTotal)
                     setTotalQty(newTotal.toString())
+                    // Automatically proceed to tagging after adding cut bit
+                    setCurrentStep('clip_tagging')
                 } else {
                     // Primary compound batch
                     setMixBatchInfo(result.stock)
@@ -163,7 +165,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     setScannedItems([newItem])  // Reset items with primary
                     setAvailableQty(stockQty)
                     setTotalQty(stockQty.toString())
-                    setCurrentStep('clip_tagging')
+                    setCurrentStep('cut_bit')
                 }
                 setBarcodeInput('')
             } else {
@@ -178,11 +180,6 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
     const handleClipScan = async (barcode: string) => {
         if (isScanning) return
-        // If barcode starts with CB_, treat as cut bit scan instead of clip
-        if (barcode.toUpperCase().startsWith('CB_')) {
-            await handleMixBatchScan(barcode)
-            return
-        }
         setIsScanning(true)
         setError('')
         try {
@@ -213,11 +210,21 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
     const handleItemQtyChange = (barcode: string, newQty: string) => {
         const val = parseFloat(newQty)
-        setScannedItems(prev => prev.map(i =>
-            i.barcode === barcode ? { ...i, qty: isNaN(val) ? 0 : val } : i
-        ))
-        // Recalculate total
         const updated = scannedItems.map(i => i.barcode === barcode ? { ...i, qty: isNaN(val) ? 0 : val } : i)
+        
+        // GAP-2 Validation: cut bit qty should not exceed compound qty
+        const compoundQty = updated.find(i => !i.is_cut_bit)?.qty || 0
+        const cutBitQty = updated.filter(i => i.is_cut_bit).reduce((sum, i) => sum + i.qty, 0)
+        
+        if (cutBitQty > compoundQty) {
+            setError(`Cut bit quantity (${cutBitQty} Kg) cannot exceed primary compound quantity (${compoundQty} Kg).`)
+            return
+        } else {
+            setError('')
+        }
+
+        setScannedItems(updated)
+        // Recalculate total
         const newTotal = updated.reduce((sum, i) => sum + i.qty, 0)
         setTotalQty(newTotal.toString())
     }
@@ -236,11 +243,25 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
         e.preventDefault()
         const code = barcodeInput.trim()
         if (!code) return
-        if (currentStep === 'mix_batch') handleMixBatchScan(code)
-        else if (currentStep === 'clip_tagging') {
-            // In clip_tagging step, CB_ barcodes go to cut bit handler
+        
+        if (currentStep === 'mix_batch') {
+            if (code.toUpperCase().startsWith('CB_')) {
+                setError("Please scan the primary compound batch first.")
+                setBarcodeInput('')
+            } else {
+                handleMixBatchScan(code)
+            }
+        } else if (currentStep === 'cut_bit') {
             if (code.toUpperCase().startsWith('CB_')) {
                 handleMixBatchScan(code)
+            } else {
+                setError("Please scan a cut bit (CB_...) or click Skip.")
+                setBarcodeInput('')
+            }
+        } else if (currentStep === 'clip_tagging') {
+            if (code.toUpperCase().startsWith('CB_')) {
+                setError("Cut bit can only be added in the previous step.")
+                setBarcodeInput('')
             } else {
                 handleClipScan(code)
             }
@@ -262,6 +283,15 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
             setError(`Qty to process (${qtyVal}) exceeds available stock (${availableQty}).`)
             return
         }
+
+        // GAP-2 Validation before submit
+        const compoundQty = scannedItems.find(i => !i.is_cut_bit)?.qty || 0
+        const cutBitQty = scannedItems.filter(i => i.is_cut_bit).reduce((sum, i) => sum + i.qty, 0)
+        if (cutBitQty > compoundQty) {
+            setError(`Cut bit quantity (${cutBitQty} Kg) cannot exceed primary compound quantity (${compoundQty} Kg).`)
+            return
+        }
+
         setCurrentStep('submitting')
         setError('')
         try {
@@ -474,6 +504,39 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                         </Card>
                     )}
 
+                    {currentStep === 'cut_bit' && (
+                        <Card className="flex-1 border-dashed flex flex-col items-center justify-center p-12 text-center">
+                            <div className="h-max p-4 rounded-full bg-orange-100 mb-4 text-orange-600">
+                                <Layers className="h-12 w-12" />
+                            </div>
+                            <h3 className="text-xl font-semibold mb-2 uppercase">Add Cut Bit (Optional)</h3>
+                            <p className="max-w-[300px] text-sm text-muted-foreground mb-6">
+                                If reusing a cut bit for this batch, scan its barcode (CB_...) now. Otherwise, continue to clip tagging.
+                            </p>
+                            
+                            <form onSubmit={handleGlobalScan} className="flex gap-2 w-full max-w-sm mb-6">
+                                <Input
+                                    placeholder="SCAN CUT BIT (CB_)..."
+                                    value={barcodeInput}
+                                    onChange={(e) => setBarcodeInput(e.target.value)}
+                                    className="h-12 text-center font-mono font-bold focus:border-orange-500"
+                                    autoFocus
+                                />
+                                <Button type="submit" disabled={isScanning || !barcodeInput} className="h-12 bg-orange-500 hover:bg-orange-600 font-bold px-6">
+                                    {isScanning ? '...' : 'ADD'}
+                                </Button>
+                            </form>
+
+                            <Button 
+                                onClick={() => { setCurrentStep('clip_tagging'); setBarcodeInput(''); setError(''); }}
+                                variant="outline"
+                                className="h-12 px-8 font-semibold uppercase tracking-widest border-2 hover:bg-slate-50"
+                            >
+                                Skip Cut Bit <ArrowRight className="ml-2 h-4 w-4" />
+                            </Button>
+                        </Card>
+                    )}
+
                     {(currentStep === 'clip_tagging' || currentStep === 'submitting') && (
                         <div className="flex-1 flex flex-col gap-4 animate-in fade-in slide-in-from-right-4 overflow-hidden">
                             {/* Scanned Items Section */}
@@ -519,7 +582,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                 <div className="flex-1 p-3 rounded-sm bg-card border-2 border-dashed border-primary/20">
                                     <form onSubmit={handleGlobalScan} className="flex gap-2">
                                         <Input
-                                            placeholder="SCAN CLIP OR CUT BIT BARCODE (CB_)..."
+                                            placeholder="SCAN CLIP BARCODE..."
                                             value={barcodeInput}
                                             onChange={(e) => setBarcodeInput(e.target.value)}
                                             className="h-10 text-xs font-semibold border-primary/20 bg-primary/5 focus:border-primary"
