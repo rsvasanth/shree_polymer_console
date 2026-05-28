@@ -1033,13 +1033,46 @@ def run():
         "sync_strategy": "Both (Parallel)",
         "actions": [
           {
-            "action_id": "ops_blank_bin_inward",
+            "action_id": "ops_asset_movement",
             "action_type": "create_doc",
-            "target_doctype": "Console Blank Bin Inward Entry",
-            "condition": "target_system == 'Ops'",
+            "target_doctype": "Asset Movement",
+            "condition": "target_system == 'Ops' and not move_to_cut_bit_warehouse",
             "payload_template": json.dumps({
-              "doctype": "Console Blank Bin Inward Entry",
-              "reference_id": "{{reference_id}}"
+              "doctype": "Asset Movement",
+              "company": "{{config.company}}",
+              "purpose": "Transfer",
+              "reference_doctype": "Console Blank Bin Inward Entry",
+              "reference_name": "{{reference_id}}",
+              "assets": [{"asset": "{{bin_code}}", "source_location": "{{config.ops_source_warehouse}}", "target_location": "{{config.ops_target_warehouse}}"}],
+              "__submit": True
+            })
+          },
+          {
+            "action_id": "ops_cut_bit_repack",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and move_to_cut_bit_warehouse",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Repack",
+              "company": "{{config.company}}",
+              "purpose": "Repack",
+              "items": [
+                 {
+                   "item_code": "{{item}}",
+                   "qty": "{{net_weight_kgs}}",
+                   "s_warehouse": "{{config.ops_source_warehouse}}",
+                   "batch_no": "{{spp_batch_number}}"
+                 },
+                 {
+                   "item_code": "{{item}}",
+                   "qty": "{{net_weight_kgs}}",
+                   "t_warehouse": "{{config.ops_target_warehouse}}",
+                   "batch_no": "{{cut_bit_batch}}",
+                   "is_finished_item": 1
+                 }
+              ],
+              "__submit": True
             })
           },
           {
@@ -1404,6 +1437,11 @@ def run():
         "company": "Shree Polymer Products",
         "component_name": "WorkPlanningEntry",
         "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          { "purpose": "Source", "ops_warehouse": "Moulding Unit - SPP", "legacy_warehouse": "Moulding Unit - SPP INDIA" },
+          { "purpose": "WIP", "ops_warehouse": "Work In Progress - SPP", "legacy_warehouse": "WIP Warehouse - SPP INDIA" },
+          { "purpose": "Target", "ops_warehouse": "Finished Goods - SPP", "legacy_warehouse": "Finished Goods - SPP INDIA" }
+        ],
         "is_inspection_type": 0,
         "inspection_family": "Production",
         "legacy_target_doctype": "Work Planning",

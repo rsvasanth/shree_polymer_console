@@ -6689,6 +6689,16 @@ def orchestrate_work_planning_sync(doc):
         "items": legacy_items
     }
 
+    # Resolve Warehouses from Template
+    template = frappe.get_doc("Console Process Template", process_code)
+    source_wh_row = resolve_warehouse_config("Source", template, None)
+    target_wh_row = resolve_warehouse_config("Target", template, None)
+    wip_wh_row = resolve_warehouse_config("WIP", template, None)
+
+    ops_source = source_wh_row.ops_warehouse if source_wh_row else "Moulding Unit - SPP"
+    ops_wip = wip_wh_row.ops_warehouse if wip_wh_row else "Work In Progress - SPP"
+    ops_fg = target_wh_row.ops_warehouse if target_wh_row else "Finished Goods - SPP"
+
     # 2. OPS PAYLOAD (Detailed Mixing-Style Sequence)
     ops_sequence = []
     for i, item in enumerate(items):
@@ -6704,8 +6714,9 @@ def orchestrate_work_planning_sync(doc):
                 "production_item": item["item"],
                 "bom_no": item["bom"],
                 "qty": item["planned_qty"],
-                "wip_warehouse": "Work In Progress - SPP",
-                "fg_warehouse": "Finished Goods - SPP",
+                "source_warehouse": ops_source,
+                "wip_warehouse": ops_wip,
+                "fg_warehouse": ops_fg,
                 "company": "Shree Polymer Products",
                 "skip_transfer": 1,
                 "remote_docname": doc.name,
@@ -6746,7 +6757,7 @@ def orchestrate_work_planning_sync(doc):
                     "shift_supervisor": doc.supervisor_id,
                     "remote_docname": doc.name,
                     "for_quantity": item["planned_qty"],
-                    "wip_warehouse": "Work In Progress - SPP"
+                    "wip_warehouse": ops_wip
                 }
                 # __submit: True removed to keep Job Card as Draft
             },
