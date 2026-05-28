@@ -2160,16 +2160,34 @@ def _normalise_sheeting_process_payload(payload):
     legacy_payload.setdefault("operator", payload.get("metadata", {}).get("run_as"))
     legacy_payload.setdefault("mix_barcode", target_batch_identity)
     legacy_payload["qty"] = total_qty
-    legacy_payload["items"] = [
-        {
-            "mix_barcode": it.get("spp_batch_number") or it.get("mix_barcode") or it.get("batch_no"),
-            "item_code": it.get("item_code") or primary_item_code,
+
+    # GAP-1 FIX: Build the proper legacy mix_barcode per item.
+    # Legacy validate_spp_batch_no looks up Stock Entry Detail using
+    # mix_barcode = item_code + "_" + ORIGINAL_SPP_BATCH (pre-sheeting suffix).
+    # e.g. item "T3411", batch "C_26D28X6" → mix_barcode "T3411_C_26D28X6"
+    # If the batch is already a sheeted sub-batch ("C_26D28X6-1") we must strip
+    # the numeric suffix before building the key; otherwise the lookup fails
+    # because the base batch is what was indexed in Stock Entry Detail.
+    legacy_payload["items"] = []
+    for it in raw_items:
+        item_code_val = it.get("item_code") or primary_item_code
+        spp_batch = (
+            it.get("spp_batch_number") or it.get("mix_barcode") or it.get("batch_no") or ""
+        )
+        # Strip numeric sheeting suffix (e.g. "-1", "-2") to recover the original batch id
+        parts = spp_batch.rsplit("-", 1)
+        original_batch = parts[0] if len(parts) == 2 and parts[1].isdigit() else spp_batch
+        # Compose the legacy key: item_code + "_" + original_batch
+        legacy_mix_barcode = f"{item_code_val}_{original_batch}" if original_batch else spp_batch
+        # Stamp mix_barcode back onto the raw item so Console Sheeting Item child row stores it
+        it["mix_barcode"] = legacy_mix_barcode
+        legacy_payload["items"].append({
+            "mix_barcode": legacy_mix_barcode,
+            "item_code": item_code_val,
             "qty": flt(it.get("qty")),
-            "spp_batch_number": it.get("spp_batch_number") or it.get("mix_barcode") or it.get("batch_no"),
+            "spp_batch_number": spp_batch,
             "is_cut_bit_item": 1 if _truthy(it.get("is_cut_bit_item")) else 0,
-        }
-        for it in raw_items
-    ]
+        })
 
     return payload
 

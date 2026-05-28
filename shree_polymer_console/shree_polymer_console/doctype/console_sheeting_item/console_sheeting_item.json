@@ -7,6 +7,7 @@
   "item_code",
   "batch_no",
   "spp_batch_number",
+  "mix_barcode",
   "qty",
   "s_warehouse",
   "is_cut_bit_item"
@@ -31,6 +32,12 @@
    "label": "SPP Batch Number"
   },
   {
+   "fieldname": "mix_barcode",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Mix Barcode"
+  },
+  {
    "fieldname": "qty",
    "fieldtype": "Float",
    "in_list_view": 1,
@@ -52,7 +59,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-04-30 11:00:00",
+ "modified": "2026-05-28 11:00:00",
  "modified_by": "Administrator",
  "module": "Shree Polymer Console",
  "name": "Console Sheeting Item",

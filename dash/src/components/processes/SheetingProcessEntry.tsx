@@ -292,6 +292,9 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     batch_no: i.batch_no,
                     qty: i.qty,
                     spp_batch_number: i.barcode,
+                    // GAP-1: persist the mix_barcode in the child row so bridge never reconstructs
+                    // Legacy format: item_code + "_" + spp_batch_no (strips sheeting suffix if any)
+                    mix_barcode: `${i.item_code}_${i.barcode}`,
                     is_cut_bit_item: i.is_cut_bit ? 1 : 0,
                     s_warehouse: i.warehouse
                 })),
@@ -306,7 +309,8 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     clips: taggedClips.map(c => c.sheeting_clip),
                     qty: parseFloat(totalQty),
                     items: scannedItems.map(i => ({
-                        mix_barcode: i.barcode,
+                        // GAP-1: legacy mix_barcode format = item_code + "_" + spp_batch_no
+                        mix_barcode: `${i.item_code}_${i.barcode}`,
                         item_code: i.item_code,
                         qty: i.qty,
                         spp_batch_number: i.barcode,
