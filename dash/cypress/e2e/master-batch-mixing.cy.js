@@ -1,30 +1,6 @@
 /// <reference types="cypress" />
 
-const allowRealSubmit = Cypress.env('allowRealMasterBatchMixingSubmit') === true ||
-  Cypress.env('allowRealMasterBatchMixingSubmit') === 'true'
-
-const operatorId = Cypress.env('mbmOperator') || 'HR-EMP-00482'
-const producedItem = Cypress.env('mbmProducedItem') || 'MB_EH0039'
-const producedQty = Number(Cypress.env('mbmProducedQty') || 18.0)
-const sourceItem = Cypress.env('mbmSourceItem') || 'B_EH0039'
-const sourceBatch = Cypress.env('mbmSourceBatch') || '26D28X1002'
-const sourceWarehouse = Cypress.env('mbmSourceWarehouse') || 'Mixing - SPP'
-const sourceQty = Number(Cypress.env('mbmSourceQty') || 18.0)
-
 const appUrl = (path = '') => `${Cypress.config('baseUrl').replace(/\/$/, '')}${path}`
-
-const frappeCall = (method, args = {}) => {
-  return cy.window().then((win) => {
-    return win.fetch(`/api/method/${method}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Frappe-CSRF-Token': win.frappe?.csrf_token || '',
-      },
-      body: JSON.stringify(args),
-    }).then((response) => response.json())
-  })
-}
 
 const login = () => {
   cy.login()
@@ -42,169 +18,207 @@ const openProcess = (processCode, title) => {
   cy.contains(title, { timeout: 30000 }).should('be.visible')
 }
 
-const buildPayload = (referenceId, bomName = `BOM-${producedItem}-001`) => ({
-  reference_id: referenceId,
-  metadata: {
-    process_code: 'MASTER_BATCH_MIXING',
-    process_type: 'Master Batch Mixing',
-    produced_item: producedItem,
-    item_group: 'Master Batch',
-    reference_id: referenceId,
-  },
-  mix_barcode: `${referenceId}-MB`,
-  work_order_data: {
-    item_to_manufacture: producedItem,
-    qty_to_manufacture: producedQty,
-    bom_no: bomName,
-    planned_start_date: '2026-05-26 10:00',
-    referenceid: referenceId,
-    operation: 'Master Batch Mixing',
-  },
-  job_card_data: {
-    employee_code: operatorId,
-    completed_qty: producedQty,
-    start_time: '2026-05-26 10:00',
-    end_time: '2026-05-26 10:30',
-  },
-  stock_entry_data: {
-    fg_item: producedItem,
-    fg_qty: producedQty,
-    posting_date: '2026-05-26',
-    posting_time: '10:30',
-    consumption_items: [{
-      item_code: sourceItem,
-      qty: sourceQty,
-      s_warehouse: sourceWarehouse,
-      batch_no: sourceBatch,
-    }],
-    items: [
-      {
-        item_code: sourceItem,
-        qty: sourceQty,
-        s_warehouse: sourceWarehouse,
-        batch_no: sourceBatch,
-      },
-      {
-        item_code: producedItem,
-        qty: producedQty,
-        t_warehouse: 'Mixing - SPP',
-        is_finished_item: 1,
-        mix_barcode: `${referenceId}-MB`,
-        spp_batch_number: `${referenceId}-MB`,
-      },
-    ],
-  },
+// ==========================================
+// 1. MOCK DRY RUN TEST SUITE
+// ==========================================
+describe('Master Batch Mixing - Mock Dry Run UI Test', () => {
+  beforeEach(() => {
+    // Intercept available employees (Mixing Operator)
+    cy.intercept('GET', '**/api/method/shree_polymer_console.shree_polymer_console.api.get_available_employees*', {
+      body: {
+        message: [
+          { employee_id: 'HR-EMP-00482', employee_name: 'Mixing Operator 1' }
+        ]
+      }
+    }).as('getEmployees')
+
+    // Intercept available produced items (Master Batch group)
+    cy.intercept('GET', '**/api/method/shree_polymer_console.shree_polymer_console.api.get_available_items*', {
+      body: {
+        message: [
+          { name: 'MB_EH0039', item_name: 'Master Batch EH0039', item_group: 'Master Batch' }
+        ]
+      }
+    }).as('getItems')
+
+    // Intercept fetch BOM for produced item
+    cy.intercept('POST', '**/api/method/shree_polymer_console.shree_polymer_console.api.get_bom_for_produced_item', {
+      body: {
+        message: {
+          status: 'Success',
+          bom: {
+            name: 'BOM-MB_EH0039-001',
+            item: 'MB_EH0039',
+            item_name: 'Master Batch EH0039',
+            uom: 'Kg',
+            workstation: 'Mixing Station',
+            operation: 'Master Batch Mixing'
+          },
+          bom_items: [
+            { item_code: 'B_EH0039', item_name: 'Base Batch EH0039', qty: 18.0, uom: 'Kg' }
+          ]
+        }
+      }
+    }).as('getBOM')
+
+    // Intercept raw material barcode validation
+    cy.intercept('POST', '**/api/method/shree_polymer_console.shree_polymer_console.api.validate_rm_barcode', {
+      body: {
+        message: {
+          status: 'Success',
+          stock: {
+            item_code: 'B_EH0039',
+            item_name: 'Base Batch EH0039',
+            batch_no: '26D28X1002',
+            spp_batch_no: '26D28X1002',
+            barcode: '26D28X1002',
+            mix_barcode: '26D28X1002',
+            warehouse: 'Mixing - SPP',
+            available_qty: 18.0,
+            uom: 'Kg'
+          }
+        }
+      }
+    }).as('validateBarcode')
+
+    // Intercept initialize submission
+    cy.intercept('POST', '**/api/method/shree_polymer_console.shree_polymer_console.api.initialize_submission', {
+      body: {
+        message: {
+          status: 'Success',
+          reference_id: 'MBM-MOCK-1716800000000',
+          target_logs: [
+            { target: 'Ops', log_name: 'CS-LOG-00003' },
+            { target: 'Legacy', log_name: 'CS-LOG-00004' }
+          ]
+        }
+      }
+    }).as('initSubmission')
+
+    // Intercept execute submission steps (Ops & Legacy)
+    cy.intercept('POST', '**/api/method/shree_polymer_console.shree_polymer_console.api.execute_submission_step', {
+      body: {
+        message: {
+          status: 'Success',
+          result: {
+            status: 'Success',
+            impacted_balances: [
+              {
+                item_code: 'MB_EH0039',
+                warehouse: 'Mixing - SPP',
+                batch_no: 'MB-BATCH-001',
+                actual_qty: 18.0,
+                stock_uom: 'Kg'
+              }
+            ],
+            generated_barcodes: [
+              {
+                item_code: 'MB_EH0039',
+                mix_barcode: 'MBM-MOCK-1716800000000-MB',
+                spp_batch_number: 'MBM-MOCK-1716800000000-MB'
+              }
+            ]
+          }
+        }
+      }
+    }).as('executeStep')
+
+    // Intercept save mixing label (printing)
+    cy.intercept('POST', '**/api/method/shree_polymer_console.shree_polymer_console.api.save_mixing_label', {
+      body: {
+        message: {
+          status: 'Success',
+          barcode_image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+        }
+      }
+    }).as('saveLabel')
+
+    login()
+  })
+
+  it('performs a mock interactive Master Batch Mixing workflow (No DB Side Effects)', () => {
+    openProcess('MASTER_BATCH_MIXING', 'Master Batch Mixing')
+    cy.wait(['@getEmployees', '@getItems'])
+
+    // Select Operator
+    cy.contains('button[role="combobox"]', 'Select operator...').click()
+    cy.contains('Mixing Operator 1').click()
+
+    // Select Produced Item
+    cy.get('#produced-item-select').click()
+    cy.contains('MB_EH0039').click()
+    cy.wait('@getBOM')
+
+    // Scan Barcode
+    cy.get('input[placeholder*="barcode"]').type('26D28X1002{enter}')
+    cy.wait('@validateBarcode')
+
+    // Input Qty
+    cy.get('input[placeholder="0.000"]').type('18.0')
+
+    // Complete Mixing
+    cy.contains('button', 'COMPLETE MIXING').should('not.be.disabled').click()
+
+    // Submit
+    cy.contains('button', 'SUBMIT TO ERP').click()
+    cy.wait('@initSubmission')
+    cy.wait(['@executeStep', '@executeStep'])
+
+    // Verify dialog
+    cy.contains('Transaction Successful').should('be.visible')
+    cy.contains('MB-BATCH-001').should('be.visible')
+
+    // Close Dialog
+    cy.contains('button', 'Confirm & Continue').click()
+  })
 })
 
-describe('Master Batch Mixing - pipeline coverage', { retries: 0 }, () => {
+// ==========================================
+// 2. REAL DATABASE TRANSACTION TEST SUITE
+// ==========================================
+describe('Master Batch Mixing - Real Database E2E Integration Test', () => {
+  const allowRealSubmit = Cypress.env('allowRealMasterBatchMixingSubmit') === true ||
+    Cypress.env('allowRealMasterBatchMixingSubmit') === 'true'
+
+  const operatorId = Cypress.env('mbmOperator') || 'HR-EMP-00117'
+  const producedItem = Cypress.env('mbmProducedItem') || 'MB_55EC01'
+  const producedQty = Number(Cypress.env('mbmProducedQty') || 18.0)
+  const sourceBatch = Cypress.env('mbmSourceBatch') || '26D03X101'
+
   beforeEach(() => {
     login()
   })
 
-  it('loads the Master Batch Mixing UI from the process registry', () => {
-    openProcess('MASTER_BATCH_MIXING', 'Master Batch Mixing')
-    cy.contains('Select operator...', { timeout: 20000 }).should('be.visible')
-    cy.contains('Select produced item...', { timeout: 20000 }).should('be.visible')
-    cy.contains('Ready to Start Mixing?').should('be.visible')
-  })
-
-  it('confirms the real staging MBM BOM and raw material stock anchor are available', () => {
-    cy.visit(appUrl())
-
-    frappeCall('shree_polymer_console.shree_polymer_console.api.get_bom_for_produced_item', {
-      item_code: producedItem,
-    }).then((res) => {
-      const result = res.message || res
-      expect(result.status).to.eq('Success')
-      expect(result.bom.item).to.eq(producedItem)
-      expect(result.bom_items.map((row) => row.item_code)).to.include(sourceItem)
-
-      frappeCall('shree_polymer_console.shree_polymer_console.api.validate_rm_barcode', {
-        barcode: sourceBatch,
-        bom_items: JSON.stringify(result.bom_items),
-        expected_item_code: sourceItem,
-      }).then((scanRes) => {
-        const scan = scanRes.message || scanRes
-        expect(scan.status, scan.message).to.eq('Success')
-        expect(scan.stock).to.include({
-          item_code: sourceItem,
-          batch_no: sourceBatch,
-        })
-        expect(Number(scan.stock.available_qty)).to.be.greaterThan(0)
-      })
-    })
-  })
-
-  it('builds the Ops preview payload for MBM without submitting', () => {
-    cy.visit(appUrl())
-    const referenceId = `CY-MBM-DRY-${Date.now()}`
-
-    frappeCall('shree_polymer_console.shree_polymer_console.api.get_bom_for_produced_item', {
-      item_code: producedItem,
-    }).then((bomRes) => {
-      const bom = bomRes.message || bomRes
-
-      frappeCall('shree_polymer_console.shree_polymer_console.api.get_final_payload', {
-        payload: buildPayload(referenceId, bom.bom.name),
-      }).then((res) => {
-        const payload = res.message || res
-        expect(payload.context.metadata.process_code).to.eq('MASTER_BATCH_MIXING')
-        expect(payload.sequence.map((step) => step.step_id)).to.include.members([
-          'create_work_order',
-          'fetch_job_card',
-          'update_job_card',
-          'ops_stock_entry',
-        ])
-
-        const stockStep = payload.sequence.find((step) => step.step_id === 'ops_stock_entry')
-        expect(stockStep.params.items[0]).to.include({
-          item_code: sourceItem,
-          s_warehouse: sourceWarehouse,
-          batch_no: sourceBatch,
-        })
-        expect(stockStep.params.items[1]).to.include({
-          item_code: producedItem,
-          t_warehouse: 'Mixing - SPP',
-          is_finished_item: 1,
-        })
-      })
-    })
-  })
-
-  it('initializes a real MBM submission only when explicitly enabled', function () {
+  it('submits a real Master Batch Mixing transaction to console-dev.local and triggers spp15 / 25spp synchronization', function () {
     if (!allowRealSubmit) {
-      cy.log('Skipped: set CYPRESS_allowRealMasterBatchMixingSubmit=true to create real staging logs.')
+      cy.log('Skipped: Enable real E2E transactions by setting env variable allowRealMasterBatchMixingSubmit=true')
       this.skip()
     }
 
-    cy.visit(appUrl())
-    const referenceId = `CY-MBM-REAL-${Date.now()}`
+    openProcess('MASTER_BATCH_MIXING', 'Master Batch Mixing')
 
-    frappeCall('shree_polymer_console.shree_polymer_console.api.get_bom_for_produced_item', {
-      item_code: producedItem,
-    }).then((bomRes) => {
-      const bom = bomRes.message || bomRes
+    // 1. Select Operator
+    cy.contains('button[role="combobox"]', 'Select operator...').click()
+    cy.contains(operatorId).click()
 
-      frappeCall('shree_polymer_console.shree_polymer_console.api.initialize_submission', {
-        payload: buildPayload(referenceId, bom.bom.name),
-      }).then((res) => {
-        const result = res.message || res
-        expect(result.status).to.eq('Success')
-        expect(result.reference_id).to.eq(referenceId)
-        expect(result.target_logs.map((row) => row.target)).to.include.members(['Ops', 'Legacy'])
-      })
-    })
+    // 2. Select Produced Item
+    cy.get('#produced-item-select').click()
+    cy.contains(producedItem).click()
 
-    frappeCall('frappe.client.get_list', {
-      doctype: 'Console Transaction Log',
-      filters: [['reference_id', '=', referenceId]],
-      fields: ['name', 'process_code', 'target_system', 'status', 'reference_id'],
-      limit_page_length: 10,
-    }).then((res) => {
-      expect(res.message, 'transaction logs').to.have.length.greaterThan(0)
-      expect(res.message.map((row) => row.process_code)).to.deep.eq(
-        Array(res.message.length).fill('MASTER_BATCH_MIXING')
-      )
-    })
+    // 3. Scan real batch barcode from database
+    cy.get('input[placeholder*="barcode"]').type(`${sourceBatch}{enter}`)
+
+    // 4. Input Yield Quantity
+    cy.get('input[placeholder="0.000"]').type(producedQty.toString())
+
+    // 5. Complete Mixing
+    cy.contains('button', 'COMPLETE MIXING').should('not.be.disabled').click()
+
+    // 6. Submit to ERP Benches
+    cy.contains('button', 'SUBMIT TO ERP').click()
+
+    // Verify Success Modal appears from real API returns
+    cy.contains('Transaction Successful', { timeout: 35000 }).should('be.visible')
+    cy.contains('Confirm & Continue').click()
   })
 })

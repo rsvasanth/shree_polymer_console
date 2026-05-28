@@ -232,7 +232,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
         }
         
         const draft: BlankingDraftItem = {
-            id: crypto.randomUUID(),
+            id: Math.random().toString(36).substring(2, 15) + Date.now().toString(36),
             sheeting_clip: activeClipData.sheeting_clip,
             compound: activeClipData.compound,
             spp_batch_number: activeClipData.spp_batch_number,

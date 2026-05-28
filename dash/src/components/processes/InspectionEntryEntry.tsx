@@ -161,7 +161,7 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
     function addDefectRow() {
         setDefects(prev => [
             ...prev,
-            { id: crypto.randomUUID(), defect_type: '', rejected_nos: '', rejected_kg: '' }
+            { id: Math.random().toString(36).substring(2, 15) + Date.now().toString(36), defect_type: '', rejected_nos: '', rejected_kg: '' }
         ])
     }
 

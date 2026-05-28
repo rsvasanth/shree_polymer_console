@@ -4912,7 +4912,7 @@ def retry_transaction(log_name: str):
             else:
                 req_params = {
                     "payload": json.dumps(stored, default=str),
-                    "process_type": log.process_type or "",
+                    "process_type": log.process_type or log.process_code or "",
                     "reference_id": log.reference_id or ""
                 }
     except Exception as parse_err:
