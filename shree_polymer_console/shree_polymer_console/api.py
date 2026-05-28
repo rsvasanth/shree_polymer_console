@@ -4666,8 +4666,7 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         remote_name = captured_msg.get("reference_name") or captured_msg.get("log_name")
         
         if hasattr(doc, "apply_bridge_result"):
-            kw = captured_msg if isinstance(captured_msg, dict) else {}
-            doc.apply_bridge_result(target, status, remote_name, detailed_err_val, captured_msg, **kw)
+            doc.apply_bridge_result(target, status, remote_name, detailed_err_val, captured_msg)
         else:
             # Absolute worst-case fallback (if a doctype hasn't implemented the new method)
             update_data = {}
