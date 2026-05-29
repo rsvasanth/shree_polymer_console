@@ -598,7 +598,7 @@ def run():
         "steps": [
           {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "required_role IN ['Quality Inspector', 'Quality Manager']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
           {"idx": 2, "label": "Scan Lot Number", "method": "validate_lot_number", "validations": "{\"required\": true}", "is_primary_input": 1, "output_mapping": "lot_no,job_card,item_code,production_item,mould,press"},
-          {"idx": 3, "label": "Inspection Type", "output_mapping": "inspection_type", "settings": "{\"input_type\": \"select\", \"options\": [{\"label\": \"Line Inspection\", \"value\": \"LINE_INSPECTION\"}, {\"label\": \"Patrol Inspection\", \"value\": \"PATROL_INSPECTION\"}, {\"label\": \"Lot Inspection\", \"value\": \"LOT_INSPECTION\"}], \"required\": true}"},
+          {"idx": 3, "label": "Inspection Type", "output_mapping": "inspection_type", "settings": "{\"input_type\": \"select\", \"options\": [{\"label\": \"Line Inspection\", \"value\": \"LINE_INSPECTION\"}], \"required\": true}"},
           {"idx": 4, "label": "Enter Defects", "output_mapping": "items", "settings": "{\"input_type\": \"table\", \"columns\": [{\"field\": \"defect_type\", \"label\": \"Defect Type\"}, {\"field\": \"rejected_nos\", \"label\": \"Rejected Nos\"}, {\"field\": \"rejected_kg\", \"label\": \"Rejected Kg\"}]}"},
           {"idx": 5, "label": "Submit Inspection", "output_mapping": "status", "settings": "{\"trigger_button\": true}"}
         ],
@@ -668,7 +668,7 @@ def run():
         "steps": [
           {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "required_role IN ['Quality Inspector', 'Quality Manager']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
           {"idx": 2, "label": "Scan Lot Number", "method": "validate_lot_number", "validations": "{\"required\": true}", "is_primary_input": 1, "output_mapping": "lot_no,job_card,item_code,production_item,mould,press"},
-          {"idx": 3, "label": "Inspection Type", "output_mapping": "inspection_type", "settings": "{\"input_type\": \"select\", \"options\": [{\"label\": \"Line Inspection\", \"value\": \"LINE_INSPECTION\"}, {\"label\": \"Patrol Inspection\", \"value\": \"PATROL_INSPECTION\"}, {\"label\": \"Lot Inspection\", \"value\": \"LOT_INSPECTION\"}], \"required\": true}"},
+          {"idx": 3, "label": "Inspection Type", "output_mapping": "inspection_type", "settings": "{\"input_type\": \"select\", \"options\": [{\"label\": \"Patrol Inspection\", \"value\": \"PATROL_INSPECTION\"}], \"required\": true}"},
           {"idx": 4, "label": "Enter Defects", "output_mapping": "items", "settings": "{\"input_type\": \"table\", \"columns\": [{\"field\": \"defect_type\", \"label\": \"Defect Type\"}, {\"field\": \"rejected_nos\", \"label\": \"Rejected Nos\"}, {\"field\": \"rejected_kg\", \"label\": \"Rejected Kg\"}]}"},
           {"idx": 5, "label": "Submit Inspection", "output_mapping": "status", "settings": "{\"trigger_button\": true}"}
         ],
@@ -737,7 +737,7 @@ def run():
         "steps": [
           {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "required_role IN ['Quality Inspector', 'Quality Manager']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
           {"idx": 2, "label": "Scan Lot Number", "method": "validate_lot_number", "validations": "{\"required\": true}", "is_primary_input": 1, "output_mapping": "lot_no,job_card,item_code,production_item,mould,press"},
-          {"idx": 3, "label": "Inspection Type", "output_mapping": "inspection_type", "settings": "{\"input_type\": \"select\", \"options\": [{\"label\": \"Line Inspection\", \"value\": \"LINE_INSPECTION\"}, {\"label\": \"Patrol Inspection\", \"value\": \"PATROL_INSPECTION\"}, {\"label\": \"Lot Inspection\", \"value\": \"LOT_INSPECTION\"}], \"required\": true}"},
+          {"idx": 3, "label": "Inspection Type", "output_mapping": "inspection_type", "settings": "{\"input_type\": \"select\", \"options\": [{\"label\": \"Lot Inspection\", \"value\": \"LOT_INSPECTION\"}], \"required\": true}"},
           {"idx": 4, "label": "Enter Defects", "output_mapping": "items", "settings": "{\"input_type\": \"table\", \"columns\": [{\"field\": \"defect_type\", \"label\": \"Defect Type\"}, {\"field\": \"rejected_nos\", \"label\": \"Rejected Nos\"}, {\"field\": \"rejected_kg\", \"label\": \"Rejected Kg\"}]}"},
           {"idx": 5, "label": "Submit Inspection", "output_mapping": "status", "settings": "{\"trigger_button\": true}"}
         ],
