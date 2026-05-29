@@ -409,6 +409,7 @@ def sync_master_data(is_background=False, force=False):
 			"Sheeting Clip": _sync_sheeting_clips,
 			"Blanking Bin": _sync_blanking_bins,
 			"Mould Specification": _sync_mould_specifications,
+			"Asset": _sync_assets,
 			"Press Mould Specification": _sync_press_mould_specifications,
 			"Quality Inspection": lambda d: _sync_quality_inspections(d, data.get("quality_inspection_readings", [])),
 			"Shift Type": _sync_shift_types,
@@ -914,6 +915,31 @@ def _sync_spp_inspection_template_defects(template_defects):
 				title="SPP Inspection Template Defects Sync Error",
 				message=f"Template: {template_name}\nError: {e}",
 			)
+
+
+def _sync_assets(assets):
+	"""Upsert physical Asset records (Blanking Bins + Moulds) from Ops.
+
+	Replaces the lazy-stub Console Asset rows that were created with empty
+	bin_weight/location fields. Enables Console to validate BDE bin scans
+	(tare weight, location) and emit Asset Movement source_location
+	declaratively from Console Process Template actions.
+	"""
+	print(f"- Assets ({len(assets)})")
+	for a in assets:
+		_upsert_doc("Console Asset", a["name"], {
+			"asset_name": a.get("asset_name") or a["name"],
+			"item_code": a.get("item_code"),
+			"item_name": a.get("item_name"),
+			"barcode_text": a.get("barcode_text"),
+			"bin_weight": flt(a.get("bin_weight") or 0),
+			"location": a.get("location"),
+			"status": a.get("status"),
+			"company": a.get("company"),
+			"asset_category": a.get("asset_category"),
+			"ops_name": a["name"],
+			"synced_at": now(),
+		})
 
 
 def _sync_blanking_bins(bins):

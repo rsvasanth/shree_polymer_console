@@ -9,6 +9,13 @@
  "field_order": [
   "asset_name",
   "barcode_text",
+  "asset_category",
+  "item_code",
+  "item_name",
+  "bin_weight",
+  "location",
+  "status",
+  "company",
   "synced_at",
   "ops_name",
   "last_synced",
@@ -46,6 +53,28 @@
    "fieldname": "bin_weight",
    "fieldtype": "Float",
    "label": "Bin Weight (Kgs)"
+  },
+  {
+   "fieldname": "asset_category",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Asset Category"
+  },
+  {
+   "fieldname": "location",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Location"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Data",
+   "label": "Status"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Data",
+   "label": "Company"
   },
   {
    "fieldname": "synced_at",

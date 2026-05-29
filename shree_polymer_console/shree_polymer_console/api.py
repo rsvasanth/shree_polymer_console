@@ -5795,15 +5795,17 @@ def apply_bin_updates(mappings: list):
         ops_name = m.get("name")
         if not ops_name: continue
         
-        # Ensure the bin (Asset) exists locally
+        # Console Asset is now populated by sync_handler._sync_assets from the
+        # Ops Asset master surface (get_assets in shree_polymer_ops.sync_api).
+        # If a bin is missing here it indicates the master sync hasn't caught up
+        # for that asset_category — surface that as a log rather than insert
+        # an empty stub that downstream readers would treat as authoritative.
         bin_id = m.get("blanking__bin")
         if bin_id and not frappe.db.exists("Console Asset", bin_id):
-            frappe.get_doc({
-                "doctype": "Console Asset",
-                "asset_name": bin_id,
-                "barcode_text": bin_id,
-                "synced_at": timestamp
-            }).insert(ignore_permissions=True)
+            frappe.log_error(
+                f"Console Asset {bin_id} not synced from Ops; bin mapping will reference an unknown bin",
+                "sync_bin_mappings: missing Console Asset",
+            )
 
         existing = frappe.db.exists("Console Item Bin Mapping", {"ops_reference": ops_name})
         if not existing:

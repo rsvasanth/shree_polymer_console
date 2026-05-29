@@ -72,7 +72,34 @@ class ConsoleBlankingDCEntry(Document):
             set_payload['error_log_summary'] = str(error).split('\n')[0][:140]
         if set_payload:
             frappe.db.set_value(self.doctype, self.name, set_payload, update_modified=False)
-        self.reload()
+
+        # Step 4 — self-heal residual race: re-read final state and correct
+        # if a concurrent callback raced the aggregate write.
+        final = frappe.db.get_value(
+            self.doctype, self.name,
+            ['ops_sync_status', 'legacy_sync_status', 'sync_status', 'docstatus'],
+            as_dict=True,
+        ) or {}
+        if (final.get('ops_sync_status') == 'Success'
+                and final.get('legacy_sync_status') == 'Success'
+                and final.get('sync_status') != 'Success'):
+            frappe.db.set_value(self.doctype, self.name, 'sync_status', 'Success', update_modified=False)
+            final['sync_status'] = 'Success'
+
+        # Step 5 — auto-submit on full success using a freshly-loaded doc
+        # (self has stale in-memory state from before the leg writes).
+        if final.get('sync_status') == 'Success' and final.get('docstatus') == 0:
+            fresh = frappe.get_doc(self.doctype, self.name)
+            if fresh.docstatus == 0:
+                try:
+                    fresh.submit()
+                except Exception as e:
+                    frappe.log_error(
+                        f'Auto-submit failed for {fresh.name}: {e}',
+                        f'apply_bridge_result.{self.doctype}',
+                    )
+
+        frappe.db.commit()
 
     # ------------------------------------------------------------------
     # Internal helpers
