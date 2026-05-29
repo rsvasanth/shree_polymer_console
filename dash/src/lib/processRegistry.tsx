@@ -17,6 +17,8 @@ import { BlankBinInwardEntry } from '@/components/processes/BlankBinInwardEntry'
 import { MouldingProductionEntry } from '@/components/processes/MouldingProductionEntry';
 import { SubLotProcessEntry } from '@/components/processes/SubLotProcessEntry';
 import { DeflashingEntry } from '@/components/processes/DeflashingEntry';
+import { DeflashDispatchEntry } from '@/components/processes/DeflashDispatchEntry';
+import { DeflashReceivingEntry } from '@/components/processes/DeflashReceivingEntry';
 import { QualityControlEntry } from '@/components/processes/QualityControlEntry';
 import { PackingEntry } from '@/components/processes/PackingEntry';
 import { DespatchEntry } from '@/components/processes/DespatchEntry'
@@ -77,8 +79,14 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'MOULDING_PRODUCTION_ENTRY': MouldingProductionEntry,
     'SUB_LOT_PROCESS': SubLotProcessEntry,
     'SubLotProcessEntry': SubLotProcessEntry,
+    // DEFLASHING legacy stub kept for back-compat; DEFLASH_DISPATCH /
+    // DEFLASH_RECEIVING are the real operator-facing flows.
     'DEFLASHING': DeflashingEntry,
     'DeflashingEntry': DeflashingEntry,
+    'DEFLASH_DISPATCH': DeflashDispatchEntry,
+    'DeflashDispatchEntry': DeflashDispatchEntry,
+    'DEFLASH_RECEIVING': DeflashReceivingEntry,
+    'DeflashReceivingEntry': DeflashReceivingEntry,
     'QUALITY_CONTROL': QualityControlEntry,
     'QualityControlEntry': QualityControlEntry,
     'PACKING': PackingEntry,
@@ -88,10 +96,11 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'WORK_PLANNING': WorkPlanningEntry,
     'WorkPlanningEntry': WorkPlanningEntry,
 
-    // Production Inspection Entry (Line/Patrol/Lot)
+    // Production Inspection Entry (Line/Patrol/Lot/Incoming)
     'LINE_INSPECTION': InspectionEntryEntry,
     'PATROL_INSPECTION': InspectionEntryEntry,
     'LOT_INSPECTION': InspectionEntryEntry,
+    'INCOMING_INSPECTION': InspectionEntryEntry,
     'InspectionEntryEntry': InspectionEntryEntry,
 };
 

@@ -4541,6 +4541,78 @@ def validate_production_inspection_business_rules(doc):
 
 
 @frappe.whitelist()
+def validate_deflashing_vendor_code(vendor_code: str) -> dict:
+    """Resolve a scanned vendor code (e.g. 'DF039') to its vendor warehouse.
+
+    Legacy stores vendor warehouses as 'DF039:  SANTHANAKUMARI - SPP INDIA'.
+    Until a dedicated Console Deflashing Vendor master exists, this is a
+    lightweight pass-through that accepts the scanned code and returns it as
+    both vendor_warehouse_id and vendor_warehouse. The bridge resolves the
+    full legacy warehouse name on its side.
+    """
+    if not vendor_code:
+        return {"ok": False, "error": "Vendor code is empty"}
+
+    vendor_code = vendor_code.strip()
+    # Future: look up Console Deflashing Vendor master and return full warehouse
+    return {
+        "ok": True,
+        "vendor_warehouse_id": vendor_code,
+        "vendor_warehouse": vendor_code,
+    }
+
+
+@frappe.whitelist()
+def validate_deflash_dispatch_lot(lot_no: str) -> dict:
+    """Resolve a lot for Deflash Dispatch (U2-Store -> vendor).
+
+    Reuses validate_lot_number for the core job-card context (item, batch,
+    mould, etc.) and adds deflash-specific source warehouse (U2-Store).
+    """
+    base = validate_lot_number(lot_no)
+    if not base.get("ok"):
+        return base
+
+    # Deflash dispatch always sources from U2-Store on the SPP factory.
+    base["source_warehouse"] = "U2-Store - SPP"
+    return base
+
+
+@frappe.whitelist()
+def validate_deflash_receiving_lot(lot_no: str) -> dict:
+    """Resolve a lot for Deflash Receiving (vendor -> U2-Store).
+
+    On top of the base lot context, looks up the originating Console Deflash
+    Dispatch Entry by lot_number so the UI can auto-fill dispatch_reference
+    and qty_despatched_nos — the values the variance section anchors on.
+    """
+    base = validate_lot_number(lot_no)
+    if not base.get("ok"):
+        return base
+
+    cdde = frappe.db.get_value(
+        "Console Deflash Dispatch Entry",
+        {
+            "lot_number": lot_no,
+            "docstatus": ["!=", 2],
+        },
+        ["name", "qty", "vendor_warehouse", "vendor_warehouse_id"],
+        as_dict=True,
+        order_by="creation desc",
+    )
+    if cdde:
+        base["dispatch_reference"] = cdde.name
+        base["qty_despatched_nos"] = flt(cdde.qty)
+        base["vendor_warehouse"] = cdde.vendor_warehouse or ""
+        base["vendor_warehouse_id"] = cdde.vendor_warehouse_id or ""
+    else:
+        base["dispatch_reference"] = ""
+        base["qty_despatched_nos"] = 0
+
+    return base
+
+
+@frappe.whitelist()
 def validate_lot_number(lot_no: str) -> dict:
     """Validate a Production lot number and resolve its Job Card context.
 
