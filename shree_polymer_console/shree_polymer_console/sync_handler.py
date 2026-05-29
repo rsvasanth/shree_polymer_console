@@ -1116,6 +1116,7 @@ def _ensure_qi_sync_config(settings):
 		("SPP Inspection Template", 0),
 		("SPP Inspection Template Defect", 0),
 		("Blanking Bin", 28),
+		("Work Plan Item Target", 30),
 	]
 	for dt, priority in required:
 		row = next((c for c in settings.sync_configurations if c.sync_doctype == dt), None)

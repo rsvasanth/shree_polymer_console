@@ -22,11 +22,11 @@ class ConsoleWorkPlanning(Document):
 
 		# Rule 1 — shift_series required (carried from Ops; Dash should set it)
 		if not self.shift_series:
-			frappe.throw("<b>Shift Series</b> is not set on Work Planning.")
+			frappe.throw("Shift Series is not set on Work Planning.")
 
 		# Rule 2 — shift_time required
 		if not self.shift_time:
-			frappe.throw("<b>Shift Time</b> is not set on Work Planning.")
+			frappe.throw("Shift Time is not set on Work Planning.")
 
 		# Rule 5 — at least one item row
 		if not self.items:
@@ -48,9 +48,9 @@ class ConsoleWorkPlanning(Document):
 			)
 			if dup:
 				frappe.throw(
-					f"Another submitted Work Planning <b>{dup}</b> already exists "
-					f"for date <b>{getdate(self.date)}</b> and shift series "
-					f"<b>{self.shift_series}</b>."
+					f"Another submitted Work Planning {dup} already exists "
+					f"for date {getdate(self.date)} and shift series "
+					f"{self.shift_series}."
 				)
 
 		# Rule 3 — target qty lookup for every item
@@ -85,8 +85,8 @@ class ConsoleWorkPlanning(Document):
 			label_word = "item" if len(missing) == 1 else "items"
 			frappe.throw(
 				f"Target Qty is not configured for {label_word} "
-				f"<b>{', '.join(missing)}</b> for shift type "
-				f"<b>{self.shift_type}</b>. "
+				f"{', '.join(missing)} for shift type "
+				f"{self.shift_type}. "
 				f"Set it on Console Work Plan Item Target before "
 				f"submitting Work Planning."
 			)
@@ -112,8 +112,8 @@ class ConsoleWorkPlanning(Document):
 			)
 			if bbi:
 				frappe.throw(
-					f"Cannot cancel Work Planning: lot <b>{lot}</b> is "
-					f"already consumed by Blank Bin Issue <b>{bbi}</b>."
+					f"Cannot cancel Work Planning: lot {lot} is "
+					f"already consumed by Blank Bin Issue {bbi}."
 				)
 
 			mpe = frappe.db.get_value(
@@ -123,9 +123,9 @@ class ConsoleWorkPlanning(Document):
 			)
 			if mpe:
 				frappe.throw(
-					f"Cannot cancel Work Planning: lot <b>{lot}</b> is "
+					f"Cannot cancel Work Planning: lot {lot} is "
 					f"already consumed by Moulding Production Entry "
-					f"<b>{mpe}</b>."
+					f"{mpe}."
 				)
 
 	def apply_bridge_result(self, target, status, remote_name, detailed_err_val, captured_msg=None):
