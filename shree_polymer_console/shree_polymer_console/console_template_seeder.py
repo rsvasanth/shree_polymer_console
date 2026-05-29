@@ -749,6 +749,75 @@ def run():
         "ui_component_name": "InspectionEntryEntry"
       },
 
+      "INCOMING_INSPECTION": {
+        "process_code": "INCOMING_INSPECTION",
+        "template_name": "Incoming Inspection",
+        "process_category": "Quality",
+        "sequence": 74,
+        "description": "Inspection on deflashed material received back from vendor — defect count and rejection routing",
+        "icon": "package-check",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "InspectionEntryEntry",
+        "entry_role": "Quality Inspector",
+        "output_doctypes": "Console SPP QC Inspection",
+        "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "U2-Store - SPP INDIA",
+            "ops_warehouse": "U2-Store - SPP"
+          },
+          {
+            "purpose": "Target",
+            "condition": "status == 'Accepted'",
+            "ops_warehouse": "U2-Store - SPP",
+            "legacy_warehouse": "U2-Store - SPP INDIA"
+          },
+          {
+            "purpose": "Scrap",
+            "condition": "status == 'Rejected'",
+            "ops_warehouse": "Moulding Rejection - SPP",
+            "legacy_warehouse": "Moulding Rejection  - SPP INDIA"
+          }
+        ],
+        "actions": [
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "INSPECTION_ENTRY",
+              "reference_id": "{{reference_id}}"
+            })
+          },
+          {
+            "action_id": "ops_sync",
+            "action_type": "call_method",
+            "target_doctype": "Console SPP QC Inspection",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "process_type": "INCOMING_INSPECTION",
+              "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "required_role IN ['Quality Inspector', 'Quality Manager']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Scan Lot Number", "method": "validate_lot_number", "validations": "{\"required\": true}", "is_primary_input": 1, "output_mapping": "lot_no,job_card,item_code,production_item,mould,press"},
+          {"idx": 3, "label": "Inspection Type", "output_mapping": "inspection_type", "settings": "{\"input_type\": \"select\", \"options\": [{\"label\": \"Incoming Inspection\", \"value\": \"INCOMING_INSPECTION\"}], \"required\": true}"},
+          {"idx": 4, "label": "Enter Defects", "output_mapping": "items", "settings": "{\"input_type\": \"table\", \"columns\": [{\"field\": \"defect_type\", \"label\": \"Defect Type\"}, {\"field\": \"rejected_nos\", \"label\": \"Rejected Nos\"}, {\"field\": \"rejected_kg\", \"label\": \"Rejected Kg\"}]}"},
+          {"idx": 5, "label": "Submit Inspection", "output_mapping": "status", "settings": "{\"trigger_button\": true}"}
+        ],
+        "is_inspection_type": 1,
+        "inspection_family": "Production",
+        "legacy_target_doctype": "Inspection Entry",
+        "ops_target_doctype": "Console SPP QC Inspection",
+        "validation_dispatch_method": "validate_production_inspection_business_rules",
+        "ui_component_name": "InspectionEntryEntry"
+      },
+
       "SHEETING_PROCESS": {
         "process_code": "SHEETING_PROCESS",
         "template_name": "Sheeting Process",
@@ -1253,32 +1322,154 @@ def run():
           {"idx": 4, "label": "Submit", "settings": "{\"trigger\": \"submit\"}"}
         ]
       },
-      "DEFLASHING": {
-        "process_code": "DEFLASHING",
-        "template_name": "Deflashing Receipt",
+      # ════════════════════════════════════════════════════════════════════════
+      # DEFLASH_DISPATCH / DEFLASH_RECEIVING — replace the legacy DEFLASHING
+      # stub. Mirror the legacy Deflashing Despatch Entry (DDE) / Deflashing
+      # Receipt Entry (DRE) scan flow, with the full DDE/DRE legacy
+      # validation running via call_method on the Legacy side.
+      # ════════════════════════════════════════════════════════════════════════
+      "DEFLASH_DISPATCH": {
+        "process_code": "DEFLASH_DISPATCH",
+        "template_name": "Deflash Dispatch Entry",
         "process_category": "Production",
         "sequence": 60,
-        "description": "Receive deflashed lots from vendors/sections",
-        "icon": "scissors",
+        "description": "Dispatch lots to deflashing vendor — moves stock from U2-Store to vendor warehouse",
+        "icon": "package-x",
         "is_active": 1,
         "company": "Shree Polymer Products",
-        "component_name": "DeflashingEntry",
+        "component_name": "DeflashDispatchEntry",
         "entry_role": "Deflashing Operator",
+        "output_doctypes": "Console Deflash Dispatch Entry, Stock Entry",
         "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "U2-Store - SPP INDIA",
+            "ops_warehouse": "U2-Store - SPP"
+          },
+          {
+            "purpose": "Target",
+            "legacy_warehouse": "{{vendor_warehouse}}",
+            "ops_warehouse": "{{vendor_warehouse}}"
+          }
+        ],
         "actions": [
           {
-            "action_id": "lot_receipt",
+            "action_id": "ops_stock_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops'",
             "payload_template": json.dumps({
-               "stock_entry_type": "Material Transfer",
-               "items": "{{lots}}"
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "company": "{{config.company}}",
+              "posting_date": "{{entry_date}}",
+              "reference_doctype": "Console Deflash Dispatch Entry",
+              "reference_name": "{{reference_id}}",
+              "items": [{
+                "item_code": "{{item}}",
+                "qty": "{{qty}}",
+                "s_warehouse": "{{config.ops_source_warehouse}}",
+                "t_warehouse": "{{vendor_warehouse}}",
+                "batch_no": "{{batch_no}}",
+                "spp_batch_number": "{{spp_batch_no}}"
+              }],
+              "__submit": True
+            })
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "DEFLASH_DISPATCH",
+              "reference_id": "{{reference_id}}"
             })
           }
         ],
         "steps": [
-          {"idx": 1, "label": "Despatch ID", "settings": "{\"input_type\": \"scan\"}"},
-          {"idx": 2, "label": "Lot Verification", "settings": "{\"input_type\": \"multi_select\"}"}
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "required_role IN ['Deflashing Operator', 'Production Supervisor']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Scan Deflashing Vendor", "settings": "{\"input_type\": \"scan\", \"required\": true}", "is_primary_input": 1, "output_mapping": "vendor_warehouse_id,vendor_warehouse"},
+          {"idx": 3, "label": "Scan Lot Number", "method": "validate_lot_number", "validations": "{\"required\": true}", "is_primary_input": 1, "output_mapping": "lot_number,batch_no,spp_batch_no,item,job_card,source_warehouse,qty"},
+          {"idx": 4, "label": "Confirm & Dispatch", "settings": "{\"trigger_button\": true}"}
+        ]
+      },
+
+      "DEFLASH_RECEIVING": {
+        "process_code": "DEFLASH_RECEIVING",
+        "template_name": "Deflash Receiving Entry",
+        "process_category": "Production",
+        "sequence": 61,
+        "description": "Receive deflashed lots back from vendor — moves stock from vendor warehouse to U2-Store with variance tracking",
+        "icon": "package-check",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "DeflashReceivingEntry",
+        "entry_role": "Deflashing Operator",
+        "output_doctypes": "Console Deflash Receiving Entry, Stock Entry",
+        "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {
+            "purpose": "Source",
+            "legacy_warehouse": "{{vendor_warehouse}}",
+            "ops_warehouse": "{{vendor_warehouse}}"
+          },
+          {
+            "purpose": "Target",
+            "legacy_warehouse": "U2-Store - SPP INDIA",
+            "ops_warehouse": "U2-Store - SPP"
+          },
+          {
+            "purpose": "Scrap",
+            "legacy_warehouse": "U3-Scrap - SPP INDIA",
+            "ops_warehouse": "F1 - Scrap - SPP"
+          }
+        ],
+        "actions": [
+          {
+            "action_id": "ops_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops'",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "company": "{{config.company}}",
+              "posting_date": "{{entry_date}}",
+              "reference_doctype": "Console Deflash Receiving Entry",
+              "reference_name": "{{reference_id}}",
+              "items": [{
+                "item_code": "{{item}}",
+                "qty": "{{product_weight}}",
+                "s_warehouse": "{{vendor_warehouse}}",
+                "t_warehouse": "{{config.ops_target_warehouse}}",
+                "batch_no": "{{batch_no}}",
+                "spp_batch_number": "{{spp_batch_no}}"
+              }],
+              "__submit": True
+            })
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "DEFLASH_RECEIVING",
+              "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "validations": "required_role IN ['Deflashing Operator', 'Production Supervisor']", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Scan Deflashing Vendor", "settings": "{\"input_type\": \"scan\", \"required\": true}", "is_primary_input": 1, "output_mapping": "vendor_warehouse_id,vendor_warehouse"},
+          {"idx": 3, "label": "Scan Lot Number", "method": "validate_lot_number", "validations": "{\"required\": true}", "is_primary_input": 1, "output_mapping": "lot_number,batch_no,spp_batch_no,item,dispatch_reference,qty_despatched_nos"},
+          {"idx": 4, "label": "Product Weight (Kg)", "settings": "{\"input_type\": \"number\", \"required\": true}", "output_mapping": "product_weight"},
+          {"idx": 5, "label": "Scrap Weight (Kg)", "settings": "{\"input_type\": \"number\", \"required\": true}", "output_mapping": "scrap_weight"},
+          {"idx": 6, "label": "Confirm & Receive", "settings": "{\"trigger_button\": true}"}
         ]
       },
       "QUALITY_CONTROL": {
