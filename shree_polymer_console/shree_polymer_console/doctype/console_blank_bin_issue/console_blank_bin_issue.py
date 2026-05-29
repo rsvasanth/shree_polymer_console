@@ -72,3 +72,50 @@ class ConsoleBlankBinIssue(Document):
             for item in self.items:
                 item.is_completed = 0
                 item.db_update()
+
+    @frappe.whitelist()
+    def apply_bridge_result(self, target, status, remote_name=None, error=None, *args, **kwargs):
+        """
+        Callback used by the Bridge to update sync status and references.
+        """
+        update_fields = {}
+        
+        if target == 'Ops':
+            update_fields['ops_sync_status'] = 'Synced' if status == 'Success' else 'Failed'
+            update_fields['ops_reference'] = remote_name
+            update_fields['ops_error_message'] = error
+        else:
+            update_fields['legacy_sync_status'] = 'Synced' if status == 'Success' else 'Failed'
+            update_fields['legacy_reference'] = remote_name
+            update_fields['legacy_error_message'] = error
+            
+        # Refresh from DB to avoid overwriting a previous leg's success
+        self.reload()
+        
+        # Merge memory updates into refreshed state
+        for k, v in update_fields.items():
+            setattr(self, k, v)
+
+        # Unified status summary
+        if self.ops_sync_status == 'Synced' and self.legacy_sync_status == 'Synced':
+            self.sync_status = 'Success'
+        elif self.ops_sync_status == 'Failed' or self.legacy_sync_status == 'Failed':
+            self.sync_status = 'Failed'
+        elif self.ops_sync_status == 'Synced' or self.legacy_sync_status == 'Synced':
+            self.sync_status = 'Partial'
+        else:
+            self.sync_status = 'Pending'
+            
+        if error:
+            self.error_log_summary = str(error).split('\n')[0][:140]
+
+        # Use Document API for persistence
+        self.flags.ignore_validate_update_after_submit = True
+        self.save(ignore_permissions=True)
+
+        # AUTO-SUBMIT: If verified success across all targets, transition from Draft to Submitted
+        if self.sync_status == 'Success' and self.docstatus == 0:
+            try:
+                self.submit()
+            except Exception as e:
+                frappe.log_error(f'Auto-submit failed for {self.name}: {str(e)}', 'apply_bridge_result')

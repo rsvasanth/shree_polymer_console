@@ -100,7 +100,7 @@
             "fieldname": "operator_id",
             "fieldtype": "Link",
             "label": "Operator",
-            "options": "Employee",
+            "options": "Console Employee",
             "read_only": 1
         },
         {

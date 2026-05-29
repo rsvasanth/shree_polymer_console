@@ -25,7 +25,11 @@ def apply_bridge_result(reference_id, target, status, remote_name=None, error=No
         "Console Sheeting Process",
         "Console Cut Bit Transfer",
         "Console Compound Deviation",
-        "Console Compound Inspection"
+        "Console Compound Inspection",
+        "Console Blanking DC Entry",
+        "Console Blank Bin Issue",
+        "Console SPP QC Inspection",
+        "Console Work Planning"
     ]
     
     found = False
