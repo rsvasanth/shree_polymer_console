@@ -97,7 +97,7 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
     const [lotError, setLotError] = useState('')
 
     // Inspection type state
-    const [inspectionType, setInspectionType] = useState<'LINE_INSPECTION' | 'PATROL_INSPECTION' | 'LOT_INSPECTION' | ''>('')
+    const [inspectionType, setInspectionType] = useState<'LINE_INSPECTION' | 'PATROL_INSPECTION' | 'LOT_INSPECTION' | 'INCOMING_INSPECTION' | ''>('')
 
     // Defect rows state
     const [defects, setDefects] = useState<DefectRow[]>([])
@@ -174,7 +174,7 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
 
     // ── Inspection type select ────────────────────────────────────────────────
 
-    function handleTypeSelect(type: 'LINE_INSPECTION' | 'PATROL_INSPECTION' | 'LOT_INSPECTION') {
+    function handleTypeSelect(type: 'LINE_INSPECTION' | 'PATROL_INSPECTION' | 'LOT_INSPECTION' | 'INCOMING_INSPECTION') {
         setInspectionType(type)
         setStep('defects')
     }
@@ -354,8 +354,8 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             title="Production Inspection Entry"
             subtitle={
                 inspectionType
-                    ? { LINE_INSPECTION: 'Line Inspection', PATROL_INSPECTION: 'Patrol Inspection', LOT_INSPECTION: 'Lot Inspection' }[inspectionType]
-                    : 'Line, patrol, and lot inspection'
+                    ? { LINE_INSPECTION: 'Line Inspection', PATROL_INSPECTION: 'Patrol Inspection', LOT_INSPECTION: 'Lot Inspection', INCOMING_INSPECTION: 'Incoming Inspection' }[inspectionType]
+                    : 'Line, patrol, lot, and incoming inspection'
             }
             onCancel={onCancel}
             bodyScrollable
@@ -379,7 +379,7 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                             { label: 'Production Lot', value: lotContext?.lot_no || lotInput, done: Boolean(lotContext), active: step === 'lot' },
                             {
                                 label: 'Inspection Type',
-                                value: inspectionType ? { LINE_INSPECTION: 'Line Inspection', PATROL_INSPECTION: 'Patrol Inspection', LOT_INSPECTION: 'Lot Inspection' }[inspectionType] : '',
+                                value: inspectionType ? { LINE_INSPECTION: 'Line Inspection', PATROL_INSPECTION: 'Patrol Inspection', LOT_INSPECTION: 'Lot Inspection', INCOMING_INSPECTION: 'Incoming Inspection' }[inspectionType] : '',
                                 done: Boolean(inspectionType),
                                 active: step === 'type',
                             },
@@ -500,7 +500,13 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                             { value: 'LINE_INSPECTION', label: 'Line\nInspection', icon: Activity, desc: 'During production run' },
                             { value: 'PATROL_INSPECTION', label: 'Patrol\nInspection', icon: Clock, desc: 'Periodic sampling' },
                             { value: 'LOT_INSPECTION', label: 'Lot\nInspection', icon: Package, desc: 'Final lot acceptance' },
-                        ] as const).map(({ value, label, icon: Icon, desc }) => (
+                            { value: 'INCOMING_INSPECTION', label: 'Incoming\nInspection', icon: ShieldCheck, desc: 'Returned deflashed material' },
+                        ] as const)
+                            // When the operator opened a specific inspection process,
+                            // filter the picker to that single type. Falls back to
+                            // showing all 4 when the host process is generic.
+                            .filter(opt => !processCode || !['LINE_INSPECTION','PATROL_INSPECTION','LOT_INSPECTION','INCOMING_INSPECTION'].includes(processCode) || opt.value === processCode)
+                            .map(({ value, label, icon: Icon, desc }) => (
                             <Card
                                 key={value}
                                 className="cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors"
@@ -527,7 +533,7 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                         <span>Lot <strong>{lotContext?.lot_no}</strong></span>
                         <span>•</span>
                         <Badge variant="outline" className="text-xs">
-                            {inspectionType === 'LINE_INSPECTION' ? 'Line' : inspectionType === 'PATROL_INSPECTION' ? 'Patrol' : 'Lot'}
+                            {inspectionType === 'LINE_INSPECTION' ? 'Line' : inspectionType === 'PATROL_INSPECTION' ? 'Patrol' : inspectionType === 'INCOMING_INSPECTION' ? 'Incoming' : 'Lot'}
                         </Badge>
                         {lotContext?.one_no_qty_equal_kgs && (
                             <>
