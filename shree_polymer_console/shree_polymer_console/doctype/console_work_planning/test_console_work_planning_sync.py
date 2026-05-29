@@ -19,6 +19,20 @@ class TestWorkPlanningSync(unittest.TestCase):
                 "status": "Active"
             }).insert(ignore_permissions=True)
 
+        # Seed Console Work Plan Item Target for (T5046, Shift A) so the
+        # Phase A validate rule (target qty must be configured) passes.
+        wpit_name = f"WPIT-TEST-{self.item_code}-{self.shift_type}".replace(" ", "-")
+        if not frappe.db.exists("Console Work Plan Item Target", wpit_name):
+            frappe.get_doc({
+                "doctype": "Console Work Plan Item Target",
+                "ops_name": wpit_name,
+                "item": self.item_code,
+                "shift_type": self.shift_type,
+                "shift_series": "A",
+                "target_qty": 145,
+                "is_active": 1,
+            }).insert(ignore_permissions=True)
+
     def test_end_to_end_sync(self):
         """
         Test the full flow: submission -> local save -> payload generation -> remote push.
