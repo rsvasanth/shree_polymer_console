@@ -1,11 +1,137 @@
 import frappe
 from frappe.model.document import Document
+from frappe.utils import flt, getdate
 
 
 class ConsoleWorkPlanning(Document):
+	"""Console-side Work Planning.
+
+	Ports the business rules that previously lived only in the Ops
+	`shree_polymer_ops/doctype/work_planning/work_planning.py` controller.
+	Once Console owns these rules, the Ops doctype can be locked down
+	(Task #12) and eventually retired.
+	"""
+
+	def validate(self):
+		# Skip strict validation on the audit-trail write path used by
+		# _safe_local_create — that path inserts a payload mirror, not a
+		# fresh operator submission. Same pattern used by other Console
+		# transactional doctypes (MBM, FBM, CD, ...).
+		if self.flags.get("from_local_cache"):
+			return
+
+		# Rule 1 — shift_series required (carried from Ops; Dash should set it)
+		if not self.shift_series:
+			frappe.throw("<b>Shift Series</b> is not set on Work Planning.")
+
+		# Rule 2 — shift_time required
+		if not self.shift_time:
+			frappe.throw("<b>Shift Time</b> is not set on Work Planning.")
+
+		# Rule 5 — at least one item row
+		if not self.items:
+			frappe.throw("Please add at least one item row before saving.")
+
+		# Rule 4 — duplicate-shift uniqueness
+		# No other submitted Work Planning may exist for the same date +
+		# shift_series. Skips self on amendment.
+		if self.date and self.shift_series:
+			dup = frappe.db.get_value(
+				self.doctype,
+				{
+					"date": getdate(self.date),
+					"shift_series": self.shift_series,
+					"name": ["!=", self.name],
+					"docstatus": 1,
+				},
+				"name",
+			)
+			if dup:
+				frappe.throw(
+					f"Another submitted Work Planning <b>{dup}</b> already exists "
+					f"for date <b>{getdate(self.date)}</b> and shift series "
+					f"<b>{self.shift_series}</b>."
+				)
+
+		# Rule 3 — target qty lookup for every item
+		# Each scanned item must have a non-zero target_qty configured in
+		# Console Work Plan Item Target for the active shift_type. This is the
+		# rule that historically lived in the Ops SQL query with the
+		# `OR shift_type = self.shift_time` workaround; the Console version
+		# can be clean now that Ops WPIT.shift_type is a Link to Shift Type.
+		self._validate_target_qty()
+
+	def _validate_target_qty(self):
+		item_codes = [row.item for row in self.items if row.item]
+		if not item_codes:
+			return
+
+		# Look up which of these items have a non-zero target configured
+		# for this shift_type.
+		covered = frappe.db.sql(
+			"""SELECT item
+			   FROM `tabConsole Work Plan Item Target`
+			   WHERE item IN %(items)s
+			     AND shift_type = %(shift_type)s
+			     AND target_qty > 0""",
+			{
+				"items": tuple(item_codes),
+				"shift_type": self.shift_type or "",
+			},
+			pluck="item",
+		)
+		missing = sorted(set(item_codes) - set(covered or []))
+		if missing:
+			label_word = "item" if len(missing) == 1 else "items"
+			frappe.throw(
+				f"Target Qty is not configured for {label_word} "
+				f"<b>{', '.join(missing)}</b> for shift type "
+				f"<b>{self.shift_type}</b>. "
+				f"Set it on Console Work Plan Item Target before "
+				f"submitting Work Planning."
+			)
+
+	def on_cancel(self):
+		# Rule 8 — cancel-safety
+		# Don't allow cancel if any item's lot has already been consumed
+		# downstream (Blank Bin Issue or Moulding Production Entry).
+		# Matches the legacy Ops WorkPlanning.on_cancel semantics, ported to
+		# the Console equivalents.
+		if not self.items:
+			return
+
+		for row in self.items:
+			lot = row.lot_number
+			if not lot:
+				continue
+
+			bbi = frappe.db.get_value(
+				"Console Blank Bin Issue",
+				{"scan_production_lot": lot, "docstatus": 1},
+				"name",
+			)
+			if bbi:
+				frappe.throw(
+					f"Cannot cancel Work Planning: lot <b>{lot}</b> is "
+					f"already consumed by Blank Bin Issue <b>{bbi}</b>."
+				)
+
+			mpe = frappe.db.get_value(
+				"Console Moulding Production Entry",
+				{"scan_lot_number": lot, "docstatus": 1},
+				"name",
+			)
+			if mpe:
+				frappe.throw(
+					f"Cannot cancel Work Planning: lot <b>{lot}</b> is "
+					f"already consumed by Moulding Production Entry "
+					f"<b>{mpe}</b>."
+				)
+
 	def apply_bridge_result(self, target, status, remote_name, detailed_err_val, captured_msg=None):
 		"""Atomic per-leg update via frappe.db.set_value to avoid race when Ops + Legacy
-		callbacks land near-simultaneously.
+		callbacks land near-simultaneously. Matches the 5-step canonical pattern used by
+		MBM / FBM / Compound Deviation / BDE / BBI.
 		"""
 		field_prefix = 'ops' if target == 'Ops' else 'legacy'
 		leg_status = 'Synced' if status == 'Success' else 'Failed'
@@ -16,7 +142,6 @@ class ConsoleWorkPlanning(Document):
 			f'{field_prefix}_reference': remote_name,
 			f'{field_prefix}_error_message': detailed_err_val,
 		}
-		
 		frappe.db.set_value(self.doctype, self.name, payload, update_modified=False)
 
 		# 2. Re-read BOTH legs from DB (atomic snapshot)
@@ -38,16 +163,14 @@ class ConsoleWorkPlanning(Document):
 		else:
 			new_sync = 'Pending'
 
-		set_payload = {'sync_status': new_sync}
-		frappe.db.set_value(self.doctype, self.name, set_payload, update_modified=False)
+		frappe.db.set_value(self.doctype, self.name, {'sync_status': new_sync}, update_modified=False)
 
-		# 4. Self-heal: re-read final state from DB
+		# 4. Self-heal: residual aggregation race
 		final = frappe.db.get_value(
 			self.doctype, self.name,
-			['ops_sync_status', 'legacy_sync_status', 'sync_status'],
+			['ops_sync_status', 'legacy_sync_status', 'sync_status', 'docstatus'],
 			as_dict=True
 		) or {}
-
 		if (final.get('ops_sync_status') == 'Synced'
 				and final.get('legacy_sync_status') == 'Synced'
 				and final.get('sync_status') != 'Success'):
@@ -55,19 +178,25 @@ class ConsoleWorkPlanning(Document):
 				self.doctype, self.name,
 				'sync_status', 'Success', update_modified=False
 			)
+			final['sync_status'] = 'Success'
+
+		# 5. Auto-submit on full Success using a freshly-loaded doc.
+		if final.get('sync_status') == 'Success' and final.get('docstatus') == 0:
+			fresh = frappe.get_doc(self.doctype, self.name)
+			if fresh.docstatus == 0:
+				try:
+					fresh.submit()
+				except Exception as e:
+					frappe.log_error(
+						f'Auto-submit failed for {fresh.name}: {e}',
+						f'apply_bridge_result.{self.doctype}',
+					)
 
 		frappe.db.commit()
 
 	def _get_ops_results(self, captured_msg):
 		"""Safely extract results from the Ops TransactionEngine response."""
-		import json
 		try:
-			# The captured_msg here is actually the 'res' from execute_submission_step
-			# which contains 'results' if successful.
-			# Wait, let's check update_local_domain_record in api.py
-			# It passes 'captured_msg' which is res.get("message", {})
-			
-			# We need to reach into the specific step result
 			step_res = captured_msg.get("results", {}).get("create_work_planning", {})
 			return step_res
 		except Exception:
@@ -77,21 +206,22 @@ class ConsoleWorkPlanning(Document):
 		"""Updates local child rows with Job Card IDs from the Ops document dict."""
 		if not ops_doc or not ops_doc.get("items"):
 			return
-			
+
 		ops_items = ops_doc.get("items")
 		updated = False
-		
+
 		for local_row in self.items:
-			# Match local row with Ops row
 			# Identity parity: Lot Number + Item Code is our unique key
-			match = next((item for item in ops_items if 
-						 item.get("item") == local_row.item and 
-						 item.get("lot_number") == local_row.lot_number), None)
-			
+			match = next(
+				(item for item in ops_items if
+				 item.get("item") == local_row.item and
+				 item.get("lot_number") == local_row.lot_number),
+				None,
+			)
 			if match and match.get("job_card"):
 				local_row.job_card = match.get("job_card")
 				local_row.db_update()
 				updated = True
-				
+
 		if updated:
 			frappe.db.commit()
