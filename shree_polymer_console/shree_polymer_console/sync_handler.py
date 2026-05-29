@@ -935,10 +935,19 @@ def _sync_assets(assets):
 	  the Console Asset name) to the canonical asset_name-based key.
 	"""
 	print(f"- Assets ({len(assets)})")
+	skipped_no_name = 0
 	for a in assets:
-		upsert_key = a.get("asset_name") or a["name"]
-		_upsert_doc("Console Asset", upsert_key, {
-			"asset_name": upsert_key,
+		# Console Asset.autoname = field:asset_name, so a row without an
+		# asset_name from Ops can't be keyed safely. Falling back to the Ops
+		# autoname (ACC-ASS-XXXXX) would rename existing canonically-named
+		# rows backwards (e.g. an MLD-* row created by Mould Specification
+		# sync would get renamed to ACC-ASS-*).
+		asset_name = a.get("asset_name")
+		if not asset_name:
+			skipped_no_name += 1
+			continue
+		_upsert_doc("Console Asset", asset_name, {
+			"asset_name": asset_name,
 			"item_code": a.get("item_code"),
 			"item_name": a.get("item_name"),
 			"barcode_text": a.get("barcode_text"),
@@ -950,6 +959,11 @@ def _sync_assets(assets):
 			"ops_name": a["name"],
 			"synced_at": now(),
 		})
+	if skipped_no_name:
+		frappe.log_error(
+			f"_sync_assets skipped {skipped_no_name} Ops Asset rows with empty asset_name",
+			"_sync_assets",
+		)
 
 
 def _sync_blanking_bins(bins):
