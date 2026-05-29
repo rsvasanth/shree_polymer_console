@@ -924,11 +924,21 @@ def _sync_assets(assets):
 	bin_weight/location fields. Enables Console to validate BDE bin scans
 	(tare weight, location) and emit Asset Movement source_location
 	declaratively from Console Process Template actions.
+
+	Naming contract:
+	- `Console Asset.autoname = field:asset_name`, so the doc name follows
+	  the Ops Asset.asset_name (e.g. "BLB-00330", "MLD-2006-A"). This is the
+	  human-readable identifier the rest of Console scans against.
+	- The original Ops Asset.name (e.g. "ACC-ASS-2021-00168") is stored
+	  separately in `ops_name`. `_upsert_doc` uses this to rename existing
+	  stub rows (created by the old lazy-stub path that used Ops name as
+	  the Console Asset name) to the canonical asset_name-based key.
 	"""
 	print(f"- Assets ({len(assets)})")
 	for a in assets:
-		_upsert_doc("Console Asset", a["name"], {
-			"asset_name": a.get("asset_name") or a["name"],
+		upsert_key = a.get("asset_name") or a["name"]
+		_upsert_doc("Console Asset", upsert_key, {
+			"asset_name": upsert_key,
 			"item_code": a.get("item_code"),
 			"item_name": a.get("item_name"),
 			"barcode_text": a.get("barcode_text"),
