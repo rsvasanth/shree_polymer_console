@@ -48,6 +48,67 @@ def get_user_info():
     }
 
 
+_INSPECTION_TYPE_PROCESS_TO_LABEL = {
+    "LINE_INSPECTION": "Line Inspection",
+    "PATROL_INSPECTION": "Patrol Inspection",
+    "LOT_INSPECTION": "Lot Inspection",
+    "INCOMING_INSPECTION": "Incoming Inspection",
+    "FINAL_VISUAL_INSPECTION": "Final Visual Inspection",
+}
+
+
+@frappe.whitelist()
+def get_inspection_defects(inspection_type, item_code=None):
+    """Return the defect catalog for an inspection type + item, sourced from
+    Console SPP Inspection Template. UI uses this to populate the Defect Type
+    dropdown on Line / Patrol / Lot inspection screens — without this, Dash
+    falls back to a freehand text input and operators can't see the
+    process-specific defect list.
+
+    Resolution order:
+      1. An active item-specific template for the inspection type.
+      2. The default active template for the inspection type.
+      3. Empty list (UI shows "no defects configured").
+    """
+    if not inspection_type:
+        return []
+
+    insp_label = _INSPECTION_TYPE_PROCESS_TO_LABEL.get(inspection_type, inspection_type)
+
+    template_name = None
+    if item_code:
+        template_name = frappe.db.get_value(
+            "Console SPP Inspection Template",
+            {
+                "inspection_type": insp_label,
+                "item_code": item_code,
+                "is_active": 1,
+            },
+            "name",
+        )
+    if not template_name:
+        template_name = frappe.db.get_value(
+            "Console SPP Inspection Template",
+            {
+                "inspection_type": insp_label,
+                "is_default_for_inspection_type": 1,
+                "is_active": 1,
+            },
+            "name",
+        )
+    if not template_name:
+        return []
+
+    return frappe.db.sql(
+        """SELECT defect_type, defect_label, display_order
+           FROM `tabConsole SPP Inspection Template Defect`
+           WHERE parent = %s
+           ORDER BY display_order ASC, idx ASC""",
+        (template_name,),
+        as_dict=True,
+    )
+
+
 @frappe.whitelist()
 def get_inspection_review_history(start=0, page_length=20, filters=None):
     """

@@ -5,6 +5,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Separator } from '@/components/ui/separator'
@@ -95,6 +102,22 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
     // Defect rows state
     const [defects, setDefects] = useState<DefectRow[]>([])
     const [defectError, setDefectError] = useState('')
+
+    // Defect catalog for this (inspection_type, item) — drives the Defect Type
+    // dropdown on the defects step. Falls back to the type's default template
+    // when no item-specific template exists.
+    const defectCatalogParams =
+        inspectionType && lotContext?.item_code
+            ? { inspection_type: inspectionType, item_code: lotContext.item_code }
+            : undefined
+    const { data: defectCatalogRes } = useFrappeGetCall<{
+        message: Array<{ defect_type: string; defect_label: string; display_order: number }>
+    }>(
+        'shree_polymer_console.shree_polymer_console.api.get_inspection_defects',
+        defectCatalogParams,
+        defectCatalogParams ? undefined : null,
+    )
+    const defectCatalog = defectCatalogRes?.message ?? []
 
     // Review / submit state
     const [status, setStatus] = useState<'Accepted' | 'Rejected'>('Accepted')
@@ -533,11 +556,29 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                                 <div key={row.id} className="flex gap-2 items-end">
                                     <div className="flex-1">
                                         <Label className="text-xs">Defect Type</Label>
-                                        <Input
-                                            placeholder="e.g. Flash, Short Shot, Burn Mark"
-                                            value={row.defect_type}
-                                            onChange={e => updateDefectRow(row.id, 'defect_type', e.target.value)}
-                                        />
+                                        {defectCatalog.length > 0 ? (
+                                            <Select
+                                                value={row.defect_type}
+                                                onValueChange={v => updateDefectRow(row.id, 'defect_type', v)}
+                                            >
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select defect type..." />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {defectCatalog.map(d => (
+                                                        <SelectItem key={d.defect_type} value={d.defect_type}>
+                                                            {d.defect_label || d.defect_type}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        ) : (
+                                            <Input
+                                                placeholder="No defect template configured — type to enter"
+                                                value={row.defect_type}
+                                                onChange={e => updateDefectRow(row.id, 'defect_type', e.target.value)}
+                                            />
+                                        )}
                                     </div>
                                     <div className="w-24">
                                         <Label className="text-xs">Rejected Nos</Label>
