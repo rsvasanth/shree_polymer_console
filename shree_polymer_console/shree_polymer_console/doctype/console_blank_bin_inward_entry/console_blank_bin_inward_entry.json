@@ -34,6 +34,7 @@
         "legacy_reference",
         "legacy_error_message",
         "section_break_audit",
+        "sync_status",
         "error_log_summary",
         "payload_snapshot",
         "amended_from"
@@ -202,6 +203,13 @@
         {
             "fieldname": "section_break_audit",
             "fieldtype": "Section Break"
+        },
+        {
+            "fieldname": "sync_status",
+            "fieldtype": "Select",
+            "label": "Sync Status",
+            "options": "\nPending\nSynced\nFailed\nPartial",
+            "read_only": 1
         },
         {
             "fieldname": "error_log_summary",
