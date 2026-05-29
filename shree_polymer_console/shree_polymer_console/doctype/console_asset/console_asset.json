@@ -85,8 +85,7 @@
    "fieldname": "ops_name",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Original Name (Ops)",
-   "unique": 1
+   "label": "Original Name (Ops)"
   },
   {
    "fieldname": "last_synced",
