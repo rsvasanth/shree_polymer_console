@@ -6535,6 +6535,12 @@ def save_local_work_planning(payload: dict, reference_id: str, doc_name: str = N
             })
 
 
+        # Local-cache save is the audit-trail path; strict validate (target qty,
+        # duplicate shift, cancel-safety) must only run on operator submit. This
+        # mirrors the pattern in _safe_local_create (line 3154) and the validate
+        # bypass in ConsoleWorkPlanning.validate().
+        doc.flags.from_local_cache = True
+
         if doc.is_new():
             doc.insert(ignore_permissions=True)
         else:
