@@ -999,8 +999,8 @@ def run():
         "sync_strategy": "Both (Parallel)",
         "custom_config": json.dumps({
           "item_groups": ["Mat"],
-          "asset_source_location": "U3 - Ambattur",
-          "asset_target_location": "U2 - Ambattur"
+          "asset_source_location": "Blanking",
+          "asset_target_location": "Moulding"
         }),
         "actions": [
           {

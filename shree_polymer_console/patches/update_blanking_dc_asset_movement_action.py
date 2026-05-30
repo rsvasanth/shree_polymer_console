@@ -19,8 +19,8 @@ def execute():
         except (json.JSONDecodeError, TypeError):
             config = {}
     config.setdefault("item_groups", ["Mat"])
-    config.setdefault("asset_source_location", "U3 - Ambattur")
-    config.setdefault("asset_target_location", "U2 - Ambattur")
+    config["asset_source_location"] = "Blanking"
+    config["asset_target_location"] = "Moulding"
     doc.custom_config = json.dumps(config)
 
     doc.set("actions", [row for row in doc.actions if row.action_id != "ops_blanking_mt"])
