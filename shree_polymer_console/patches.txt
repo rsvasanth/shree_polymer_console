@@ -16,4 +16,5 @@ shree_polymer_console.patches.add_blanking_bin_sync_configuration
 shree_polymer_console.patches.fix_inspection_type_dropdown_options
 shree_polymer_console.patches.seed_incoming_inspection_template
 shree_polymer_console.patches.seed_deflash_dispatch_and_receiving_templates
+shree_polymer_console.patches.force_blanking_dc_ops_location
 # Patches added in this section will be executed after doctypes are migrated
