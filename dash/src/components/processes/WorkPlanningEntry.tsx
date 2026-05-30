@@ -718,10 +718,12 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                     <div className="flex items-center gap-2 w-48">
                         <Label className="text-[10px] font-semibold uppercase text-slate-400 tracking-tighter">Shift</Label>
                         <SearchableSelect
-                            options={normalizedShiftTypes.map((s: any) => ({
-                                value: s.name,
-                                label: `${s.shift_series} (${s.start_time})`
-                            })) || []}
+                            options={normalizedShiftTypes
+                                .filter((s: any) => s?.shift_series)
+                                .map((s: any) => ({
+                                    value: s.name,
+                                    label: `${s.shift_series} (${s.start_time})`
+                                })) || []}
                             value={selectedShift}
                             onChange={setSelectedShift}
                             placeholder="Shift..."
