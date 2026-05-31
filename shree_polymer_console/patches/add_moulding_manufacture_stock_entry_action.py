@@ -5,12 +5,9 @@ Legacy MPE.make_stock_entry creates a BOM-driven Manufacture Stock Entry
 generic Ops engine as a create_doc -> Stock Entry action on the
 MOULDING_PRODUCTION_ENTRY template (interlock option A: submit immediately).
 
-The SE context (bom_no / fg_completed_qty / warehouses / lot batch) is
-assembled by _normalise_moulding_production_payload at build time.
-
-Agile notes (to tune Ops-side): consumption uses BOM explosion rather than
-the specific issued-bin batches, and the source/FG warehouses are best-guess
-defaults. Idempotent.
+The SE items (one compound consume row per scanned bin from batch_details +
+the moulded FG produce row) and warehouses are assembled by
+_normalise_moulding_production_payload at build time. Idempotent.
 """
 
 import json
@@ -22,12 +19,10 @@ _MANUFACTURE_SE_PAYLOAD = {
     "stock_entry_type": "Manufacture",
     "purpose": "Manufacture",
     "company": "{{config.company}}",
-    "from_bom": 1,
-    "bom_no": "{{manufacture_se.bom_no}}",
-    "use_multi_level_bom": 1,
-    "fg_completed_qty": "{{manufacture_se.fg_completed_qty}}",
     "from_warehouse": "{{manufacture_se.source_warehouse}}",
     "to_warehouse": "{{manufacture_se.fg_warehouse}}",
+    "fg_completed_qty": "{{manufacture_se.fg_completed_qty}}",
+    "items": "{{manufacture_se.items}}",
     "__submit": True,
 }
 

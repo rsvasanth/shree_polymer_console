@@ -1229,7 +1229,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -2144,24 +2144,25 @@ def _normalise_blanking_dc_asset_movement_payload(payload):
     return payload
 
 
-# Phase 2b: Ops Moulding Production Manufacture SE warehouses (best-guess
-# defaults; confirm against the production routing and adjust in the seeder/
-# patch as needed — see _normalise_moulding_production_payload).
-MOULDING_OPS_SOURCE_WAREHOUSE = "PreForming - SPP"
+# Phase 2b: Ops Moulding Production Manufacture SE warehouses.
+# Source = where the sheeted/blanked compound sits before moulding
+# (legacy work_order.source_warehouse = "Sheeting Warehouse" -> "Sheeting - SPP").
+# FG = the moulded-goods warehouse (confirm against routing).
+MOULDING_OPS_SOURCE_WAREHOUSE = "Sheeting - SPP"
 MOULDING_OPS_FG_WAREHOUSE = "F1 - Moulded - SPP"
 
 
 def _normalise_moulding_production_payload(payload):
-    """Assemble the Ops Manufacture Stock Entry context for Moulding Production.
+    """Assemble the Ops Manufacture Stock Entry for Moulding Production.
 
-    Builds a BOM-anchored Manufacture entry (interlock option A: submit
-    immediately): ERPNext explodes the produce-item BOM for consumption and
-    yields the moulded FG. Resolves the BOM + produced item from the Console
-    Work Plan Item for the scanned lot when the payload doesn't carry them.
+    Mirrors legacy MPE.append_source_details: build one compound CONSUME row
+    per scanned bin from `batch_details` (qty = consumed__qty, keyed by batch,
+    all from the single source warehouse), plus the moulded FG produce row.
+    Interlock option A: submit immediately.
 
-    Agile simplifications to revisit Ops-side:
-      - consumption uses BOM explosion, not the specific issued-bin batches;
-      - source/FG warehouses use the best-guess defaults above.
+    Also stages the balance-bin carry-forward (`bin_balance_updates`) so the
+    Console Item Bin Mapping is left at each bin's remaining `balance__qty`
+    (or retired) — applied locally in create_local_moulding_production_entry.
     """
     import json as _json
     if isinstance(payload, str):
@@ -2171,28 +2172,84 @@ def _normalise_moulding_production_payload(payload):
 
     lot = payload.get("scan_lot_number") or payload.get("lot_no")
     weight = flt(payload.get("weight"))
-    line_rej = flt(payload.get("line_rejection_qty"))
-    fg_completed_qty = flt(weight + line_rej, 3)
 
-    bom = payload.get("bom") or payload.get("bom_no")
     production_item = payload.get("production_item") or payload.get("item_code")
-    if (not bom or not production_item) and lot:
-        wpi = frappe.db.get_value(
-            "Console Work Plan Item", {"lot_number": lot}, ["bom", "item"], as_dict=True
+    if not production_item and lot:
+        production_item = frappe.db.get_value(
+            "Console Work Plan Item", {"lot_number": lot}, "item"
         )
-        if wpi:
-            bom = bom or wpi.bom
-            production_item = production_item or wpi.item
 
-    payload["fg_completed_qty"] = fg_completed_qty
+    raw_bd = payload.get("batch_details") or []
+    if isinstance(raw_bd, str):
+        try:
+            raw_bd = _json.loads(raw_bd or "[]")
+        except (ValueError, TypeError):
+            raw_bd = []
+
+    # CONSUME rows — one compound row per scanned bin, aggregated by batch.
+    agg = {}
+    for b in raw_bd:
+        if not b.get("is__consumed"):
+            continue
+        qty = flt(b.get("consumed__qty"), 3)
+        if qty <= 0:
+            continue
+        key = (b.get("batch_no__"), b.get("spp_batch_number"))
+        if key not in agg:
+            agg[key] = {
+                "item_code": b.get("compound") or payload.get("compound"),
+                "batch_no": b.get("batch_no__"),
+                "spp_batch_number": b.get("spp_batch_number"),
+                "qty": 0.0,
+            }
+        agg[key]["qty"] = flt(agg[key]["qty"] + qty, 3)
+
+    items = []
+    for row in agg.values():
+        items.append({
+            "item_code": row["item_code"],
+            "s_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
+            "t_warehouse": None,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "is_finished_item": 0,
+            "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": row["qty"], "transfer_qty": row["qty"],
+            "batch_no": row["batch_no"],
+            "spp_batch_number": row["spp_batch_number"],
+        })
+
+    # FG produce row.
+    fg_qty = flt(weight, 3)
+    items.append({
+        "item_code": production_item,
+        "s_warehouse": None,
+        "t_warehouse": MOULDING_OPS_FG_WAREHOUSE,
+        "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+        "is_finished_item": 1,
+        "allow_zero_valuation_rate": 1,
+        "use_serial_batch_fields": 1,
+        "qty": fg_qty, "transfer_qty": fg_qty,
+        "spp_batch_number": ("T" + str(lot)) if lot else "",
+    })
+
+    payload["fg_completed_qty"] = fg_qty
     payload["manufacture_se"] = {
-        "bom_no": bom,
-        "production_item": production_item,
-        "fg_completed_qty": fg_completed_qty,
-        "lot_batch_id": ("T" + str(lot)) if lot else "",
+        "items": items,
+        "fg_completed_qty": fg_qty,
         "source_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
         "fg_warehouse": MOULDING_OPS_FG_WAREHOUSE,
     }
+
+    # Balance-bin carry-forward for the Console Item Bin Mapping.
+    payload["bin_balance_updates"] = [
+        {
+            "bin": b.get("bin"),
+            "spp_batch_number": b.get("spp_batch_number"),
+            "balance_qty": flt(b.get("balance__qty"), 3),
+        }
+        for b in raw_bd if b.get("is__consumed")
+    ]
     return payload
 
 
@@ -3976,7 +4033,32 @@ def create_local_moulding_production_entry(payload, reference_id):
         "create_local_moulding_production_entry",
         child_rows=balance_bin_rows,
     )
+    _apply_moulding_bin_balances(ctx, reference_id)
     return local_doc
+
+
+def _apply_moulding_bin_balances(ctx, reference_id):
+    """Carry each consumed bin's balance forward onto the Console Item Bin
+    Mapping (legacy update_bins): set qty to the remaining balance, or retire
+    it when fully consumed — so the next Blank Bin Issue scan sees the truth."""
+    for upd in (ctx.get("bin_balance_updates") or []):
+        bin_code = upd.get("bin")
+        if not bin_code:
+            continue
+        name = frappe.db.get_value(
+            "Console Item Bin Mapping",
+            {"blanking__bin": bin_code, "spp_batch_number": upd.get("spp_batch_number"),
+             "is_retired": 0},
+            "name",
+        )
+        if not name:
+            continue
+        balance = flt(upd.get("balance_qty"))
+        if balance > 0:
+            frappe.db.set_value("Console Item Bin Mapping", name, "qty", balance)
+        else:
+            frappe.db.set_value("Console Item Bin Mapping", name,
+                                {"qty": 0, "is_retired": 1})
 
 
 def create_local_blank_bin_issue(payload, reference_id):
