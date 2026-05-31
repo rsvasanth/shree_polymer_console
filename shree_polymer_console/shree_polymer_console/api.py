@@ -2152,6 +2152,39 @@ MOULDING_OPS_SOURCE_WAREHOUSE = "Sheeting - SPP"
 MOULDING_OPS_FG_WAREHOUSE = "F1 - Moulded - SPP"
 
 
+def _moulding_line_rejection_kgs(lot, mould_ref, production_item):
+    """Legacy MPE.validate_get_line_ins_qty, computed Console-side.
+
+    The weight of blanks rejected DURING moulding = total rejected pieces across
+    the lot's Line + Patrol inspections x the mould's avg blank weight (Kg). Note
+    legacy uses avg_blank_wtproduct_gms / 1000 here (NOT the shell-inclusive
+    inspection factor). Sourced from Console SPP QC Inspection — Console owns it.
+    """
+    if not lot:
+        return 0.0
+    if not mould_ref:
+        mould_ref = frappe.db.get_value("Console Work Plan Item", {"lot_number": lot}, "mould")
+    avg_blank_kg = 0.0
+    if mould_ref:
+        spec = _resolve_work_planning_mould_spec(mould_ref, production_item)
+        if spec:
+            avg_gms = flt(frappe.db.get_value(
+                "Console Mould Specification", spec.name, "avg_blank_wtproduct_gms"))
+            avg_blank_kg = avg_gms / 1000.0
+    rejected_nos = 0.0
+    for ins in frappe.get_all(
+        "Console SPP QC Inspection",
+        filters={
+            "lot_no": lot,
+            "inspection_type": ["in", ["Line Inspection", "Patrol Inspection"]],
+            "legacy_sync_status": "Success",
+        },
+        fields=["total_rejected_qty"],
+    ):
+        rejected_nos += flt(ins.get("total_rejected_qty"))
+    return flt(rejected_nos * avg_blank_kg, 3)
+
+
 def _normalise_moulding_production_payload(payload):
     """Assemble the Ops Manufacture Stock Entry for Moulding Production.
 
@@ -2219,8 +2252,16 @@ def _normalise_moulding_production_payload(payload):
             "spp_batch_number": row["spp_batch_number"],
         })
 
-    # FG produce row.
-    fg_qty = flt(weight, 3)
+    # Line/Patrol rejection mass-balance (legacy validate_get_line_ins_qty):
+    # the moulded output is weight (good FG) + line_rejection_qty (blanks
+    # rejected at Line/Patrol inspection). Console computes it from its own
+    # inspection records rather than trusting a client value.
+    line_rejection_qty = _moulding_line_rejection_kgs(
+        lot, payload.get("mould_reference") or payload.get("mould"), production_item)
+
+    # FG produce row carries the GOOD weight; the line-rejected portion was
+    # already moved out by the inspection rejection Stock Entry.
+    fg_row_qty = flt(weight, 3)
     items.append({
         "item_code": production_item,
         "s_warehouse": None,
@@ -2229,26 +2270,52 @@ def _normalise_moulding_production_payload(payload):
         "is_finished_item": 1,
         "allow_zero_valuation_rate": 1,
         "use_serial_batch_fields": 1,
-        "qty": fg_qty, "transfer_qty": fg_qty,
+        "qty": fg_row_qty, "transfer_qty": fg_row_qty,
         "spp_batch_number": ("T" + str(lot)) if lot else "",
     })
 
-    payload["fg_completed_qty"] = fg_qty
+    fg_completed_qty = flt(weight + line_rejection_qty, 3)
+    payload["line_rejection_qty"] = line_rejection_qty
+    payload["fg_completed_qty"] = fg_completed_qty
     payload["manufacture_se"] = {
         "items": items,
-        "fg_completed_qty": fg_qty,
+        "fg_completed_qty": fg_completed_qty,
+        "line_rejection_qty": line_rejection_qty,
         "source_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
         "fg_warehouse": MOULDING_OPS_FG_WAREHOUSE,
     }
 
-    # Balance-bin carry-forward for the Console Item Bin Mapping.
+    # Legacy update_bins parity: a NORMAL consumed bin is retired (it's emptied,
+    # the physical bin returns to source); an already-balance bin (is_balance_bin)
+    # is KEPT at its new balance__qty for the same lot's next moulding.
     payload["bin_balance_updates"] = [
         {
             "bin": b.get("bin"),
             "spp_batch_number": b.get("spp_batch_number"),
             "balance_qty": flt(b.get("balance__qty"), 3),
+            "is_balance_bin": 1 if b.get("is_balance_bin") else 0,
         }
         for b in raw_bd if b.get("is__consumed")
+    ]
+
+    # The newly scanned balance bin(s) now HOLD the leftover compound — register
+    # them as Console Item Bin Mappings so the next moulding of this lot can
+    # consume them (they appear there as is_balance_bin bins).
+    first_consumed = next((b for b in raw_bd if b.get("is__consumed")), {})
+    leftover_compound = first_consumed.get("compound") or payload.get("compound")
+    leftover_batch = first_consumed.get("spp_batch_number")
+    bb_rows = ((payload.get("metadata", {}) or {}).get("balance_bins")
+               or payload.get("balance_bins") or [])
+    payload["balance_bin_mappings"] = [
+        {
+            "bin": bb.get("bin_code"),
+            "net_weight": flt(bb.get("net_weight"), 3),
+            "compound": leftover_compound,
+            "spp_batch_number": leftover_batch,
+            "mat": payload.get("item_to_produce") or production_item,
+        }
+        for bb in bb_rows
+        if bb.get("bin_code") and flt(bb.get("net_weight")) > 0
     ]
     return payload
 
@@ -4038,9 +4105,16 @@ def create_local_moulding_production_entry(payload, reference_id):
 
 
 def _apply_moulding_bin_balances(ctx, reference_id):
-    """Carry each consumed bin's balance forward onto the Console Item Bin
-    Mapping (legacy update_bins): set qty to the remaining balance, or retire
-    it when fully consumed — so the next Blank Bin Issue scan sees the truth."""
+    """Mirror legacy update_bins on the Console Item Bin Mapping so the next
+    Blank Bin Issue scan is truthful:
+
+      - NORMAL consumed bin  -> retire (it's emptied, bin returns to source);
+      - is_balance_bin       -> keep at the new balance__qty (reused for the
+                                same lot's next moulding), retire only at zero.
+
+    Then register the newly scanned balance bin(s) holding the leftover compound
+    so the next moulding can consume them.
+    """
     for upd in (ctx.get("bin_balance_updates") or []):
         bin_code = upd.get("bin")
         if not bin_code:
@@ -4053,12 +4127,39 @@ def _apply_moulding_bin_balances(ctx, reference_id):
         )
         if not name:
             continue
-        balance = flt(upd.get("balance_qty"))
-        if balance > 0:
-            frappe.db.set_value("Console Item Bin Mapping", name, "qty", balance)
+        if upd.get("is_balance_bin"):
+            balance = flt(upd.get("balance_qty"))
+            if balance > 0:
+                frappe.db.set_value("Console Item Bin Mapping", name, "qty", balance)
+            else:
+                frappe.db.set_value("Console Item Bin Mapping", name,
+                                    {"qty": 0, "is_retired": 1})
         else:
-            frappe.db.set_value("Console Item Bin Mapping", name,
-                                {"qty": 0, "is_retired": 1})
+            frappe.db.set_value("Console Item Bin Mapping", name, "is_retired", 1)
+
+    for bm in (ctx.get("balance_bin_mappings") or []):
+        bin_code = bm.get("bin")
+        if not bin_code:
+            continue
+        existing = frappe.db.get_value(
+            "Console Item Bin Mapping",
+            {"blanking__bin": bin_code, "spp_batch_number": bm.get("spp_batch_number"),
+             "is_retired": 0},
+            "name",
+        )
+        if existing:
+            frappe.db.set_value("Console Item Bin Mapping", existing, "qty", bm.get("net_weight"))
+        else:
+            frappe.get_doc({
+                "doctype": "Console Item Bin Mapping",
+                "blanking__bin": bin_code,
+                "spp_batch_number": bm.get("spp_batch_number"),
+                "compound": bm.get("compound"),
+                "mat": bm.get("mat"),
+                "qty": bm.get("net_weight"),
+                "is_retired": 0,
+                "reference_id": reference_id,
+            }).insert(ignore_permissions=True, ignore_links=True)
 
 
 def create_local_blank_bin_issue(payload, reference_id):

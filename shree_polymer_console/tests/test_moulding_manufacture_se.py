@@ -68,36 +68,91 @@ class TestMouldingManufactureSE(FrappeTestCase):
 
     def test_balance_updates_staged(self):
         tx = build_transaction_payload(_mpe_payload(12.568), target_system="Ops")
-        updates = tx["context"].get("bin_balance_updates")
+        updates = {u["bin"]: u for u in tx["context"].get("bin_balance_updates")}
         self.assertEqual(len(updates), 2)
-        by_bin = {u["bin"]: u["balance_qty"] for u in updates}
-        self.assertEqual(by_bin["BLB -00092"], 0.163)
-        self.assertEqual(by_bin["BLB -00003"], 0.84)
+        # normal bin vs already-balance bin are distinguished
+        self.assertEqual(updates["BLB -00092"]["is_balance_bin"], 0)
+        self.assertEqual(updates["BLB -00003"]["is_balance_bin"], 1)
+        self.assertEqual(updates["BLB -00003"]["balance_qty"], 0.84)
 
     def test_zero_qty_omits_se(self):
         tx = build_transaction_payload(_mpe_payload(0), target_system="Ops")
         self.assertIsNone(self._se_step(tx), "SE must not be built when produced qty is zero")
 
-    def test_balance_carry_forward_updates_item_bin_mapping(self):
+    def test_line_patrol_rejection_mass_balance(self):
+        lot = "MPE-LR-LOT"
+        frappe.db.delete("Console SPP QC Inspection", {"lot_no": lot})
+        frappe.db.delete("Console Mould Specification", {"mould_ref": "TEST-LR-MOULD"})
+
+        spec = frappe.new_doc("Console Mould Specification")
+        spec.update({"naming_id": "TEST-LR-MOULD-T5071", "mould_ref": "TEST-LR-MOULD",
+                     "spp_ref": "T5071", "avg_blank_wtproduct_gms": 10, "is_active": 1})
+        spec.insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
+
+        for itype, ref, rej in [("Line Inspection", "LR-LN", 5), ("Patrol Inspection", "LR-PT", 3)]:
+            d = frappe.new_doc("Console SPP QC Inspection")
+            d.flags.from_local_cache = True
+            d.update({"inspection_type": itype, "lot_no": lot, "reference_id": ref,
+                      "legacy_sync_status": "Success",
+                      "process_code": itype.upper().replace(" ", "_"),
+                      "product_ref_no": "T5071", "inspector_code": "X",
+                      "total_rejected_qty": rej})
+            d.insert(ignore_permissions=True, ignore_links=True)
+
+        raw = {"metadata": {"process_code": "MOULDING_PRODUCTION_ENTRY"}, "reference_id": "MPE-LR",
+               "scan_lot_number": lot, "mould_reference": "TEST-LR-MOULD",
+               "production_item": "T5071", "weight": 12.0}
+        tx = build_transaction_payload(raw, target_system="Ops")
+        ms = tx["context"]["manufacture_se"]
+        # (5 + 3) rejected x 10/1000 = 0.08 ; fg_completed = 12.0 + 0.08
+        self.assertEqual(ms["line_rejection_qty"], 0.08)
+        self.assertEqual(ms["fg_completed_qty"], 12.08)
+        # FG row qty stays the GOOD weight
+        fg = next(i for i in ms["items"] if i.get("is_finished_item"))
+        self.assertEqual(float(fg["qty"]), 12.0)
+
+        frappe.db.delete("Console SPP QC Inspection", {"lot_no": lot})
+        frappe.db.delete("Console Mould Specification", {"mould_ref": "TEST-LR-MOULD"})
+
+    def test_update_bins_retire_normal_keep_balance_and_register_new(self):
         from shree_polymer_console.shree_polymer_console.api import _apply_moulding_bin_balances
-        frappe.db.delete("Console Item Bin Mapping", {"blanking__bin": "BLB-BALTEST"})
-        ibm = frappe.get_doc({
-            "doctype": "Console Item Bin Mapping", "blanking__bin": "BLB-BALTEST",
-            "spp_batch_number": "BT-1", "compound": "C_X", "mat": "T_X",
-            "qty": 4.0, "is_retired": 0,
-        })
-        ibm.insert(ignore_permissions=True, ignore_links=True)
+        for b in ("BLB-NORMAL", "BLB-BAL", "BLB-NEWBAL"):
+            frappe.db.delete("Console Item Bin Mapping", {"blanking__bin": b})
 
-        # Partial consumption -> balance kept on the mapping.
-        _apply_moulding_bin_balances(
-            {"bin_balance_updates": [{"bin": "BLB-BALTEST", "spp_batch_number": "BT-1",
-                                      "balance_qty": 0.84}]}, "REF")
-        self.assertEqual(frappe.db.get_value("Console Item Bin Mapping", ibm.name, "qty"), 0.84)
-        self.assertEqual(frappe.db.get_value("Console Item Bin Mapping", ibm.name, "is_retired"), 0)
+        def mk(bin_code):
+            frappe.get_doc({
+                "doctype": "Console Item Bin Mapping", "blanking__bin": bin_code,
+                "spp_batch_number": "BT-1", "compound": "C_X", "mat": "T_X",
+                "qty": 4.0, "is_retired": 0,
+            }).insert(ignore_permissions=True, ignore_links=True)
+        mk("BLB-NORMAL")
+        mk("BLB-BAL")
 
-        # Fully consumed -> retired.
-        _apply_moulding_bin_balances(
-            {"bin_balance_updates": [{"bin": "BLB-BALTEST", "spp_batch_number": "BT-1",
-                                      "balance_qty": 0}]}, "REF")
-        self.assertEqual(frappe.db.get_value("Console Item Bin Mapping", ibm.name, "is_retired"), 1)
-        frappe.db.delete("Console Item Bin Mapping", {"name": ibm.name})
+        _apply_moulding_bin_balances({
+            "bin_balance_updates": [
+                {"bin": "BLB-NORMAL", "spp_batch_number": "BT-1", "balance_qty": 0.163, "is_balance_bin": 0},
+                {"bin": "BLB-BAL", "spp_batch_number": "BT-1", "balance_qty": 0.84, "is_balance_bin": 1},
+            ],
+            "balance_bin_mappings": [
+                {"bin": "BLB-NEWBAL", "net_weight": 1.2, "compound": "C_X",
+                 "spp_batch_number": "BT-1", "mat": "T_X"},
+            ],
+        }, "REF")
+
+        # normal bin retired (emptied)
+        self.assertEqual(frappe.db.get_value("Console Item Bin Mapping",
+                         {"blanking__bin": "BLB-NORMAL"}, "is_retired"), 1)
+        # already-balance bin kept at new balance
+        bal = frappe.db.get_value("Console Item Bin Mapping",
+                                  {"blanking__bin": "BLB-BAL"}, ["qty", "is_retired"], as_dict=True)
+        self.assertEqual(bal.qty, 0.84)
+        self.assertEqual(bal.is_retired, 0)
+        # newly scanned balance bin registered with its leftover
+        new = frappe.db.get_value("Console Item Bin Mapping",
+                                  {"blanking__bin": "BLB-NEWBAL", "is_retired": 0},
+                                  ["qty", "compound"], as_dict=True)
+        self.assertIsNotNone(new)
+        self.assertEqual(new.qty, 1.2)
+
+        for b in ("BLB-NORMAL", "BLB-BAL", "BLB-NEWBAL"):
+            frappe.db.delete("Console Item Bin Mapping", {"blanking__bin": b})
