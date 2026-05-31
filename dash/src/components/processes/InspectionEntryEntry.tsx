@@ -69,6 +69,8 @@ interface InspectionSubmitPayload {
     total_inspected_qty: string
     total_inspected_qty_nos: string
     one_no_qty_equal_kgs: number
+    total_rejected_qty: number
+    total_rejected_qty_kg: number
     items: Array<{
         defect_type: string
         rejected_nos: string
@@ -242,6 +244,11 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
         const postingDate = format(now, 'yyyy-MM-dd')
         const postingTime = format(now, 'HH:mm:ss')
 
+        // Aggregates the Ops rejection Stock Entry needs (numbers, so template
+        // conditions like `total_rejected_qty_kg > 0` evaluate correctly).
+        const totalRejectedNos = defects.reduce((s, d) => s + (parseFloat(d.rejected_nos) || 0), 0)
+        const totalRejectedKg = defects.reduce((s, d) => s + (parseFloat(d.rejected_kg) || 0), 0)
+
         const payload: InspectionSubmitPayload = {
             metadata: {
                 process_code: inspectionType,
@@ -264,6 +271,8 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             total_inspected_qty: inspectedQtyNos,
             total_inspected_qty_nos: inspectedQtyNos,
             one_no_qty_equal_kgs: lotContext.one_no_qty_equal_kgs || 0,
+            total_rejected_qty: totalRejectedNos,
+            total_rejected_qty_kg: totalRejectedKg,
             items: defects
                 .filter(d => d.defect_type && (parseFloat(d.rejected_nos) || 0) > 0)
                 .map(d => ({
