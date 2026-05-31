@@ -1356,6 +1356,67 @@ def preview_transaction_payload(payload: dict, target_system: str = None) -> dic
         return {"status": "Failed", "message": str(e)}
 
 
+_INSPECTION_TYPE_BY_CODE = {
+    "LINE_INSPECTION": "Line Inspection",
+    "PATROL_INSPECTION": "Patrol Inspection",
+    "LOT_INSPECTION": "Lot Inspection",
+}
+
+
+def _assert_chain_order(process_code, context):
+    """Hard-block out-of-order moulding-chain submissions (Console owns the flow).
+
+    Enforces, against Console's OWN local records, the ordering legacy enforces
+    inside its controllers — so the operator is stopped up front instead of
+    failing late on the bridge leg:
+
+      - one inspection per (lot, inspection_type)            [duplicate guard]
+      - Lot Inspection requires a Moulding Production Entry  [Lot needs MPE]
+      - Moulding Production Entry requires a Line Inspection [MPE needs Line]
+      - single active BOM for the produced item             [multi-BOM guard]
+
+    Raises frappe.ValidationError; initialize_submission's try/except surfaces
+    it to the Dash as a blocking error before any dispatch happens.
+    """
+    if process_code not in _INSPECTION_TYPE_BY_CODE and process_code != "MOULDING_PRODUCTION_ENTRY":
+        return
+
+    lot = (context.get("lot_no") or context.get("scan_production_lot")
+           or context.get("scan_lot_number"))
+    if not lot:
+        return
+
+    produced_item = (context.get("product_ref_no") or context.get("production_item")
+                     or context.get("item_code"))
+
+    # Multi-BOM guard — ambiguous routing if the produced item has >1 active BOM.
+    if produced_item:
+        active_boms = frappe.db.count("Console BOM", {"item": produced_item, "is_active_bom": 1})
+        if active_boms > 1:
+            frappe.throw(f"Multiple active BOMs found for item <b>{produced_item}</b>; "
+                         f"resolve the BOM before proceeding.")
+
+    # "Success" = the step actually completed on the legacy leg (today's system
+    # of record); this also means a failed/pending retry never false-blocks.
+    if process_code in _INSPECTION_TYPE_BY_CODE:
+        itype = _INSPECTION_TYPE_BY_CODE[process_code]
+        if frappe.db.exists("Console SPP QC Inspection",
+                            {"lot_no": lot, "inspection_type": itype, "legacy_sync_status": "Success"}):
+            frappe.throw(f"<b>{itype}</b> already recorded for lot <b>{lot}</b>.")
+        if process_code == "LOT_INSPECTION":
+            if not frappe.db.exists("Console Moulding Production Entry",
+                                    {"scan_lot_number": lot, "legacy_sync_status": "Success"}):
+                frappe.throw(f"No <b>Moulding Production Entry</b> found for lot <b>{lot}</b>. "
+                             f"Complete moulding before Lot Inspection.")
+
+    elif process_code == "MOULDING_PRODUCTION_ENTRY":
+        if not frappe.db.exists("Console SPP QC Inspection",
+                                {"lot_no": lot, "inspection_type": "Line Inspection",
+                                 "legacy_sync_status": "Success"}):
+            frappe.throw(f"No <b>Line Inspection</b> found for lot <b>{lot}</b>. "
+                         f"A Line Inspection is required before Moulding Production Entry.")
+
+
 @frappe.whitelist()
 def initialize_submission(payload: dict) -> dict:
     """
@@ -1372,6 +1433,10 @@ def initialize_submission(payload: dict) -> dict:
         # reference_id may be at top-level OR inside metadata (e.g. CUT_BIT_TRANSFER)
         reference_id = context.get("reference_id") or context.get("metadata", {}).get("reference_id")
         process_code = context.get("metadata", {}).get("process_code")
+
+        # Console owns the workflow: hard-block out-of-order chain submissions
+        # against Console's own records, before any local record/log/dispatch.
+        _assert_chain_order(process_code, context)
 
         try:
             from shree_polymer_console.shree_polymer_console.oauth_client import get_user_erp_token
