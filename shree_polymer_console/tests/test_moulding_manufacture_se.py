@@ -79,6 +79,35 @@ class TestMouldingManufactureSE(FrappeTestCase):
         tx = build_transaction_payload(_mpe_payload(0), target_system="Ops")
         self.assertIsNone(self._se_step(tx), "SE must not be built when produced qty is zero")
 
+    def test_bin_lifecycle_fires_on_submit_not_create(self):
+        frappe.db.delete("Console Item Bin Mapping", {"blanking__bin": "BLB-SUBTEST"})
+        frappe.get_doc({"doctype": "Console Item Bin Mapping", "blanking__bin": "BLB-SUBTEST",
+                        "spp_batch_number": "SB", "compound": "C_X", "mat": "T_X",
+                        "qty": 4.0, "is_retired": 0}).insert(ignore_permissions=True, ignore_links=True)
+
+        snap = {"context": {"bin_balance_updates": [
+            {"bin": "BLB-SUBTEST", "spp_batch_number": "SB", "balance_qty": 0, "is_balance_bin": 0}]}}
+        mpe = frappe.new_doc("Console Moulding Production Entry")
+        mpe.flags.from_local_cache = True
+        mpe.update({"scan_lot_number": "SUB-LOT", "reference_id": "SUB-REF", "weight": 1,
+                    "moulding_date": frappe.utils.nowdate(), "job_card": "X", "compound": "C",
+                    "number_of_lifts": 1, "operator": "X", "payload_snapshot": json.dumps(snap)})
+        mpe.insert(ignore_permissions=True, ignore_links=True)
+
+        # create did NOT retire (no premature bin write)
+        self.assertEqual(frappe.db.get_value("Console Item Bin Mapping",
+                         {"blanking__bin": "BLB-SUBTEST"}, "is_retired"), 0)
+
+        mpe.flags.from_local_cache = True
+        mpe.flags.ignore_links = True
+        mpe.flags.ignore_mandatory = True
+        mpe.submit()
+
+        # submit-success DID retire (legacy on_submit parity)
+        self.assertEqual(frappe.db.get_value("Console Item Bin Mapping",
+                         {"blanking__bin": "BLB-SUBTEST"}, "is_retired"), 1)
+        frappe.db.delete("Console Item Bin Mapping", {"blanking__bin": "BLB-SUBTEST"})
+
     def test_purge_leakage_scrap_split(self):
         bd = [
             {"bin": "BB1", "compound": "C_X", "spp_batch_number": "SB", "batch_no__": "B1",

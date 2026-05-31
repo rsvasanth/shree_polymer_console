@@ -4209,7 +4209,9 @@ def create_local_moulding_production_entry(payload, reference_id):
         "create_local_moulding_production_entry",
         child_rows=balance_bin_rows,
     )
-    _apply_moulding_bin_balances(ctx, reference_id)
+    # NOTE: the bin lifecycle (retire/keep/register) runs at submit-SUCCESS in
+    # Console Moulding Production Entry.on_submit (legacy update_bins parity),
+    # NOT here at the audit-mirror create.
     return local_doc
 
 
