@@ -2150,6 +2150,40 @@ def _normalise_blanking_dc_asset_movement_payload(payload):
 # FG = the moulded-goods warehouse (confirm against routing).
 MOULDING_OPS_SOURCE_WAREHOUSE = "Sheeting - SPP"
 MOULDING_OPS_FG_WAREHOUSE = "F1 - Moulded - SPP"
+# Shell stock is drawn from the unit-2 store (legacy SPP Settings.unit_2_warehouse).
+MOULDING_OPS_SHELL_WAREHOUSE = "Unit-2 Store - SPP"
+
+
+def _moulding_shell(bom_no, mould_ref, production_item, lifts, cavities):
+    """Legacy MPE.validate_shell, Console-side (business layer).
+
+    An item HAS a shell iff its active BOM contains a Shell-item-group item
+    (only ~8% of production). When present:
+        shell_qty_nos  = lifts x running cavities
+        shell_qty_kgs  = (Mould Specification.shell_weight / 1000) x shell_qty_nos
+    Returns {shell_item, shell_qty_nos, shell_qty_kgs} or None. The batch +
+    actual stock check are native ERPNext concerns resolved Ops-side.
+    """
+    if not bom_no or not (flt(lifts) and flt(cavities)):
+        return None
+    shell_item = None
+    for bi in frappe.get_all("Console BOM Item", filters={"parent": bom_no}, fields=["item_code"]):
+        if frappe.db.get_value("Console Item", bi.item_code, "item_group") == "Shell":
+            shell_item = bi.item_code
+            break
+    if not shell_item:
+        return None
+    shell_qty_nos = flt(lifts) * flt(cavities)
+    shell_weight_gms = 0.0
+    spec = _resolve_work_planning_mould_spec(mould_ref, production_item) if mould_ref else None
+    if spec:
+        shell_weight_gms = flt(frappe.db.get_value(
+            "Console Mould Specification", spec.name, "shell_weight"))
+    return {
+        "shell_item": shell_item,
+        "shell_qty_nos": shell_qty_nos,
+        "shell_qty_kgs": flt((shell_weight_gms / 1000.0) * shell_qty_nos, 3),
+    }
 
 
 def _moulding_line_rejection_kgs(lot, mould_ref, production_item):
@@ -2256,8 +2290,30 @@ def _normalise_moulding_production_payload(payload):
     # the moulded output is weight (good FG) + line_rejection_qty (blanks
     # rejected at Line/Patrol inspection). Console computes it from its own
     # inspection records rather than trusting a client value.
-    line_rejection_qty = _moulding_line_rejection_kgs(
-        lot, payload.get("mould_reference") or payload.get("mould"), production_item)
+    mould_ref = payload.get("mould_reference") or payload.get("mould")
+    line_rejection_qty = _moulding_line_rejection_kgs(lot, mould_ref, production_item)
+
+    # SHELL: when the produce BOM has a Shell-group item the moulded product is
+    # compound + shell, so shell is a SEPARATE native consume row (Nos, from the
+    # unit-2 store) and the compound portion is weight_without_shell. ~8% of
+    # production; skipped entirely otherwise.
+    bom_no = payload.get("bom") or (
+        frappe.db.get_value("Console Work Plan Item", {"lot_number": lot}, "bom") if lot else None)
+    shell = _moulding_shell(bom_no, mould_ref, production_item,
+                            payload.get("number_of_lifts"), payload.get("no_of_running_cavities"))
+    shell_qty_kgs = 0.0
+    if shell and shell["shell_qty_nos"] > 0:
+        shell_qty_kgs = shell["shell_qty_kgs"]
+        items.append({
+            "item_code": shell["shell_item"],
+            "s_warehouse": MOULDING_OPS_SHELL_WAREHOUSE,
+            "t_warehouse": None,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0,
+            "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": shell["shell_qty_nos"], "transfer_qty": shell["shell_qty_nos"],
+        })
 
     # FG produce row carries the GOOD weight; the line-rejected portion was
     # already moved out by the inspection rejection Stock Entry.
@@ -2274,13 +2330,25 @@ def _normalise_moulding_production_payload(payload):
         "spp_batch_number": ("T" + str(lot)) if lot else "",
     })
 
+    # Mass balance (legacy): compound consumed = total output - shell.
+    total_output_qty = flt(weight + line_rejection_qty + flt(payload.get("purged_compound"))
+                           + flt(payload.get("compound_leakage")), 3)
+    weight_without_shell = flt(total_output_qty - shell_qty_kgs, 3)
     fg_completed_qty = flt(weight + line_rejection_qty, 3)
+
     payload["line_rejection_qty"] = line_rejection_qty
     payload["fg_completed_qty"] = fg_completed_qty
+    payload["weight_without_shell"] = weight_without_shell
+    if shell:
+        payload["shell_item"] = shell["shell_item"]
+        payload["shell_qty_nos"] = shell["shell_qty_nos"]
+        payload["shell_qty_kgs"] = shell["shell_qty_kgs"]
     payload["manufacture_se"] = {
         "items": items,
         "fg_completed_qty": fg_completed_qty,
         "line_rejection_qty": line_rejection_qty,
+        "weight_without_shell": weight_without_shell,
+        "shell_qty_kgs": shell_qty_kgs,
         "source_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
         "fg_warehouse": MOULDING_OPS_FG_WAREHOUSE,
     }
@@ -4085,6 +4153,9 @@ def create_local_moulding_production_entry(payload, reference_id):
             "compound_leakage": flt(_pick(ctx, "compound_leakage", "metadata.compound_leakage", 0)),
             "weight_without_shell": flt(_pick(ctx, "weight_without_shell")),
             "line_rejection_qty": flt(_pick(ctx, "line_rejection_qty")),
+            "shell_item": _pick(ctx, "shell_item"),
+            "shell_qty_nos": flt(_pick(ctx, "shell_qty_nos")),
+            "shell_qty_kgs": flt(_pick(ctx, "shell_qty_kgs")),
             "operator": _pick(ctx, "operator", "job_card_data.employee_code", "metadata.run_as"),
             "supervisor_id": _pick(ctx, "supervisor_id", "metadata.supervisor_id"),
             "special_instructions": _pick(ctx, "special_instructions", "metadata.special_instructions"),

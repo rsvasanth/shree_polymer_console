@@ -29,6 +29,9 @@
         "compound_leakage",
         "weight_without_shell",
         "line_rejection_qty",
+        "shell_item",
+        "shell_qty_nos",
+        "shell_qty_kgs",
         "section_break_bins",
         "balance_bins",
         "section_break_operator",
@@ -198,6 +201,26 @@
             "fieldname": "line_rejection_qty",
             "fieldtype": "Float",
             "label": "Line Rejection Qty (Kg)",
+            "precision": 3,
+            "read_only": 1
+        },
+        {
+            "fieldname": "shell_item",
+            "fieldtype": "Data",
+            "label": "Shell Item",
+            "read_only": 1
+        },
+        {
+            "fieldname": "shell_qty_nos",
+            "fieldtype": "Float",
+            "label": "Shell Qty (Nos)",
+            "precision": 3,
+            "read_only": 1
+        },
+        {
+            "fieldname": "shell_qty_kgs",
+            "fieldtype": "Float",
+            "label": "Shell Qty (Kgs)",
             "precision": 3,
             "read_only": 1
         },
