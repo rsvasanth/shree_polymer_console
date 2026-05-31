@@ -1073,6 +1073,9 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
         metadata = payload.get("metadata", {})
         reference_id = payload.get("reference_id")
 
+    if process_code == "MOULDING_PRODUCTION_ENTRY" and not payload.get("manufacture_se"):
+        payload = _normalise_moulding_production_payload(payload)
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -2138,6 +2141,58 @@ def _normalise_blanking_dc_asset_movement_payload(payload):
         "assets": asset_rows,
     }
     payload["items"] = raw_items
+    return payload
+
+
+# Phase 2b: Ops Moulding Production Manufacture SE warehouses (best-guess
+# defaults; confirm against the production routing and adjust in the seeder/
+# patch as needed — see _normalise_moulding_production_payload).
+MOULDING_OPS_SOURCE_WAREHOUSE = "PreForming - SPP"
+MOULDING_OPS_FG_WAREHOUSE = "F1 - Moulded - SPP"
+
+
+def _normalise_moulding_production_payload(payload):
+    """Assemble the Ops Manufacture Stock Entry context for Moulding Production.
+
+    Builds a BOM-anchored Manufacture entry (interlock option A: submit
+    immediately): ERPNext explodes the produce-item BOM for consumption and
+    yields the moulded FG. Resolves the BOM + produced item from the Console
+    Work Plan Item for the scanned lot when the payload doesn't carry them.
+
+    Agile simplifications to revisit Ops-side:
+      - consumption uses BOM explosion, not the specific issued-bin batches;
+      - source/FG warehouses use the best-guess defaults above.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    payload.setdefault("metadata", {})["process_code"] = "MOULDING_PRODUCTION_ENTRY"
+
+    lot = payload.get("scan_lot_number") or payload.get("lot_no")
+    weight = flt(payload.get("weight"))
+    line_rej = flt(payload.get("line_rejection_qty"))
+    fg_completed_qty = flt(weight + line_rej, 3)
+
+    bom = payload.get("bom") or payload.get("bom_no")
+    production_item = payload.get("production_item") or payload.get("item_code")
+    if (not bom or not production_item) and lot:
+        wpi = frappe.db.get_value(
+            "Console Work Plan Item", {"lot_number": lot}, ["bom", "item"], as_dict=True
+        )
+        if wpi:
+            bom = bom or wpi.bom
+            production_item = production_item or wpi.item
+
+    payload["fg_completed_qty"] = fg_completed_qty
+    payload["manufacture_se"] = {
+        "bom_no": bom,
+        "production_item": production_item,
+        "fg_completed_qty": fg_completed_qty,
+        "lot_batch_id": ("T" + str(lot)) if lot else "",
+        "source_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
+        "fg_warehouse": MOULDING_OPS_FG_WAREHOUSE,
+    }
     return payload
 
 

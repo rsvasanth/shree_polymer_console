@@ -19,3 +19,4 @@ shree_polymer_console.patches.seed_deflash_dispatch_and_receiving_templates
 shree_polymer_console.patches.force_blanking_dc_ops_location
 # Patches added in this section will be executed after doctypes are migrated
 shree_polymer_console.patches.add_inspection_rejection_stock_entry_action
+shree_polymer_console.patches.add_moulding_manufacture_stock_entry_action
