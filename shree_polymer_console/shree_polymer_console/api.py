@@ -1076,6 +1076,9 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if process_code == "MOULDING_PRODUCTION_ENTRY" and not payload.get("manufacture_se"):
         payload = _normalise_moulding_production_payload(payload)
 
+    if process_code == "LOT_INSPECTION" and not payload.get("lot_rejection_se"):
+        payload = _normalise_lot_inspection_payload(payload)
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -1229,7 +1232,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -2443,6 +2446,67 @@ def _normalise_moulding_production_payload(payload):
                                 or payload.get("posting_date") or nowdate()),
         "assets": empty_assets,
     }
+    return payload
+
+
+# Inspection rejection Stock Entry warehouses (legacy unit_2 -> rejection).
+REJECTION_OPS_SOURCE_WAREHOUSE = "Unit-2 Store - SPP"
+REJECTION_OPS_TARGET_WAREHOUSE = "F1 - Rejection - SPP"
+
+
+def _normalise_lot_inspection_payload(payload):
+    """Legacy submit_inspection_stock_entry_immediately, ported declaratively.
+
+    The inspection rejection SE moves rejected moulded FG, which belongs to the
+    MPE FG batch (T<lot>) — and that batch only exists AFTER moulding. So the
+    rejected stock for the WHOLE lot is moved at LOT INSPECTION (which requires
+    MPE, so the batch exists), as ONE Material Transfer with one item per
+    inspection-with-rejection (Line / Patrol / Lot), batched to T<lot>. Line and
+    Patrol therefore do NOT emit their own (premature) rejection SE.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    lot = payload.get("lot_no")
+    item = (payload.get("product_ref_no") or payload.get("production_item")
+            or payload.get("item_code"))
+    batch = ("T" + str(lot)) if lot else ""
+
+    def _row(qty):
+        return {
+            "item_code": item,
+            "s_warehouse": REJECTION_OPS_SOURCE_WAREHOUSE,
+            "t_warehouse": REJECTION_OPS_TARGET_WAREHOUSE,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": flt(qty, 3), "transfer_qty": flt(qty, 3),
+            "batch_no": batch,
+        }
+
+    items = []
+    # Prior Line / Patrol / Lot inspections for this lot that actually completed.
+    if lot:
+        for ins in frappe.get_all(
+            "Console SPP QC Inspection",
+            filters={
+                "lot_no": lot,
+                "inspection_type": ["in", ["Line Inspection", "Patrol Inspection", "Lot Inspection"]],
+                "legacy_sync_status": "Success",
+            },
+            fields=["total_rejected_qty_kg"],
+        ):
+            q = flt(ins.get("total_rejected_qty_kg"))
+            if q > 0:
+                items.append(_row(q))
+    # The current Lot inspection's own rejection (its record isn't in the DB yet).
+    cur = flt(payload.get("total_rejected_qty_kg"))
+    if cur > 0:
+        items.append(_row(cur))
+
+    payload["has_lot_rejection"] = 1 if items else 0
+    payload["lot_rejection_se"] = {"items": items, "batch_no": batch}
     return payload
 
 
