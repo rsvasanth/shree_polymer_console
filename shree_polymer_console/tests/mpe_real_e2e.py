@@ -39,6 +39,7 @@ JOB_CARD = "PO-JOB332628"
 WEIGHT = 12.568
 LIFTS = 92
 CAVITIES = 42
+OPERATOR = "hr-emp-00107"   # real legacy Employee (HR-EMP-00107, K Ansari)
 LINE_REJECTION_KG = 0.065   # seeds a Line Inspection rejection to exercise the Lot rejection SE
 
 
@@ -121,15 +122,21 @@ def _mpe_payload(reference_id: str, lot: str) -> dict:
         "weight": WEIGHT,
         "number_of_lifts": LIFTS,
         "no_of_running_cavities": CAVITIES,
+        "curing_time": 60,
         "purged_compound": 0.0,
         "compound_leakage": 0.0,
         "moulding_date": nowdate(),
         "posting_date": nowdate(),
         "job_card": JOB_CARD,
-        "operator": "E2E",
+        "operator": OPERATOR,
+        "employee": OPERATOR.upper(),
         "batch_details": _batch_details(lot),
-        # newly scanned balance bin holding the leftover compound
-        "balance_bins": [{"bin_code": "BLB -00003", "net_weight": 0.840}],
+        # newly scanned balance bin holding the leftover compound (real MLDPE-31081)
+        "balance_bins": [{
+            "bin_code": "BLB -00003", "bin_barcode": "BLB 003", "bin_name": "Bin BLB 003",
+            "weight_of_balance_bin": 2.24, "bin_weight": 1.4, "net_weight": 0.840,
+            "compound_consumed": 3.95,
+        }],
     }
 
 
