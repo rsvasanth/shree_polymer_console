@@ -13,7 +13,24 @@
         "target_qty",
         "planned_qty",
         "job_card",
-        "lot_number"
+        "lot_number",
+        "print_label_btn",
+        "label_snapshot_section",
+        "press_no",
+        "shift_number",
+        "jc_created_on",
+        "mould_item_code",
+        "spp_ref",
+        "noof_cavities",
+        "compound_code",
+        "cure_time",
+        "bottom_plate_temp",
+        "top_plate_temp",
+        "low_pressure_setting",
+        "high_pressure_setting",
+        "blank_type",
+        "blank_wt",
+        "barcode_image_url"
     ],
     "fields": [
         {
@@ -70,6 +87,109 @@
             "fieldname": "lot_number",
             "fieldtype": "Data",
             "label": "Lot Number",
+            "read_only": 1
+        },
+        {
+            "depends_on": "eval:doc.job_card",
+            "fieldname": "print_label_btn",
+            "fieldtype": "Button",
+            "in_list_view": 1,
+            "label": "Print Label"
+        },
+        {
+            "collapsible": 1,
+            "fieldname": "label_snapshot_section",
+            "fieldtype": "Section Break",
+            "label": "Label Snapshot (from Ops)"
+        },
+        {
+            "fieldname": "press_no",
+            "fieldtype": "Data",
+            "label": "Press No",
+            "read_only": 1
+        },
+        {
+            "fieldname": "shift_number",
+            "fieldtype": "Data",
+            "label": "Shift Number",
+            "read_only": 1
+        },
+        {
+            "fieldname": "jc_created_on",
+            "fieldtype": "Datetime",
+            "label": "JC Created On",
+            "read_only": 1
+        },
+        {
+            "fieldname": "mould_item_code",
+            "fieldtype": "Data",
+            "label": "Mould Item Code",
+            "read_only": 1
+        },
+        {
+            "fieldname": "spp_ref",
+            "fieldtype": "Data",
+            "label": "SPP Ref",
+            "read_only": 1
+        },
+        {
+            "fieldname": "noof_cavities",
+            "fieldtype": "Int",
+            "label": "No. of Cavities",
+            "read_only": 1
+        },
+        {
+            "fieldname": "compound_code",
+            "fieldtype": "Data",
+            "label": "Compound Code",
+            "read_only": 1
+        },
+        {
+            "fieldname": "cure_time",
+            "fieldtype": "Data",
+            "label": "Cure Time",
+            "read_only": 1
+        },
+        {
+            "fieldname": "bottom_plate_temp",
+            "fieldtype": "Data",
+            "label": "Bottom Plate Temp",
+            "read_only": 1
+        },
+        {
+            "fieldname": "top_plate_temp",
+            "fieldtype": "Data",
+            "label": "Top Plate Temp",
+            "read_only": 1
+        },
+        {
+            "fieldname": "low_pressure_setting",
+            "fieldtype": "Data",
+            "label": "Low Pressure",
+            "read_only": 1
+        },
+        {
+            "fieldname": "high_pressure_setting",
+            "fieldtype": "Data",
+            "label": "High Pressure",
+            "read_only": 1
+        },
+        {
+            "fieldname": "blank_type",
+            "fieldtype": "Data",
+            "label": "Blank Type",
+            "read_only": 1
+        },
+        {
+            "fieldname": "blank_wt",
+            "fieldtype": "Data",
+            "label": "Blank Wt",
+            "read_only": 1
+        },
+        {
+            "fieldname": "barcode_image_url",
+            "fieldtype": "Data",
+            "label": "Barcode Image URL",
             "read_only": 1
         }
     ],
