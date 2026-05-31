@@ -32,6 +32,11 @@
         "shell_item",
         "shell_qty_nos",
         "shell_qty_kgs",
+        "blocked_cavities_with_blank",
+        "no_of_cavity_in_mspec",
+        "downtime_minutes",
+        "reason_code",
+        "ideal_time",
         "section_break_bins",
         "balance_bins",
         "section_break_operator",
@@ -223,6 +228,32 @@
             "label": "Shell Qty (Kgs)",
             "precision": 3,
             "read_only": 1
+        },
+        {
+            "fieldname": "blocked_cavities_with_blank",
+            "fieldtype": "Int",
+            "label": "Blocked Cavities with Blank"
+        },
+        {
+            "fieldname": "no_of_cavity_in_mspec",
+            "fieldtype": "Int",
+            "label": "No Of Cavity In Mspec",
+            "read_only": 1
+        },
+        {
+            "fieldname": "downtime_minutes",
+            "fieldtype": "Int",
+            "label": "Downtime Minutes"
+        },
+        {
+            "fieldname": "reason_code",
+            "fieldtype": "Data",
+            "label": "Reason Code"
+        },
+        {
+            "fieldname": "ideal_time",
+            "fieldtype": "Int",
+            "label": "Ideal Time"
         },
         {
             "fieldname": "section_break_bins",

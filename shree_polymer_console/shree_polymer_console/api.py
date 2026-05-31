@@ -2271,19 +2271,50 @@ def _normalise_moulding_production_payload(payload):
             }
         agg[key]["qty"] = flt(agg[key]["qty"] + qty, 3)
 
+    # Purge/leakage (legacy append_source_details): the purged + leaked compound
+    # is moved OUT of the normal consume lines (first batch first) into ONE scrap
+    # consume row, so the bin total is preserved but split normal vs scrap.
+    total_purge = flt(flt(payload.get("purged_compound")) + flt(payload.get("compound_leakage")), 3)
+    remaining_purge = total_purge
+    first_batch = None
     items = []
     for row in agg.values():
+        if first_batch is None:
+            first_batch = row
+        normal = row["qty"]
+        if remaining_purge > 0:
+            if remaining_purge >= normal:
+                remaining_purge = flt(remaining_purge - normal, 3)
+                normal = 0.0
+            else:
+                normal = flt(normal - remaining_purge, 3)
+                remaining_purge = 0.0
+        if normal > 0:
+            items.append({
+                "item_code": row["item_code"],
+                "s_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
+                "t_warehouse": None,
+                "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+                "is_finished_item": 0,
+                "allow_zero_valuation_rate": 1,
+                "use_serial_batch_fields": 1,
+                "qty": normal, "transfer_qty": normal,
+                "batch_no": row["batch_no"],
+                "spp_batch_number": row["spp_batch_number"],
+            })
+    if total_purge > 0 and first_batch:
         items.append({
-            "item_code": row["item_code"],
+            "item_code": first_batch["item_code"],
             "s_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
             "t_warehouse": None,
             "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
             "is_finished_item": 0,
+            "is_scrap_item": 1,
             "allow_zero_valuation_rate": 1,
             "use_serial_batch_fields": 1,
-            "qty": row["qty"], "transfer_qty": row["qty"],
-            "batch_no": row["batch_no"],
-            "spp_batch_number": row["spp_batch_number"],
+            "qty": total_purge, "transfer_qty": total_purge,
+            "batch_no": first_batch["batch_no"],
+            "spp_batch_number": first_batch["spp_batch_number"],
         })
 
     # Line/Patrol rejection mass-balance (legacy validate_get_line_ins_qty):
@@ -4156,6 +4187,13 @@ def create_local_moulding_production_entry(payload, reference_id):
             "shell_item": _pick(ctx, "shell_item"),
             "shell_qty_nos": flt(_pick(ctx, "shell_qty_nos")),
             "shell_qty_kgs": flt(_pick(ctx, "shell_qty_kgs")),
+            "blocked_cavities_with_blank": cint(_pick(ctx, "blocked_cavities_with_blank",
+                                                      "metadata.blocked_cavities_with_blank")),
+            "no_of_cavity_in_mspec": cint(_pick(ctx, "no_of_cavity_in_mspec",
+                                                "metadata.no_of_cavity_in_mspec")),
+            "downtime_minutes": cint(_pick(ctx, "downtime_minutes", "metadata.downtime_minutes")),
+            "reason_code": _pick(ctx, "reason_code", "metadata.reason_code"),
+            "ideal_time": cint(_pick(ctx, "ideal_time", "metadata.ideal_time")),
             "operator": _pick(ctx, "operator", "job_card_data.employee_code", "metadata.run_as"),
             "supervisor_id": _pick(ctx, "supervisor_id", "metadata.supervisor_id"),
             "special_instructions": _pick(ctx, "special_instructions", "metadata.special_instructions"),

@@ -79,6 +79,28 @@ class TestMouldingManufactureSE(FrappeTestCase):
         tx = build_transaction_payload(_mpe_payload(0), target_system="Ops")
         self.assertIsNone(self._se_step(tx), "SE must not be built when produced qty is zero")
 
+    def test_purge_leakage_scrap_split(self):
+        bd = [
+            {"bin": "BB1", "compound": "C_X", "spp_batch_number": "SB", "batch_no__": "B1",
+             "consumed__qty": 4.0, "balance__qty": 0, "is__consumed": 1},
+            {"bin": "BB2", "compound": "C_X", "spp_batch_number": "SB", "batch_no__": "B2",
+             "consumed__qty": 3.0, "balance__qty": 0, "is__consumed": 1},
+        ]
+        raw = {"metadata": {"process_code": "MOULDING_PRODUCTION_ENTRY"}, "reference_id": "MPE-PG",
+               "scan_lot_number": "MPE-PG-LOT", "production_item": "T-X", "compound": "C_X",
+               "weight": 10.0, "purged_compound": 1.0, "compound_leakage": 0.5,
+               "batch_details": json.dumps(bd)}
+        tx = build_transaction_payload(raw, target_system="Ops")
+        items = tx["context"]["manufacture_se"]["items"]
+        scrap = [i for i in items if i.get("is_scrap_item")]
+        consume = [i for i in items if not i.get("is_finished_item") and not i.get("is_scrap_item")]
+        # total purge 1.5 -> one scrap row, batched on the first consumed batch
+        self.assertEqual(len(scrap), 1)
+        self.assertEqual(float(scrap[0]["qty"]), 1.5)
+        self.assertEqual(scrap[0]["batch_no"], "B1")
+        # purge deducted first-batch-first: B1 4.0->2.5, B2 3.0 unchanged
+        self.assertEqual(sorted(float(c["qty"]) for c in consume), [2.5, 3.0])
+
     def test_shell_detection_consume_row_and_weight_without_shell(self):
         from shree_polymer_console.shree_polymer_console.api import _moulding_shell
         frappe.db.delete("Console BOM Item", {"item_code": "TEST-SHELL-ITEM"})
