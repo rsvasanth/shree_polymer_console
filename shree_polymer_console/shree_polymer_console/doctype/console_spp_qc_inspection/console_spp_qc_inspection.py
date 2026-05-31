@@ -261,13 +261,17 @@ class ConsoleSPPQCInspection(Document):
             self.total_rejected_qty_kg = 0.0
             return
 
-        # Resolve piece weight from mould spec if not already populated
+        # Resolve piece weight from mould spec if not already populated.
+        # Mirror validate_lot_number: resolve the Console Mould Specification and
+        # compute (avg_blank_wtproduct_gms + shell_weight)/1000 when the stored
+        # one_no_qty_equal_kgs is absent/zero (legacy parity).
         if self.mould_reference and not self.one_no_qty_equal_kgs:
-            piece_weight = frappe.db.get_value(
-                "Console Mould Specification",
-                self.mould_reference,
-                "one_no_qty_equal_kgs",
+            from shree_polymer_console.shree_polymer_console.api import (
+                _resolve_work_planning_mould_spec,
+                _piece_weight_kgs,
             )
+            spec = _resolve_work_planning_mould_spec(self.mould_reference, self.product_ref_no)
+            piece_weight = _piece_weight_kgs(spec.name) if spec else None
             if piece_weight:
                 self.one_no_qty_equal_kgs = flt(piece_weight)
 

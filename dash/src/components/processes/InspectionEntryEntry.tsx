@@ -66,6 +66,9 @@ interface InspectionSubmitPayload {
     mould: string
     press: string
     workstation: string
+    total_inspected_qty: string
+    total_inspected_qty_nos: string
+    one_no_qty_equal_kgs: number
     items: Array<{
         defect_type: string
         rejected_nos: string
@@ -102,6 +105,8 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
     // Defect rows state
     const [defects, setDefects] = useState<DefectRow[]>([])
     const [defectError, setDefectError] = useState('')
+    // Total inspected quantity (Nos) — the inspection base count entered by the operator
+    const [inspectedQtyNos, setInspectedQtyNos] = useState('')
 
     // Defect catalog for this (inspection_type, item) — drives the Defect Type
     // dropdown on the defects step. Falls back to the type's default template
@@ -212,6 +217,16 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             setDefectError('At least one defect entry is required')
             return
         }
+        const inspected = parseFloat(inspectedQtyNos) || 0
+        if (inspected <= 0) {
+            setDefectError('Total Inspected Qty (Nos) is required')
+            return
+        }
+        const totalRejected = defects.reduce((sum, d) => sum + (parseFloat(d.rejected_nos) || 0), 0)
+        if (totalRejected > inspected) {
+            setDefectError(`Total rejected (${totalRejected}) cannot exceed total inspected (${inspected}).`)
+            return
+        }
         setDefectError('')
         setStep('review')
     }
@@ -246,6 +261,9 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             mould: lotContext.mould,
             press: lotContext.workstation || '',
             workstation: lotContext.workstation || '',
+            total_inspected_qty: inspectedQtyNos,
+            total_inspected_qty_nos: inspectedQtyNos,
+            one_no_qty_equal_kgs: lotContext.one_no_qty_equal_kgs || 0,
             items: defects
                 .filter(d => d.defect_type && (parseFloat(d.rejected_nos) || 0) > 0)
                 .map(d => ({
@@ -329,6 +347,7 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                         setLotContext(null)
                         setInspectionType('')
                         setDefects([])
+                        setInspectedQtyNos('')
                         setStatus('Accepted')
                         setRemarks('')
                         setSuccessData(null)
@@ -542,6 +561,19 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                             </>
                         )}
                     </div>
+
+                    <Card>
+                        <CardContent className="pt-4">
+                            <Label className="text-xs">Total Inspected Qty (Nos)</Label>
+                            <Input
+                                type="number"
+                                min="0"
+                                placeholder="e.g. 250"
+                                value={inspectedQtyNos}
+                                onChange={e => setInspectedQtyNos(e.target.value)}
+                            />
+                        </CardContent>
+                    </Card>
 
                     <Card>
                         <CardHeader className="pb-3">

@@ -4266,6 +4266,27 @@ def create_local_spp_qc_inspection(payload, reference_id):
 
     child_rows = {"items": defect_rows}
 
+    # The controller's validate() skips its compute methods for from_local_cache
+    # audit writes, so the local mirror must derive the qty/kg/% aggregates here
+    # to stay truthful (legacy parity). Resolve the No->Kg factor if the payload
+    # didn't carry one.
+    factor = flt(fields.get("one_no_qty_equal_kgs") or 0)
+    if factor <= 0 and fields.get("mould_reference"):
+        spec = _resolve_work_planning_mould_spec(fields["mould_reference"], fields.get("product_ref_no"))
+        if spec:
+            factor = flt(_piece_weight_kgs(spec.name) or 0)
+            fields["one_no_qty_equal_kgs"] = factor
+    if inspection_type in ("Line Inspection", "Patrol Inspection", "Lot Inspection"):
+        total_rejected = sum(cint(r.get("rejected_qty") or 0) for r in defect_rows)
+        inspected_nos = flt(fields.get("total_inspected_qty_nos") or 0) or flt(fields.get("total_inspected_qty") or 0)
+        fields["total_rejected_qty"] = total_rejected
+        if factor > 0:
+            fields["one_kg_equal_nos"] = 1.0 / factor
+            fields["total_rejected_qty_kg"] = total_rejected * factor
+            fields["total_inspected_qty_kgs"] = inspected_nos * factor
+        if inspected_nos > 0:
+            fields["total_rejected_qty_in_percentage"] = (total_rejected / inspected_nos) * 100.0
+
     return _safe_local_create(
         "Console SPP QC Inspection",
         fields,
@@ -4686,6 +4707,30 @@ def validate_deflash_receiving_lot(lot_no: str) -> dict:
     return base
 
 
+def _piece_weight_kgs(console_mould_spec_name):
+    """Resolve the No->Kg factor for a Console Mould Specification (legacy parity).
+
+    Prefers a stored one_no_qty_equal_kgs; if absent/zero, computes it the same
+    way legacy does: (avg_blank_wtproduct_gms + shell_weight) / 1000. Returns a
+    float, or None when no spec / no weight data is available.
+    """
+    if not console_mould_spec_name:
+        return None
+    spec = frappe.db.get_value(
+        "Console Mould Specification",
+        console_mould_spec_name,
+        ["one_no_qty_equal_kgs", "avg_blank_wtproduct_gms", "shell_weight"],
+        as_dict=True,
+    )
+    if not spec:
+        return None
+    stored = flt(spec.one_no_qty_equal_kgs)
+    if stored > 0:
+        return stored
+    base_gms = flt(spec.avg_blank_wtproduct_gms) + flt(spec.shell_weight)
+    return base_gms / 1000 if base_gms > 0 else None
+
+
 @frappe.whitelist()
 def validate_lot_number(lot_no: str) -> dict:
     """Validate a Production lot number and resolve its Job Card context.
@@ -4722,9 +4767,7 @@ def validate_lot_number(lot_no: str) -> dict:
     mould_spec = _resolve_work_planning_mould_spec(work_plan_item.mould, work_plan_item.item)
     one_no_qty_equal_kgs = None
     if mould_spec:
-        one_no_qty_equal_kgs = frappe.db.get_value(
-            "Console Mould Specification", mould_spec.name, "one_no_qty_equal_kgs"
-        )
+        one_no_qty_equal_kgs = _piece_weight_kgs(mould_spec.name)
 
     bbi = frappe.db.get_value(
         "Console Blank Bin Issue",
