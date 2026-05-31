@@ -1223,16 +1223,6 @@ def run():
             })
           },
           {
-            "action_id": "mpe_ops_sync",
-            "action_type": "call_method",
-            "target_doctype": "Ops Sync Mapping",
-            "condition": "target_system == 'Ops'",
-            "payload_template": json.dumps({
-              "process_type": "MOULDING_PRODUCTION_ENTRY",
-              "reference_id": "{{reference_id}}"
-            })
-          },
-          {
             "action_id": "ops_moulding_stock_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",

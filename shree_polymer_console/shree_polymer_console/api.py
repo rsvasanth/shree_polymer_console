@@ -2357,6 +2357,7 @@ def _normalise_moulding_production_payload(payload):
     # FG produce row carries the GOOD weight; the line-rejected portion was
     # already moved out by the inspection rejection Stock Entry.
     fg_row_qty = flt(weight, 3)
+    fg_batch = ("T" + str(lot)) if lot else ""
     items.append({
         "item_code": production_item,
         "s_warehouse": None,
@@ -2366,7 +2367,11 @@ def _normalise_moulding_production_payload(payload):
         "allow_zero_valuation_rate": 1,
         "use_serial_batch_fields": 1,
         "qty": fg_row_qty, "transfer_qty": fg_row_qty,
-        "spp_batch_number": ("T" + str(lot)) if lot else "",
+        # Legacy names the moulding FG batch "T"+lot (the batch primary key); the
+        # inspection rejection Stock Entry later consumes from that exact batch.
+        # Declare it explicitly so Ops produces into T<lot>, not an auto-dated batch.
+        "batch_no": fg_batch,
+        "spp_batch_number": fg_batch,
     })
 
     # Mass balance (legacy): compound consumed = total output - shell.
@@ -4270,9 +4275,9 @@ def create_local_moulding_production_entry(payload, reference_id):
                                                   "metadata.no_of_running_cavities")),
             "curing_time": cint(_pick(ctx, "curing_time", "metadata.curing_time")),
             "is_injection_moulding": cint(_pick(ctx, "is_injection_moulding",
-                                                 "metadata.is_injection_moulding", 0)),
-            "purged_compound": flt(_pick(ctx, "purged_compound", "metadata.purged_compound", 0)),
-            "compound_leakage": flt(_pick(ctx, "compound_leakage", "metadata.compound_leakage", 0)),
+                                                 "metadata.is_injection_moulding", default=0)),
+            "purged_compound": flt(_pick(ctx, "purged_compound", "metadata.purged_compound", default=0)),
+            "compound_leakage": flt(_pick(ctx, "compound_leakage", "metadata.compound_leakage", default=0)),
             "weight_without_shell": flt(_pick(ctx, "weight_without_shell")),
             "line_rejection_qty": flt(_pick(ctx, "line_rejection_qty")),
             "shell_item": _pick(ctx, "shell_item"),
@@ -4291,7 +4296,7 @@ def create_local_moulding_production_entry(payload, reference_id):
             "stock_entry_reference": _pick(ctx, "stock_entry_reference"),
             "mould_reference": _pick(ctx, "mould_reference", "metadata.mould_reference"),
             "batch_details": json.dumps(_pick(ctx, "batch_details", "metadata.batch_details",
-                                               "stock_entry_data.batch_details", [])),
+                                               "stock_entry_data.batch_details", default=[])),
             "reference_id": reference_id,
             "process_code": "MOULDING_PRODUCTION_ENTRY",
             "payload_snapshot": json.dumps(payload, indent=1, default=str),
