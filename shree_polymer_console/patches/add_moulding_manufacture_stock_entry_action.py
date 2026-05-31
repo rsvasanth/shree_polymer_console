@@ -7,7 +7,10 @@ MOULDING_PRODUCTION_ENTRY template (interlock option A: submit immediately).
 
 The SE items (one compound consume row per scanned bin from batch_details +
 the moulded FG produce row) and warehouses are assembled by
-_normalise_moulding_production_payload at build time. Idempotent.
+_normalise_moulding_production_payload at build time. Also declares the
+empty-bin return Asset Movement (legacy update_bins -> make_asset_movement):
+each emptied normal bin's Asset moves from the moulding location back home.
+Idempotent.
 """
 
 import json
@@ -26,20 +29,38 @@ _MANUFACTURE_SE_PAYLOAD = {
     "__submit": True,
 }
 
+_BIN_RETURN_AM_PAYLOAD = {
+    "doctype": "Asset Movement",
+    "purpose": "Transfer",
+    "company": "{{config.company}}",
+    "transaction_date": "{{moulding_asset_movement.transaction_date}}",
+    "assets": "{{moulding_asset_movement.assets}}",
+    "__submit": True,
+}
+
+
+def _upsert_action(doc, action_id, target_doctype, condition, payload):
+    action = next((a for a in doc.actions if a.action_id == action_id), None)
+    if not action:
+        action = doc.append("actions", {})
+    action.action_id = action_id
+    action.action_type = "create_doc"
+    action.target_doctype = target_doctype
+    action.condition = condition
+    action.payload_template = json.dumps(payload)
+
 
 def execute():
     code = "MOULDING_PRODUCTION_ENTRY"
     if not frappe.db.exists("Console Process Template", code):
         return
     doc = frappe.get_doc("Console Process Template", code)
-    action = next((a for a in doc.actions if a.action_id == "ops_moulding_stock_entry"), None)
-    if not action:
-        action = doc.append("actions", {})
-    action.action_id = "ops_moulding_stock_entry"
-    action.action_type = "create_doc"
-    action.target_doctype = "Stock Entry"
-    action.condition = "target_system == 'Ops' and (fg_completed_qty or 0) > 0"
-    action.payload_template = json.dumps(_MANUFACTURE_SE_PAYLOAD)
+    _upsert_action(doc, "ops_moulding_stock_entry", "Stock Entry",
+                   "target_system == 'Ops' and (fg_completed_qty or 0) > 0",
+                   _MANUFACTURE_SE_PAYLOAD)
+    _upsert_action(doc, "ops_moulding_bin_return", "Asset Movement",
+                   "target_system == 'Ops' and (has_empty_bins or 0) > 0",
+                   _BIN_RETURN_AM_PAYLOAD)
     for idx, a in enumerate(doc.actions, start=1):
         a.idx = idx
     # Tolerate stale master links on the template (e.g. a missing entry_role)

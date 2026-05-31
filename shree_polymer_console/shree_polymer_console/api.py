@@ -1229,7 +1229,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -2152,6 +2152,11 @@ MOULDING_OPS_SOURCE_WAREHOUSE = "Sheeting - SPP"
 MOULDING_OPS_FG_WAREHOUSE = "F1 - Moulded - SPP"
 # Shell stock is drawn from the unit-2 store (legacy SPP Settings.unit_2_warehouse).
 MOULDING_OPS_SHELL_WAREHOUSE = "Unit-2 Store - SPP"
+# Empty-bin return (legacy update_bins -> make_asset_movement): the emptied bin
+# Asset moves from the moulding location back to its home (reverse of BDC's
+# Blanking->Moulding). Maps legacy to_location/from_location -> Ops locations.
+MOULDING_OPS_BIN_FROM_LOCATION = "Moulding"
+MOULDING_OPS_BIN_TO_LOCATION = "Blanking"
 
 
 def _moulding_shell(bom_no, mould_ref, production_item, lifts, cavities):
@@ -2416,6 +2421,28 @@ def _normalise_moulding_production_payload(payload):
         for bb in bb_rows
         if bb.get("bin_code") and flt(bb.get("net_weight")) > 0
     ]
+
+    # Empty-bin Asset Movement (legacy update_bins -> make_asset_movement): each
+    # NORMAL consumed bin (not a balance bin) is emptied, so its physical Asset
+    # moves from the moulding location back home. Balance bins stay put. Sent as
+    # a native create_doc -> Asset Movement action in the Ops payload.
+    from frappe.utils import nowdate
+
+    empty_assets = [
+        {
+            "asset": b.get("bin"),
+            "source_location": MOULDING_OPS_BIN_FROM_LOCATION,
+            "target_location": MOULDING_OPS_BIN_TO_LOCATION,
+        }
+        for b in raw_bd
+        if b.get("is__consumed") and not b.get("is_balance_bin") and b.get("bin")
+    ]
+    payload["has_empty_bins"] = 1 if empty_assets else 0
+    payload["moulding_asset_movement"] = {
+        "transaction_date": str(payload.get("moulding_date")
+                                or payload.get("posting_date") or nowdate()),
+        "assets": empty_assets,
+    }
     return payload
 
 

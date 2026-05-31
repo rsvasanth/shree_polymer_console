@@ -108,6 +108,30 @@ class TestMouldingManufactureSE(FrappeTestCase):
                          {"blanking__bin": "BLB-SUBTEST"}, "is_retired"), 1)
         frappe.db.delete("Console Item Bin Mapping", {"blanking__bin": "BLB-SUBTEST"})
 
+    def test_empty_bin_asset_movement_excludes_balance_bins(self):
+        bd = [
+            {"bin": "BLB-A", "compound": "C", "spp_batch_number": "SB", "batch_no__": "B1",
+             "consumed__qty": 4.0, "is__consumed": 1},
+            {"bin": "BLB-B", "compound": "C", "spp_batch_number": "SB", "batch_no__": "B1",
+             "consumed__qty": 3.0, "is__consumed": 1},
+            {"bin": "BLB-BAL", "compound": "C", "spp_batch_number": "SB", "batch_no__": "B1",
+             "consumed__qty": 2.0, "balance__qty": 1.0, "is__consumed": 1, "is_balance_bin": 1},
+        ]
+        raw = {"metadata": {"process_code": "MOULDING_PRODUCTION_ENTRY"}, "reference_id": "MPE-AM",
+               "scan_lot_number": "MPE-AM-LOT", "production_item": "T-X", "compound": "C",
+               "weight": 10.0, "moulding_date": frappe.utils.nowdate(),
+               "batch_details": json.dumps(bd)}
+        tx = build_transaction_payload(raw, target_system="Ops")
+        step = next((s for s in tx.get("sequence", [])
+                     if s.get("step_id") == "ops_moulding_bin_return"), None)
+        self.assertIsNotNone(step, "bin-return Asset Movement step missing")
+        assets = step["params"]["assets"]
+        # normal bins move home; the balance bin stays put
+        self.assertEqual({a["asset"] for a in assets}, {"BLB-A", "BLB-B"})
+        self.assertEqual(assets[0]["source_location"], "Moulding")
+        self.assertEqual(assets[0]["target_location"], "Blanking")
+        self.assertTrue(step["params"]["__submit"])
+
     def test_purge_leakage_scrap_split(self):
         bd = [
             {"bin": "BB1", "compound": "C_X", "spp_batch_number": "SB", "batch_no__": "B1",
