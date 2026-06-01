@@ -1085,6 +1085,9 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if process_code == "DEFLASH_RECEIVING" and not payload.get("deflash_receipt_se"):
         payload = _normalise_deflash_receiving_payload(payload)
 
+    if process_code == "INCOMING_INSPECTION" and not payload.get("incoming_rejection_se"):
+        payload = _normalise_incoming_inspection_payload(payload)
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -1238,7 +1241,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -1470,7 +1473,7 @@ def initialize_submission(payload: dict) -> dict:
             create_local_compound_inspection(prelim_payload, reference_id)
         elif process_code == "COMPOUND_DEVIATION":
             create_local_compound_deviation(prelim_payload, reference_id)
-        elif process_code in ("LINE_INSPECTION", "PATROL_INSPECTION", "LOT_INSPECTION", "QUALITY_CONTROL"):
+        elif process_code in ("LINE_INSPECTION", "PATROL_INSPECTION", "LOT_INSPECTION", "INCOMING_INSPECTION", "QUALITY_CONTROL"):
             create_local_spp_qc_inspection(prelim_payload, reference_id)
         elif process_code == "MASTER_BATCH_MIXING":
             create_local_master_batch_mixing(prelim_payload, reference_id)
@@ -2522,6 +2525,43 @@ def _normalise_lot_inspection_payload(payload):
 
     payload["has_lot_rejection"] = 1 if items else 0
     payload["lot_rejection_se"] = {"items": items, "batch_no": batch}
+    return payload
+
+
+def _normalise_incoming_inspection_payload(payload):
+    """Incoming inspection of the DEFLASHED FG, ported declaratively.
+
+    Incoming Inspection (Inspection Entry type) inspects the deflashed product
+    (P-item, batch P<lot>) received back from the vendor. Legacy moves the
+    rejected pieces from Unit-2 Store to the rejection warehouse (Material
+    Transfer, counted in Nos). One rejection SE for this inspection's rejected
+    qty — unlike Lot Inspection it is NOT consolidated (different stage/batch).
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    lot = payload.get("lot_no") or payload.get("scan_lot_number")
+    item = (payload.get("product_ref_no") or payload.get("production_item")
+            or payload.get("item_code"))
+    batch = ("P" + str(lot)) if lot else ""
+    rejected_nos = flt(payload.get("total_rejected_qty"))
+
+    items = []
+    if item and rejected_nos > 0:
+        items.append({
+            "item_code": item,
+            "s_warehouse": REJECTION_OPS_SOURCE_WAREHOUSE,
+            "t_warehouse": REJECTION_OPS_TARGET_WAREHOUSE,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": rejected_nos, "transfer_qty": rejected_nos,
+            "batch_no": batch,
+        })
+
+    payload["has_incoming_rejection"] = 1 if items else 0
+    payload["incoming_rejection_se"] = {"items": items, "batch_no": batch}
     return payload
 
 

@@ -809,13 +809,19 @@ def run():
             })
           },
           {
-            "action_id": "ops_sync",
-            "action_type": "call_method",
-            "target_doctype": "Console SPP QC Inspection",
-            "condition": "target_system == 'Ops'",
+            "action_id": "ops_rejection_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_incoming_rejection or 0) > 0",
             "payload_template": json.dumps({
-              "process_type": "INCOMING_INSPECTION",
-              "reference_id": "{{reference_id}}"
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "company": "{{config.company}}",
+              "from_warehouse": "Unit-2 Store - SPP",
+              "to_warehouse": "F1 - Rejection - SPP",
+              "items": "{{incoming_rejection_se.items}}",
+              "__submit": True
             })
           }
         ],
