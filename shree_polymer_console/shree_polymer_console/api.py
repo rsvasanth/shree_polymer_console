@@ -1487,6 +1487,8 @@ def initialize_submission(payload: dict) -> dict:
             create_local_blank_bin_inward_entry(prelim_payload, reference_id)
         elif process_code == "MOULDING_PRODUCTION_ENTRY":
             create_local_moulding_production_entry(prelim_payload, reference_id)
+        elif process_code == "DEFLASH_DISPATCH":
+            create_local_deflash_dispatch_entry(prelim_payload, reference_id)
 
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
         
@@ -4325,6 +4327,35 @@ def create_local_blank_bin_inward_entry(payload, reference_id):
         child_rows=None,
     )
     return local_doc
+
+
+def create_local_deflash_dispatch_entry(payload, reference_id):
+    """Mirror the Deflash Dispatch payload locally for audit. Identity = reference_id."""
+    ctx = payload.get("context", payload)
+    posting_date, posting_time = _backdate_fields(ctx)
+
+    return _safe_local_create(
+        "Console Deflash Dispatch Entry",
+        {
+            "entry_date": posting_date or nowdate(),
+            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "scan_deflashing_vendor": _pick(ctx, "scan_deflashing_vendor", "vendor_warehouse_id"),
+            "vendor_warehouse": _pick(ctx, "vendor_warehouse"),
+            "vendor_warehouse_id": _pick(ctx, "vendor_warehouse_id", "scan_deflashing_vendor"),
+            "scan_lot_number": _pick(ctx, "scan_lot_number", "lot_number"),
+            "lot_number": _pick(ctx, "lot_number", "scan_lot_number"),
+            "batch_no": _pick(ctx, "batch_no"),
+            "spp_batch_no": _pick(ctx, "spp_batch_no", "spp_batch_number"),
+            "job_card": _pick(ctx, "job_card"),
+            "item": _pick(ctx, "item", "item_code", "production_item"),
+            "qty": flt(_pick(ctx, "qty")),
+            "source_warehouse": DEFLASH_OPS_SOURCE_WAREHOUSE,
+            "process_code": "DEFLASH_DISPATCH",
+            "payload_snapshot": json.dumps(payload, indent=1, default=str),
+        },
+        reference_id,
+        "create_local_deflash_dispatch_entry",
+    )
 
 
 def create_local_moulding_production_entry(payload, reference_id):
