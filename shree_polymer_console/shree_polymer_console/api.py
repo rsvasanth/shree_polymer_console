@@ -5501,8 +5501,8 @@ def validate_deflash_dispatch_lot(lot_no: str) -> dict:
     if not base.get("ok"):
         return base
 
-    # Deflash dispatch always sources from U2-Store on the SPP factory.
-    base["source_warehouse"] = "U2-Store - SPP"
+    # Deflash dispatch always sources from Unit-2 Store on the Ops factory.
+    base["source_warehouse"] = "Unit-2 Store - SPP"
     return base
 
 
