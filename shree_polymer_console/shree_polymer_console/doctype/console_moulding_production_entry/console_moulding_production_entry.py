@@ -54,7 +54,13 @@ class ConsoleMouldingProductionEntry(Document):
             self.submitted_by = frappe.session.user
 
     def on_submit(self):
-        """Standard Transaction Log upsert + inspection cascade trigger."""
+        """Transaction Log upsert + bin lifecycle.
+
+        The record auto-submits once its legs succeed (apply_bridge_result
+        Step 5), so on_submit is the submit-SUCCESS point — the right place to
+        run the bin lifecycle, mirroring legacy MPE.update_bins on on_submit
+        (NOT at the audit-mirror create, which would fire before confirmation).
+        """
         try:
             log = frappe.get_last_doc(
                 "Console Transaction Log",
@@ -73,6 +79,24 @@ class ConsoleMouldingProductionEntry(Document):
                 )
         except frappe.DoesNotExistError:
             pass
+
+        # Bin lifecycle (legacy update_bins parity): retire normal bins, keep
+        # is_balance_bin at its remaining balance, register newly scanned
+        # balance bins. Idempotent. Reads the staged bin data from the snapshot.
+        try:
+            import json
+
+            from shree_polymer_console.shree_polymer_console.api import (
+                _apply_moulding_bin_balances,
+            )
+
+            snap = json.loads(self.payload_snapshot or "{}")
+            _apply_moulding_bin_balances(snap.get("context", snap), self.reference_id)
+        except Exception:
+            frappe.log_error(
+                title="MPE bin lifecycle on_submit failed",
+                message=frappe.get_traceback(),
+            )
 
     @frappe.whitelist()
     def apply_bridge_result(

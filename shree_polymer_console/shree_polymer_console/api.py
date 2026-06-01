@@ -1073,6 +1073,12 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
         metadata = payload.get("metadata", {})
         reference_id = payload.get("reference_id")
 
+    if process_code == "MOULDING_PRODUCTION_ENTRY" and not payload.get("manufacture_se"):
+        payload = _normalise_moulding_production_payload(payload)
+
+    if process_code == "LOT_INSPECTION" and not payload.get("lot_rejection_se"):
+        payload = _normalise_lot_inspection_payload(payload)
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -1226,7 +1232,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -2138,6 +2144,374 @@ def _normalise_blanking_dc_asset_movement_payload(payload):
         "assets": asset_rows,
     }
     payload["items"] = raw_items
+    return payload
+
+
+# Phase 2b: Ops Moulding Production Manufacture SE warehouses.
+# Source = where the sheeted/blanked compound sits before moulding
+# (legacy work_order.source_warehouse = "Sheeting Warehouse" -> "Sheeting - SPP").
+# FG = the moulded-goods warehouse (confirm against routing).
+MOULDING_OPS_SOURCE_WAREHOUSE = "Sheeting - SPP"
+MOULDING_OPS_FG_WAREHOUSE = "F1 - Moulded - SPP"
+# Shell stock is drawn from the unit-2 store (legacy SPP Settings.unit_2_warehouse).
+MOULDING_OPS_SHELL_WAREHOUSE = "Unit-2 Store - SPP"
+# Empty-bin return (legacy update_bins -> make_asset_movement): the emptied bin
+# Asset moves from the moulding location back to its home (reverse of BDC's
+# Blanking->Moulding). Maps legacy to_location/from_location -> Ops locations.
+MOULDING_OPS_BIN_FROM_LOCATION = "Moulding"
+MOULDING_OPS_BIN_TO_LOCATION = "Blanking"
+
+
+def _moulding_shell(bom_no, mould_ref, production_item, lifts, cavities):
+    """Legacy MPE.validate_shell, Console-side (business layer).
+
+    An item HAS a shell iff its active BOM contains a Shell-item-group item
+    (only ~8% of production). When present:
+        shell_qty_nos  = lifts x running cavities
+        shell_qty_kgs  = (Mould Specification.shell_weight / 1000) x shell_qty_nos
+    Returns {shell_item, shell_qty_nos, shell_qty_kgs} or None. The batch +
+    actual stock check are native ERPNext concerns resolved Ops-side.
+    """
+    if not bom_no or not (flt(lifts) and flt(cavities)):
+        return None
+    shell_item = None
+    for bi in frappe.get_all("Console BOM Item", filters={"parent": bom_no}, fields=["item_code"]):
+        if frappe.db.get_value("Console Item", bi.item_code, "item_group") == "Shell":
+            shell_item = bi.item_code
+            break
+    if not shell_item:
+        return None
+    shell_qty_nos = flt(lifts) * flt(cavities)
+    shell_weight_gms = 0.0
+    spec = _resolve_work_planning_mould_spec(mould_ref, production_item) if mould_ref else None
+    if spec:
+        shell_weight_gms = flt(frappe.db.get_value(
+            "Console Mould Specification", spec.name, "shell_weight"))
+    return {
+        "shell_item": shell_item,
+        "shell_qty_nos": shell_qty_nos,
+        "shell_qty_kgs": flt((shell_weight_gms / 1000.0) * shell_qty_nos, 3),
+    }
+
+
+def _moulding_line_rejection_kgs(lot, mould_ref, production_item):
+    """Legacy MPE.validate_get_line_ins_qty, computed Console-side.
+
+    The weight of blanks rejected DURING moulding = total rejected pieces across
+    the lot's Line + Patrol inspections x the mould's avg blank weight (Kg). Note
+    legacy uses avg_blank_wtproduct_gms / 1000 here (NOT the shell-inclusive
+    inspection factor). Sourced from Console SPP QC Inspection — Console owns it.
+    """
+    if not lot:
+        return 0.0
+    if not mould_ref:
+        mould_ref = frappe.db.get_value("Console Work Plan Item", {"lot_number": lot}, "mould")
+    avg_blank_kg = 0.0
+    if mould_ref:
+        spec = _resolve_work_planning_mould_spec(mould_ref, production_item)
+        if spec:
+            avg_gms = flt(frappe.db.get_value(
+                "Console Mould Specification", spec.name, "avg_blank_wtproduct_gms"))
+            avg_blank_kg = avg_gms / 1000.0
+    rejected_nos = 0.0
+    for ins in frappe.get_all(
+        "Console SPP QC Inspection",
+        filters={
+            "lot_no": lot,
+            "inspection_type": ["in", ["Line Inspection", "Patrol Inspection"]],
+            "legacy_sync_status": "Success",
+        },
+        fields=["total_rejected_qty"],
+    ):
+        rejected_nos += flt(ins.get("total_rejected_qty"))
+    return flt(rejected_nos * avg_blank_kg, 3)
+
+
+def _normalise_moulding_production_payload(payload):
+    """Assemble the Ops Manufacture Stock Entry for Moulding Production.
+
+    Mirrors legacy MPE.append_source_details: build one compound CONSUME row
+    per scanned bin from `batch_details` (qty = consumed__qty, keyed by batch,
+    all from the single source warehouse), plus the moulded FG produce row.
+    Interlock option A: submit immediately.
+
+    Also stages the balance-bin carry-forward (`bin_balance_updates`) so the
+    Console Item Bin Mapping is left at each bin's remaining `balance__qty`
+    (or retired) — applied locally in create_local_moulding_production_entry.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    payload.setdefault("metadata", {})["process_code"] = "MOULDING_PRODUCTION_ENTRY"
+
+    lot = payload.get("scan_lot_number") or payload.get("lot_no")
+    weight = flt(payload.get("weight"))
+
+    production_item = payload.get("production_item") or payload.get("item_code")
+    if not production_item and lot:
+        production_item = frappe.db.get_value(
+            "Console Work Plan Item", {"lot_number": lot}, "item"
+        )
+
+    raw_bd = payload.get("batch_details") or []
+    if isinstance(raw_bd, str):
+        try:
+            raw_bd = _json.loads(raw_bd or "[]")
+        except (ValueError, TypeError):
+            raw_bd = []
+
+    # CONSUME rows — one compound row per scanned bin, aggregated by batch.
+    agg = {}
+    for b in raw_bd:
+        if not b.get("is__consumed"):
+            continue
+        qty = flt(b.get("consumed__qty"), 3)
+        if qty <= 0:
+            continue
+        key = (b.get("batch_no__"), b.get("spp_batch_number"))
+        if key not in agg:
+            agg[key] = {
+                "item_code": b.get("compound") or payload.get("compound"),
+                "batch_no": b.get("batch_no__"),
+                "spp_batch_number": b.get("spp_batch_number"),
+                "qty": 0.0,
+            }
+        agg[key]["qty"] = flt(agg[key]["qty"] + qty, 3)
+
+    # Purge/leakage (legacy append_source_details): the purged + leaked compound
+    # is moved OUT of the normal consume lines (first batch first) into ONE scrap
+    # consume row, so the bin total is preserved but split normal vs scrap.
+    total_purge = flt(flt(payload.get("purged_compound")) + flt(payload.get("compound_leakage")), 3)
+    remaining_purge = total_purge
+    first_batch = None
+    items = []
+    for row in agg.values():
+        if first_batch is None:
+            first_batch = row
+        normal = row["qty"]
+        if remaining_purge > 0:
+            if remaining_purge >= normal:
+                remaining_purge = flt(remaining_purge - normal, 3)
+                normal = 0.0
+            else:
+                normal = flt(normal - remaining_purge, 3)
+                remaining_purge = 0.0
+        if normal > 0:
+            items.append({
+                "item_code": row["item_code"],
+                "s_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
+                "t_warehouse": None,
+                "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+                "is_finished_item": 0,
+                "allow_zero_valuation_rate": 1,
+                "use_serial_batch_fields": 1,
+                "qty": normal, "transfer_qty": normal,
+                "batch_no": row["batch_no"],
+                "spp_batch_number": row["spp_batch_number"],
+            })
+    if total_purge > 0 and first_batch:
+        items.append({
+            "item_code": first_batch["item_code"],
+            "s_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
+            "t_warehouse": None,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "is_finished_item": 0,
+            "is_scrap_item": 1,
+            "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": total_purge, "transfer_qty": total_purge,
+            "batch_no": first_batch["batch_no"],
+            "spp_batch_number": first_batch["spp_batch_number"],
+        })
+
+    # Line/Patrol rejection mass-balance (legacy validate_get_line_ins_qty):
+    # the moulded output is weight (good FG) + line_rejection_qty (blanks
+    # rejected at Line/Patrol inspection). Console computes it from its own
+    # inspection records rather than trusting a client value.
+    mould_ref = payload.get("mould_reference") or payload.get("mould")
+    line_rejection_qty = _moulding_line_rejection_kgs(lot, mould_ref, production_item)
+
+    # SHELL: when the produce BOM has a Shell-group item the moulded product is
+    # compound + shell, so shell is a SEPARATE native consume row (Nos, from the
+    # unit-2 store) and the compound portion is weight_without_shell. ~8% of
+    # production; skipped entirely otherwise.
+    bom_no = payload.get("bom") or (
+        frappe.db.get_value("Console Work Plan Item", {"lot_number": lot}, "bom") if lot else None)
+    shell = _moulding_shell(bom_no, mould_ref, production_item,
+                            payload.get("number_of_lifts"), payload.get("no_of_running_cavities"))
+    shell_qty_kgs = 0.0
+    if shell and shell["shell_qty_nos"] > 0:
+        shell_qty_kgs = shell["shell_qty_kgs"]
+        items.append({
+            "item_code": shell["shell_item"],
+            "s_warehouse": MOULDING_OPS_SHELL_WAREHOUSE,
+            "t_warehouse": None,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0,
+            "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": shell["shell_qty_nos"], "transfer_qty": shell["shell_qty_nos"],
+        })
+
+    # FG produce row carries the GOOD weight; the line-rejected portion was
+    # already moved out by the inspection rejection Stock Entry.
+    fg_row_qty = flt(weight, 3)
+    fg_batch = ("T" + str(lot)) if lot else ""
+    items.append({
+        "item_code": production_item,
+        "s_warehouse": None,
+        "t_warehouse": MOULDING_OPS_FG_WAREHOUSE,
+        "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+        "is_finished_item": 1,
+        "allow_zero_valuation_rate": 1,
+        "use_serial_batch_fields": 1,
+        "qty": fg_row_qty, "transfer_qty": fg_row_qty,
+        # Legacy names the moulding FG batch "T"+lot (the batch primary key); the
+        # inspection rejection Stock Entry later consumes from that exact batch.
+        # Declare it explicitly so Ops produces into T<lot>, not an auto-dated batch.
+        "batch_no": fg_batch,
+        "spp_batch_number": fg_batch,
+    })
+
+    # Mass balance (legacy): compound consumed = total output - shell.
+    total_output_qty = flt(weight + line_rejection_qty + flt(payload.get("purged_compound"))
+                           + flt(payload.get("compound_leakage")), 3)
+    weight_without_shell = flt(total_output_qty - shell_qty_kgs, 3)
+    fg_completed_qty = flt(weight + line_rejection_qty, 3)
+
+    payload["line_rejection_qty"] = line_rejection_qty
+    payload["fg_completed_qty"] = fg_completed_qty
+    payload["weight_without_shell"] = weight_without_shell
+    if shell:
+        payload["shell_item"] = shell["shell_item"]
+        payload["shell_qty_nos"] = shell["shell_qty_nos"]
+        payload["shell_qty_kgs"] = shell["shell_qty_kgs"]
+    payload["manufacture_se"] = {
+        "items": items,
+        "fg_completed_qty": fg_completed_qty,
+        "line_rejection_qty": line_rejection_qty,
+        "weight_without_shell": weight_without_shell,
+        "shell_qty_kgs": shell_qty_kgs,
+        "source_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
+        "fg_warehouse": MOULDING_OPS_FG_WAREHOUSE,
+    }
+
+    # Legacy update_bins parity: a NORMAL consumed bin is retired (it's emptied,
+    # the physical bin returns to source); an already-balance bin (is_balance_bin)
+    # is KEPT at its new balance__qty for the same lot's next moulding.
+    payload["bin_balance_updates"] = [
+        {
+            "bin": b.get("bin"),
+            "spp_batch_number": b.get("spp_batch_number"),
+            "balance_qty": flt(b.get("balance__qty"), 3),
+            "is_balance_bin": 1 if b.get("is_balance_bin") else 0,
+        }
+        for b in raw_bd if b.get("is__consumed")
+    ]
+
+    # The newly scanned balance bin(s) now HOLD the leftover compound — register
+    # them as Console Item Bin Mappings so the next moulding of this lot can
+    # consume them (they appear there as is_balance_bin bins).
+    first_consumed = next((b for b in raw_bd if b.get("is__consumed")), {})
+    leftover_compound = first_consumed.get("compound") or payload.get("compound")
+    leftover_batch = first_consumed.get("spp_batch_number")
+    bb_rows = ((payload.get("metadata", {}) or {}).get("balance_bins")
+               or payload.get("balance_bins") or [])
+    payload["balance_bin_mappings"] = [
+        {
+            "bin": bb.get("bin_code"),
+            "net_weight": flt(bb.get("net_weight"), 3),
+            "compound": leftover_compound,
+            "spp_batch_number": leftover_batch,
+            "mat": payload.get("item_to_produce") or production_item,
+        }
+        for bb in bb_rows
+        if bb.get("bin_code") and flt(bb.get("net_weight")) > 0
+    ]
+
+    # Empty-bin Asset Movement (legacy update_bins -> make_asset_movement): each
+    # NORMAL consumed bin (not a balance bin) is emptied, so its physical Asset
+    # moves from the moulding location back home. Balance bins stay put. Sent as
+    # a native create_doc -> Asset Movement action in the Ops payload.
+    from frappe.utils import nowdate
+
+    empty_assets = [
+        {
+            "asset": b.get("bin"),
+            "source_location": MOULDING_OPS_BIN_FROM_LOCATION,
+            "target_location": MOULDING_OPS_BIN_TO_LOCATION,
+        }
+        for b in raw_bd
+        if b.get("is__consumed") and not b.get("is_balance_bin") and b.get("bin")
+    ]
+    payload["has_empty_bins"] = 1 if empty_assets else 0
+    payload["moulding_asset_movement"] = {
+        "transaction_date": str(payload.get("moulding_date")
+                                or payload.get("posting_date") or nowdate()),
+        "assets": empty_assets,
+    }
+    return payload
+
+
+# Inspection rejection Stock Entry warehouses (legacy unit_2 -> rejection).
+REJECTION_OPS_SOURCE_WAREHOUSE = "Unit-2 Store - SPP"
+REJECTION_OPS_TARGET_WAREHOUSE = "F1 - Rejection - SPP"
+
+
+def _normalise_lot_inspection_payload(payload):
+    """Legacy submit_inspection_stock_entry_immediately, ported declaratively.
+
+    The inspection rejection SE moves rejected moulded FG, which belongs to the
+    MPE FG batch (T<lot>) — and that batch only exists AFTER moulding. So the
+    rejected stock for the WHOLE lot is moved at LOT INSPECTION (which requires
+    MPE, so the batch exists), as ONE Material Transfer with one item per
+    inspection-with-rejection (Line / Patrol / Lot), batched to T<lot>. Line and
+    Patrol therefore do NOT emit their own (premature) rejection SE.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    lot = payload.get("lot_no")
+    item = (payload.get("product_ref_no") or payload.get("production_item")
+            or payload.get("item_code"))
+    batch = ("T" + str(lot)) if lot else ""
+
+    def _row(qty):
+        return {
+            "item_code": item,
+            "s_warehouse": REJECTION_OPS_SOURCE_WAREHOUSE,
+            "t_warehouse": REJECTION_OPS_TARGET_WAREHOUSE,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": flt(qty, 3), "transfer_qty": flt(qty, 3),
+            "batch_no": batch,
+        }
+
+    items = []
+    # Prior Line / Patrol / Lot inspections for this lot that actually completed.
+    if lot:
+        for ins in frappe.get_all(
+            "Console SPP QC Inspection",
+            filters={
+                "lot_no": lot,
+                "inspection_type": ["in", ["Line Inspection", "Patrol Inspection", "Lot Inspection"]],
+                "legacy_sync_status": "Success",
+            },
+            fields=["total_rejected_qty_kg"],
+        ):
+            q = flt(ins.get("total_rejected_qty_kg"))
+            if q > 0:
+                items.append(_row(q))
+    # The current Lot inspection's own rejection (its record isn't in the DB yet).
+    cur = flt(payload.get("total_rejected_qty_kg"))
+    if cur > 0:
+        items.append(_row(cur))
+
+    payload["has_lot_rejection"] = 1 if items else 0
+    payload["lot_rejection_se"] = {"items": items, "batch_no": batch}
     return payload
 
 
@@ -3901,18 +4275,28 @@ def create_local_moulding_production_entry(payload, reference_id):
                                                   "metadata.no_of_running_cavities")),
             "curing_time": cint(_pick(ctx, "curing_time", "metadata.curing_time")),
             "is_injection_moulding": cint(_pick(ctx, "is_injection_moulding",
-                                                 "metadata.is_injection_moulding", 0)),
-            "purged_compound": flt(_pick(ctx, "purged_compound", "metadata.purged_compound", 0)),
-            "compound_leakage": flt(_pick(ctx, "compound_leakage", "metadata.compound_leakage", 0)),
+                                                 "metadata.is_injection_moulding", default=0)),
+            "purged_compound": flt(_pick(ctx, "purged_compound", "metadata.purged_compound", default=0)),
+            "compound_leakage": flt(_pick(ctx, "compound_leakage", "metadata.compound_leakage", default=0)),
             "weight_without_shell": flt(_pick(ctx, "weight_without_shell")),
             "line_rejection_qty": flt(_pick(ctx, "line_rejection_qty")),
+            "shell_item": _pick(ctx, "shell_item"),
+            "shell_qty_nos": flt(_pick(ctx, "shell_qty_nos")),
+            "shell_qty_kgs": flt(_pick(ctx, "shell_qty_kgs")),
+            "blocked_cavities_with_blank": cint(_pick(ctx, "blocked_cavities_with_blank",
+                                                      "metadata.blocked_cavities_with_blank")),
+            "no_of_cavity_in_mspec": cint(_pick(ctx, "no_of_cavity_in_mspec",
+                                                "metadata.no_of_cavity_in_mspec")),
+            "downtime_minutes": cint(_pick(ctx, "downtime_minutes", "metadata.downtime_minutes")),
+            "reason_code": _pick(ctx, "reason_code", "metadata.reason_code"),
+            "ideal_time": cint(_pick(ctx, "ideal_time", "metadata.ideal_time")),
             "operator": _pick(ctx, "operator", "job_card_data.employee_code", "metadata.run_as"),
             "supervisor_id": _pick(ctx, "supervisor_id", "metadata.supervisor_id"),
             "special_instructions": _pick(ctx, "special_instructions", "metadata.special_instructions"),
             "stock_entry_reference": _pick(ctx, "stock_entry_reference"),
             "mould_reference": _pick(ctx, "mould_reference", "metadata.mould_reference"),
             "batch_details": json.dumps(_pick(ctx, "batch_details", "metadata.batch_details",
-                                               "stock_entry_data.batch_details", [])),
+                                               "stock_entry_data.batch_details", default=[])),
             "reference_id": reference_id,
             "process_code": "MOULDING_PRODUCTION_ENTRY",
             "payload_snapshot": json.dumps(payload, indent=1, default=str),
@@ -3921,7 +4305,68 @@ def create_local_moulding_production_entry(payload, reference_id):
         "create_local_moulding_production_entry",
         child_rows=balance_bin_rows,
     )
+    # NOTE: the bin lifecycle (retire/keep/register) runs at submit-SUCCESS in
+    # Console Moulding Production Entry.on_submit (legacy update_bins parity),
+    # NOT here at the audit-mirror create.
     return local_doc
+
+
+def _apply_moulding_bin_balances(ctx, reference_id):
+    """Mirror legacy update_bins on the Console Item Bin Mapping so the next
+    Blank Bin Issue scan is truthful:
+
+      - NORMAL consumed bin  -> retire (it's emptied, bin returns to source);
+      - is_balance_bin       -> keep at the new balance__qty (reused for the
+                                same lot's next moulding), retire only at zero.
+
+    Then register the newly scanned balance bin(s) holding the leftover compound
+    so the next moulding can consume them.
+    """
+    for upd in (ctx.get("bin_balance_updates") or []):
+        bin_code = upd.get("bin")
+        if not bin_code:
+            continue
+        name = frappe.db.get_value(
+            "Console Item Bin Mapping",
+            {"blanking__bin": bin_code, "spp_batch_number": upd.get("spp_batch_number"),
+             "is_retired": 0},
+            "name",
+        )
+        if not name:
+            continue
+        if upd.get("is_balance_bin"):
+            balance = flt(upd.get("balance_qty"))
+            if balance > 0:
+                frappe.db.set_value("Console Item Bin Mapping", name, "qty", balance)
+            else:
+                frappe.db.set_value("Console Item Bin Mapping", name,
+                                    {"qty": 0, "is_retired": 1})
+        else:
+            frappe.db.set_value("Console Item Bin Mapping", name, "is_retired", 1)
+
+    for bm in (ctx.get("balance_bin_mappings") or []):
+        bin_code = bm.get("bin")
+        if not bin_code:
+            continue
+        existing = frappe.db.get_value(
+            "Console Item Bin Mapping",
+            {"blanking__bin": bin_code, "spp_batch_number": bm.get("spp_batch_number"),
+             "is_retired": 0},
+            "name",
+        )
+        if existing:
+            frappe.db.set_value("Console Item Bin Mapping", existing, "qty", bm.get("net_weight"))
+        else:
+            frappe.get_doc({
+                "doctype": "Console Item Bin Mapping",
+                "blanking__bin": bin_code,
+                "spp_batch_number": bm.get("spp_batch_number"),
+                "compound": bm.get("compound"),
+                "mat": bm.get("mat"),
+                "qty": bm.get("net_weight"),
+                "is_retired": 0,
+                "reference_id": reference_id,
+            }).insert(ignore_permissions=True, ignore_links=True)
 
 
 def create_local_blank_bin_issue(payload, reference_id):
