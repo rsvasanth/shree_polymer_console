@@ -7555,6 +7555,7 @@ def orchestrate_work_planning_sync(doc):
                             # Also update the Console child record for UI visibility
                             if i < len(doc.items):
                                 doc.items[i].job_card = jc_name
+                                _populate_label_snapshot(doc.items[i], doc.shift_series)
                                 doc.items[i].db_update()
                             
                 # Mark main doc as WO/JC created if we got anything
@@ -7602,6 +7603,95 @@ def _resolve_work_planning_mould_spec(mould_ref: str, produced_item: str = None)
         ),
     )
     return specs[0]
+
+
+def _populate_label_snapshot(row, shift_series):
+    """Fill the JC label snapshot fields on a Console Work Plan Item row
+    from Console master data (Mould Spec + Press Mould Spec + Asset +
+    Workstation) plus a locally generated barcode. Called once per row
+    immediately after the Ops Job Card name is captured.
+
+    All lookups read Console-side copies maintained by sync_handler.py,
+    so this never round-trips to Ops.
+    """
+    from frappe.utils import now
+
+    row.shift_number = shift_series or ""
+    row.jc_created_on = now()
+
+    spec_name = frappe.db.get_value(
+        "Console Mould Specification",
+        {"mould_ref": row.mould, "is_active": 1},
+        "name",
+    )
+    if spec_name:
+        spec = frappe.db.get_value(
+            "Console Mould Specification",
+            spec_name,
+            ["compound_code", "spp_ref", "noof_cavities", "cure_time",
+             "avg_blank_wtproduct_gms"],
+            as_dict=True,
+        ) or {}
+        row.compound_code = spec.get("compound_code") or ""
+        row.spp_ref = spec.get("spp_ref") or ""
+        row.noof_cavities = spec.get("noof_cavities") or 0
+        row.cure_time = str(spec.get("cure_time") or "")
+        row.blank_wt = str(spec.get("avg_blank_wtproduct_gms") or "")
+
+        blank = frappe.db.get_value(
+            "Console Mould Blank Specification",
+            {"parent": spec_name, "parenttype": "Console Mould Specification"},
+            "blank_type",
+            order_by="idx asc",
+        )
+        row.blank_type = blank or ""
+
+    pms = frappe.db.get_value(
+        "Console Press Mould Specification",
+        {"press": row.work_station, "mould": row.mould},
+        ["bottom_plate_temp", "top_plate_temp",
+         "low_pressure_setting", "high_pressure_setting"],
+        as_dict=True,
+    ) or {}
+    row.bottom_plate_temp = str(pms.get("bottom_plate_temp") or "")
+    row.top_plate_temp = str(pms.get("top_plate_temp") or "")
+    row.low_pressure_setting = str(pms.get("low_pressure_setting") or "")
+    row.high_pressure_setting = str(pms.get("high_pressure_setting") or "")
+
+    row.mould_item_code = frappe.db.get_value(
+        "Console Asset", row.mould, "item_code"
+    ) or ""
+
+    ws_ops_name = frappe.db.get_value(
+        "Console Workstation", row.work_station, "ops_name"
+    )
+    if ws_ops_name and ":" in ws_ops_name:
+        row.press_no = ws_ops_name.split(":")[0]
+    else:
+        row.press_no = ws_ops_name or row.work_station or ""
+
+    if row.lot_number:
+        row.barcode_image_url = generate_barcode_image(row.lot_number) or ""
+
+
+@frappe.whitelist()
+def render_jc_label(work_plan: str, row_idx) -> str:
+    """Render the moulding Job Card label for one Console Work Plan Item row.
+
+    Reads the snapshot fields populated at JC-creation time and renders the
+    Console JC Label template. Returned HTML is a full document ready to be
+    written into a popup window and printed.
+    """
+    row_idx = int(row_idx)
+    parent = frappe.get_doc("Console Work Planning", work_plan)
+    row = next((r for r in parent.items if r.idx == row_idx), None)
+    if not row:
+        frappe.throw(f"Row {row_idx} not found on Work Planning {work_plan}.")
+    if not row.job_card:
+        frappe.throw(f"Job Card not yet created for row {row_idx}.")
+
+    template = frappe.get_template("templates/print_format/console_jc_label.html")
+    return template.render({"row": row, "parent": parent})
 
 
 @frappe.whitelist()
