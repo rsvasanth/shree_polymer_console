@@ -1481,6 +1481,8 @@ def initialize_submission(payload: dict) -> dict:
             create_local_compound_deviation(prelim_payload, reference_id)
         elif process_code in ("LINE_INSPECTION", "PATROL_INSPECTION", "LOT_INSPECTION", "INCOMING_INSPECTION", "QUALITY_CONTROL"):
             create_local_spp_qc_inspection(prelim_payload, reference_id)
+            if process_code == "QUALITY_CONTROL":
+                _create_lot_resource_tags(prelim_payload, reference_id)
         elif process_code == "MASTER_BATCH_MIXING":
             create_local_master_batch_mixing(prelim_payload, reference_id)
         elif process_code == "FINAL_BATCH_MIXING":
@@ -2572,15 +2574,18 @@ def _normalise_incoming_inspection_payload(payload):
 
 
 def _normalise_final_visual_payload(payload):
-    # Final Visual = the SPP QC inspection method (Console SPP QC mirror + legacy +
-    # rejection SE), same as Line/Patrol/Lot/Incoming. Move the rejected final-FG
-    # pieces from Unit-2 Store to rejection, batched to the inspected batch.
+    # Final Visual = the last finishing op. One screen -> QC record + N lot
+    # resource tags (one per BOM finishing op) + a rejected->rejection SE.
+    # QC record + tags are Console-local (create_local); only the rejection moves
+    # stock on Ops. Operations come from the payload (sourced from the BOM).
     import json as _json
     if isinstance(payload, str):
         payload = _json.loads(payload)
+    payload.setdefault("metadata", {})["process_code"] = "QUALITY_CONTROL"
+
     lot = payload.get("lot_no") or payload.get("scan_lot_number")
-    item = (payload.get("product_ref_no") or payload.get("production_item")
-            or payload.get("item_code"))
+    item = (payload.get("product_ref_no") or payload.get("item_code")
+            or payload.get("production_item"))
     batch = payload.get("batch_no") or (("P" + str(lot)) if lot else "")
     rejected_nos = flt(payload.get("total_rejected_qty"))
 
@@ -2596,7 +2601,7 @@ def _normalise_final_visual_payload(payload):
             "qty": rejected_nos, "transfer_qty": rejected_nos,
             "batch_no": batch,
         })
-    payload["has_final_visual_rejection"] = 1 if items else 0
+    payload["has_final_rejection"] = 1 if items else 0
     payload["final_visual_se"] = {"items": items, "batch_no": batch}
     return payload
 
@@ -5056,6 +5061,47 @@ def _build_production_readings_from_payload(ctx):
     return rows
 
 
+def _create_lot_resource_tags(payload, reference_id):
+    # One Console Lot Resource Tagging per finishing operation (ID/OD trim, post
+    # curing, final visual) the operator scanned. Operations come from the BOM.
+    import json as _json
+    ctx = payload.get("context", payload)
+    ops = ctx.get("operations") or ctx.get("finishing_operations") or []
+    if isinstance(ops, str):
+        try:
+            ops = _json.loads(ops)
+        except (ValueError, TypeError):
+            ops = []
+    lot = _pick(ctx, "lot_no", "scan_lot_number")
+    item = _pick(ctx, "product_ref_no", "item_code", "production_item")
+    batch = _pick(ctx, "batch_no") or (("P" + str(lot)) if lot else None)
+    posting_date, _pt = _backdate_fields(ctx)
+    for op in ops:
+        if not isinstance(op, dict) or not (op.get("operation_type") or op.get("operation")):
+            continue
+        _safe_local_create(
+            "Console Lot Resource Tagging",
+            {
+                "process_code": "QUALITY_CONTROL",
+                "posting_date": posting_date or nowdate(),
+                "operation_type": op.get("operation_type") or op.get("operation"),
+                "stage": op.get("stage"),
+                "operator_id": op.get("operator_id") or op.get("operator"),
+                "operator_name": op.get("operator_name"),
+                "designation": op.get("designation"),
+                "qty": flt(op.get("qty") or ctx.get("inspected_qty") or ctx.get("total_inspected_qty")),
+                "product_ref": item,
+                "batch_no": batch,
+                "spp_batch_no": _pick(ctx, "spp_batch_number", "spp_batch_no") or lot,
+                "warehouse": _pick(ctx, "warehouse", "config.ops_source_warehouse"),
+                "workstation": op.get("workstation"),
+                "bom_no": op.get("bom_no") or _pick(ctx, "bom_no", "bom"),
+            },
+            reference_id,
+            "create_lot_resource_tag",
+        )
+
+
 def create_local_spp_qc_inspection(payload, reference_id):
     """Mirror SPP QC Inspection payload locally (legacy-aligned schema).
 
@@ -5534,6 +5580,33 @@ def validate_production_inspection_business_rules(doc):
             f"Production Inspection status must be Accepted, Rejected, or Rework "
             f"(got {doc.status!r})"
         )
+
+
+@frappe.whitelist()
+def get_final_visual_operations(scan=None, lot_no=None):
+    """Resolve a scanned final batch + serve the SPP finishing operations the
+    operator tags at Final Visual (one screen). The operator scans an employee
+    and qty per operation; Final Visual carries the QC + rejection."""
+    key = (scan or lot_no or "").strip()
+    if not key:
+        return {"ok": False, "error": "Scan a lot / batch"}
+    flds = ["item_code", "batch_no", "spp_batch_no", "warehouse", "available_qty"]
+    row = (frappe.db.get_value("Console Stock Cache", {"batch_no": key}, flds, as_dict=True)
+           or frappe.db.get_value("Console Stock Cache", {"spp_batch_no": key}, flds, as_dict=True)
+           or frappe.db.get_value("Console Stock Cache", {"mix_barcode": key}, flds, as_dict=True))
+    if not row:
+        return {"ok": False, "error": f"No stock found for <b>{key}</b>"}
+    return {
+        "ok": True,
+        "item_code": row.item_code,
+        "product_ref_no": row.item_code,
+        "batch_no": row.batch_no,
+        "spp_batch_no": row.spp_batch_no or key,
+        "lot_no": row.spp_batch_no or row.batch_no,
+        "warehouse": row.warehouse,
+        "available_qty": flt(row.available_qty),
+        "operations": ["ID Trimming", "OD Trimming", "Post Curing", "Final Visual Inspection"],
+    }
 
 
 @frappe.whitelist()

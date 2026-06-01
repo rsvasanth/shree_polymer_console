@@ -1502,7 +1502,7 @@ def run():
             "action_id": "ops_rejection_stock_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
-            "condition": "target_system == 'Ops' and (has_final_visual_rejection or 0) > 0",
+            "condition": "target_system == 'Ops' and (has_final_rejection or 0) > 0",
             "payload_template": json.dumps({
               "doctype": "Stock Entry",
               "stock_entry_type": "Material Transfer",
