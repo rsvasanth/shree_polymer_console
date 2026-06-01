@@ -249,11 +249,15 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                 operator: operator,
                 supervisor_id: supervisor || undefined,
                 special_instructions: '',
+                // Top-level: the Ops normaliser and the legacy bridge mapping read
+                // these from the payload root (not metadata). batch_details drives
+                // the compound consume rows; mould_reference drives shell + line
+                // rejection. Nesting them under metadata silently empties the SE.
+                mould_reference: mouldReference,
+                batch_details: batchDetails,
                 metadata: {
                     run_as: operator,
                     balance_bins: balanceBins,
-                    batch_details: batchDetails,
-                    mould_reference: mouldReference,
                 },
             }
 
