@@ -583,16 +583,6 @@ def run():
               "process_type": "INSPECTION_ENTRY",
               "reference_id": "{{reference_id}}"
             })
-          },
-          {
-            "action_id": "ops_sync",
-            "action_type": "call_method",
-            "target_doctype": "Console SPP QC Inspection",
-            "condition": "target_system == 'Ops'",
-            "payload_template": json.dumps({
-              "process_type": "LINE_INSPECTION",
-              "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "steps": [
@@ -653,16 +643,6 @@ def run():
               "process_type": "INSPECTION_ENTRY",
               "reference_id": "{{reference_id}}"
             })
-          },
-          {
-            "action_id": "ops_sync",
-            "action_type": "call_method",
-            "target_doctype": "Console SPP QC Inspection",
-            "condition": "target_system == 'Ops'",
-            "payload_template": json.dumps({
-              "process_type": "PATROL_INSPECTION",
-              "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "steps": [
@@ -720,16 +700,6 @@ def run():
             "condition": "target_system == 'Legacy'",
             "payload_template": json.dumps({
               "process_type": "INSPECTION_ENTRY",
-              "reference_id": "{{reference_id}}"
-            })
-          },
-          {
-            "action_id": "ops_sync",
-            "action_type": "call_method",
-            "target_doctype": "Console SPP QC Inspection",
-            "condition": "target_system == 'Ops'",
-            "payload_template": json.dumps({
-              "process_type": "LOT_INSPECTION",
               "reference_id": "{{reference_id}}"
             })
           },
