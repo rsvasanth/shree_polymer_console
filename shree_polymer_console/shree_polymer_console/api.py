@@ -1082,6 +1082,9 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if process_code == "DEFLASH_DISPATCH" and not payload.get("deflash_dispatch_se"):
         payload = _normalise_deflash_dispatch_payload(payload)
 
+    if process_code == "DEFLASH_RECEIVING" and not payload.get("deflash_receipt_se"):
+        payload = _normalise_deflash_receiving_payload(payload)
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -1235,7 +1238,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -1489,6 +1492,8 @@ def initialize_submission(payload: dict) -> dict:
             create_local_moulding_production_entry(prelim_payload, reference_id)
         elif process_code == "DEFLASH_DISPATCH":
             create_local_deflash_dispatch_entry(prelim_payload, reference_id)
+        elif process_code == "DEFLASH_RECEIVING":
+            create_local_deflash_receiving_entry(prelim_payload, reference_id)
 
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
         
@@ -2610,6 +2615,110 @@ def _normalise_deflash_dispatch_payload(payload):
             "warehouse_code": vendor_code or supplier,
         }
     ] if items else []
+    return payload
+
+
+# Deflash receipt warehouses/items. Receipt is the legacy Manufacture-with-scrap:
+# consume the dispatched moulded item back FROM the vendor, produce the deflashed
+# FG (P-item) into Unit-2 Store, route the trimmed flash to scrap.
+DEFLASH_RECEIPT_PRODUCE_WAREHOUSE = "Unit-2 Store - SPP"
+DEFLASH_SCRAP_WAREHOUSE = "F1 - Scrap - SPP"
+DEFLASH_SCRAP_ITEM = "SCRAP"
+
+
+def _deflash_produced_item(received_item, payload_production_item=None):
+    """The deflashed FG is the P-item paired with the received moulded T-item.
+
+    Legacy resolves it as the parent of the BOM that consumes the T-item; the SPP
+    convention is a 1:1 T<n> -> P<n> swap (BOM-P5053-001 produces P5053 from
+    T5053). Prefer an explicit P-item from the payload, else swap the leading T.
+    """
+    if payload_production_item and str(payload_production_item).startswith("P"):
+        return payload_production_item
+    if received_item and str(received_item).startswith("T"):
+        return "P" + str(received_item)[1:]
+    return payload_production_item or received_item
+
+
+def _normalise_deflash_receiving_payload(payload):
+    """Legacy Deflashing Receipt Entry.make_stock_entry, ported declaratively.
+
+    A Manufacture Stock Entry: consume the dispatched moulded item (T-item, batch
+    T<lot>) back from the vendor — in Ops, from the single `Deflashing Vendors`
+    warehouse filtered by the `deflashing_vendor` (source) inventory dimension —
+    produce the deflashed FG (P-item) into Unit-2 Store as batch P<lot> (Nos),
+    and route the trimmed flash to scrap. Mass: gross consumed = product + scrap.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    payload.setdefault("metadata", {})["process_code"] = "DEFLASH_RECEIVING"
+
+    lot = payload.get("lot_number") or payload.get("scan_lot_number")
+    received_item = (payload.get("item") or payload.get("item_code"))
+    produced_item = _deflash_produced_item(received_item, payload.get("production_item"))
+    batch_no = payload.get("batch_no") or (("T" + str(lot)) if lot else None)
+    spp_batch = payload.get("spp_batch_no") or payload.get("spp_batch_number") or lot
+    produced_batch = ("P" + str(lot)) if lot else ""
+
+    product_weight = flt(payload.get("product_weight"), 3)
+    scrap_weight = flt(payload.get("scrap_weight"), 3)
+    qty_in_nos = flt(payload.get("qty_received_nos") or payload.get("qty_in_nos"), 3)
+    # gross moulded material consumed back from the vendor = product + trimmed flash
+    consume_qty = flt(payload.get("qty"), 3) or flt(product_weight + scrap_weight, 3)
+
+    vendor_value = (payload.get("scan_deflashing_vendor")
+                    or payload.get("vendor_warehouse_id")
+                    or payload.get("vendor_warehouse"))
+    supplier = _resolve_deflashing_supplier(vendor_value)
+
+    items = []
+    if received_item and consume_qty > 0:
+        # consume the dispatched moulded item back from this vendor's tagged stock
+        items.append({
+            "item_code": received_item,
+            "s_warehouse": DEFLASH_OPS_VENDOR_WAREHOUSE,
+            "t_warehouse": None,
+            "deflashing_vendor": supplier,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": consume_qty, "transfer_qty": consume_qty,
+            "batch_no": batch_no, "spp_batch_number": spp_batch,
+        })
+    if produced_item and qty_in_nos > 0:
+        # produce the deflashed FG into Unit-2 Store as batch P<lot>
+        items.append({
+            "item_code": produced_item,
+            "s_warehouse": None,
+            "t_warehouse": DEFLASH_RECEIPT_PRODUCE_WAREHOUSE,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 1, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": qty_in_nos, "transfer_qty": qty_in_nos,
+            "batch_no": produced_batch, "spp_batch_number": produced_batch,
+        })
+    if scrap_weight > 0:
+        items.append({
+            "item_code": DEFLASH_SCRAP_ITEM,
+            "s_warehouse": None,
+            "t_warehouse": DEFLASH_SCRAP_WAREHOUSE,
+            "is_scrap_item": 1, "is_finished_item": 0,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "allow_zero_valuation_rate": 1, "use_serial_batch_fields": 1,
+            "qty": scrap_weight, "transfer_qty": scrap_weight,
+        })
+
+    has_produce = 1 if (produced_item and qty_in_nos > 0) else 0
+    payload["deflashing_vendor"] = supplier
+    payload["produced_item"] = produced_item
+    payload["has_receipt_manufacture"] = has_produce
+    payload["deflash_receipt_se"] = {
+        "items": items,
+        "produce_warehouse": DEFLASH_RECEIPT_PRODUCE_WAREHOUSE,
+        "fg_completed_qty": qty_in_nos,
+    }
     return payload
 
 
@@ -4355,6 +4464,38 @@ def create_local_deflash_dispatch_entry(payload, reference_id):
         },
         reference_id,
         "create_local_deflash_dispatch_entry",
+    )
+
+
+def create_local_deflash_receiving_entry(payload, reference_id):
+    """Mirror the Deflash Receiving payload locally for audit. Identity = reference_id."""
+    ctx = payload.get("context", payload)
+    posting_date, posting_time = _backdate_fields(ctx)
+
+    return _safe_local_create(
+        "Console Deflash Receiving Entry",
+        {
+            "entry_date": posting_date or nowdate(),
+            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "scan_deflashing_vendor": _pick(ctx, "scan_deflashing_vendor", "vendor_warehouse_id"),
+            "vendor_warehouse": _pick(ctx, "vendor_warehouse"),
+            "vendor_warehouse_id": _pick(ctx, "vendor_warehouse_id", "scan_deflashing_vendor"),
+            "scan_lot_number": _pick(ctx, "scan_lot_number", "lot_number"),
+            "lot_number": _pick(ctx, "lot_number", "scan_lot_number"),
+            "batch_no": _pick(ctx, "batch_no"),
+            "spp_batch_no": _pick(ctx, "spp_batch_no", "spp_batch_number"),
+            "item": _pick(ctx, "item", "item_code"),
+            "product_weight": flt(_pick(ctx, "product_weight")),
+            "scrap_weight": flt(_pick(ctx, "scrap_weight")),
+            "qty": flt(_pick(ctx, "qty")),
+            "qty_in_nos": flt(_pick(ctx, "qty_received_nos", "qty_in_nos")),
+            "qty_received_nos": flt(_pick(ctx, "qty_received_nos", "qty_in_nos")),
+            "target_warehouse": DEFLASH_RECEIPT_PRODUCE_WAREHOUSE,
+            "process_code": "DEFLASH_RECEIVING",
+            "payload_snapshot": json.dumps(payload, indent=1, default=str),
+        },
+        reference_id,
+        "create_local_deflash_receiving_entry",
     )
 
 

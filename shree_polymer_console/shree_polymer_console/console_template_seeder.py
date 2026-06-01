@@ -1461,23 +1461,15 @@ def run():
             "action_id": "ops_stock_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
-            "condition": "target_system == 'Ops'",
+            "condition": "target_system == 'Ops' and (has_receipt_manufacture or 0) > 0",
             "payload_template": json.dumps({
               "doctype": "Stock Entry",
-              "stock_entry_type": "Material Transfer",
-              "purpose": "Material Transfer",
+              "stock_entry_type": "Manufacture",
+              "purpose": "Manufacture",
               "company": "{{config.company}}",
-              "posting_date": "{{entry_date}}",
-              "reference_doctype": "Console Deflash Receiving Entry",
-              "reference_name": "{{reference_id}}",
-              "items": [{
-                "item_code": "{{item}}",
-                "qty": "{{product_weight}}",
-                "s_warehouse": "{{vendor_warehouse}}",
-                "t_warehouse": "{{config.ops_target_warehouse}}",
-                "batch_no": "{{batch_no}}",
-                "spp_batch_number": "{{spp_batch_no}}"
-              }],
+              "to_warehouse": "{{deflash_receipt_se.produce_warehouse}}",
+              "fg_completed_qty": "{{deflash_receipt_se.fg_completed_qty}}",
+              "items": "{{deflash_receipt_se.items}}",
               "__submit": True
             })
           },
