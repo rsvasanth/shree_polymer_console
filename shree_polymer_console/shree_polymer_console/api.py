@@ -1088,6 +1088,9 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if process_code == "INCOMING_INSPECTION" and not payload.get("incoming_rejection_se"):
         payload = _normalise_incoming_inspection_payload(payload)
 
+    if process_code == "SUB_LOT_PROCESS" and not payload.get("sub_lot_se"):
+        payload = _normalise_sub_lot_payload(payload)
+
     if process_code == "QUALITY_CONTROL" and not payload.get("final_visual_se"):
         payload = _normalise_final_visual_payload(payload)
 
@@ -1244,7 +1247,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "final_visual_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -2598,9 +2601,52 @@ def _normalise_final_visual_payload(payload):
             "qty": rejected_nos, "transfer_qty": rejected_nos,
             "batch_no": batch,
         })
-
     payload["has_final_rejection"] = 1 if items else 0
     payload["final_visual_se"] = {"items": items, "batch_no": batch}
+    return payload
+
+
+# Sub-lot split happens in-place in the warehouse holding the parent lot.
+SUB_LOT_OPS_WAREHOUSE = "Unit-2 Store - SPP"
+
+
+def _normalise_sub_lot_payload(payload):
+    # Smart-screens generate_sublot: a Repack splitting the parent batch into a
+    # sub-lot batch (parent + "-N") for the same item, same warehouse, same qty.
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+    payload.setdefault("metadata", {})["process_code"] = "SUB_LOT_PROCESS"
+
+    item = payload.get("item_code") or payload.get("item") or payload.get("production_item")
+    parent_batch = payload.get("batch_no") or payload.get("parent_batch")
+    qty = flt(payload.get("sublot_qty") or payload.get("inspection_quantity") or payload.get("qty"), 3)
+    sub_batch = (payload.get("barcode") or payload.get("sublot_batch")
+                 or ((str(parent_batch) + "-1") if parent_batch else ""))
+    wh = payload.get("warehouse") or SUB_LOT_OPS_WAREHOUSE
+    if str(wh).endswith("INDIA"):
+        wh = SUB_LOT_OPS_WAREHOUSE
+
+    items = []
+    if item and parent_batch and qty > 0:
+        items.append({
+            "item_code": item, "s_warehouse": wh, "t_warehouse": None,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1, "qty": qty, "transfer_qty": qty,
+            "batch_no": parent_batch,
+        })
+        items.append({
+            "item_code": item, "s_warehouse": None, "t_warehouse": wh,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 1, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1, "qty": qty, "transfer_qty": qty,
+            "batch_no": sub_batch, "spp_batch_number": sub_batch,
+        })
+
+    payload["sublot_batch"] = sub_batch
+    payload["has_sub_lot"] = 1 if items else 0
+    payload["sub_lot_se"] = {"items": items, "fg_completed_qty": qty}
     return payload
 
 
