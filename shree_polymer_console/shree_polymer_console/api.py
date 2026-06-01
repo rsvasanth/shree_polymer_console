@@ -1091,6 +1091,9 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if process_code == "SUB_LOT_PROCESS" and not payload.get("sub_lot_se"):
         payload = _normalise_sub_lot_payload(payload)
 
+    if process_code == "QUALITY_CONTROL" and not payload.get("final_visual_se"):
+        payload = _normalise_final_visual_payload(payload)
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -1244,7 +1247,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -2565,6 +2568,36 @@ def _normalise_incoming_inspection_payload(payload):
 
     payload["has_incoming_rejection"] = 1 if items else 0
     payload["incoming_rejection_se"] = {"items": items, "batch_no": batch}
+    return payload
+
+
+def _normalise_final_visual_payload(payload):
+    # Final Visual = the SPP QC inspection method (Console SPP QC mirror + legacy +
+    # rejection SE), same as Line/Patrol/Lot/Incoming. Move the rejected final-FG
+    # pieces from Unit-2 Store to rejection, batched to the inspected batch.
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+    lot = payload.get("lot_no") or payload.get("scan_lot_number")
+    item = (payload.get("product_ref_no") or payload.get("production_item")
+            or payload.get("item_code"))
+    batch = payload.get("batch_no") or (("P" + str(lot)) if lot else "")
+    rejected_nos = flt(payload.get("total_rejected_qty"))
+
+    items = []
+    if item and rejected_nos > 0:
+        items.append({
+            "item_code": item,
+            "s_warehouse": REJECTION_OPS_SOURCE_WAREHOUSE,
+            "t_warehouse": REJECTION_OPS_TARGET_WAREHOUSE,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": rejected_nos, "transfer_qty": rejected_nos,
+            "batch_no": batch,
+        })
+    payload["has_final_visual_rejection"] = 1 if items else 0
+    payload["final_visual_se"] = {"items": items, "batch_no": batch}
     return payload
 
 
