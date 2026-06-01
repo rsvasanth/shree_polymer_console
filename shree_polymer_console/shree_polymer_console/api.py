@@ -2705,8 +2705,11 @@ def _normalise_deflash_receiving_payload(payload):
     product_weight = flt(payload.get("product_weight"), 3)
     scrap_weight = flt(payload.get("scrap_weight"), 3)
     qty_in_nos = flt(payload.get("qty_received_nos") or payload.get("qty_in_nos"), 3)
-    # gross moulded material consumed back from the vendor = product + trimmed flash
-    consume_qty = flt(payload.get("qty"), 3) or flt(product_weight + scrap_weight, 3)
+    # Gross moulded material consumed back from the vendor = product + trimmed
+    # flash. Do NOT read payload `qty` — the receiving UI overloads it as the
+    # received PIECE count (Nos), not a weight, so reading it would consume a
+    # piece-count number of kilograms.
+    consume_qty = flt(product_weight + scrap_weight, 3)
 
     vendor_value = (payload.get("scan_deflashing_vendor")
                     or payload.get("vendor_warehouse_id")

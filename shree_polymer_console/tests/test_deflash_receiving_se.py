@@ -67,10 +67,12 @@ class TestDeflashReceivingSE(FrappeTestCase):
         self.assertEqual(p["produced_item"], "P5053")
         self.assertEqual(p["has_receipt_manufacture"], 1)
 
-    def test_explicit_gross_qty_wins(self):
-        p = _normalise_deflash_receiving_payload(self._payload(qty=1.204))
+    def test_overloaded_qty_is_ignored_for_consume(self):
+        # The receiving UI sends qty = received PIECES; the consume must stay
+        # product+scrap kg, NOT the piece count (regression guard).
+        p = _normalise_deflash_receiving_payload(self._payload(qty=1000))
         consume = next(r for r in p["deflash_receipt_se"]["items"] if r["item_code"] == "T5053")
-        self.assertEqual(float(consume["qty"]), 1.204)
+        self.assertEqual(float(consume["qty"]), 1.2)
 
     def test_no_scrap_omits_scrap_row(self):
         p = _normalise_deflash_receiving_payload(self._payload(scrap_weight=0))
