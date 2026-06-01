@@ -398,6 +398,7 @@ def sync_master_data(is_background=False, force=False):
 			"Operation": _sync_operations,
 			"BOM": lambda d: _sync_boms(d, data.get("bom_items", [])),
 			"Employee": _sync_employees,
+			"Deflashing Vendor": _sync_deflashing_vendors,
 			"User": _sync_users,
 			"Quality Parameter": _sync_quality_config_params,
 			"Quality Inspection Template": _sync_quality_config_templates,
@@ -611,6 +612,18 @@ def _sync_employees(employees):
             "user_id": emp.get("user_id"),
             "role": emp.get("designation"),
             "status": "Active"
+        })
+
+def _sync_deflashing_vendors(vendors):
+    print(f"- Deflashing Vendors ({len(vendors)})")
+    for v in vendors:
+        # name == the DFxxx code (Console Deflashing Vendor autonames by `code`);
+        # the same code is the Ops Supplier / inventory-dimension value.
+        _upsert_doc("Console Deflashing Vendor", v["name"], {
+            "code": v["name"],
+            "vendor_name": v.get("supplier_name") or v["name"],
+            "supplier": v["name"],
+            "ops_name": v["name"],
         })
 
 def _sync_users(users):

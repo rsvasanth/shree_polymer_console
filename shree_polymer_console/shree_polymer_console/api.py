@@ -2527,11 +2527,17 @@ DEFLASH_OPS_VENDOR_WAREHOUSE = "Deflashing Vendors - SPP"
 
 def _resolve_deflashing_supplier(vendor_value):
     """Map the scanned deflashing vendor to its Ops Supplier (the inventory
-    dimension value). The vendor is identified by its DFxxx code, which is also
-    the Supplier name; tolerate a full 'DFxxx: Name - SPP INDIA' value."""
+    dimension value). Resolve via the Console Deflashing Vendor master (synced
+    from Ops); fall back to the bare DFxxx code (which equals the Supplier name)
+    so dispatch still works before the master is synced. Tolerates a full
+    'DFxxx: Name - SPP INDIA' value."""
     if not vendor_value:
         return None
-    return str(vendor_value).split(":")[0].strip() or None
+    code = str(vendor_value).split(":")[0].strip()
+    if not code:
+        return None
+    supplier = frappe.db.get_value("Console Deflashing Vendor", {"code": code}, "supplier")
+    return supplier or code
 
 
 def _normalise_deflash_dispatch_payload(payload):
@@ -2559,6 +2565,12 @@ def _normalise_deflash_dispatch_payload(payload):
                     or payload.get("vendor_warehouse_id")
                     or payload.get("vendor_warehouse"))
     supplier = _resolve_deflashing_supplier(vendor_value)
+    # Legacy per-vendor warehouse comes from the Console Deflashing Vendor master
+    # (synced from Ops); fall back to the scanned value if the master isn't synced.
+    vendor_code = str(vendor_value).split(":")[0].strip() if vendor_value else None
+    legacy_vendor_warehouse = (
+        frappe.db.get_value("Console Deflashing Vendor", {"code": vendor_code}, "legacy_warehouse")
+        if vendor_code else None) or vendor_value
 
     items = []
     if item and qty > 0:
@@ -2592,8 +2604,8 @@ def _normalise_deflash_dispatch_payload(payload):
             "batch_no": batch_no,
             "spp_batch_no": spp_batch,
             "source_warehouse_id": "U2-Store - SPP INDIA",
-            "warehouse_id": vendor_value,
-            "warehouse_code": supplier,
+            "warehouse_id": legacy_vendor_warehouse,
+            "warehouse_code": vendor_code or supplier,
         }
     ] if items else []
     return payload
@@ -5242,12 +5254,24 @@ def validate_deflashing_vendor_code(vendor_code: str) -> dict:
     if not vendor_code:
         return {"ok": False, "error": "Vendor code is empty"}
 
-    vendor_code = vendor_code.strip()
-    # Future: look up Console Deflashing Vendor master and return full warehouse
+    code = str(vendor_code).split(":")[0].strip()
+    vendor = frappe.db.get_value(
+        "Console Deflashing Vendor",
+        {"code": code, "is_active": 1},
+        ["code", "vendor_name", "supplier", "legacy_warehouse"], as_dict=True)
+    if not vendor:
+        return {"ok": False, "error": f"Unknown deflashing vendor: <b>{code}</b>"}
+
+    # vendor_warehouse* carry the legacy per-vendor warehouse for the legacy leg;
+    # supplier is the Ops inventory-dimension value. Fall back to the code.
+    legacy_wh = vendor.legacy_warehouse or vendor.code
     return {
         "ok": True,
-        "vendor_warehouse_id": vendor_code,
-        "vendor_warehouse": vendor_code,
+        "vendor_code": vendor.code,
+        "vendor_name": vendor.vendor_name,
+        "supplier": vendor.supplier or vendor.code,
+        "vendor_warehouse_id": legacy_wh,
+        "vendor_warehouse": legacy_wh,
     }
 
 
