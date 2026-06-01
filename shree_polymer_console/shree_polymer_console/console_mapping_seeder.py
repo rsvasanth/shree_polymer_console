@@ -584,17 +584,11 @@ def seed_ops_action_templates():
             print(f"  🆕 Created deviation action: {tpl['action_id']}")
 
     # ── BULK_CLIP_RELEASE actions ──
+    # Clip retirement is NOT an Ops responsibility: the clip mappings live only on
+    # Console (retired locally by bulk_release_clips) and on Legacy. There is no
+    # Ops leg — the old ops_release action call_method'd a doctype+method that
+    # don't exist on Ops and always failed.
     bcr_actions = [
-        {
-            "action_id": "ops_release",
-            "condition": "target_system == 'Ops'",
-            "action_type": "call_method",
-            "target_doctype": "Console Sheeting Clip",
-            "payload_template": json.dumps({
-                "barcodes": "{{release_data.clips}}"
-            }),
-            "method": "shree_polymer_ops.api.bulk_release_clips"
-        },
         {
             "action_id": "legacy_sync",
             "condition": "target_system == 'Legacy'",
@@ -605,6 +599,8 @@ def seed_ops_action_templates():
             })
         }
     ]
+    # Drop any previously-seeded Ops clip-release action.
+    frappe.db.sql("DELETE FROM `tabConsole Payload Action` WHERE parent='BULK_CLIP_RELEASE' AND action_id='ops_release'")
 
     for tpl in bcr_actions:
         rows = frappe.db.get_all(

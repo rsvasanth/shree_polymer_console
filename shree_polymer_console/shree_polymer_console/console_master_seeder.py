@@ -91,7 +91,7 @@ def update_sync_configurations():
     settings = frappe.get_doc("Console Device Settings", "Console Device Settings")
     existing = [c.sync_doctype for c in settings.sync_configurations]
     
-    for dt in ["Blanking Bin", "Mould Specification"]:
+    for dt in ["Blanking Bin", "Mould Specification", "Deflashing Vendor"]:
         if dt not in existing:
             settings.append("sync_configurations", {
                 "sync_doctype": dt,
