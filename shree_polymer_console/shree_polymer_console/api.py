@@ -1079,6 +1079,9 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if process_code == "LOT_INSPECTION" and not payload.get("lot_rejection_se"):
         payload = _normalise_lot_inspection_payload(payload)
 
+    if process_code == "DEFLASH_DISPATCH" and not payload.get("deflash_dispatch_se"):
+        payload = _normalise_deflash_dispatch_payload(payload)
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -1232,7 +1235,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -2512,6 +2515,87 @@ def _normalise_lot_inspection_payload(payload):
 
     payload["has_lot_rejection"] = 1 if items else 0
     payload["lot_rejection_se"] = {"items": items, "batch_no": batch}
+    return payload
+
+
+# Deflash dispatch warehouses. Legacy moves the moulded FG from U2-Store to a
+# per-vendor warehouse (320 of them). Ops collapses that to ONE warehouse and
+# tags the vendor with the `deflashing_vendor` inventory dimension (-> Supplier).
+DEFLASH_OPS_SOURCE_WAREHOUSE = "Unit-2 Store - SPP"
+DEFLASH_OPS_VENDOR_WAREHOUSE = "Deflashing Vendors - SPP"
+
+
+def _resolve_deflashing_supplier(vendor_value):
+    """Map the scanned deflashing vendor to its Ops Supplier (the inventory
+    dimension value). The vendor is identified by its DFxxx code, which is also
+    the Supplier name; tolerate a full 'DFxxx: Name - SPP INDIA' value."""
+    if not vendor_value:
+        return None
+    return str(vendor_value).split(":")[0].strip() or None
+
+
+def _normalise_deflash_dispatch_payload(payload):
+    """Legacy Deflashing Despatch Entry.create_stock_entry, ported declaratively.
+
+    Legacy builds a Material Transfer moving the moulded FG (item, batch T<lot>)
+    from U2-Store to the chosen vendor's own warehouse. Ops keeps the single
+    `Deflashing Vendors - SPP` warehouse and instead tags the row with the
+    `to_deflashing_vendor` inventory dimension (the Supplier), so one warehouse
+    holds every vendor's stock segregated by vendor. One row per dispatched lot
+    (the Console doctype is single-lot).
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    payload.setdefault("metadata", {})["process_code"] = "DEFLASH_DISPATCH"
+
+    item = (payload.get("item") or payload.get("item_code")
+            or payload.get("production_item"))
+    qty = flt(payload.get("qty"), 3)
+    batch_no = payload.get("batch_no")
+    spp_batch = payload.get("spp_batch_no") or payload.get("spp_batch_number")
+    vendor_value = (payload.get("scan_deflashing_vendor")
+                    or payload.get("vendor_warehouse_id")
+                    or payload.get("vendor_warehouse"))
+    supplier = _resolve_deflashing_supplier(vendor_value)
+
+    items = []
+    if item and qty > 0:
+        items.append({
+            "item_code": item,
+            "s_warehouse": DEFLASH_OPS_SOURCE_WAREHOUSE,
+            "t_warehouse": DEFLASH_OPS_VENDOR_WAREHOUSE,
+            # inventory dimension: tag the destination stock to this vendor
+            "to_deflashing_vendor": supplier,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "allow_zero_valuation_rate": 1, "use_serial_batch_fields": 1,
+            "qty": qty, "transfer_qty": qty,
+            "batch_no": batch_no, "spp_batch_number": spp_batch,
+        })
+
+    payload["deflashing_vendor"] = supplier
+    payload["has_dispatch_items"] = 1 if items else 0
+    payload["deflash_dispatch_se"] = {
+        "items": items,
+        "source_warehouse": DEFLASH_OPS_SOURCE_WAREHOUSE,
+        "vendor_warehouse": DEFLASH_OPS_VENDOR_WAREHOUSE,
+    }
+
+    # Legacy leg keeps the per-vendor warehouse model: one child row carrying the
+    # legacy U2-Store + the vendor's own warehouse (the scanned vendor value).
+    payload["legacy_dispatch_items"] = [
+        {
+            "lot_number": payload.get("lot_number") or payload.get("scan_lot_number"),
+            "item": item,
+            "qty": qty,
+            "batch_no": batch_no,
+            "spp_batch_no": spp_batch,
+            "source_warehouse_id": "U2-Store - SPP INDIA",
+            "warehouse_id": vendor_value,
+            "warehouse_code": supplier,
+        }
+    ] if items else []
     return payload
 
 
@@ -7402,7 +7486,7 @@ def orchestrate_work_planning_sync(doc):
     target_wh_row = resolve_warehouse_config("Target", template, None)
     wip_wh_row = resolve_warehouse_config("WIP", template, None)
 
-    ops_source = source_wh_row.ops_warehouse if source_wh_row else "Moulding Unit - SPP"
+    ops_source = source_wh_row.ops_warehouse if source_wh_row else "Sheeting - SPP"
     ops_wip = wip_wh_row.ops_warehouse if wip_wh_row else "Work In Progress - SPP"
     ops_fg = target_wh_row.ops_warehouse if target_wh_row else "Finished Goods - SPP"
 
