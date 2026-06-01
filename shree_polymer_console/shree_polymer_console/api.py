@@ -5537,6 +5537,33 @@ def validate_production_inspection_business_rules(doc):
 
 
 @frappe.whitelist()
+def get_final_visual_operations(scan=None, lot_no=None):
+    """Resolve a scanned final batch + serve the SPP finishing operations the
+    operator tags at Final Visual (one screen). The operator scans an employee
+    and qty per operation; Final Visual carries the QC + rejection."""
+    key = (scan or lot_no or "").strip()
+    if not key:
+        return {"ok": False, "error": "Scan a lot / batch"}
+    flds = ["item_code", "batch_no", "spp_batch_no", "warehouse", "available_qty"]
+    row = (frappe.db.get_value("Console Stock Cache", {"batch_no": key}, flds, as_dict=True)
+           or frappe.db.get_value("Console Stock Cache", {"spp_batch_no": key}, flds, as_dict=True)
+           or frappe.db.get_value("Console Stock Cache", {"mix_barcode": key}, flds, as_dict=True))
+    if not row:
+        return {"ok": False, "error": f"No stock found for <b>{key}</b>"}
+    return {
+        "ok": True,
+        "item_code": row.item_code,
+        "product_ref_no": row.item_code,
+        "batch_no": row.batch_no,
+        "spp_batch_no": row.spp_batch_no or key,
+        "lot_no": row.spp_batch_no or row.batch_no,
+        "warehouse": row.warehouse,
+        "available_qty": flt(row.available_qty),
+        "operations": ["ID Trimming", "OD Trimming", "Post Curing", "Final Visual Inspection"],
+    }
+
+
+@frappe.whitelist()
 def validate_deflashing_vendor_code(vendor_code: str) -> dict:
     """Resolve a scanned vendor code (e.g. 'DF039') to its vendor warehouse.
 
