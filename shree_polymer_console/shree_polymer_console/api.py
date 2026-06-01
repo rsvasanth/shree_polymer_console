@@ -7041,24 +7041,20 @@ def bulk_release_clips(barcodes=None):
             """, (frappe.utils.now(), sc_name))
             impacted_local.append(sc_name)
 
-    # 2. Relay to Ops (for backward compatibility / Ops Stock Entries)
-    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api, call_legacy_bridge_api
+    # 2. Relay to Legacy only — clip retirement is NOT an Ops responsibility.
+    # The clip mappings exist on Console (retired above) and on Legacy; Ops has no
+    # concept of a sheeting clip (the old Ops relay called a method that doesn't
+    # exist on Ops and always failed).
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_legacy_bridge_api
     try:
-        res = call_ops_api("shree_polymer_ops.api.bulk_release_clips", barcodes=barcodes)
-        
-        # 3. Relay to Legacy (spp15.local)
-        if res and res.get("status") == "Success":
-            try:
-                call_legacy_bridge_api(
-                    "shree_polymer_legacy_bridge.sync_api.bulk_release_clips", 
-                    barcodes=barcodes
-                )
-            except Exception as bridge_err:
-                frappe.log_error("Legacy Bridge Release Failed", str(bridge_err))
-            
-        return res
-    except Exception as e:
-        return {"status": "Failed", "message": f"Relay error: {str(e)}"}
+        call_legacy_bridge_api(
+            "shree_polymer_legacy_bridge.sync_api.bulk_release_clips",
+            barcodes=barcodes,
+        )
+    except Exception as bridge_err:
+        frappe.log_error("Legacy Bridge Release Failed", str(bridge_err))
+
+    return {"status": "Success", "released": impacted_local}
 
 
 
