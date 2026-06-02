@@ -2282,6 +2282,13 @@ def _normalise_moulding_production_payload(payload):
 
     payload.setdefault("metadata", {})["process_code"] = "MOULDING_PRODUCTION_ENTRY"
 
+    # Warehouses come from the MOULDING_PRODUCTION_ENTRY template (Source =
+    # compound/sheeting, WIP = shell store, Target = moulded FG); constants are
+    # only a fallback for unseeded sites.
+    source_wh = _template_warehouse("MOULDING_PRODUCTION_ENTRY", "Source", MOULDING_OPS_SOURCE_WAREHOUSE)
+    shell_wh = _template_warehouse("MOULDING_PRODUCTION_ENTRY", "WIP", MOULDING_OPS_SHELL_WAREHOUSE)
+    fg_wh = _template_warehouse("MOULDING_PRODUCTION_ENTRY", "Target", MOULDING_OPS_FG_WAREHOUSE)
+
     lot = payload.get("scan_lot_number") or payload.get("lot_no")
     weight = flt(payload.get("weight"))
 
@@ -2337,7 +2344,7 @@ def _normalise_moulding_production_payload(payload):
         if normal > 0:
             items.append({
                 "item_code": row["item_code"],
-                "s_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
+                "s_warehouse": source_wh,
                 "t_warehouse": None,
                 "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
                 "is_finished_item": 0,
@@ -2350,7 +2357,7 @@ def _normalise_moulding_production_payload(payload):
     if total_purge > 0 and first_batch:
         items.append({
             "item_code": first_batch["item_code"],
-            "s_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
+            "s_warehouse": source_wh,
             "t_warehouse": None,
             "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
             "is_finished_item": 0,
@@ -2382,7 +2389,7 @@ def _normalise_moulding_production_payload(payload):
         shell_qty_kgs = shell["shell_qty_kgs"]
         items.append({
             "item_code": shell["shell_item"],
-            "s_warehouse": MOULDING_OPS_SHELL_WAREHOUSE,
+            "s_warehouse": shell_wh,
             "t_warehouse": None,
             "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
             "is_finished_item": 0,
@@ -2398,7 +2405,7 @@ def _normalise_moulding_production_payload(payload):
     items.append({
         "item_code": production_item,
         "s_warehouse": None,
-        "t_warehouse": MOULDING_OPS_FG_WAREHOUSE,
+        "t_warehouse": fg_wh,
         "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
         "is_finished_item": 1,
         "allow_zero_valuation_rate": 1,
@@ -2430,8 +2437,8 @@ def _normalise_moulding_production_payload(payload):
         "line_rejection_qty": line_rejection_qty,
         "weight_without_shell": weight_without_shell,
         "shell_qty_kgs": shell_qty_kgs,
-        "source_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
-        "fg_warehouse": MOULDING_OPS_FG_WAREHOUSE,
+        "source_warehouse": source_wh,
+        "fg_warehouse": fg_wh,
     }
 
     # Legacy update_bins parity: a NORMAL consumed bin is retired (it's emptied,
@@ -2604,17 +2611,20 @@ def _normalise_final_visual_payload(payload):
             or payload.get("production_item"))
     batch = payload.get("batch_no") or (("P" + str(lot)) if lot else "")
     rejected_nos = flt(payload.get("total_rejected_qty"))
-    # Location-aware: finishing runs at whichever unit, so reject out of the lot's
-    # actual current warehouse (passed by the screen), not a fixed source.
+    # Location-aware source (the lot's actual warehouse from the screen) falling
+    # back to the QUALITY_CONTROL template Source; rejection target from the
+    # template Scrap row. Constants only as a last-resort fallback.
     source_wh = _resolve_location_warehouse(
-        payload.get("warehouse"), REJECTION_OPS_SOURCE_WAREHOUSE)
+        payload.get("warehouse"),
+        _template_warehouse("QUALITY_CONTROL", "Source", REJECTION_OPS_SOURCE_WAREHOUSE))
+    target_wh = _template_warehouse("QUALITY_CONTROL", "Scrap", REJECTION_OPS_TARGET_WAREHOUSE)
 
     items = []
     if item and rejected_nos > 0:
         items.append({
             "item_code": item,
             "s_warehouse": source_wh,
-            "t_warehouse": REJECTION_OPS_TARGET_WAREHOUSE,
+            "t_warehouse": target_wh,
             "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
             "is_finished_item": 0, "allow_zero_valuation_rate": 1,
             "use_serial_batch_fields": 1,
@@ -2643,7 +2653,9 @@ def _normalise_sub_lot_payload(payload):
     qty = flt(payload.get("sublot_qty") or payload.get("inspection_quantity") or payload.get("qty"), 3)
     sub_batch = (payload.get("barcode") or payload.get("sublot_batch")
                  or ((str(parent_batch) + "-1") if parent_batch else ""))
-    wh = _resolve_location_warehouse(payload.get("warehouse"), SUB_LOT_OPS_WAREHOUSE)
+    wh = _resolve_location_warehouse(
+        payload.get("warehouse"),
+        _template_warehouse("SUB_LOT_PROCESS", "Source", SUB_LOT_OPS_WAREHOUSE))
 
     items = []
     if item and parent_batch and qty > 0:
@@ -2943,6 +2955,11 @@ def _normalise_deflash_dispatch_payload(payload):
 
     payload.setdefault("metadata", {})["process_code"] = "DEFLASH_DISPATCH"
 
+    # Warehouses from the DEFLASH_DISPATCH template (Source = U2-Store, Target =
+    # the single Ops vendor warehouse); constants only as fallback.
+    source_wh = _template_warehouse("DEFLASH_DISPATCH", "Source", DEFLASH_OPS_SOURCE_WAREHOUSE)
+    vendor_wh = _template_warehouse("DEFLASH_DISPATCH", "Target", DEFLASH_OPS_VENDOR_WAREHOUSE)
+
     item = (payload.get("item") or payload.get("item_code")
             or payload.get("production_item"))
     qty = flt(payload.get("qty"), 3)
@@ -2963,8 +2980,8 @@ def _normalise_deflash_dispatch_payload(payload):
     if item and qty > 0:
         items.append({
             "item_code": item,
-            "s_warehouse": DEFLASH_OPS_SOURCE_WAREHOUSE,
-            "t_warehouse": DEFLASH_OPS_VENDOR_WAREHOUSE,
+            "s_warehouse": source_wh,
+            "t_warehouse": vendor_wh,
             # inventory dimension: tag the destination stock to this vendor
             "to_deflashing_vendor": supplier,
             "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
@@ -2977,8 +2994,8 @@ def _normalise_deflash_dispatch_payload(payload):
     payload["has_dispatch_items"] = 1 if items else 0
     payload["deflash_dispatch_se"] = {
         "items": items,
-        "source_warehouse": DEFLASH_OPS_SOURCE_WAREHOUSE,
-        "vendor_warehouse": DEFLASH_OPS_VENDOR_WAREHOUSE,
+        "source_warehouse": source_wh,
+        "vendor_warehouse": vendor_wh,
     }
 
     # Legacy leg keeps the per-vendor warehouse model: one child row carrying the
@@ -3035,6 +3052,13 @@ def _normalise_deflash_receiving_payload(payload):
 
     payload.setdefault("metadata", {})["process_code"] = "DEFLASH_RECEIVING"
 
+    # Warehouses from the DEFLASH_RECEIVING template (Source = the single Ops
+    # vendor warehouse to consume from, Target = produce store, Scrap = flash
+    # scrap); constants only as fallback.
+    vendor_wh = _template_warehouse("DEFLASH_RECEIVING", "Source", DEFLASH_OPS_VENDOR_WAREHOUSE)
+    produce_wh = _template_warehouse("DEFLASH_RECEIVING", "Target", DEFLASH_RECEIPT_PRODUCE_WAREHOUSE)
+    scrap_wh = _template_warehouse("DEFLASH_RECEIVING", "Scrap", DEFLASH_SCRAP_WAREHOUSE)
+
     lot = payload.get("lot_number") or payload.get("scan_lot_number")
     received_item = (payload.get("item") or payload.get("item_code"))
     produced_item = _deflash_produced_item(received_item, payload.get("production_item"))
@@ -3061,7 +3085,7 @@ def _normalise_deflash_receiving_payload(payload):
         # consume the dispatched moulded item back from this vendor's tagged stock
         items.append({
             "item_code": received_item,
-            "s_warehouse": DEFLASH_OPS_VENDOR_WAREHOUSE,
+            "s_warehouse": vendor_wh,
             "t_warehouse": None,
             "deflashing_vendor": supplier,
             "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
@@ -3075,7 +3099,7 @@ def _normalise_deflash_receiving_payload(payload):
         items.append({
             "item_code": produced_item,
             "s_warehouse": None,
-            "t_warehouse": DEFLASH_RECEIPT_PRODUCE_WAREHOUSE,
+            "t_warehouse": produce_wh,
             "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
             "is_finished_item": 1, "allow_zero_valuation_rate": 1,
             "use_serial_batch_fields": 1,
@@ -3086,7 +3110,7 @@ def _normalise_deflash_receiving_payload(payload):
         items.append({
             "item_code": DEFLASH_SCRAP_ITEM,
             "s_warehouse": None,
-            "t_warehouse": DEFLASH_SCRAP_WAREHOUSE,
+            "t_warehouse": scrap_wh,
             "is_scrap_item": 1, "is_finished_item": 0,
             "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
             "allow_zero_valuation_rate": 1, "use_serial_batch_fields": 1,
@@ -3099,7 +3123,7 @@ def _normalise_deflash_receiving_payload(payload):
     payload["has_receipt_manufacture"] = has_produce
     payload["deflash_receipt_se"] = {
         "items": items,
-        "produce_warehouse": DEFLASH_RECEIPT_PRODUCE_WAREHOUSE,
+        "produce_warehouse": produce_wh,
         "fg_completed_qty": qty_in_nos,
     }
     return payload

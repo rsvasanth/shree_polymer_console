@@ -1187,6 +1187,11 @@ def run():
         "entry_role": "Moulding Operator",
         "output_doctypes": "Stock Entry, Job Card, Work Order, Console Moulding Production Entry",
         "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {"purpose": "Source", "ops_warehouse": "Sheeting - SPP", "legacy_warehouse": "Sheeting Warehouse - SPP INDIA"},
+          {"purpose": "WIP", "ops_warehouse": "Unit-2 Store - SPP", "legacy_warehouse": "U2-Store - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "F1 - Moulded - SPP", "legacy_warehouse": "Moulding Unit - SPP INDIA"}
+        ],
         "actions": [
           {
             "action_id": "mpe_legacy_sync",
@@ -1289,13 +1294,13 @@ def run():
         "warehouses": [
           {
             "purpose": "Source",
-            "ops_warehouse": "Moulding Unit - SPP",
-            "legacy_warehouse": "Moulding Unit - SPP INDIA"
+            "ops_warehouse": "Unit-2 Store - SPP",
+            "legacy_warehouse": "U2-Store - SPP INDIA"
           },
           {
             "purpose": "Target",
-            "ops_warehouse": "Moulding Unit - SPP",
-            "legacy_warehouse": "Moulding Unit - SPP INDIA"
+            "ops_warehouse": "Unit-2 Store - SPP",
+            "legacy_warehouse": "U2-Store - SPP INDIA"
           }
         ],
         "actions": [
@@ -1406,12 +1411,12 @@ def run():
           {
             "purpose": "Source",
             "legacy_warehouse": "{{vendor_warehouse}}",
-            "ops_warehouse": "{{vendor_warehouse}}"
+            "ops_warehouse": "Deflashing Vendors - SPP"
           },
           {
             "purpose": "Target",
             "legacy_warehouse": "U2-Store - SPP INDIA",
-            "ops_warehouse": "U2-Store - SPP"
+            "ops_warehouse": "Unit-2 Store - SPP"
           },
           {
             "purpose": "Scrap",
@@ -1471,8 +1476,8 @@ def run():
         "warehouses": [
           {
             "purpose": "Source",
-            "legacy_warehouse": "Moulding Unit - SPP INDIA",
-            "ops_warehouse": "Moulding Unit - SPP"
+            "legacy_warehouse": "U1-Store - SPP INDIA",
+            "ops_warehouse": "Unit-2 Store - SPP"
           },
           {
             "purpose": "Target",
@@ -1483,8 +1488,8 @@ def run():
           {
             "purpose": "Scrap",
             "condition": "status == 'Rejected'",
-            "ops_warehouse": "F1 - Scrap - SPP",
-            "legacy_warehouse": "U3-Scrap - SPP INDIA"
+            "ops_warehouse": "F1 - Rejection - SPP",
+            "legacy_warehouse": "U3-Rejection - SPP INDIA"
           }
         ],
         "actions": [
