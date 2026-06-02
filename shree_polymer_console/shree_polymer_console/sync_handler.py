@@ -1184,10 +1184,17 @@ def _sync_work_plan_item_targets(targets):
 	"""
 	print(f"- Work Plan Item Targets ({len(targets)})")
 	for t in targets:
-		_upsert_doc("Console Work Plan Item Target", t["name"], {
+		values = {
 			"ops_name": t["name"],
 			"item": t.get("item"),
-			"shift_type": t.get("shift_type"),
-			"shift_series": t.get("shift_series"),
 			"target_qty": t.get("target_qty") or 0.0
-		})
+		}
+		# Ops currently stores these targets without their shift-length tag
+		# (shift_type = the duration, e.g. "8:00:00"). Only overwrite when Ops
+		# actually sends a value — otherwise preserve the locally-backfilled tag
+		# so a re-sync doesn't blank out the Planned-Qty lookup key.
+		if t.get("shift_type"):
+			values["shift_type"] = t.get("shift_type")
+		if t.get("shift_series"):
+			values["shift_series"] = t.get("shift_series")
+		_upsert_doc("Console Work Plan Item Target", t["name"], values)

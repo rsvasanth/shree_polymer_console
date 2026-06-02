@@ -8558,6 +8558,37 @@ def get_work_planning_item_target(item_code: str, shift_time: str, shift_series:
             elif not hr.startswith("0") and len(hr) == 1:
                 shift_candidates.append(f"0{hr}:{mn}:{sc}")
 
+    # Legacy keys Work Plan Item Target on the shift DURATION (working hours) —
+    # e.g. "8:00:00" / "12:00:00", NOT the start time (work_planning.py matches
+    # `shift_type = self.shift_time`, where shift_time is the duration). Resolve
+    # the selected shift's start+end and compute its duration as the PRIMARY key.
+    shift_doc = None
+    if shift_series:
+        shift_doc = frappe.db.get_value(
+            "Console Shift Type", {"shift_series": shift_series},
+            ["start_time", "end_time"], as_dict=True)
+    if not shift_doc and shift_time:
+        shift_doc = frappe.db.get_value(
+            "Console Shift Type", {"start_time": str(shift_time)},
+            ["start_time", "end_time"], as_dict=True)
+    if shift_doc and shift_doc.get("start_time") is not None and shift_doc.get("end_time") is not None:
+        def _secs(t):
+            if hasattr(t, "total_seconds"):
+                return int(t.total_seconds())
+            p = str(t).split(":")
+            if len(p) < 2:
+                return 0
+            sec = int(p[0]) * 3600 + int(p[1]) * 60
+            if len(p) >= 3:
+                sec += int(float(p[2]))
+            return sec
+        dur = _secs(shift_doc["end_time"]) - _secs(shift_doc["start_time"])
+        if dur <= 0:
+            dur += 24 * 3600  # shift crosses midnight (e.g. 22:00 -> 06:00)
+        duration_str = f"{dur // 3600}:{(dur % 3600) // 60:02d}:{dur % 60:02d}"
+        if duration_str not in shift_candidates:
+            shift_candidates.insert(0, duration_str)  # duration is the legacy match key
+
     shift_series_candidates = []
     if shift_series:
         shift_series_candidates.append(str(shift_series))
