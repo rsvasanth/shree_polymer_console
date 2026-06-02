@@ -722,7 +722,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                 .filter((s: any) => s?.shift_series)
                                 .map((s: any) => ({
                                     value: s.name,
-                                    label: `${s.shift_series} (${s.start_time})`
+                                    label: `${s.name}`
                                 })) || []}
                             value={selectedShift}
                             onChange={setSelectedShift}
