@@ -55,6 +55,23 @@ class TestU1DispatchSE(FrappeTestCase):
         ]))
         self.assertEqual(len(p["u1_dispatch_se"]["items"]), 2)
 
+    def test_warehouse_is_template_driven(self):
+        # Prove the source/transit come from the template warehouses[], not a
+        # hardcoded constant: repoint the template rows and the normaliser follows.
+        if not frappe.db.exists("Console Process Template", "U1_DISPATCH"):
+            self.skipTest("U1_DISPATCH template not seeded on this site")
+        tmpl = frappe.get_doc("Console Process Template", "U1_DISPATCH")
+        src = next((w for w in tmpl.warehouses if w.purpose == "Source"), None)
+        tgt = next((w for w in tmpl.warehouses if w.purpose == "Target"), None)
+        self.assertIsNotNone(src)
+        self.assertIsNotNone(tgt)
+        src.db_set("ops_warehouse", "Unit-1 Store - SPP")
+        tgt.db_set("ops_warehouse", "F2 - Transit - SPP")
+        # no payload source -> must fall to the template values
+        p = _normalise_u1_dispatch_payload(self._p())
+        self.assertEqual(p["u1_dispatch_se"]["source_warehouse"], "Unit-1 Store - SPP")
+        self.assertEqual(p["u1_dispatch_se"]["transit_warehouse"], "F2 - Transit - SPP")
+
     def test_full_build_resolves_ops_step(self):
         if not frappe.db.exists("Console Process Template", "U1_DISPATCH"):
             self.skipTest("U1_DISPATCH template not seeded on this site")

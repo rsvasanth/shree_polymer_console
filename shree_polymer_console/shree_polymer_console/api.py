@@ -2693,6 +2693,23 @@ def _resolve_location_warehouse(value, default):
     return name
 
 
+def _template_warehouse(process_code, purpose, fallback=None):
+    """Read the Ops warehouse for a purpose ('Source'/'Target'/'WIP'/'Scrap')
+    from the Console Process Template's `warehouses` child table — the template
+    is the source of truth for a process's warehouses. Falls back to the given
+    constant only when the template isn't seeded (e.g. bare test sites)."""
+    try:
+        rows = frappe.get_all(
+            "Console Process Warehouse",
+            filters={"parent": process_code, "parenttype": "Console Process Template", "purpose": purpose},
+            fields=["ops_warehouse"], limit=1)
+    except Exception:
+        rows = None
+    if rows and rows[0].get("ops_warehouse"):
+        return rows[0]["ops_warehouse"]
+    return fallback
+
+
 def _normalise_u1_dispatch_payload(payload):
     """Legacy Despatch To U1 Entry.create_stock_entry, ported declaratively.
 
@@ -2706,11 +2723,14 @@ def _normalise_u1_dispatch_payload(payload):
         payload = _json.loads(payload)
     payload.setdefault("metadata", {})["process_code"] = "U1_DISPATCH"
 
+    # Warehouses come from the template (Source/Target rows); the lot's payload
+    # location overrides the source, the constant is only a last-resort fallback.
     source_wh = _resolve_location_warehouse(
         payload.get("source_warehouse") or payload.get("warehouse"),
-        U1_DISPATCH_SOURCE_WAREHOUSE)
+        _template_warehouse("U1_DISPATCH", "Source", U1_DISPATCH_SOURCE_WAREHOUSE))
     transit_wh = _resolve_location_warehouse(
-        payload.get("transit_warehouse"), U1_TRANSIT_WAREHOUSE)
+        payload.get("transit_warehouse"),
+        _template_warehouse("U1_DISPATCH", "Target", U1_TRANSIT_WAREHOUSE))
 
     # Accept either a manifest (items[]) or a single scanned lot on the payload.
     raw_rows = payload.get("items")
@@ -2767,11 +2787,13 @@ def _normalise_u1_receive_payload(payload):
         payload = _json.loads(payload)
     payload.setdefault("metadata", {})["process_code"] = "U1_RECEIVE"
 
+    # Template-driven (U1_RECEIVE Source = transit, Target = destination store).
     transit_wh = _resolve_location_warehouse(
-        payload.get("transit_warehouse"), U1_TRANSIT_WAREHOUSE)
+        payload.get("transit_warehouse"),
+        _template_warehouse("U1_RECEIVE", "Source", U1_TRANSIT_WAREHOUSE))
     dest_wh = _resolve_location_warehouse(
         payload.get("destination_warehouse") or payload.get("warehouse"),
-        U1_DESTINATION_WAREHOUSE)
+        _template_warehouse("U1_RECEIVE", "Target", U1_DESTINATION_WAREHOUSE))
 
     raw_rows = payload.get("items")
     if not raw_rows:
@@ -2831,7 +2853,8 @@ def _normalise_packing_payload(payload):
     payload.setdefault("metadata", {})["process_code"] = "PACKING"
 
     warehouse = _resolve_location_warehouse(
-        payload.get("warehouse"), PACKING_OPS_WAREHOUSE)
+        payload.get("warehouse"),
+        _template_warehouse("PACKING", "Source", PACKING_OPS_WAREHOUSE))
     packed_item = (payload.get("packed_item") or payload.get("customer_item")
                    or payload.get("item"))
     barcode_text = payload.get("barcode_text") or payload.get("mix_barcode")
