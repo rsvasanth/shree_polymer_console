@@ -1094,6 +1094,15 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if process_code == "QUALITY_CONTROL" and not payload.get("final_visual_se"):
         payload = _normalise_final_visual_payload(payload)
 
+    if process_code == "U1_DISPATCH" and not payload.get("u1_dispatch_se"):
+        payload = _normalise_u1_dispatch_payload(payload)
+
+    if process_code == "U1_RECEIVE" and not payload.get("u1_receive_se"):
+        payload = _normalise_u1_receive_payload(payload)
+
+    if process_code == "PACKING" and not payload.get("packing_se"):
+        payload = _normalise_packing_payload(payload)
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -1247,7 +1256,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "u1_dispatch_se", "u1_receive_se", "packing_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -1382,6 +1391,13 @@ _INSPECTION_TYPE_BY_CODE = {
     "PATROL_INSPECTION": "Patrol Inspection",
     "LOT_INSPECTION": "Lot Inspection",
 }
+
+
+def _get_legacy_bridge_process_type(process_code):
+    """Return the process code expected by the Legacy Bridge mapping table."""
+    if process_code in _INSPECTION_TYPE_BY_CODE:
+        return "INSPECTION_ENTRY"
+    return process_code or ""
 
 
 def _assert_chain_order(process_code, context):
@@ -1604,7 +1620,7 @@ def initialize_submission(payload: dict) -> dict:
             if target['type'] == "Legacy":
                 req_params = {
                     "payload": json.dumps(transaction_payload, default=str),
-                    "process_type": process_code, 
+                    "process_type": _get_legacy_bridge_process_type(process_code),
                     "reference_id": reference_id
                 }
             else:
@@ -1691,7 +1707,7 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
                 # Legacy expects: {payload: "...", process_type: "...", reference_id: "..."}
                 req_params = {
                     "payload": json.dumps(stored_payload, default=str),
-                    "process_type": log.process_code or log.get("process_type") or "",
+                    "process_type": _get_legacy_bridge_process_type(log.process_code or log.get("process_type")),
                     "reference_id": log.reference_id or ""
                 }
             else:
@@ -2588,12 +2604,16 @@ def _normalise_final_visual_payload(payload):
             or payload.get("production_item"))
     batch = payload.get("batch_no") or (("P" + str(lot)) if lot else "")
     rejected_nos = flt(payload.get("total_rejected_qty"))
+    # Location-aware: finishing runs at whichever unit, so reject out of the lot's
+    # actual current warehouse (passed by the screen), not a fixed source.
+    source_wh = _resolve_location_warehouse(
+        payload.get("warehouse"), REJECTION_OPS_SOURCE_WAREHOUSE)
 
     items = []
     if item and rejected_nos > 0:
         items.append({
             "item_code": item,
-            "s_warehouse": REJECTION_OPS_SOURCE_WAREHOUSE,
+            "s_warehouse": source_wh,
             "t_warehouse": REJECTION_OPS_TARGET_WAREHOUSE,
             "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
             "is_finished_item": 0, "allow_zero_valuation_rate": 1,
@@ -2623,9 +2643,7 @@ def _normalise_sub_lot_payload(payload):
     qty = flt(payload.get("sublot_qty") or payload.get("inspection_quantity") or payload.get("qty"), 3)
     sub_batch = (payload.get("barcode") or payload.get("sublot_batch")
                  or ((str(parent_batch) + "-1") if parent_batch else ""))
-    wh = payload.get("warehouse") or SUB_LOT_OPS_WAREHOUSE
-    if str(wh).endswith("INDIA"):
-        wh = SUB_LOT_OPS_WAREHOUSE
+    wh = _resolve_location_warehouse(payload.get("warehouse"), SUB_LOT_OPS_WAREHOUSE)
 
     items = []
     if item and parent_batch and qty > 0:
@@ -2647,6 +2665,220 @@ def _normalise_sub_lot_payload(payload):
     payload["sublot_batch"] = sub_batch
     payload["has_sub_lot"] = 1 if items else 0
     payload["sub_lot_se"] = {"items": items, "fg_completed_qty": qty}
+    return payload
+
+
+# ── U1 transit (inter-unit) + Packing ──────────────────────────────────────
+# The finishing pipeline (sub-lot, lot resource tagging, final visual, packing)
+# runs at the OTHER factory (Unit-1). U1 Dispatch/Receive is the transit that
+# bridges the units. Legacy `Despatch To U1 Entry` builds a native ERPNext
+# in-transit Material Transfer (add_to_transit=1) from U2-Store to the
+# Unit-1 Transit Store (SPP Settings.p_target_warehouse); the receive completes
+# the transit (transit -> Unit-1 Store), where finishing then happens.
+U1_DISPATCH_SOURCE_WAREHOUSE = "Unit-2 Store - SPP"     # legacy unit_2_warehouse
+U1_TRANSIT_WAREHOUSE = "Unit-1 Transit Store - SPP"     # legacy p_target_warehouse
+U1_DESTINATION_WAREHOUSE = "Unit-1 Store - SPP"         # legacy U1-Store
+
+
+def _resolve_location_warehouse(value, default):
+    """Location-aware warehouse resolution (mirrors smart_screens, where the
+    screen passes the lot's current-location warehouse in the payload). Trust a
+    real Ops warehouse from the payload; ignore legacy '... INDIA' names and
+    blanks, falling back to the default Ops warehouse for the process."""
+    if not value:
+        return default
+    name = str(value).strip()
+    if not name or name.endswith("INDIA"):
+        return default
+    return name
+
+
+def _normalise_u1_dispatch_payload(payload):
+    """Legacy Despatch To U1 Entry.create_stock_entry, ported declaratively.
+
+    Native in-transit Material Transfer (add_to_transit=1): move the finished
+    lot(s) from the source unit store to the Unit-1 Transit Store. Items are in
+    Nos, carrying their batch + spp batch. The receive leg completes the transit.
+    Supports a single scanned lot or a manifest list (payload.items).
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+    payload.setdefault("metadata", {})["process_code"] = "U1_DISPATCH"
+
+    source_wh = _resolve_location_warehouse(
+        payload.get("source_warehouse") or payload.get("warehouse"),
+        U1_DISPATCH_SOURCE_WAREHOUSE)
+    transit_wh = _resolve_location_warehouse(
+        payload.get("transit_warehouse"), U1_TRANSIT_WAREHOUSE)
+
+    # Accept either a manifest (items[]) or a single scanned lot on the payload.
+    raw_rows = payload.get("items")
+    if not raw_rows:
+        raw_rows = [{
+            "item_code": payload.get("item") or payload.get("item_code")
+                         or payload.get("product_ref"),
+            "qty": payload.get("qty_nos") or payload.get("qty"),
+            "batch_no": payload.get("batch_no"),
+            "spp_batch_no": payload.get("spp_batch_no") or payload.get("spp_batch_number"),
+            "lot_no": payload.get("lot_no") or payload.get("scan_lot_number"),
+        }]
+
+    items = []
+    for r in raw_rows:
+        item = r.get("item_code") or r.get("product_ref") or r.get("item")
+        qty = flt(r.get("qty") or r.get("qty_nos"), 3)
+        if not item or qty <= 0:
+            continue
+        items.append({
+            "item_code": item,
+            "s_warehouse": source_wh,
+            "t_warehouse": transit_wh,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": qty, "transfer_qty": qty,
+            "batch_no": r.get("batch_no"),
+            "spp_batch_number": r.get("spp_batch_no") or r.get("spp_batch_number"),
+        })
+
+    payload["has_u1_dispatch"] = 1 if items else 0
+    payload["u1_dispatch_se"] = {
+        "items": items,
+        "source_warehouse": source_wh,
+        "transit_warehouse": transit_wh,
+        "vehicle_no": payload.get("vehicle_no"),
+        "add_to_transit": 1,
+    }
+    return payload
+
+
+def _normalise_u1_receive_payload(payload):
+    """Receive leg of the U1 transit: complete the in-transit transfer by moving
+    the lot(s) from the Unit-1 Transit Store to the Unit-1 destination store.
+
+    A plain Material Transfer (transit -> destination) clears the transit balance
+    and lands the stock at Unit-1. When the originating Ops dispatch Stock Entry
+    is known (resolved by the frontend / a prior submission), it is passed as
+    `outgoing_stock_entry` so ERPNext links the two legs natively.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+    payload.setdefault("metadata", {})["process_code"] = "U1_RECEIVE"
+
+    transit_wh = _resolve_location_warehouse(
+        payload.get("transit_warehouse"), U1_TRANSIT_WAREHOUSE)
+    dest_wh = _resolve_location_warehouse(
+        payload.get("destination_warehouse") or payload.get("warehouse"),
+        U1_DESTINATION_WAREHOUSE)
+
+    raw_rows = payload.get("items")
+    if not raw_rows:
+        raw_rows = [{
+            "item_code": payload.get("item") or payload.get("item_code")
+                         or payload.get("product_ref"),
+            "qty": payload.get("qty_nos") or payload.get("qty"),
+            "batch_no": payload.get("batch_no"),
+            "spp_batch_no": payload.get("spp_batch_no") or payload.get("spp_batch_number"),
+        }]
+
+    items = []
+    for r in raw_rows:
+        item = r.get("item_code") or r.get("product_ref") or r.get("item")
+        qty = flt(r.get("qty") or r.get("qty_nos"), 3)
+        if not item or qty <= 0:
+            continue
+        items.append({
+            "item_code": item,
+            "s_warehouse": transit_wh,
+            "t_warehouse": dest_wh,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": qty, "transfer_qty": qty,
+            "batch_no": r.get("batch_no"),
+            "spp_batch_number": r.get("spp_batch_no") or r.get("spp_batch_number"),
+        })
+
+    payload["has_u1_receive"] = 1 if items else 0
+    payload["u1_receive_se"] = {
+        "items": items,
+        "transit_warehouse": transit_wh,
+        "destination_warehouse": dest_wh,
+        "outgoing_stock_entry": payload.get("outgoing_stock_entry"),
+    }
+    return payload
+
+
+# Packing happens at the destination unit store (location-aware via payload).
+PACKING_OPS_WAREHOUSE = "Unit-1 Store - SPP"
+
+
+def _normalise_packing_payload(payload):
+    """Legacy Packing.make_repack_entry, ported declaratively.
+
+    Packing combines the scanned finished lots into one packed/mixed carton via
+    a Repack Stock Entry (same warehouse in and out): consume each component lot
+    (Nos, by batch), produce one packed FG (`packed_item`, the BOM-parent /
+    customer item) carrying the generated carton barcode (`barcode_text`) as its
+    mix_barcode label and packed batch. Console owns the barcode/serial; Ops only
+    moves the stock.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+    payload.setdefault("metadata", {})["process_code"] = "PACKING"
+
+    warehouse = _resolve_location_warehouse(
+        payload.get("warehouse"), PACKING_OPS_WAREHOUSE)
+    packed_item = (payload.get("packed_item") or payload.get("customer_item")
+                   or payload.get("item"))
+    barcode_text = payload.get("barcode_text") or payload.get("mix_barcode")
+    packed_batch = payload.get("packed_batch") or barcode_text
+
+    components = payload.get("items") or []
+    consume = []
+    total_qty = 0.0
+    for r in components:
+        item = r.get("item_code") or r.get("product_ref") or r.get("item")
+        qty = flt(r.get("qty") or r.get("qty_nos"), 3)
+        if not item or qty <= 0:
+            continue
+        total_qty = flt(total_qty + qty, 3)
+        consume.append({
+            "item_code": item,
+            "s_warehouse": warehouse, "t_warehouse": None,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": qty, "transfer_qty": qty,
+            "batch_no": r.get("batch_no"),
+        })
+
+    total_qty = flt(payload.get("total_qty_nos") or total_qty, 3)
+    items = list(consume)
+    if packed_item and consume and total_qty > 0:
+        items.append({
+            "item_code": packed_item,
+            "s_warehouse": None, "t_warehouse": warehouse,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 1, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": total_qty, "transfer_qty": total_qty,
+            "batch_no": packed_batch, "spp_batch_number": packed_batch,
+            "mix_barcode": barcode_text,
+        })
+
+    payload["packed_batch"] = packed_batch
+    payload["has_packing"] = 1 if (packed_item and consume) else 0
+    payload["packing_se"] = {
+        "items": items,
+        "warehouse": warehouse,
+        "packed_item": packed_item,
+        "barcode_text": barcode_text,
+        "fg_completed_qty": total_qty,
+    }
     return payload
 
 
@@ -5610,6 +5842,32 @@ def get_final_visual_operations(scan=None, lot_no=None):
 
 
 @frappe.whitelist()
+def get_lot_stock_context(scan=None):
+    """Resolve a scanned lot / batch / carton barcode to its current stock
+    context (item, batch, warehouse, available qty) from the Console Stock Cache.
+    Shared by the U1 Dispatch / U1 Receive / Packing operator screens — the
+    warehouse it returns is the lot's actual location (location-aware)."""
+    key = (scan or "").strip()
+    if not key:
+        return {"ok": False, "error": "Scan a lot / batch"}
+    flds = ["item_code", "batch_no", "spp_batch_no", "warehouse", "available_qty"]
+    row = (frappe.db.get_value("Console Stock Cache", {"batch_no": key}, flds, as_dict=True)
+           or frappe.db.get_value("Console Stock Cache", {"spp_batch_no": key}, flds, as_dict=True)
+           or frappe.db.get_value("Console Stock Cache", {"mix_barcode": key}, flds, as_dict=True))
+    if not row:
+        return {"ok": False, "error": f"No stock found for <b>{key}</b>"}
+    return {
+        "ok": True,
+        "item_code": row.item_code,
+        "batch_no": row.batch_no,
+        "spp_batch_no": row.spp_batch_no or key,
+        "lot_no": row.spp_batch_no or row.batch_no,
+        "warehouse": row.warehouse,
+        "available_qty": flt(row.available_qty),
+    }
+
+
+@frappe.whitelist()
 def validate_deflashing_vendor_code(vendor_code: str) -> dict:
     """Resolve a scanned vendor code (e.g. 'DF039') to its vendor warehouse.
 
@@ -6105,7 +6363,7 @@ def retry_transaction(log_name: str):
             else:
                 req_params = {
                     "payload": json.dumps(stored, default=str),
-                    "process_type": log.process_type or log.process_code or "",
+                    "process_type": _get_legacy_bridge_process_type(log.process_type or log.process_code),
                     "reference_id": log.reference_id or ""
                 }
     except Exception as parse_err:

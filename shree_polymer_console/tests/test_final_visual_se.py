@@ -30,6 +30,15 @@ class TestFinalVisualSE(FrappeTestCase):
         self.assertEqual(len(p["final_visual_se"]["items"]), 0)
         self.assertEqual(p["has_final_rejection"], 0)
 
+    def test_default_source_warehouse(self):
+        p = _normalise_final_visual_payload(self._p())
+        self.assertEqual(p["final_visual_se"]["items"][0]["s_warehouse"], "Unit-2 Store - SPP")
+
+    def test_location_aware_source(self):
+        # Finishing at Unit-1: reject out of the lot's actual warehouse.
+        p = _normalise_final_visual_payload(self._p(warehouse="Unit-1 Store - SPP"))
+        self.assertEqual(p["final_visual_se"]["items"][0]["s_warehouse"], "Unit-1 Store - SPP")
+
     def test_resource_tags_created(self):
         if not frappe.db.exists("DocType", "Console Lot Resource Tagging"):
             self.skipTest("doctype not installed")
