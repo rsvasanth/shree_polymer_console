@@ -79,6 +79,24 @@ class TestMouldingManufactureSE(FrappeTestCase):
         tx = build_transaction_payload(_mpe_payload(0), target_system="Ops")
         self.assertIsNone(self._se_step(tx), "SE must not be built when produced qty is zero")
 
+    def test_warehouses_are_template_driven(self):
+        # Prove the SE warehouses come from the template warehouses[], not the
+        # Python constants: repoint the template rows and the normaliser follows.
+        from shree_polymer_console.shree_polymer_console.api import _normalise_moulding_production_payload
+        tmpl = frappe.get_doc("Console Process Template", "MOULDING_PRODUCTION_ENTRY")
+        src = next((w for w in tmpl.warehouses if w.purpose == "Source"), None)
+        tgt = next((w for w in tmpl.warehouses if w.purpose == "Target"), None)
+        self.assertIsNotNone(src)
+        self.assertIsNotNone(tgt)
+        src.db_set("ops_warehouse", "Unit-2 Store - SPP")
+        tgt.db_set("ops_warehouse", "Finished Goods - SPP")
+        p = _normalise_moulding_production_payload(_mpe_payload(5.0))
+        se = p["manufacture_se"]
+        self.assertEqual(se["source_warehouse"], "Unit-2 Store - SPP")
+        self.assertEqual(se["fg_warehouse"], "Finished Goods - SPP")
+        consume = next(i for i in se["items"] if not i.get("is_finished_item"))
+        self.assertEqual(consume["s_warehouse"], "Unit-2 Store - SPP")
+
     def test_bin_lifecycle_fires_on_submit_not_create(self):
         frappe.db.delete("Console Item Bin Mapping", {"blanking__bin": "BLB-SUBTEST"})
         frappe.get_doc({"doctype": "Console Item Bin Mapping", "blanking__bin": "BLB-SUBTEST",
