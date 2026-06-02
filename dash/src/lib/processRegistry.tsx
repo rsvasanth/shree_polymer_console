@@ -21,6 +21,8 @@ import { DeflashDispatchEntry } from '@/components/processes/DeflashDispatchEntr
 import { DeflashReceivingEntry } from '@/components/processes/DeflashReceivingEntry';
 import { QualityControlEntry } from '@/components/processes/QualityControlEntry';
 import { PackingEntry } from '@/components/processes/PackingEntry';
+import { U1DispatchEntry } from '@/components/processes/U1DispatchEntry';
+import { U1ReceiveEntry } from '@/components/processes/U1ReceiveEntry';
 import { DespatchEntry } from '@/components/processes/DespatchEntry'
 import { WorkPlanningEntry } from '@/components/processes/WorkPlanningEntry';
 import { InspectionEntryEntry } from '@/components/processes/InspectionEntryEntry';
@@ -91,6 +93,10 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'QualityControlEntry': QualityControlEntry,
     'PACKING': PackingEntry,
     'PackingEntry': PackingEntry,
+    'U1_DISPATCH': U1DispatchEntry,
+    'U1DispatchEntry': U1DispatchEntry,
+    'U1_RECEIVE': U1ReceiveEntry,
+    'U1ReceiveEntry': U1ReceiveEntry,
     'DESPATCH': DespatchEntry,
     'DespatchEntry': DespatchEntry,
     'WORK_PLANNING': WorkPlanningEntry,

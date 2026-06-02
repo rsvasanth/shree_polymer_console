@@ -1520,52 +1520,175 @@ def run():
           {"idx": 2, "label": "Defect Matrix", "settings": "{\"input_type\": \"table\"}"}
         ]
       },
+      # ════════════════════════════════════════════════════════════════════════
+      # Packing — legacy Packing.make_repack_entry. Combine scanned finished lots
+      # into one packed carton via a Repack Stock Entry; Console owns the carton
+      # barcode/label, Ops only moves the stock.
+      # ════════════════════════════════════════════════════════════════════════
       "PACKING": {
         "process_code": "PACKING",
         "template_name": "Packing Entry",
         "process_category": "Packing",
         "sequence": 90,
-        "description": "Finished goods packing and label generation",
+        "description": "Combine finished lots into a packed carton (Repack) and print the carton label",
         "icon": "package",
         "is_active": 1,
         "company": "Shree Polymer Products",
         "component_name": "PackingEntry",
         "entry_role": "Packing Operator",
+        "output_doctypes": "Console Packing Entry, Stock Entry",
         "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {"purpose": "Source", "ops_warehouse": "Unit-1 Store - SPP", "legacy_warehouse": "U1-Store - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "Unit-1 Store - SPP", "legacy_warehouse": "U1-Store - SPP INDIA"}
+        ],
         "actions": [
-           {
-              "action_id": "box_repack",
-              "action_type": "create_doc",
-              "target_doctype": "Stock Entry"
-           }
+          {
+            "action_id": "box_repack",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_packing or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Repack",
+              "purpose": "Repack",
+              "company": "{{config.company}}",
+              "items": "{{packing_se.items}}",
+              "__submit": True
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "PACKING",
+              "reference_id": "{{reference_id}}"
+            })
+          }
         ],
         "steps": [
-           {"idx": 1, "label": "Customer Item", "settings": "{\"input_type\": \"select\"}"},
-           {"idx": 2, "label": "Box ID Print", "settings": "{\"trigger\": \"button\"}"}
+          {"idx": 1, "label": "Scan Finished Lot", "settings": "{\"input_type\": \"scan\"}", "is_primary_input": 1, "output_mapping": "batch_no,item_code,warehouse,available_quantity"},
+          {"idx": 2, "label": "Customer Item", "settings": "{\"input_type\": \"select\"}", "output_mapping": "packed_item"},
+          {"idx": 3, "label": "Print Carton Label", "settings": "{\"trigger\": \"button\"}"},
+          {"idx": 4, "label": "Submit", "settings": "{\"trigger\": \"submit\"}"}
         ]
       },
-      "DESPATCH_TRANSFER": {
-        "process_code": "DESPATCH_TRANSFER",
-        "template_name": "Despatch Transfer",
+      # ════════════════════════════════════════════════════════════════════════
+      # U1_DISPATCH / U1_RECEIVE — legacy Despatch To U1 Entry. The finishing
+      # pipeline runs at the other factory (Unit-1); this is the native ERPNext
+      # in-transit transfer that bridges the units. Dispatch parks stock in the
+      # Unit-1 Transit Store (add_to_transit=1); Receive completes the transit
+      # into the Unit-1 Store.
+      # ════════════════════════════════════════════════════════════════════════
+      "U1_DISPATCH": {
+        "process_code": "U1_DISPATCH",
+        "template_name": "U1 Dispatch Entry",
         "process_category": "Logistics",
         "sequence": 100,
-        "description": "Inter-unit material transfers (U3 to U1)",
+        "description": "Dispatch finished lots to Unit-1 — in-transit Material Transfer (Unit-2 Store → Unit-1 Transit Store)",
         "icon": "truck",
         "is_active": 1,
         "company": "Shree Polymer Products",
-        "component_name": "DespatchEntry",
+        "component_name": "U1DispatchEntry",
         "entry_role": "Despatch Operator",
+        "output_doctypes": "Console U1 Dispatch Entry, Stock Entry",
         "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {"purpose": "Source", "ops_warehouse": "Unit-2 Store - SPP", "legacy_warehouse": "U2-Store - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "Unit-1 Transit Store - SPP", "legacy_warehouse": "Unit-1 Transit Store - SPP INDIA"}
+        ],
         "actions": [
-           {
-              "action_id": "unit_transfer",
-              "action_type": "create_doc",
-              "target_doctype": "Stock Entry"
-           }
+          {
+            "action_id": "ops_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_u1_dispatch or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "add_to_transit": 1,
+              "company": "{{config.company}}",
+              "from_warehouse": "{{u1_dispatch_se.source_warehouse}}",
+              "to_warehouse": "{{u1_dispatch_se.transit_warehouse}}",
+              "vehicle_no": "{{u1_dispatch_se.vehicle_no}}",
+              "items": "{{u1_dispatch_se.items}}",
+              "__submit": True
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "U1_DISPATCH",
+              "reference_id": "{{reference_id}}"
+            })
+          }
         ],
         "steps": [
-           {"idx": 1, "label": "Vehicle No", "settings": "{\"input_type\": \"text\"}"},
-           {"idx": 2, "label": "Manifest Scan", "settings": "{\"input_type\": \"barcode_list\"}"}
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Vehicle No", "settings": "{\"input_type\": \"text\"}", "output_mapping": "vehicle_no"},
+          {"idx": 3, "label": "Scan Lot Number", "settings": "{\"input_type\": \"scan\", \"required\": true}", "is_primary_input": 1, "output_mapping": "lot_no,batch_no,spp_batch_no,item_code,warehouse,qty"},
+          {"idx": 4, "label": "Confirm & Dispatch", "settings": "{\"trigger\": \"submit\"}"}
+        ]
+      },
+      "U1_RECEIVE": {
+        "process_code": "U1_RECEIVE",
+        "template_name": "U1 Receive Entry",
+        "process_category": "Logistics",
+        "sequence": 101,
+        "description": "Receive dispatched lots at Unit-1 — completes the transit (Unit-1 Transit Store → Unit-1 Store)",
+        "icon": "truck",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "U1ReceiveEntry",
+        "entry_role": "U1 Supervisor",
+        "output_doctypes": "Console U1 Receive Entry, Stock Entry",
+        "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {"purpose": "Source", "ops_warehouse": "Unit-1 Transit Store - SPP", "legacy_warehouse": "Unit-1 Transit Store - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "Unit-1 Store - SPP", "legacy_warehouse": "U1-Store - SPP INDIA"}
+        ],
+        "actions": [
+          {
+            "action_id": "ops_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_u1_receive or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "company": "{{config.company}}",
+              "from_warehouse": "{{u1_receive_se.transit_warehouse}}",
+              "to_warehouse": "{{u1_receive_se.destination_warehouse}}",
+              "outgoing_stock_entry": "{{u1_receive_se.outgoing_stock_entry}}",
+              "items": "{{u1_receive_se.items}}",
+              "__submit": True
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "U1_RECEIVE",
+              "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Scan Lot Number", "settings": "{\"input_type\": \"scan\", \"required\": true}", "is_primary_input": 1, "output_mapping": "lot_no,batch_no,spp_batch_no,item_code,qty"},
+          {"idx": 3, "label": "Confirm & Receive", "settings": "{\"trigger\": \"submit\"}"}
         ]
       },
 
