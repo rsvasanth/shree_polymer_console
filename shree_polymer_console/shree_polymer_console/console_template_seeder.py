@@ -583,16 +583,6 @@ def run():
               "process_type": "INSPECTION_ENTRY",
               "reference_id": "{{reference_id}}"
             })
-          },
-          {
-            "action_id": "ops_sync",
-            "action_type": "call_method",
-            "target_doctype": "Console SPP QC Inspection",
-            "condition": "target_system == 'Ops'",
-            "payload_template": json.dumps({
-              "process_type": "LINE_INSPECTION",
-              "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "steps": [
@@ -653,16 +643,6 @@ def run():
               "process_type": "INSPECTION_ENTRY",
               "reference_id": "{{reference_id}}"
             })
-          },
-          {
-            "action_id": "ops_sync",
-            "action_type": "call_method",
-            "target_doctype": "Console SPP QC Inspection",
-            "condition": "target_system == 'Ops'",
-            "payload_template": json.dumps({
-              "process_type": "PATROL_INSPECTION",
-              "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "steps": [
@@ -720,16 +700,6 @@ def run():
             "condition": "target_system == 'Legacy'",
             "payload_template": json.dumps({
               "process_type": "INSPECTION_ENTRY",
-              "reference_id": "{{reference_id}}"
-            })
-          },
-          {
-            "action_id": "ops_sync",
-            "action_type": "call_method",
-            "target_doctype": "Console SPP QC Inspection",
-            "condition": "target_system == 'Ops'",
-            "payload_template": json.dumps({
-              "process_type": "LOT_INSPECTION",
               "reference_id": "{{reference_id}}"
             })
           },
@@ -809,13 +779,19 @@ def run():
             })
           },
           {
-            "action_id": "ops_sync",
-            "action_type": "call_method",
-            "target_doctype": "Console SPP QC Inspection",
-            "condition": "target_system == 'Ops'",
+            "action_id": "ops_rejection_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_incoming_rejection or 0) > 0",
             "payload_template": json.dumps({
-              "process_type": "INCOMING_INSPECTION",
-              "reference_id": "{{reference_id}}"
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "company": "{{config.company}}",
+              "from_warehouse": "Unit-2 Store - SPP",
+              "to_warehouse": "F1 - Rejection - SPP",
+              "items": "{{incoming_rejection_se.items}}",
+              "__submit": True
             })
           }
         ],
@@ -1211,6 +1187,11 @@ def run():
         "entry_role": "Moulding Operator",
         "output_doctypes": "Stock Entry, Job Card, Work Order, Console Moulding Production Entry",
         "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {"purpose": "Source", "ops_warehouse": "Sheeting - SPP", "legacy_warehouse": "Sheeting Warehouse - SPP INDIA"},
+          {"purpose": "WIP", "ops_warehouse": "Unit-2 Store - SPP", "legacy_warehouse": "U2-Store - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "F1 - Moulded - SPP", "legacy_warehouse": "Moulding Unit - SPP INDIA"}
+        ],
         "actions": [
           {
             "action_id": "mpe_legacy_sync",
@@ -1313,40 +1294,27 @@ def run():
         "warehouses": [
           {
             "purpose": "Source",
-            "ops_warehouse": "Moulding Unit - SPP",
-            "legacy_warehouse": "Moulding Unit - SPP INDIA"
+            "ops_warehouse": "Unit-2 Store - SPP",
+            "legacy_warehouse": "U2-Store - SPP INDIA"
           },
           {
             "purpose": "Target",
-            "ops_warehouse": "Moulding Unit - SPP",
-            "legacy_warehouse": "Moulding Unit - SPP INDIA"
+            "ops_warehouse": "Unit-2 Store - SPP",
+            "legacy_warehouse": "U2-Store - SPP INDIA"
           }
         ],
         "actions": [
           {
-            "action_id": "create_sub_lot_process",
+            "action_id": "ops_sub_lot_repack",
             "action_type": "create_doc",
-            "target_doctype": "Sub Lot Process",
-            "condition": "target_system == 'Ops'",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_sub_lot or 0) > 0",
             "payload_template": json.dumps({
-              "doctype": "Sub Lot Process",
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Repack",
+              "purpose": "Repack",
               "company": "{{config.company}}",
-              "posting_date": "{{posting_date}}",
-              "posting_time": "{{posting_time}}",
-              "spp_batch_number": "{{spp_batch_number}}",
-              "batch_no": "{{batch_no}}",
-              "sub_lot_number": "{{sub_lot_number}}",
-              "barcode": "{{barcode}}",
-              "item_code": "{{item_code}}",
-              "warehouse": "{{warehouse}}",
-              "target_warehouse": "{{target_warehouse}}",
-              "available_quantity": "{{available_quantity}}",
-              "inspection_quantity": "{{sublot_qty}}",
-              "sublot_qty": "{{sublot_qty}}",
-              "inspector_code": "{{operator_id}}",
-              "inspector_name": "{{operator_name}}",
-              "operations": "{{operations}}",
-              "__set_missing_values": True,
+              "items": "{{sub_lot_se.items}}",
               "__submit": True
             }),
             "error_handling": "Halt"
@@ -1382,12 +1350,12 @@ def run():
           {
             "purpose": "Source",
             "legacy_warehouse": "U2-Store - SPP INDIA",
-            "ops_warehouse": "U2-Store - SPP"
+            "ops_warehouse": "Unit-2 Store - SPP"
           },
           {
             "purpose": "Target",
             "legacy_warehouse": "{{vendor_warehouse}}",
-            "ops_warehouse": "{{vendor_warehouse}}"
+            "ops_warehouse": "Deflashing Vendors - SPP"
           }
         ],
         "actions": [
@@ -1395,23 +1363,15 @@ def run():
             "action_id": "ops_stock_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
-            "condition": "target_system == 'Ops'",
+            "condition": "target_system == 'Ops' and (has_dispatch_items or 0) > 0",
             "payload_template": json.dumps({
               "doctype": "Stock Entry",
               "stock_entry_type": "Material Transfer",
               "purpose": "Material Transfer",
               "company": "{{config.company}}",
-              "posting_date": "{{entry_date}}",
-              "reference_doctype": "Console Deflash Dispatch Entry",
-              "reference_name": "{{reference_id}}",
-              "items": [{
-                "item_code": "{{item}}",
-                "qty": "{{qty}}",
-                "s_warehouse": "{{config.ops_source_warehouse}}",
-                "t_warehouse": "{{vendor_warehouse}}",
-                "batch_no": "{{batch_no}}",
-                "spp_batch_number": "{{spp_batch_no}}"
-              }],
+              "from_warehouse": "{{deflash_dispatch_se.source_warehouse}}",
+              "to_warehouse": "{{deflash_dispatch_se.vendor_warehouse}}",
+              "items": "{{deflash_dispatch_se.items}}",
               "__submit": True
             })
           },
@@ -1451,12 +1411,12 @@ def run():
           {
             "purpose": "Source",
             "legacy_warehouse": "{{vendor_warehouse}}",
-            "ops_warehouse": "{{vendor_warehouse}}"
+            "ops_warehouse": "Deflashing Vendors - SPP"
           },
           {
             "purpose": "Target",
             "legacy_warehouse": "U2-Store - SPP INDIA",
-            "ops_warehouse": "U2-Store - SPP"
+            "ops_warehouse": "Unit-2 Store - SPP"
           },
           {
             "purpose": "Scrap",
@@ -1469,23 +1429,15 @@ def run():
             "action_id": "ops_stock_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
-            "condition": "target_system == 'Ops'",
+            "condition": "target_system == 'Ops' and (has_receipt_manufacture or 0) > 0",
             "payload_template": json.dumps({
               "doctype": "Stock Entry",
-              "stock_entry_type": "Material Transfer",
-              "purpose": "Material Transfer",
+              "stock_entry_type": "Manufacture",
+              "purpose": "Manufacture",
               "company": "{{config.company}}",
-              "posting_date": "{{entry_date}}",
-              "reference_doctype": "Console Deflash Receiving Entry",
-              "reference_name": "{{reference_id}}",
-              "items": [{
-                "item_code": "{{item}}",
-                "qty": "{{product_weight}}",
-                "s_warehouse": "{{vendor_warehouse}}",
-                "t_warehouse": "{{config.ops_target_warehouse}}",
-                "batch_no": "{{batch_no}}",
-                "spp_batch_number": "{{spp_batch_no}}"
-              }],
+              "to_warehouse": "{{deflash_receipt_se.produce_warehouse}}",
+              "fg_completed_qty": "{{deflash_receipt_se.fg_completed_qty}}",
+              "items": "{{deflash_receipt_se.items}}",
               "__submit": True
             })
           },
@@ -1524,8 +1476,8 @@ def run():
         "warehouses": [
           {
             "purpose": "Source",
-            "legacy_warehouse": "Moulding Unit - SPP INDIA",
-            "ops_warehouse": "Moulding Unit - SPP"
+            "legacy_warehouse": "U1-Store - SPP INDIA",
+            "ops_warehouse": "Unit-2 Store - SPP"
           },
           {
             "purpose": "Target",
@@ -1536,29 +1488,11 @@ def run():
           {
             "purpose": "Scrap",
             "condition": "status == 'Rejected'",
-            "ops_warehouse": "F1 - Scrap - SPP",
-            "legacy_warehouse": "U3-Scrap - SPP INDIA"
+            "ops_warehouse": "F1 - Rejection - SPP",
+            "legacy_warehouse": "U3-Rejection - SPP INDIA"
           }
         ],
         "actions": [
-          {
-            "action_id": "final_visual_workflow",
-            "action_type": "call_function",
-            "target_doctype": "smart_screens.smart_screens.api.quality_inspection.complete_final_visual_inspection_workflow",
-            "condition": "target_system == 'Ops' and inspection_type == 'Final Visual Inspection'",
-            "payload_template": json.dumps({
-              "method": "smart_screens.smart_screens.api.quality_inspection.complete_final_visual_inspection_workflow",
-              "args": {
-                "lot_no": "{{lot_no}}",
-                "inspector_id": "{{inspector_id}}",
-                "inspected_qty": "{{inspected_qty}}",
-                "rejected_qty": "{{rejected_qty}}",
-                "rejection_items": "{{rejection_items}}",
-                "warehouse": "{{warehouse}}"
-              }
-            }),
-            "error_handling": "Halt"
-          },
           {
             "action_id": "legacy_sync",
             "action_type": "call_method",
@@ -1573,31 +1507,17 @@ def run():
             "action_id": "ops_rejection_stock_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
-            "condition": "target_system == 'Ops' and total_rejected_qty > 0 and inspection_type != 'Final Visual Inspection'",
+            "condition": "target_system == 'Ops' and (has_final_rejection or 0) > 0",
             "payload_template": json.dumps({
               "doctype": "Stock Entry",
-              "company": "{{config.company}}",
               "stock_entry_type": "Material Transfer",
               "purpose": "Material Transfer",
-              "naming_series": "STE-MTR-.YYYY.-.#####",
-              "posting_date": "{{posting_date}}",
-              "posting_time": "{{posting_time}}",
-              "from_warehouse": "{{config.ops_source_warehouse}}",
-              "to_warehouse": "{{config.ops_target_warehouse if inspection_type == 'Final Visual' else config.ops_scrap_warehouse}}",
-              "items": [
-                {
-                  "item_code": "{{item_code}}",
-                  "qty": "{{total_rejected_qty_kg if inspection_type in ['Line', 'Patrol', 'Lot'] else total_rejected_qty}}",
-                  "s_warehouse": "{{config.ops_source_warehouse}}",
-                  "t_warehouse": "{{config.ops_target_warehouse if inspection_type == 'Final Visual' else config.ops_scrap_warehouse}}",
-                  "use_serial_batch_fields": 1,
-                  "allow_zero_valuation_rate": 1
-                }
-              ],
-              "__set_missing_values": True,
-              "__submit": "{{True if inspection_type == 'Final Visual' else False}}"
-            }),
-            "error_handling": "Halt"
+              "company": "{{config.company}}",
+              "from_warehouse": "Unit-2 Store - SPP",
+              "to_warehouse": "F1 - Rejection - SPP",
+              "items": "{{final_visual_se.items}}",
+              "__submit": True
+            })
           }
         ],
         "steps": [
@@ -1605,52 +1525,175 @@ def run():
           {"idx": 2, "label": "Defect Matrix", "settings": "{\"input_type\": \"table\"}"}
         ]
       },
+      # ════════════════════════════════════════════════════════════════════════
+      # Packing — legacy Packing.make_repack_entry. Combine scanned finished lots
+      # into one packed carton via a Repack Stock Entry; Console owns the carton
+      # barcode/label, Ops only moves the stock.
+      # ════════════════════════════════════════════════════════════════════════
       "PACKING": {
         "process_code": "PACKING",
         "template_name": "Packing Entry",
         "process_category": "Packing",
         "sequence": 90,
-        "description": "Finished goods packing and label generation",
+        "description": "Combine finished lots into a packed carton (Repack) and print the carton label",
         "icon": "package",
         "is_active": 1,
         "company": "Shree Polymer Products",
         "component_name": "PackingEntry",
         "entry_role": "Packing Operator",
+        "output_doctypes": "Console Packing Entry, Stock Entry",
         "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {"purpose": "Source", "ops_warehouse": "Unit-1 Store - SPP", "legacy_warehouse": "U1-Store - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "Unit-1 Store - SPP", "legacy_warehouse": "U1-Store - SPP INDIA"}
+        ],
         "actions": [
-           {
-              "action_id": "box_repack",
-              "action_type": "create_doc",
-              "target_doctype": "Stock Entry"
-           }
+          {
+            "action_id": "box_repack",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_packing or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Repack",
+              "purpose": "Repack",
+              "company": "{{config.company}}",
+              "items": "{{packing_se.items}}",
+              "__submit": True
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "PACKING",
+              "reference_id": "{{reference_id}}"
+            })
+          }
         ],
         "steps": [
-           {"idx": 1, "label": "Customer Item", "settings": "{\"input_type\": \"select\"}"},
-           {"idx": 2, "label": "Box ID Print", "settings": "{\"trigger\": \"button\"}"}
+          {"idx": 1, "label": "Scan Finished Lot", "settings": "{\"input_type\": \"scan\"}", "is_primary_input": 1, "output_mapping": "batch_no,item_code,warehouse,available_quantity"},
+          {"idx": 2, "label": "Customer Item", "settings": "{\"input_type\": \"select\"}", "output_mapping": "packed_item"},
+          {"idx": 3, "label": "Print Carton Label", "settings": "{\"trigger\": \"button\"}"},
+          {"idx": 4, "label": "Submit", "settings": "{\"trigger\": \"submit\"}"}
         ]
       },
-      "DESPATCH_TRANSFER": {
-        "process_code": "DESPATCH_TRANSFER",
-        "template_name": "Despatch Transfer",
+      # ════════════════════════════════════════════════════════════════════════
+      # U1_DISPATCH / U1_RECEIVE — legacy Despatch To U1 Entry. The finishing
+      # pipeline runs at the other factory (Unit-1); this is the native ERPNext
+      # in-transit transfer that bridges the units. Dispatch parks stock in the
+      # Unit-1 Transit Store (add_to_transit=1); Receive completes the transit
+      # into the Unit-1 Store.
+      # ════════════════════════════════════════════════════════════════════════
+      "U1_DISPATCH": {
+        "process_code": "U1_DISPATCH",
+        "template_name": "U1 Dispatch Entry",
         "process_category": "Logistics",
         "sequence": 100,
-        "description": "Inter-unit material transfers (U3 to U1)",
+        "description": "Dispatch finished lots to Unit-1 — in-transit Material Transfer (Unit-2 Store → Unit-1 Transit Store)",
         "icon": "truck",
         "is_active": 1,
         "company": "Shree Polymer Products",
-        "component_name": "DespatchEntry",
+        "component_name": "U1DispatchEntry",
         "entry_role": "Despatch Operator",
+        "output_doctypes": "Console U1 Dispatch Entry, Stock Entry",
         "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {"purpose": "Source", "ops_warehouse": "Unit-2 Store - SPP", "legacy_warehouse": "U2-Store - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "Unit-1 Transit Store - SPP", "legacy_warehouse": "Unit-1 Transit Store - SPP INDIA"}
+        ],
         "actions": [
-           {
-              "action_id": "unit_transfer",
-              "action_type": "create_doc",
-              "target_doctype": "Stock Entry"
-           }
+          {
+            "action_id": "ops_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_u1_dispatch or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "add_to_transit": 1,
+              "company": "{{config.company}}",
+              "from_warehouse": "{{u1_dispatch_se.source_warehouse}}",
+              "to_warehouse": "{{u1_dispatch_se.transit_warehouse}}",
+              "vehicle_no": "{{u1_dispatch_se.vehicle_no}}",
+              "items": "{{u1_dispatch_se.items}}",
+              "__submit": True
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "U1_DISPATCH",
+              "reference_id": "{{reference_id}}"
+            })
+          }
         ],
         "steps": [
-           {"idx": 1, "label": "Vehicle No", "settings": "{\"input_type\": \"text\"}"},
-           {"idx": 2, "label": "Manifest Scan", "settings": "{\"input_type\": \"barcode_list\"}"}
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Vehicle No", "settings": "{\"input_type\": \"text\"}", "output_mapping": "vehicle_no"},
+          {"idx": 3, "label": "Scan Lot Number", "settings": "{\"input_type\": \"scan\", \"required\": true}", "is_primary_input": 1, "output_mapping": "lot_no,batch_no,spp_batch_no,item_code,warehouse,qty"},
+          {"idx": 4, "label": "Confirm & Dispatch", "settings": "{\"trigger\": \"submit\"}"}
+        ]
+      },
+      "U1_RECEIVE": {
+        "process_code": "U1_RECEIVE",
+        "template_name": "U1 Receive Entry",
+        "process_category": "Logistics",
+        "sequence": 101,
+        "description": "Receive dispatched lots at Unit-1 — completes the transit (Unit-1 Transit Store → Unit-1 Store)",
+        "icon": "truck",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "U1ReceiveEntry",
+        "entry_role": "U1 Supervisor",
+        "output_doctypes": "Console U1 Receive Entry, Stock Entry",
+        "sync_strategy": "Both (Parallel)",
+        "warehouses": [
+          {"purpose": "Source", "ops_warehouse": "Unit-1 Transit Store - SPP", "legacy_warehouse": "Unit-1 Transit Store - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "Unit-1 Store - SPP", "legacy_warehouse": "U1-Store - SPP INDIA"}
+        ],
+        "actions": [
+          {
+            "action_id": "ops_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_u1_receive or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "company": "{{config.company}}",
+              "from_warehouse": "{{u1_receive_se.transit_warehouse}}",
+              "to_warehouse": "{{u1_receive_se.destination_warehouse}}",
+              "outgoing_stock_entry": "{{u1_receive_se.outgoing_stock_entry}}",
+              "items": "{{u1_receive_se.items}}",
+              "__submit": True
+            }),
+            "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "U1_RECEIVE",
+              "reference_id": "{{reference_id}}"
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Employee ID", "method": "validate_operator_role", "is_primary_input": 1, "output_mapping": "operator_id,operator_name"},
+          {"idx": 2, "label": "Scan Lot Number", "settings": "{\"input_type\": \"scan\", \"required\": true}", "is_primary_input": 1, "output_mapping": "lot_no,batch_no,spp_batch_no,item_code,qty"},
+          {"idx": 3, "label": "Confirm & Receive", "settings": "{\"trigger\": \"submit\"}"}
         ]
       },
 
@@ -1666,7 +1709,7 @@ def run():
         "component_name": "WorkPlanningEntry",
         "sync_strategy": "Both (Parallel)",
         "warehouses": [
-          { "purpose": "Source", "ops_warehouse": "Moulding Unit - SPP", "legacy_warehouse": "Moulding Unit - SPP INDIA" },
+          { "purpose": "Source", "ops_warehouse": "Sheeting - SPP", "legacy_warehouse": "Moulding Unit - SPP INDIA" },
           { "purpose": "WIP", "ops_warehouse": "Work In Progress - SPP", "legacy_warehouse": "WIP Warehouse - SPP INDIA" },
           { "purpose": "Target", "ops_warehouse": "Finished Goods - SPP", "legacy_warehouse": "Finished Goods - SPP INDIA" }
         ],

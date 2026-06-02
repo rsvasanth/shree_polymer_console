@@ -1079,6 +1079,30 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if process_code == "LOT_INSPECTION" and not payload.get("lot_rejection_se"):
         payload = _normalise_lot_inspection_payload(payload)
 
+    if process_code == "DEFLASH_DISPATCH" and not payload.get("deflash_dispatch_se"):
+        payload = _normalise_deflash_dispatch_payload(payload)
+
+    if process_code == "DEFLASH_RECEIVING" and not payload.get("deflash_receipt_se"):
+        payload = _normalise_deflash_receiving_payload(payload)
+
+    if process_code == "INCOMING_INSPECTION" and not payload.get("incoming_rejection_se"):
+        payload = _normalise_incoming_inspection_payload(payload)
+
+    if process_code == "SUB_LOT_PROCESS" and not payload.get("sub_lot_se"):
+        payload = _normalise_sub_lot_payload(payload)
+
+    if process_code == "QUALITY_CONTROL" and not payload.get("final_visual_se"):
+        payload = _normalise_final_visual_payload(payload)
+
+    if process_code == "U1_DISPATCH" and not payload.get("u1_dispatch_se"):
+        payload = _normalise_u1_dispatch_payload(payload)
+
+    if process_code == "U1_RECEIVE" and not payload.get("u1_receive_se"):
+        payload = _normalise_u1_receive_payload(payload)
+
+    if process_code == "PACKING" and not payload.get("packing_se"):
+        payload = _normalise_packing_payload(payload)
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -1232,7 +1256,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "u1_dispatch_se", "u1_receive_se", "packing_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -1369,6 +1393,13 @@ _INSPECTION_TYPE_BY_CODE = {
 }
 
 
+def _get_legacy_bridge_process_type(process_code):
+    """Return the process code expected by the Legacy Bridge mapping table."""
+    if process_code in _INSPECTION_TYPE_BY_CODE:
+        return "INSPECTION_ENTRY"
+    return process_code or ""
+
+
 def _assert_chain_order(process_code, context):
     """Hard-block out-of-order moulding-chain submissions (Console owns the flow).
 
@@ -1464,8 +1495,10 @@ def initialize_submission(payload: dict) -> dict:
             create_local_compound_inspection(prelim_payload, reference_id)
         elif process_code == "COMPOUND_DEVIATION":
             create_local_compound_deviation(prelim_payload, reference_id)
-        elif process_code in ("LINE_INSPECTION", "PATROL_INSPECTION", "LOT_INSPECTION", "QUALITY_CONTROL"):
+        elif process_code in ("LINE_INSPECTION", "PATROL_INSPECTION", "LOT_INSPECTION", "INCOMING_INSPECTION", "QUALITY_CONTROL"):
             create_local_spp_qc_inspection(prelim_payload, reference_id)
+            if process_code == "QUALITY_CONTROL":
+                _create_lot_resource_tags(prelim_payload, reference_id)
         elif process_code == "MASTER_BATCH_MIXING":
             create_local_master_batch_mixing(prelim_payload, reference_id)
         elif process_code == "FINAL_BATCH_MIXING":
@@ -1484,6 +1517,10 @@ def initialize_submission(payload: dict) -> dict:
             create_local_blank_bin_inward_entry(prelim_payload, reference_id)
         elif process_code == "MOULDING_PRODUCTION_ENTRY":
             create_local_moulding_production_entry(prelim_payload, reference_id)
+        elif process_code == "DEFLASH_DISPATCH":
+            create_local_deflash_dispatch_entry(prelim_payload, reference_id)
+        elif process_code == "DEFLASH_RECEIVING":
+            create_local_deflash_receiving_entry(prelim_payload, reference_id)
 
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
         
@@ -1583,7 +1620,7 @@ def initialize_submission(payload: dict) -> dict:
             if target['type'] == "Legacy":
                 req_params = {
                     "payload": json.dumps(transaction_payload, default=str),
-                    "process_type": process_code, 
+                    "process_type": _get_legacy_bridge_process_type(process_code),
                     "reference_id": reference_id
                 }
             else:
@@ -1670,7 +1707,7 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
                 # Legacy expects: {payload: "...", process_type: "...", reference_id: "..."}
                 req_params = {
                     "payload": json.dumps(stored_payload, default=str),
-                    "process_type": log.process_code or log.get("process_type") or "",
+                    "process_type": _get_legacy_bridge_process_type(log.process_code or log.get("process_type")),
                     "reference_id": log.reference_id or ""
                 }
             else:
@@ -2245,6 +2282,13 @@ def _normalise_moulding_production_payload(payload):
 
     payload.setdefault("metadata", {})["process_code"] = "MOULDING_PRODUCTION_ENTRY"
 
+    # Warehouses come from the MOULDING_PRODUCTION_ENTRY template (Source =
+    # compound/sheeting, WIP = shell store, Target = moulded FG); constants are
+    # only a fallback for unseeded sites.
+    source_wh = _template_warehouse("MOULDING_PRODUCTION_ENTRY", "Source", MOULDING_OPS_SOURCE_WAREHOUSE)
+    shell_wh = _template_warehouse("MOULDING_PRODUCTION_ENTRY", "WIP", MOULDING_OPS_SHELL_WAREHOUSE)
+    fg_wh = _template_warehouse("MOULDING_PRODUCTION_ENTRY", "Target", MOULDING_OPS_FG_WAREHOUSE)
+
     lot = payload.get("scan_lot_number") or payload.get("lot_no")
     weight = flt(payload.get("weight"))
 
@@ -2300,7 +2344,7 @@ def _normalise_moulding_production_payload(payload):
         if normal > 0:
             items.append({
                 "item_code": row["item_code"],
-                "s_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
+                "s_warehouse": source_wh,
                 "t_warehouse": None,
                 "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
                 "is_finished_item": 0,
@@ -2313,7 +2357,7 @@ def _normalise_moulding_production_payload(payload):
     if total_purge > 0 and first_batch:
         items.append({
             "item_code": first_batch["item_code"],
-            "s_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
+            "s_warehouse": source_wh,
             "t_warehouse": None,
             "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
             "is_finished_item": 0,
@@ -2345,7 +2389,7 @@ def _normalise_moulding_production_payload(payload):
         shell_qty_kgs = shell["shell_qty_kgs"]
         items.append({
             "item_code": shell["shell_item"],
-            "s_warehouse": MOULDING_OPS_SHELL_WAREHOUSE,
+            "s_warehouse": shell_wh,
             "t_warehouse": None,
             "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
             "is_finished_item": 0,
@@ -2361,7 +2405,7 @@ def _normalise_moulding_production_payload(payload):
     items.append({
         "item_code": production_item,
         "s_warehouse": None,
-        "t_warehouse": MOULDING_OPS_FG_WAREHOUSE,
+        "t_warehouse": fg_wh,
         "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
         "is_finished_item": 1,
         "allow_zero_valuation_rate": 1,
@@ -2393,8 +2437,8 @@ def _normalise_moulding_production_payload(payload):
         "line_rejection_qty": line_rejection_qty,
         "weight_without_shell": weight_without_shell,
         "shell_qty_kgs": shell_qty_kgs,
-        "source_warehouse": MOULDING_OPS_SOURCE_WAREHOUSE,
-        "fg_warehouse": MOULDING_OPS_FG_WAREHOUSE,
+        "source_warehouse": source_wh,
+        "fg_warehouse": fg_wh,
     }
 
     # Legacy update_bins parity: a NORMAL consumed bin is retired (it's emptied,
@@ -2512,6 +2556,576 @@ def _normalise_lot_inspection_payload(payload):
 
     payload["has_lot_rejection"] = 1 if items else 0
     payload["lot_rejection_se"] = {"items": items, "batch_no": batch}
+    return payload
+
+
+def _normalise_incoming_inspection_payload(payload):
+    """Incoming inspection of the DEFLASHED FG, ported declaratively.
+
+    Incoming Inspection (Inspection Entry type) inspects the deflashed product
+    (P-item, batch P<lot>) received back from the vendor. Legacy moves the
+    rejected pieces from Unit-2 Store to the rejection warehouse (Material
+    Transfer, counted in Nos). One rejection SE for this inspection's rejected
+    qty — unlike Lot Inspection it is NOT consolidated (different stage/batch).
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    lot = payload.get("lot_no") or payload.get("scan_lot_number")
+    item = (payload.get("product_ref_no") or payload.get("production_item")
+            or payload.get("item_code"))
+    batch = ("P" + str(lot)) if lot else ""
+    rejected_nos = flt(payload.get("total_rejected_qty"))
+
+    items = []
+    if item and rejected_nos > 0:
+        items.append({
+            "item_code": item,
+            "s_warehouse": REJECTION_OPS_SOURCE_WAREHOUSE,
+            "t_warehouse": REJECTION_OPS_TARGET_WAREHOUSE,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": rejected_nos, "transfer_qty": rejected_nos,
+            "batch_no": batch,
+        })
+
+    payload["has_incoming_rejection"] = 1 if items else 0
+    payload["incoming_rejection_se"] = {"items": items, "batch_no": batch}
+    return payload
+
+
+def _normalise_final_visual_payload(payload):
+    # Final Visual = the last finishing op. One screen -> QC record + N lot
+    # resource tags (one per BOM finishing op) + a rejected->rejection SE.
+    # QC record + tags are Console-local (create_local); only the rejection moves
+    # stock on Ops. Operations come from the payload (sourced from the BOM).
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+    payload.setdefault("metadata", {})["process_code"] = "QUALITY_CONTROL"
+
+    lot = payload.get("lot_no") or payload.get("scan_lot_number")
+    item = (payload.get("product_ref_no") or payload.get("item_code")
+            or payload.get("production_item"))
+    batch = payload.get("batch_no") or (("P" + str(lot)) if lot else "")
+    rejected_nos = flt(payload.get("total_rejected_qty"))
+    # Location-aware source (the lot's actual warehouse from the screen) falling
+    # back to the QUALITY_CONTROL template Source; rejection target from the
+    # template Scrap row. Constants only as a last-resort fallback.
+    source_wh = _resolve_location_warehouse(
+        payload.get("warehouse"),
+        _template_warehouse("QUALITY_CONTROL", "Source", REJECTION_OPS_SOURCE_WAREHOUSE))
+    target_wh = _template_warehouse("QUALITY_CONTROL", "Scrap", REJECTION_OPS_TARGET_WAREHOUSE)
+
+    items = []
+    if item and rejected_nos > 0:
+        items.append({
+            "item_code": item,
+            "s_warehouse": source_wh,
+            "t_warehouse": target_wh,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": rejected_nos, "transfer_qty": rejected_nos,
+            "batch_no": batch,
+        })
+    payload["has_final_rejection"] = 1 if items else 0
+    payload["final_visual_se"] = {"items": items, "batch_no": batch}
+    return payload
+
+
+# Sub-lot split happens in-place in the warehouse holding the parent lot.
+SUB_LOT_OPS_WAREHOUSE = "Unit-2 Store - SPP"
+
+
+def _normalise_sub_lot_payload(payload):
+    # Smart-screens generate_sublot: a Repack splitting the parent batch into a
+    # sub-lot batch (parent + "-N") for the same item, same warehouse, same qty.
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+    payload.setdefault("metadata", {})["process_code"] = "SUB_LOT_PROCESS"
+
+    item = payload.get("item_code") or payload.get("item") or payload.get("production_item")
+    parent_batch = payload.get("batch_no") or payload.get("parent_batch")
+    qty = flt(payload.get("sublot_qty") or payload.get("inspection_quantity") or payload.get("qty"), 3)
+    sub_batch = (payload.get("barcode") or payload.get("sublot_batch")
+                 or ((str(parent_batch) + "-1") if parent_batch else ""))
+    wh = _resolve_location_warehouse(
+        payload.get("warehouse"),
+        _template_warehouse("SUB_LOT_PROCESS", "Source", SUB_LOT_OPS_WAREHOUSE))
+
+    items = []
+    if item and parent_batch and qty > 0:
+        items.append({
+            "item_code": item, "s_warehouse": wh, "t_warehouse": None,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1, "qty": qty, "transfer_qty": qty,
+            "batch_no": parent_batch,
+        })
+        items.append({
+            "item_code": item, "s_warehouse": None, "t_warehouse": wh,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 1, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1, "qty": qty, "transfer_qty": qty,
+            "batch_no": sub_batch, "spp_batch_number": sub_batch,
+        })
+
+    payload["sublot_batch"] = sub_batch
+    payload["has_sub_lot"] = 1 if items else 0
+    payload["sub_lot_se"] = {"items": items, "fg_completed_qty": qty}
+    return payload
+
+
+# ── U1 transit (inter-unit) + Packing ──────────────────────────────────────
+# The finishing pipeline (sub-lot, lot resource tagging, final visual, packing)
+# runs at the OTHER factory (Unit-1). U1 Dispatch/Receive is the transit that
+# bridges the units. Legacy `Despatch To U1 Entry` builds a native ERPNext
+# in-transit Material Transfer (add_to_transit=1) from U2-Store to the
+# Unit-1 Transit Store (SPP Settings.p_target_warehouse); the receive completes
+# the transit (transit -> Unit-1 Store), where finishing then happens.
+U1_DISPATCH_SOURCE_WAREHOUSE = "Unit-2 Store - SPP"     # legacy unit_2_warehouse
+U1_TRANSIT_WAREHOUSE = "Unit-1 Transit Store - SPP"     # legacy p_target_warehouse
+U1_DESTINATION_WAREHOUSE = "Unit-1 Store - SPP"         # legacy U1-Store
+
+
+def _resolve_location_warehouse(value, default):
+    """Location-aware warehouse resolution (mirrors smart_screens, where the
+    screen passes the lot's current-location warehouse in the payload). Trust a
+    real Ops warehouse from the payload; ignore legacy '... INDIA' names and
+    blanks, falling back to the default Ops warehouse for the process."""
+    if not value:
+        return default
+    name = str(value).strip()
+    if not name or name.endswith("INDIA"):
+        return default
+    return name
+
+
+def _template_warehouse(process_code, purpose, fallback=None):
+    """Read the Ops warehouse for a purpose ('Source'/'Target'/'WIP'/'Scrap')
+    from the Console Process Template's `warehouses` child table — the template
+    is the source of truth for a process's warehouses. Falls back to the given
+    constant only when the template isn't seeded (e.g. bare test sites)."""
+    try:
+        rows = frappe.get_all(
+            "Console Process Warehouse",
+            filters={"parent": process_code, "parenttype": "Console Process Template", "purpose": purpose},
+            fields=["ops_warehouse"], limit=1)
+    except Exception:
+        rows = None
+    if rows and rows[0].get("ops_warehouse"):
+        return rows[0]["ops_warehouse"]
+    return fallback
+
+
+def _normalise_u1_dispatch_payload(payload):
+    """Legacy Despatch To U1 Entry.create_stock_entry, ported declaratively.
+
+    Native in-transit Material Transfer (add_to_transit=1): move the finished
+    lot(s) from the source unit store to the Unit-1 Transit Store. Items are in
+    Nos, carrying their batch + spp batch. The receive leg completes the transit.
+    Supports a single scanned lot or a manifest list (payload.items).
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+    payload.setdefault("metadata", {})["process_code"] = "U1_DISPATCH"
+
+    # Warehouses come from the template (Source/Target rows); the lot's payload
+    # location overrides the source, the constant is only a last-resort fallback.
+    source_wh = _resolve_location_warehouse(
+        payload.get("source_warehouse") or payload.get("warehouse"),
+        _template_warehouse("U1_DISPATCH", "Source", U1_DISPATCH_SOURCE_WAREHOUSE))
+    transit_wh = _resolve_location_warehouse(
+        payload.get("transit_warehouse"),
+        _template_warehouse("U1_DISPATCH", "Target", U1_TRANSIT_WAREHOUSE))
+
+    # Accept either a manifest (items[]) or a single scanned lot on the payload.
+    raw_rows = payload.get("items")
+    if not raw_rows:
+        raw_rows = [{
+            "item_code": payload.get("item") or payload.get("item_code")
+                         or payload.get("product_ref"),
+            "qty": payload.get("qty_nos") or payload.get("qty"),
+            "batch_no": payload.get("batch_no"),
+            "spp_batch_no": payload.get("spp_batch_no") or payload.get("spp_batch_number"),
+            "lot_no": payload.get("lot_no") or payload.get("scan_lot_number"),
+        }]
+
+    items = []
+    for r in raw_rows:
+        item = r.get("item_code") or r.get("product_ref") or r.get("item")
+        qty = flt(r.get("qty") or r.get("qty_nos"), 3)
+        if not item or qty <= 0:
+            continue
+        items.append({
+            "item_code": item,
+            "s_warehouse": source_wh,
+            "t_warehouse": transit_wh,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": qty, "transfer_qty": qty,
+            "batch_no": r.get("batch_no"),
+            "spp_batch_number": r.get("spp_batch_no") or r.get("spp_batch_number"),
+        })
+
+    payload["has_u1_dispatch"] = 1 if items else 0
+    payload["u1_dispatch_se"] = {
+        "items": items,
+        "source_warehouse": source_wh,
+        "transit_warehouse": transit_wh,
+        "vehicle_no": payload.get("vehicle_no"),
+        "add_to_transit": 1,
+    }
+    return payload
+
+
+def _normalise_u1_receive_payload(payload):
+    """Receive leg of the U1 transit: complete the in-transit transfer by moving
+    the lot(s) from the Unit-1 Transit Store to the Unit-1 destination store.
+
+    A plain Material Transfer (transit -> destination) clears the transit balance
+    and lands the stock at Unit-1. When the originating Ops dispatch Stock Entry
+    is known (resolved by the frontend / a prior submission), it is passed as
+    `outgoing_stock_entry` so ERPNext links the two legs natively.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+    payload.setdefault("metadata", {})["process_code"] = "U1_RECEIVE"
+
+    # Template-driven (U1_RECEIVE Source = transit, Target = destination store).
+    transit_wh = _resolve_location_warehouse(
+        payload.get("transit_warehouse"),
+        _template_warehouse("U1_RECEIVE", "Source", U1_TRANSIT_WAREHOUSE))
+    dest_wh = _resolve_location_warehouse(
+        payload.get("destination_warehouse") or payload.get("warehouse"),
+        _template_warehouse("U1_RECEIVE", "Target", U1_DESTINATION_WAREHOUSE))
+
+    raw_rows = payload.get("items")
+    if not raw_rows:
+        raw_rows = [{
+            "item_code": payload.get("item") or payload.get("item_code")
+                         or payload.get("product_ref"),
+            "qty": payload.get("qty_nos") or payload.get("qty"),
+            "batch_no": payload.get("batch_no"),
+            "spp_batch_no": payload.get("spp_batch_no") or payload.get("spp_batch_number"),
+        }]
+
+    items = []
+    for r in raw_rows:
+        item = r.get("item_code") or r.get("product_ref") or r.get("item")
+        qty = flt(r.get("qty") or r.get("qty_nos"), 3)
+        if not item or qty <= 0:
+            continue
+        items.append({
+            "item_code": item,
+            "s_warehouse": transit_wh,
+            "t_warehouse": dest_wh,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": qty, "transfer_qty": qty,
+            "batch_no": r.get("batch_no"),
+            "spp_batch_number": r.get("spp_batch_no") or r.get("spp_batch_number"),
+        })
+
+    payload["has_u1_receive"] = 1 if items else 0
+    payload["u1_receive_se"] = {
+        "items": items,
+        "transit_warehouse": transit_wh,
+        "destination_warehouse": dest_wh,
+        "outgoing_stock_entry": payload.get("outgoing_stock_entry"),
+    }
+    return payload
+
+
+# Packing happens at the destination unit store (location-aware via payload).
+PACKING_OPS_WAREHOUSE = "Unit-1 Store - SPP"
+
+
+def _normalise_packing_payload(payload):
+    """Legacy Packing.make_repack_entry, ported declaratively.
+
+    Packing combines the scanned finished lots into one packed/mixed carton via
+    a Repack Stock Entry (same warehouse in and out): consume each component lot
+    (Nos, by batch), produce one packed FG (`packed_item`, the BOM-parent /
+    customer item) carrying the generated carton barcode (`barcode_text`) as its
+    mix_barcode label and packed batch. Console owns the barcode/serial; Ops only
+    moves the stock.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+    payload.setdefault("metadata", {})["process_code"] = "PACKING"
+
+    warehouse = _resolve_location_warehouse(
+        payload.get("warehouse"),
+        _template_warehouse("PACKING", "Source", PACKING_OPS_WAREHOUSE))
+    packed_item = (payload.get("packed_item") or payload.get("customer_item")
+                   or payload.get("item"))
+    barcode_text = payload.get("barcode_text") or payload.get("mix_barcode")
+    packed_batch = payload.get("packed_batch") or barcode_text
+
+    components = payload.get("items") or []
+    consume = []
+    total_qty = 0.0
+    for r in components:
+        item = r.get("item_code") or r.get("product_ref") or r.get("item")
+        qty = flt(r.get("qty") or r.get("qty_nos"), 3)
+        if not item or qty <= 0:
+            continue
+        total_qty = flt(total_qty + qty, 3)
+        consume.append({
+            "item_code": item,
+            "s_warehouse": warehouse, "t_warehouse": None,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": qty, "transfer_qty": qty,
+            "batch_no": r.get("batch_no"),
+        })
+
+    total_qty = flt(payload.get("total_qty_nos") or total_qty, 3)
+    items = list(consume)
+    if packed_item and consume and total_qty > 0:
+        items.append({
+            "item_code": packed_item,
+            "s_warehouse": None, "t_warehouse": warehouse,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 1, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": total_qty, "transfer_qty": total_qty,
+            "batch_no": packed_batch, "spp_batch_number": packed_batch,
+            "mix_barcode": barcode_text,
+        })
+
+    payload["packed_batch"] = packed_batch
+    payload["has_packing"] = 1 if (packed_item and consume) else 0
+    payload["packing_se"] = {
+        "items": items,
+        "warehouse": warehouse,
+        "packed_item": packed_item,
+        "barcode_text": barcode_text,
+        "fg_completed_qty": total_qty,
+    }
+    return payload
+
+
+# Deflash dispatch warehouses. Legacy moves the moulded FG from U2-Store to a
+# per-vendor warehouse (320 of them). Ops collapses that to ONE warehouse and
+# tags the vendor with the `deflashing_vendor` inventory dimension (-> Supplier).
+DEFLASH_OPS_SOURCE_WAREHOUSE = "Unit-2 Store - SPP"
+DEFLASH_OPS_VENDOR_WAREHOUSE = "Deflashing Vendors - SPP"
+
+
+def _resolve_deflashing_supplier(vendor_value):
+    """Map the scanned deflashing vendor to its Ops Supplier (the inventory
+    dimension value). Resolve via the Console Deflashing Vendor master (synced
+    from Ops); fall back to the bare DFxxx code (which equals the Supplier name)
+    so dispatch still works before the master is synced. Tolerates a full
+    'DFxxx: Name - SPP INDIA' value."""
+    if not vendor_value:
+        return None
+    code = str(vendor_value).split(":")[0].strip()
+    if not code:
+        return None
+    supplier = frappe.db.get_value("Console Deflashing Vendor", {"code": code}, "supplier")
+    return supplier or code
+
+
+def _normalise_deflash_dispatch_payload(payload):
+    """Legacy Deflashing Despatch Entry.create_stock_entry, ported declaratively.
+
+    Legacy builds a Material Transfer moving the moulded FG (item, batch T<lot>)
+    from U2-Store to the chosen vendor's own warehouse. Ops keeps the single
+    `Deflashing Vendors - SPP` warehouse and instead tags the row with the
+    `to_deflashing_vendor` inventory dimension (the Supplier), so one warehouse
+    holds every vendor's stock segregated by vendor. One row per dispatched lot
+    (the Console doctype is single-lot).
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    payload.setdefault("metadata", {})["process_code"] = "DEFLASH_DISPATCH"
+
+    # Warehouses from the DEFLASH_DISPATCH template (Source = U2-Store, Target =
+    # the single Ops vendor warehouse); constants only as fallback.
+    source_wh = _template_warehouse("DEFLASH_DISPATCH", "Source", DEFLASH_OPS_SOURCE_WAREHOUSE)
+    vendor_wh = _template_warehouse("DEFLASH_DISPATCH", "Target", DEFLASH_OPS_VENDOR_WAREHOUSE)
+
+    item = (payload.get("item") or payload.get("item_code")
+            or payload.get("production_item"))
+    qty = flt(payload.get("qty"), 3)
+    batch_no = payload.get("batch_no")
+    spp_batch = payload.get("spp_batch_no") or payload.get("spp_batch_number")
+    vendor_value = (payload.get("scan_deflashing_vendor")
+                    or payload.get("vendor_warehouse_id")
+                    or payload.get("vendor_warehouse"))
+    supplier = _resolve_deflashing_supplier(vendor_value)
+    # Legacy per-vendor warehouse comes from the Console Deflashing Vendor master
+    # (synced from Ops); fall back to the scanned value if the master isn't synced.
+    vendor_code = str(vendor_value).split(":")[0].strip() if vendor_value else None
+    legacy_vendor_warehouse = (
+        frappe.db.get_value("Console Deflashing Vendor", {"code": vendor_code}, "legacy_warehouse")
+        if vendor_code else None) or vendor_value
+
+    items = []
+    if item and qty > 0:
+        items.append({
+            "item_code": item,
+            "s_warehouse": source_wh,
+            "t_warehouse": vendor_wh,
+            # inventory dimension: tag the destination stock to this vendor
+            "to_deflashing_vendor": supplier,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "allow_zero_valuation_rate": 1, "use_serial_batch_fields": 1,
+            "qty": qty, "transfer_qty": qty,
+            "batch_no": batch_no, "spp_batch_number": spp_batch,
+        })
+
+    payload["deflashing_vendor"] = supplier
+    payload["has_dispatch_items"] = 1 if items else 0
+    payload["deflash_dispatch_se"] = {
+        "items": items,
+        "source_warehouse": source_wh,
+        "vendor_warehouse": vendor_wh,
+    }
+
+    # Legacy leg keeps the per-vendor warehouse model: one child row carrying the
+    # legacy U2-Store + the vendor's own warehouse (the scanned vendor value).
+    payload["legacy_dispatch_items"] = [
+        {
+            "lot_number": payload.get("lot_number") or payload.get("scan_lot_number"),
+            "item": item,
+            "qty": qty,
+            "batch_no": batch_no,
+            "spp_batch_no": spp_batch,
+            "source_warehouse_id": "U2-Store - SPP INDIA",
+            "warehouse_id": legacy_vendor_warehouse,
+            "warehouse_code": vendor_code or supplier,
+        }
+    ] if items else []
+    return payload
+
+
+# Deflash receipt warehouses/items. Receipt is the legacy Manufacture-with-scrap:
+# consume the dispatched moulded item back FROM the vendor, produce the deflashed
+# FG (P-item) into Unit-2 Store, route the trimmed flash to scrap.
+DEFLASH_RECEIPT_PRODUCE_WAREHOUSE = "Unit-2 Store - SPP"
+DEFLASH_SCRAP_WAREHOUSE = "F1 - Scrap - SPP"
+DEFLASH_SCRAP_ITEM = "SCRAP"
+
+
+def _deflash_produced_item(received_item, payload_production_item=None):
+    """The deflashed FG is the P-item paired with the received moulded T-item.
+
+    Legacy resolves it as the parent of the BOM that consumes the T-item; the SPP
+    convention is a 1:1 T<n> -> P<n> swap (BOM-P5053-001 produces P5053 from
+    T5053). Prefer an explicit P-item from the payload, else swap the leading T.
+    """
+    if payload_production_item and str(payload_production_item).startswith("P"):
+        return payload_production_item
+    if received_item and str(received_item).startswith("T"):
+        return "P" + str(received_item)[1:]
+    return payload_production_item or received_item
+
+
+def _normalise_deflash_receiving_payload(payload):
+    """Legacy Deflashing Receipt Entry.make_stock_entry, ported declaratively.
+
+    A Manufacture Stock Entry: consume the dispatched moulded item (T-item, batch
+    T<lot>) back from the vendor — in Ops, from the single `Deflashing Vendors`
+    warehouse filtered by the `deflashing_vendor` (source) inventory dimension —
+    produce the deflashed FG (P-item) into Unit-2 Store as batch P<lot> (Nos),
+    and route the trimmed flash to scrap. Mass: gross consumed = product + scrap.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    payload.setdefault("metadata", {})["process_code"] = "DEFLASH_RECEIVING"
+
+    # Warehouses from the DEFLASH_RECEIVING template (Source = the single Ops
+    # vendor warehouse to consume from, Target = produce store, Scrap = flash
+    # scrap); constants only as fallback.
+    vendor_wh = _template_warehouse("DEFLASH_RECEIVING", "Source", DEFLASH_OPS_VENDOR_WAREHOUSE)
+    produce_wh = _template_warehouse("DEFLASH_RECEIVING", "Target", DEFLASH_RECEIPT_PRODUCE_WAREHOUSE)
+    scrap_wh = _template_warehouse("DEFLASH_RECEIVING", "Scrap", DEFLASH_SCRAP_WAREHOUSE)
+
+    lot = payload.get("lot_number") or payload.get("scan_lot_number")
+    received_item = (payload.get("item") or payload.get("item_code"))
+    produced_item = _deflash_produced_item(received_item, payload.get("production_item"))
+    batch_no = payload.get("batch_no") or (("T" + str(lot)) if lot else None)
+    spp_batch = payload.get("spp_batch_no") or payload.get("spp_batch_number") or lot
+    produced_batch = ("P" + str(lot)) if lot else ""
+
+    product_weight = flt(payload.get("product_weight"), 3)
+    scrap_weight = flt(payload.get("scrap_weight"), 3)
+    qty_in_nos = flt(payload.get("qty_received_nos") or payload.get("qty_in_nos"), 3)
+    # Gross moulded material consumed back from the vendor = product + trimmed
+    # flash. Do NOT read payload `qty` — the receiving UI overloads it as the
+    # received PIECE count (Nos), not a weight, so reading it would consume a
+    # piece-count number of kilograms.
+    consume_qty = flt(product_weight + scrap_weight, 3)
+
+    vendor_value = (payload.get("scan_deflashing_vendor")
+                    or payload.get("vendor_warehouse_id")
+                    or payload.get("vendor_warehouse"))
+    supplier = _resolve_deflashing_supplier(vendor_value)
+
+    items = []
+    if received_item and consume_qty > 0:
+        # consume the dispatched moulded item back from this vendor's tagged stock
+        items.append({
+            "item_code": received_item,
+            "s_warehouse": vendor_wh,
+            "t_warehouse": None,
+            "deflashing_vendor": supplier,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": consume_qty, "transfer_qty": consume_qty,
+            "batch_no": batch_no, "spp_batch_number": spp_batch,
+        })
+    if produced_item and qty_in_nos > 0:
+        # produce the deflashed FG into Unit-2 Store as batch P<lot>
+        items.append({
+            "item_code": produced_item,
+            "s_warehouse": None,
+            "t_warehouse": produce_wh,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 1, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": qty_in_nos, "transfer_qty": qty_in_nos,
+            "batch_no": produced_batch, "spp_batch_number": produced_batch,
+        })
+    if scrap_weight > 0:
+        items.append({
+            "item_code": DEFLASH_SCRAP_ITEM,
+            "s_warehouse": None,
+            "t_warehouse": scrap_wh,
+            "is_scrap_item": 1, "is_finished_item": 0,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "allow_zero_valuation_rate": 1, "use_serial_batch_fields": 1,
+            "qty": scrap_weight, "transfer_qty": scrap_weight,
+        })
+
+    has_produce = 1 if (produced_item and qty_in_nos > 0) else 0
+    payload["deflashing_vendor"] = supplier
+    payload["produced_item"] = produced_item
+    payload["has_receipt_manufacture"] = has_produce
+    payload["deflash_receipt_se"] = {
+        "items": items,
+        "produce_warehouse": produce_wh,
+        "fg_completed_qty": qty_in_nos,
+    }
     return payload
 
 
@@ -4231,6 +4845,67 @@ def create_local_blank_bin_inward_entry(payload, reference_id):
     return local_doc
 
 
+def create_local_deflash_dispatch_entry(payload, reference_id):
+    """Mirror the Deflash Dispatch payload locally for audit. Identity = reference_id."""
+    ctx = payload.get("context", payload)
+    posting_date, posting_time = _backdate_fields(ctx)
+
+    return _safe_local_create(
+        "Console Deflash Dispatch Entry",
+        {
+            "entry_date": posting_date or nowdate(),
+            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "scan_deflashing_vendor": _pick(ctx, "scan_deflashing_vendor", "vendor_warehouse_id"),
+            "vendor_warehouse": _pick(ctx, "vendor_warehouse"),
+            "vendor_warehouse_id": _pick(ctx, "vendor_warehouse_id", "scan_deflashing_vendor"),
+            "scan_lot_number": _pick(ctx, "scan_lot_number", "lot_number"),
+            "lot_number": _pick(ctx, "lot_number", "scan_lot_number"),
+            "batch_no": _pick(ctx, "batch_no"),
+            "spp_batch_no": _pick(ctx, "spp_batch_no", "spp_batch_number"),
+            "job_card": _pick(ctx, "job_card"),
+            "item": _pick(ctx, "item", "item_code", "production_item"),
+            "qty": flt(_pick(ctx, "qty")),
+            "source_warehouse": DEFLASH_OPS_SOURCE_WAREHOUSE,
+            "process_code": "DEFLASH_DISPATCH",
+            "payload_snapshot": json.dumps(payload, indent=1, default=str),
+        },
+        reference_id,
+        "create_local_deflash_dispatch_entry",
+    )
+
+
+def create_local_deflash_receiving_entry(payload, reference_id):
+    """Mirror the Deflash Receiving payload locally for audit. Identity = reference_id."""
+    ctx = payload.get("context", payload)
+    posting_date, posting_time = _backdate_fields(ctx)
+
+    return _safe_local_create(
+        "Console Deflash Receiving Entry",
+        {
+            "entry_date": posting_date or nowdate(),
+            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "scan_deflashing_vendor": _pick(ctx, "scan_deflashing_vendor", "vendor_warehouse_id"),
+            "vendor_warehouse": _pick(ctx, "vendor_warehouse"),
+            "vendor_warehouse_id": _pick(ctx, "vendor_warehouse_id", "scan_deflashing_vendor"),
+            "scan_lot_number": _pick(ctx, "scan_lot_number", "lot_number"),
+            "lot_number": _pick(ctx, "lot_number", "scan_lot_number"),
+            "batch_no": _pick(ctx, "batch_no"),
+            "spp_batch_no": _pick(ctx, "spp_batch_no", "spp_batch_number"),
+            "item": _pick(ctx, "item", "item_code"),
+            "product_weight": flt(_pick(ctx, "product_weight")),
+            "scrap_weight": flt(_pick(ctx, "scrap_weight")),
+            "qty": flt(_pick(ctx, "qty")),
+            "qty_in_nos": flt(_pick(ctx, "qty_received_nos", "qty_in_nos")),
+            "qty_received_nos": flt(_pick(ctx, "qty_received_nos", "qty_in_nos")),
+            "target_warehouse": DEFLASH_RECEIPT_PRODUCE_WAREHOUSE,
+            "process_code": "DEFLASH_RECEIVING",
+            "payload_snapshot": json.dumps(payload, indent=1, default=str),
+        },
+        reference_id,
+        "create_local_deflash_receiving_entry",
+    )
+
+
 def create_local_moulding_production_entry(payload, reference_id):
     """Mirror Moulding Production Entry payload locally. Identity = reference_id."""
     ctx = payload.get("context", {})
@@ -4663,6 +5338,47 @@ def _build_production_readings_from_payload(ctx):
             "sequence":       i,
         })
     return rows
+
+
+def _create_lot_resource_tags(payload, reference_id):
+    # One Console Lot Resource Tagging per finishing operation (ID/OD trim, post
+    # curing, final visual) the operator scanned. Operations come from the BOM.
+    import json as _json
+    ctx = payload.get("context", payload)
+    ops = ctx.get("operations") or ctx.get("finishing_operations") or []
+    if isinstance(ops, str):
+        try:
+            ops = _json.loads(ops)
+        except (ValueError, TypeError):
+            ops = []
+    lot = _pick(ctx, "lot_no", "scan_lot_number")
+    item = _pick(ctx, "product_ref_no", "item_code", "production_item")
+    batch = _pick(ctx, "batch_no") or (("P" + str(lot)) if lot else None)
+    posting_date, _pt = _backdate_fields(ctx)
+    for op in ops:
+        if not isinstance(op, dict) or not (op.get("operation_type") or op.get("operation")):
+            continue
+        _safe_local_create(
+            "Console Lot Resource Tagging",
+            {
+                "process_code": "QUALITY_CONTROL",
+                "posting_date": posting_date or nowdate(),
+                "operation_type": op.get("operation_type") or op.get("operation"),
+                "stage": op.get("stage"),
+                "operator_id": op.get("operator_id") or op.get("operator"),
+                "operator_name": op.get("operator_name"),
+                "designation": op.get("designation"),
+                "qty": flt(op.get("qty") or ctx.get("inspected_qty") or ctx.get("total_inspected_qty")),
+                "product_ref": item,
+                "batch_no": batch,
+                "spp_batch_no": _pick(ctx, "spp_batch_number", "spp_batch_no") or lot,
+                "warehouse": _pick(ctx, "warehouse", "config.ops_source_warehouse"),
+                "workstation": op.get("workstation"),
+                "bom_no": op.get("bom_no") or _pick(ctx, "bom_no", "bom"),
+            },
+            reference_id,
+            "create_lot_resource_tag",
+        )
 
 
 def create_local_spp_qc_inspection(payload, reference_id):
@@ -5146,6 +5862,59 @@ def validate_production_inspection_business_rules(doc):
 
 
 @frappe.whitelist()
+def get_final_visual_operations(scan=None, lot_no=None):
+    """Resolve a scanned final batch + serve the SPP finishing operations the
+    operator tags at Final Visual (one screen). The operator scans an employee
+    and qty per operation; Final Visual carries the QC + rejection."""
+    key = (scan or lot_no or "").strip()
+    if not key:
+        return {"ok": False, "error": "Scan a lot / batch"}
+    flds = ["item_code", "batch_no", "spp_batch_no", "warehouse", "available_qty"]
+    row = (frappe.db.get_value("Console Stock Cache", {"batch_no": key}, flds, as_dict=True)
+           or frappe.db.get_value("Console Stock Cache", {"spp_batch_no": key}, flds, as_dict=True)
+           or frappe.db.get_value("Console Stock Cache", {"mix_barcode": key}, flds, as_dict=True))
+    if not row:
+        return {"ok": False, "error": f"No stock found for <b>{key}</b>"}
+    return {
+        "ok": True,
+        "item_code": row.item_code,
+        "product_ref_no": row.item_code,
+        "batch_no": row.batch_no,
+        "spp_batch_no": row.spp_batch_no or key,
+        "lot_no": row.spp_batch_no or row.batch_no,
+        "warehouse": row.warehouse,
+        "available_qty": flt(row.available_qty),
+        "operations": ["ID Trimming", "OD Trimming", "Post Curing", "Final Visual Inspection"],
+    }
+
+
+@frappe.whitelist()
+def get_lot_stock_context(scan=None):
+    """Resolve a scanned lot / batch / carton barcode to its current stock
+    context (item, batch, warehouse, available qty) from the Console Stock Cache.
+    Shared by the U1 Dispatch / U1 Receive / Packing operator screens — the
+    warehouse it returns is the lot's actual location (location-aware)."""
+    key = (scan or "").strip()
+    if not key:
+        return {"ok": False, "error": "Scan a lot / batch"}
+    flds = ["item_code", "batch_no", "spp_batch_no", "warehouse", "available_qty"]
+    row = (frappe.db.get_value("Console Stock Cache", {"batch_no": key}, flds, as_dict=True)
+           or frappe.db.get_value("Console Stock Cache", {"spp_batch_no": key}, flds, as_dict=True)
+           or frappe.db.get_value("Console Stock Cache", {"mix_barcode": key}, flds, as_dict=True))
+    if not row:
+        return {"ok": False, "error": f"No stock found for <b>{key}</b>"}
+    return {
+        "ok": True,
+        "item_code": row.item_code,
+        "batch_no": row.batch_no,
+        "spp_batch_no": row.spp_batch_no or key,
+        "lot_no": row.spp_batch_no or row.batch_no,
+        "warehouse": row.warehouse,
+        "available_qty": flt(row.available_qty),
+    }
+
+
+@frappe.whitelist()
 def validate_deflashing_vendor_code(vendor_code: str) -> dict:
     """Resolve a scanned vendor code (e.g. 'DF039') to its vendor warehouse.
 
@@ -5158,12 +5927,24 @@ def validate_deflashing_vendor_code(vendor_code: str) -> dict:
     if not vendor_code:
         return {"ok": False, "error": "Vendor code is empty"}
 
-    vendor_code = vendor_code.strip()
-    # Future: look up Console Deflashing Vendor master and return full warehouse
+    code = str(vendor_code).split(":")[0].strip()
+    vendor = frappe.db.get_value(
+        "Console Deflashing Vendor",
+        {"code": code, "is_active": 1},
+        ["code", "vendor_name", "supplier", "legacy_warehouse"], as_dict=True)
+    if not vendor:
+        return {"ok": False, "error": f"Unknown deflashing vendor: <b>{code}</b>"}
+
+    # vendor_warehouse* carry the legacy per-vendor warehouse for the legacy leg;
+    # supplier is the Ops inventory-dimension value. Fall back to the code.
+    legacy_wh = vendor.legacy_warehouse or vendor.code
     return {
         "ok": True,
-        "vendor_warehouse_id": vendor_code,
-        "vendor_warehouse": vendor_code,
+        "vendor_code": vendor.code,
+        "vendor_name": vendor.vendor_name,
+        "supplier": vendor.supplier or vendor.code,
+        "vendor_warehouse_id": legacy_wh,
+        "vendor_warehouse": legacy_wh,
     }
 
 
@@ -5178,8 +5959,8 @@ def validate_deflash_dispatch_lot(lot_no: str) -> dict:
     if not base.get("ok"):
         return base
 
-    # Deflash dispatch always sources from U2-Store on the SPP factory.
-    base["source_warehouse"] = "U2-Store - SPP"
+    # Deflash dispatch always sources from Unit-2 Store on the Ops factory.
+    base["source_warehouse"] = "Unit-2 Store - SPP"
     return base
 
 
@@ -5629,7 +6410,7 @@ def retry_transaction(log_name: str):
             else:
                 req_params = {
                     "payload": json.dumps(stored, default=str),
-                    "process_type": log.process_type or log.process_code or "",
+                    "process_type": _get_legacy_bridge_process_type(log.process_type or log.process_code),
                     "reference_id": log.reference_id or ""
                 }
     except Exception as parse_err:
@@ -6721,24 +7502,20 @@ def bulk_release_clips(barcodes=None):
             """, (frappe.utils.now(), sc_name))
             impacted_local.append(sc_name)
 
-    # 2. Relay to Ops (for backward compatibility / Ops Stock Entries)
-    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api, call_legacy_bridge_api
+    # 2. Relay to Legacy only — clip retirement is NOT an Ops responsibility.
+    # The clip mappings exist on Console (retired above) and on Legacy; Ops has no
+    # concept of a sheeting clip (the old Ops relay called a method that doesn't
+    # exist on Ops and always failed).
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_legacy_bridge_api
     try:
-        res = call_ops_api("shree_polymer_ops.api.bulk_release_clips", barcodes=barcodes)
-        
-        # 3. Relay to Legacy (spp15.local)
-        if res and res.get("status") == "Success":
-            try:
-                call_legacy_bridge_api(
-                    "shree_polymer_legacy_bridge.sync_api.bulk_release_clips", 
-                    barcodes=barcodes
-                )
-            except Exception as bridge_err:
-                frappe.log_error("Legacy Bridge Release Failed", str(bridge_err))
-            
-        return res
-    except Exception as e:
-        return {"status": "Failed", "message": f"Relay error: {str(e)}"}
+        call_legacy_bridge_api(
+            "shree_polymer_legacy_bridge.sync_api.bulk_release_clips",
+            barcodes=barcodes,
+        )
+    except Exception as bridge_err:
+        frappe.log_error("Legacy Bridge Release Failed", str(bridge_err))
+
+    return {"status": "Success", "released": impacted_local}
 
 
 
@@ -7402,7 +8179,7 @@ def orchestrate_work_planning_sync(doc):
     target_wh_row = resolve_warehouse_config("Target", template, None)
     wip_wh_row = resolve_warehouse_config("WIP", template, None)
 
-    ops_source = source_wh_row.ops_warehouse if source_wh_row else "Moulding Unit - SPP"
+    ops_source = source_wh_row.ops_warehouse if source_wh_row else "Sheeting - SPP"
     ops_wip = wip_wh_row.ops_warehouse if wip_wh_row else "Work In Progress - SPP"
     ops_fg = target_wh_row.ops_warehouse if target_wh_row else "Finished Goods - SPP"
 
@@ -7555,6 +8332,7 @@ def orchestrate_work_planning_sync(doc):
                             # Also update the Console child record for UI visibility
                             if i < len(doc.items):
                                 doc.items[i].job_card = jc_name
+                                _populate_label_snapshot(doc.items[i], doc.shift_series)
                                 doc.items[i].db_update()
                             
                 # Mark main doc as WO/JC created if we got anything
@@ -7602,6 +8380,95 @@ def _resolve_work_planning_mould_spec(mould_ref: str, produced_item: str = None)
         ),
     )
     return specs[0]
+
+
+def _populate_label_snapshot(row, shift_series):
+    """Fill the JC label snapshot fields on a Console Work Plan Item row
+    from Console master data (Mould Spec + Press Mould Spec + Asset +
+    Workstation) plus a locally generated barcode. Called once per row
+    immediately after the Ops Job Card name is captured.
+
+    All lookups read Console-side copies maintained by sync_handler.py,
+    so this never round-trips to Ops.
+    """
+    from frappe.utils import now
+
+    row.shift_number = shift_series or ""
+    row.jc_created_on = now()
+
+    spec_name = frappe.db.get_value(
+        "Console Mould Specification",
+        {"mould_ref": row.mould, "is_active": 1},
+        "name",
+    )
+    if spec_name:
+        spec = frappe.db.get_value(
+            "Console Mould Specification",
+            spec_name,
+            ["compound_code", "spp_ref", "noof_cavities", "cure_time",
+             "avg_blank_wtproduct_gms"],
+            as_dict=True,
+        ) or {}
+        row.compound_code = spec.get("compound_code") or ""
+        row.spp_ref = spec.get("spp_ref") or ""
+        row.noof_cavities = spec.get("noof_cavities") or 0
+        row.cure_time = str(spec.get("cure_time") or "")
+        row.blank_wt = str(spec.get("avg_blank_wtproduct_gms") or "")
+
+        blank = frappe.db.get_value(
+            "Console Mould Blank Specification",
+            {"parent": spec_name, "parenttype": "Console Mould Specification"},
+            "blank_type",
+            order_by="idx asc",
+        )
+        row.blank_type = blank or ""
+
+    pms = frappe.db.get_value(
+        "Console Press Mould Specification",
+        {"press": row.work_station, "mould": row.mould},
+        ["bottom_plate_temp", "top_plate_temp",
+         "low_pressure_setting", "high_pressure_setting"],
+        as_dict=True,
+    ) or {}
+    row.bottom_plate_temp = str(pms.get("bottom_plate_temp") or "")
+    row.top_plate_temp = str(pms.get("top_plate_temp") or "")
+    row.low_pressure_setting = str(pms.get("low_pressure_setting") or "")
+    row.high_pressure_setting = str(pms.get("high_pressure_setting") or "")
+
+    row.mould_item_code = frappe.db.get_value(
+        "Console Asset", row.mould, "item_code"
+    ) or ""
+
+    ws_ops_name = frappe.db.get_value(
+        "Console Workstation", row.work_station, "ops_name"
+    )
+    if ws_ops_name and ":" in ws_ops_name:
+        row.press_no = ws_ops_name.split(":")[0]
+    else:
+        row.press_no = ws_ops_name or row.work_station or ""
+
+    if row.lot_number:
+        row.barcode_image_url = generate_barcode_image(row.lot_number) or ""
+
+
+@frappe.whitelist()
+def render_jc_label(work_plan: str, row_idx) -> str:
+    """Render the moulding Job Card label for one Console Work Plan Item row.
+
+    Reads the snapshot fields populated at JC-creation time and renders the
+    Console JC Label template. Returned HTML is a full document ready to be
+    written into a popup window and printed.
+    """
+    row_idx = int(row_idx)
+    parent = frappe.get_doc("Console Work Planning", work_plan)
+    row = next((r for r in parent.items if r.idx == row_idx), None)
+    if not row:
+        frappe.throw(f"Row {row_idx} not found on Work Planning {work_plan}.")
+    if not row.job_card:
+        frappe.throw(f"Job Card not yet created for row {row_idx}.")
+
+    template = frappe.get_template("templates/print_format/console_jc_label.html")
+    return template.render({"row": row, "parent": parent})
 
 
 @frappe.whitelist()
