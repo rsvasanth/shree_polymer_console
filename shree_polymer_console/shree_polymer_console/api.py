@@ -8527,6 +8527,40 @@ def cancel_work_planning(reference_id_or_name: str) -> dict:
         return {"status": "Error", "error": str(e)}
 
 
+def resolve_shift_duration(shift_type=None, shift_series=None, start_time=None):
+    """Return a shift's working-hours DURATION as 'H:MM:SS' (e.g. '8:00:00').
+
+    Work Plan Item Target.shift_type is keyed on this duration (legacy semantics),
+    NOT the shift name or start time. Resolve the Console Shift Type by name,
+    then series, then start_time, and compute end-start (handling midnight wrap).
+    """
+    sd = None
+    if shift_type:
+        sd = frappe.db.get_value("Console Shift Type", shift_type, ["start_time", "end_time"], as_dict=True)
+    if not sd and shift_series:
+        sd = frappe.db.get_value("Console Shift Type", {"shift_series": shift_series}, ["start_time", "end_time"], as_dict=True)
+    if not sd and start_time:
+        sd = frappe.db.get_value("Console Shift Type", {"start_time": str(start_time)}, ["start_time", "end_time"], as_dict=True)
+    if not sd or sd.get("start_time") is None or sd.get("end_time") is None:
+        return None
+
+    def _secs(t):
+        if hasattr(t, "total_seconds"):
+            return int(t.total_seconds())
+        p = str(t).split(":")
+        if len(p) < 2:
+            return 0
+        s = int(p[0]) * 3600 + int(p[1]) * 60
+        if len(p) >= 3:
+            s += int(float(p[2]))
+        return s
+
+    dur = _secs(sd["end_time"]) - _secs(sd["start_time"])
+    if dur <= 0:
+        dur += 24 * 3600  # crosses midnight (e.g. 22:00 -> 06:00)
+    return f"{dur // 3600}:{(dur % 3600) // 60:02d}:{dur % 60:02d}"
+
+
 @frappe.whitelist()
 def get_work_planning_item_target(item_code: str, shift_time: str, shift_series: str | None = None) -> dict:
     """

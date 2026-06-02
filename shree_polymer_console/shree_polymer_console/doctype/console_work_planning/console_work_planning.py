@@ -66,17 +66,21 @@ class ConsoleWorkPlanning(Document):
 		if not item_codes:
 			return
 
-		# Look up which of these items have a non-zero target configured
-		# for this shift_type.
+		# Work Plan Item Target.shift_type holds the shift DURATION (e.g. "8:00:00"),
+		# not the shift name. Resolve this plan's shift to its duration and match
+		# on that (legacy `shift_type = self.shift_time` semantics).
+		from shree_polymer_console.shree_polymer_console.api import resolve_shift_duration
+		duration = resolve_shift_duration(
+			shift_type=self.shift_type, shift_series=self.shift_series, start_time=self.shift_time)
 		covered = frappe.db.sql(
 			"""SELECT item
 			   FROM `tabConsole Work Plan Item Target`
 			   WHERE item IN %(items)s
-			     AND shift_type = %(shift_type)s
+			     AND shift_type = %(duration)s
 			     AND target_qty > 0""",
 			{
 				"items": tuple(item_codes),
-				"shift_type": self.shift_type or "",
+				"duration": duration or "",
 			},
 			pluck="item",
 		)
