@@ -583,6 +583,25 @@ def run():
               "process_type": "INSPECTION_ENTRY",
               "reference_id": "{{reference_id}}"
             })
+          },
+          {
+            # In-process rejection: create the rejection Stock Entry as a DRAFT
+            # (legacy make_stock_entry). No batch yet — T<lot> is created by the
+            # MPE and stamped onto this draft at Lot inspection. step_id matches
+            # what apply_bridge_result captures into stock_entry_reference.
+            "action_id": "ops_rejection_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_line_rejection or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "company": "{{config.company}}",
+              "items": "{{line_rejection_se.items}}",
+              "referenceid": "{{reference_id}}",
+              "__submit": False
+            })
           }
         ],
         "steps": [
@@ -642,6 +661,23 @@ def run():
             "payload_template": json.dumps({
               "process_type": "INSPECTION_ENTRY",
               "reference_id": "{{reference_id}}"
+            })
+          },
+          {
+            # In-process rejection DRAFT (legacy make_stock_entry) — no batch yet;
+            # the Lot inspection backfills T<lot> and submits it.
+            "action_id": "ops_rejection_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_patrol_rejection or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "company": "{{config.company}}",
+              "items": "{{patrol_rejection_se.items}}",
+              "referenceid": "{{reference_id}}",
+              "__submit": False
             })
           }
         ],
@@ -704,6 +740,35 @@ def run():
             })
           },
           {
+            # Backfill T<lot> onto the waiting LINE draft rejection SE and submit
+            # it (legacy submit_inspection_stock_entry_immediately). The draft's
+            # name + batched rows come from _normalise_lot_inspection_payload.
+            "action_id": "ops_submit_line_draft",
+            "action_type": "update_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_line_draft or 0) > 0",
+            "payload_template": json.dumps({
+              "name": "{{line_rejection_update.name}}",
+              "values": "{{line_rejection_update.values}}",
+              "__submit": True
+            })
+          },
+          {
+            # Same for the PATROL draft.
+            "action_id": "ops_submit_patrol_draft",
+            "action_type": "update_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_patrol_draft or 0) > 0",
+            "payload_template": json.dumps({
+              "name": "{{patrol_rejection_update.name}}",
+              "values": "{{patrol_rejection_update.values}}",
+              "__submit": True
+            })
+          },
+          {
+            # The Lot inspection's OWN rejection. Batch T<lot> exists now, so this
+            # is created + submitted directly. Item rows carry their own
+            # F1-Moulded -> F1-Rejection warehouses (set by the normaliser).
             "action_id": "ops_rejection_stock_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
@@ -713,9 +778,8 @@ def run():
               "stock_entry_type": "Material Transfer",
               "purpose": "Material Transfer",
               "company": "{{config.company}}",
-              "from_warehouse": "Unit-2 Store - SPP",
-              "to_warehouse": "F1 - Rejection - SPP",
               "items": "{{lot_rejection_se.items}}",
+              "referenceid": "{{reference_id}}",
               "__submit": True
             })
           }

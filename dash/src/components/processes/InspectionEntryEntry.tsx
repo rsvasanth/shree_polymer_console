@@ -229,6 +229,9 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             setDefectError(`Total rejected (${totalRejected}) cannot exceed total inspected (${inspected}).`)
             return
         }
+        // Legacy parity: one Submit, no Accept/Reject choice. Status is derived
+        // from whether anything was rejected (Accepted when clean).
+        setStatus(totalRejected > 0 ? 'Rejected' : 'Accepted')
         setDefectError('')
         setStep('review')
     }
@@ -718,21 +721,21 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
 
                             <Separator />
 
-                            <div className="flex gap-3">
-                                <Button
-                                    variant={status === 'Accepted' ? 'default' : 'outline'}
-                                    onClick={() => setStatus('Accepted')}
-                                    className="flex-1"
-                                >
-                                    <CheckCircle2 className="w-4 h-4 mr-1" /> Accept
-                                </Button>
-                                <Button
-                                    variant={status === 'Rejected' ? 'destructive' : 'outline'}
-                                    onClick={() => setStatus('Rejected')}
-                                    className="flex-1"
-                                >
-                                    <AlertCircle className="w-4 h-4 mr-1" /> Reject
-                                </Button>
+                            {/* Legacy parity: no Accept/Reject choice — a single
+                                Submit. Outcome is derived from the defect entry
+                                (Rejected when any qty was rejected, else Accepted)
+                                and shown read-only here. */}
+                            <div className="flex items-center gap-2 text-sm">
+                                <span className="text-muted-foreground">Outcome:</span>
+                                {status === 'Rejected' ? (
+                                    <span className="inline-flex items-center font-medium text-destructive">
+                                        <AlertCircle className="w-4 h-4 mr-1" /> Rejected
+                                    </span>
+                                ) : (
+                                    <span className="inline-flex items-center font-medium text-green-600">
+                                        <CheckCircle2 className="w-4 h-4 mr-1" /> Accepted
+                                    </span>
+                                )}
                             </div>
 
                             <div>
