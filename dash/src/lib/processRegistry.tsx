@@ -76,7 +76,6 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'BlankBinInwardEntry': BlankBinInwardEntry,
 
     // Newly Provisioned Processes
-    'MOULDING_PRODUCTION': MouldingProductionEntry,
     'MouldingProductionEntry': MouldingProductionEntry,
     'MOULDING_PRODUCTION_ENTRY': MouldingProductionEntry,
     'SUB_LOT_PROCESS': SubLotProcessEntry,
