@@ -19,7 +19,7 @@ import {
 import {
     Calendar, User, Package, ChevronRight, CheckCircle2,
     AlertCircle, Loader2, ArrowRight, Clock, Plus, Trash2,
-    Hammer, Settings2, Info, Edit2, Play, Search
+    Hammer, Settings2, Info, Edit2, Play, Search, Printer
 } from 'lucide-react'
 import { format } from 'date-fns'
 import {
@@ -51,6 +51,7 @@ interface WorkPlanItemRow {
     planned_qty?: number
     lot_number?: string
     job_card?: string
+    idx?: number
 }
 
 interface ShiftType {
@@ -184,6 +185,35 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
         'shree_polymer_console.shree_polymer_console.api.get_work_planning_item_target'
     )
 
+    const { call: renderJcLabel } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.render_jc_label'
+    )
+
+    // Print the moulding Job Card label for one item row (backend renders the
+    // console_jc_label.html template into a full printable document).
+    const handlePrintJcLabel = async (rowIdx?: number) => {
+        if (!editingPlanName || !rowIdx) return
+        try {
+            const res = await renderJcLabel({ work_plan: editingPlanName, row_idx: rowIdx }) as any
+            const html = res?.message ?? res
+            if (!html || typeof html !== 'string') {
+                setError('Could not render job card label')
+                return
+            }
+            const w = window.open('', '_blank', 'width=420,height=620')
+            if (!w) {
+                setError('Popup blocked — allow popups to print the label')
+                return
+            }
+            w.document.write(html)
+            w.document.close()
+            w.focus()
+            setTimeout(() => w.print(), 300)
+        } catch (e: any) {
+            setError(e?.message || 'Failed to render job card label')
+        }
+    }
+
     // Reset mould selection whenever item changes
     useEffect(() => {
         setEditingMould('')
@@ -299,7 +329,8 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                 bom: i.bom,
                 planned_qty: i.planned_qty,
                 lot_number: i.lot_number,
-                job_card: i.job_card
+                job_card: i.job_card,
+                idx: i.idx
             })))
             
             setError('')
@@ -897,14 +928,27 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                                 <span className="text-xs font-semibold text-slate-900">{item.planned_qty || 0}</span>
                                             </TableCell>
                                             <TableCell className="py-1 h-8 text-right">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
-                                                    onClick={() => handleRemoveItem(item.id)}
-                                                >
-                                                    <Trash2 className="w-3 h-3" />
-                                                </Button>
+                                                <div className="flex items-center justify-end gap-1">
+                                                    {item.job_card && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="h-6 w-6 text-teal-700 hover:bg-teal-50"
+                                                            onClick={() => handlePrintJcLabel(item.idx)}
+                                                            title="Print Job Card Label"
+                                                        >
+                                                            <Printer className="w-3 h-3" />
+                                                        </Button>
+                                                    )}
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-6 w-6 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                                                        onClick={() => handleRemoveItem(item.id)}
+                                                    >
+                                                        <Trash2 className="w-3 h-3" />
+                                                    </Button>
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                     ))
