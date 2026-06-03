@@ -1076,6 +1076,12 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if process_code == "MOULDING_PRODUCTION_ENTRY" and not payload.get("manufacture_se"):
         payload = _normalise_moulding_production_payload(payload)
 
+    if process_code == "LINE_INSPECTION" and not payload.get("line_rejection_se"):
+        payload = _normalise_line_inspection_payload(payload)
+
+    if process_code == "PATROL_INSPECTION" and not payload.get("patrol_rejection_se"):
+        payload = _normalise_patrol_inspection_payload(payload)
+
     if process_code == "LOT_INSPECTION" and not payload.get("lot_rejection_se"):
         payload = _normalise_lot_inspection_payload(payload)
 
@@ -2503,15 +2509,73 @@ REJECTION_OPS_SOURCE_WAREHOUSE = "Unit-2 Store - SPP"
 REJECTION_OPS_TARGET_WAREHOUSE = "F1 - Rejection - SPP"
 
 
+def _inspection_rejection_row(item, qty, batch=None):
+    """One Material-Transfer rejection row: moulding FG warehouse -> rejection
+    warehouse, counted in Kg. Legacy moves the rejected weight off the moulded
+    FG batch; the FG lives in the moulding FG warehouse (decision: F1-Moulded),
+    so that is the source. `batch` is omitted for the in-process DRAFT (the
+    T<lot> batch only exists after moulding) and stamped at Lot inspection.
+    """
+    row = {
+        "item_code": item,
+        "s_warehouse": MOULDING_OPS_FG_WAREHOUSE,       # where the moulded FG actually is
+        "t_warehouse": REJECTION_OPS_TARGET_WAREHOUSE,  # rejection warehouse
+        "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+        "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+        "use_serial_batch_fields": 1,
+        "qty": flt(qty, 3), "transfer_qty": flt(qty, 3),
+    }
+    if batch:
+        row["batch_no"] = batch
+    return row
+
+
+def _normalise_line_inspection_payload(payload):
+    return _normalise_inproc_rejection_draft(payload, "line")
+
+
+def _normalise_patrol_inspection_payload(payload):
+    return _normalise_inproc_rejection_draft(payload, "patrol")
+
+
+def _normalise_inproc_rejection_draft(payload, kind):
+    """Line / Patrol inspection -> a DRAFT rejection Stock Entry.
+
+    Mirrors legacy make_stock_entry(), which creates a rejection SE per
+    in-process inspection. The moulded FG batch T<lot> only exists after the
+    Moulding Production Entry, so the draft carries NO batch and is left
+    unsubmitted (docstatus=0); the Lot inspection backfills T<lot> and submits
+    it (see _normalise_lot_inspection_payload). The created draft's name is
+    captured onto Console SPP QC Inspection.stock_entry_reference by
+    apply_bridge_result (step_id `ops_rejection_stock_entry`).
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    item = (payload.get("product_ref_no") or payload.get("production_item")
+            or payload.get("item_code"))
+    rejected_kg = flt(payload.get("total_rejected_qty_kg"))
+
+    items = []
+    if item and rejected_kg > 0:
+        items.append(_inspection_rejection_row(item, rejected_kg))  # no batch yet
+
+    payload[f"has_{kind}_rejection"] = 1 if items else 0
+    payload[f"{kind}_rejection_se"] = {"items": items}
+    return payload
+
+
 def _normalise_lot_inspection_payload(payload):
     """Legacy submit_inspection_stock_entry_immediately, ported declaratively.
 
-    The inspection rejection SE moves rejected moulded FG, which belongs to the
-    MPE FG batch (T<lot>) — and that batch only exists AFTER moulding. So the
-    rejected stock for the WHOLE lot is moved at LOT INSPECTION (which requires
-    MPE, so the batch exists), as ONE Material Transfer with one item per
-    inspection-with-rejection (Line / Patrol / Lot), batched to T<lot>. Line and
-    Patrol therefore do NOT emit their own (premature) rejection SE.
+    At Lot inspection the moulded FG batch T<lot> exists, so we:
+      1. Backfill T<lot> onto the waiting Line / Patrol DRAFT rejection SEs and
+         submit them (update_doc), and
+      2. Move the Lot inspection's OWN rejection (its record isn't in the DB yet).
+
+    The Line / Patrol drafts are looked up from Console's OWN records
+    (stock_entry_reference), decoupled from the legacy leg.
     """
     import json as _json
     if isinstance(payload, str):
@@ -2522,40 +2586,37 @@ def _normalise_lot_inspection_payload(payload):
             or payload.get("item_code"))
     batch = ("T" + str(lot)) if lot else ""
 
-    def _row(qty):
-        return {
-            "item_code": item,
-            "s_warehouse": REJECTION_OPS_SOURCE_WAREHOUSE,
-            "t_warehouse": REJECTION_OPS_TARGET_WAREHOUSE,
-            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
-            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
-            "use_serial_batch_fields": 1,
-            "qty": flt(qty, 3), "transfer_qty": flt(qty, 3),
-            "batch_no": batch,
-        }
-
-    items = []
-    # Prior Line / Patrol / Lot inspections for this lot that actually completed.
-    if lot:
-        for ins in frappe.get_all(
+    def _draft_update(inspection_type):
+        """update_doc payload that batches + submits an in-process draft SE."""
+        if not lot:
+            return None
+        rows = frappe.get_all(
             "Console SPP QC Inspection",
-            filters={
-                "lot_no": lot,
-                "inspection_type": ["in", ["Line Inspection", "Patrol Inspection", "Lot Inspection"]],
-                "legacy_sync_status": "Success",
-            },
-            fields=["total_rejected_qty_kg"],
-        ):
-            q = flt(ins.get("total_rejected_qty_kg"))
-            if q > 0:
-                items.append(_row(q))
-    # The current Lot inspection's own rejection (its record isn't in the DB yet).
-    cur = flt(payload.get("total_rejected_qty_kg"))
-    if cur > 0:
-        items.append(_row(cur))
+            filters={"lot_no": lot, "inspection_type": inspection_type},
+            fields=["stock_entry_reference", "total_rejected_qty_kg"],
+            order_by="creation desc", limit_page_length=1,
+        )
+        if not rows:
+            return None
+        se = rows[0].get("stock_entry_reference")
+        kg = flt(rows[0].get("total_rejected_qty_kg"))
+        if not se or kg <= 0:
+            return None
+        return {"name": se, "values": {"items": [_inspection_rejection_row(item, kg, batch)]},
+                "__submit": True}
 
-    payload["has_lot_rejection"] = 1 if items else 0
-    payload["lot_rejection_se"] = {"items": items, "batch_no": batch}
+    line_draft = _draft_update("Line Inspection")
+    patrol_draft = _draft_update("Patrol Inspection")
+    payload["has_line_draft"] = 1 if line_draft else 0
+    payload["has_patrol_draft"] = 1 if patrol_draft else 0
+    payload["line_rejection_update"] = line_draft or {}
+    payload["patrol_rejection_update"] = patrol_draft or {}
+
+    # The current Lot inspection's own rejection (batch exists now -> create + submit).
+    cur = flt(payload.get("total_rejected_qty_kg"))
+    lot_items = [_inspection_rejection_row(item, cur, batch)] if cur > 0 else []
+    payload["has_lot_rejection"] = 1 if lot_items else 0
+    payload["lot_rejection_se"] = {"items": lot_items, "batch_no": batch}
     return payload
 
 
