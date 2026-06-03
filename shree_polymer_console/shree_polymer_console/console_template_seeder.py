@@ -1243,41 +1243,6 @@ def run():
           {"idx": 5, "label": "Save and Submit", "method": "Click button", "settings": "{\"trigger\": \"submit\"}"}
         ]
       },
-      "MOULDING_PRODUCTION": {
-        "process_code": "MOULDING_PRODUCTION",
-        "template_name": "Moulding Production",
-        "process_category": "Production",
-        "sequence": 50,
-        "description": "Primary press operations and part moulding",
-        "icon": "zap",
-        "is_active": 1,
-        "company": "Shree Polymer Products",
-        "component_name": "MouldingProductionEntry",
-        "entry_role": "Moulding Operator",
-        "output_doctypes": "Work Order, Job Card, Stock Entry",
-        "sync_strategy": "Both (Parallel)",
-        "actions": [
-          {
-            "action_id": "update_job_card",
-            "action_type": "update_doc",
-            "target_doctype": "Job Card",
-            "payload_template": json.dumps({
-               "name": "{{job_card_id}}",
-               "values": {
-                  "completed_qty": "{{qty}}",
-                  "number_of_lifts": "{{lifts}}",
-                  "no_of_running_cavities": "{{cavities}}",
-                  "cure_time": "{{cure_time}}"
-               }
-            })
-          }
-        ],
-        "steps": [
-          {"idx": 1, "label": "Job Card", "settings": "{\"input_type\": \"scan\"}"},
-          {"idx": 2, "label": "Press Parameters", "settings": "{\"display_only\": false}"},
-          {"idx": 3, "label": "Compound Scan", "settings": "{\"input_type\": \"barcode_list\"}"}
-        ]
-      },
       "SUB_LOT_PROCESS": {
         "process_code": "SUB_LOT_PROCESS",
         "template_name": "Sub Lot Process",
