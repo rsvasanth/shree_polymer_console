@@ -8204,7 +8204,12 @@ def orchestrate_work_planning_sync(doc):
                 "company": "Shree Polymer Products",
                 "skip_transfer": 1,
                 "remote_docname": doc.name,
-                "referenceid": doc.reference_id,
+                # Per-line idempotency key. Ops _create_doc dedups Work Orders by
+                # `referenceid`; using the plan reference_id here made every line
+                # reuse line 1's Work Order (one shared WO+JC per plan). The lot
+                # number is unique per line, so each line gets its own WO+JC;
+                # remote_docname still ties them all back to the plan.
+                "referenceid": item.get("lot_number") or f"{doc.reference_id}-{i + 1}",
                 "__submit": True # Mixing Standard: Submit immediately
             },
             "condition": "target_system == 'Ops'"
