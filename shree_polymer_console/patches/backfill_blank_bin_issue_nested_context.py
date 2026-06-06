@@ -67,5 +67,6 @@ def execute():
                     "qty": flt(item.get("qty")),
                 })
 
+        doc.flags.ignore_links = True
+        doc.flags.ignore_mandatory = True
         doc.save(ignore_permissions=True)
-
