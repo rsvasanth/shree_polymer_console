@@ -1,6 +1,6 @@
 import frappe
 from frappe.model.document import Document
-from frappe.utils import flt, getdate
+from frappe.utils import cint, flt, getdate
 
 
 class ConsoleWorkPlanning(Document):
@@ -33,14 +33,15 @@ class ConsoleWorkPlanning(Document):
 			frappe.throw("Please add at least one item row before saving.")
 
 		# Rule 4 — duplicate-shift uniqueness
-		# No other submitted Work Planning may exist for the same date +
-		# shift_series. Skips self on amendment.
-		if self.date and self.shift_series:
+		# Only the base plan is unique per date + shift. Add-on plans are
+		# expected to coexist with the submitted base plan for the same shift.
+		if not cint(self.is_add_on) and self.date and self.shift_series:
 			dup = frappe.db.get_value(
 				self.doctype,
 				{
 					"date": getdate(self.date),
 					"shift_series": self.shift_series,
+					"is_add_on": 0,
 					"name": ["!=", self.name],
 					"docstatus": 1,
 				},
