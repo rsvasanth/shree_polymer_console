@@ -22,9 +22,8 @@
     "fields": [
         {
             "fieldname": "job_card",
-            "fieldtype": "Link",
+            "fieldtype": "Data",
             "label": "Job Card",
-            "options": "Job Card",
             "in_list_view": 1
         },
         {
