@@ -5107,8 +5107,9 @@ def _apply_moulding_bin_balances(ctx, reference_id):
 
 def create_local_blank_bin_issue(payload, reference_id):
     """Mirror Blank Bin Issue payload locally. Identity = reference_id."""
-    ctx = payload.get("context", {})
-    posting_date, posting_time = _backdate_fields(ctx)
+    outer_ctx = payload.get("context", {})
+    ctx = outer_ctx.get("context") if isinstance(outer_ctx.get("context"), dict) else outer_ctx
+    posting_date, posting_time = _backdate_fields(outer_ctx)
     items = ctx.get("items") or []
     first_item = items[0] if items else {}
 
@@ -5121,7 +5122,7 @@ def create_local_blank_bin_issue(payload, reference_id):
             "entry_date": posting_date or nowdate(),
             "posting_date": posting_date,
             "posting_time": posting_time,
-            "operator_id": _pick(ctx, "operator_id", "metadata.run_as"),
+            "operator_id": _pick(ctx, "operator_id") or _pick(outer_ctx, "metadata.run_as", "run_as"),
             "process_type": "BLANK_BIN_ISSUE",
             "scan_production_lot": _pick(ctx, "scan_production_lot"),
             "scan_bin": _pick(ctx, "scan_bin"),
