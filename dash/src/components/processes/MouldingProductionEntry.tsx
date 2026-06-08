@@ -234,6 +234,10 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
 
         try {
             const payload = {
+                // Server reads payload.reference_id (it does not generate one);
+                // every sibling component sends one. Without it initialize_submission
+                // returns Success but no reference_id and the submit aborts.
+                reference_id: `MPE-${scanLotNumber}-${Date.now()}`,
                 scan_lot_number: scanLotNumber,
                 job_card: jobCard,
                 moulding_date: mouldingDate,
