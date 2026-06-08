@@ -234,7 +234,6 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
 
         try {
             const payload = {
-                process_code: 'MOULDING_PRODUCTION_ENTRY',
                 scan_lot_number: scanLotNumber,
                 job_card: jobCard,
                 moulding_date: mouldingDate,
@@ -256,6 +255,9 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                 mould_reference: mouldReference,
                 batch_details: batchDetails,
                 metadata: {
+                    // Server reads metadata.process_code (api.py initialize_submission);
+                    // every other process component puts it here. Top-level is ignored.
+                    process_code: 'MOULDING_PRODUCTION_ENTRY',
                     run_as: operator,
                     balance_bins: balanceBins,
                 },
