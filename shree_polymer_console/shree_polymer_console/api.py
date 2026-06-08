@@ -2627,7 +2627,7 @@ def _normalise_moulding_production_payload(payload):
     # NORMAL consumed bin (not a balance bin) is emptied, so its physical Asset
     # moves from the moulding location back home. Balance bins stay put. Sent as
     # a native create_doc -> Asset Movement action in the Ops payload.
-    from frappe.utils import nowdate
+    from frappe.utils import nowdate, now_datetime
 
     # Resolve each consumed bin to its Ops Asset name. The BBI/payload carries the
     # scan form ("BLB 020") but the Ops Asset is "BLB -00020"; sending the scan
@@ -2646,9 +2646,12 @@ def _normalise_moulding_production_payload(payload):
                 "target_location": MOULDING_OPS_BIN_TO_LOCATION,
             })
     payload["has_empty_bins"] = 1 if empty_assets else 0
+    # The Asset Movement transaction_date must not predate the bin's last movement
+    # on Ops (the BBI issue moved it most recently). moulding_date is a date ->
+    # midnight, which can be earlier than that same-day movement ("Transaction date
+    # can't be earlier than previous movement date"). Stamp it at submission time.
     payload["moulding_asset_movement"] = {
-        "transaction_date": str(payload.get("moulding_date")
-                                or payload.get("posting_date") or nowdate()),
+        "transaction_date": str(now_datetime()),
         "assets": empty_assets,
     }
     return payload
