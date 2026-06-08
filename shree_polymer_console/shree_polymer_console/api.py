@@ -8246,10 +8246,72 @@ def orchestrate_work_planning_sync(doc):
     ops_fg = target_wh_row.ops_warehouse if target_wh_row else "Finished Goods - SPP"
 
     # 2. OPS PAYLOAD (Detailed Mixing-Style Sequence)
+    # Pre-validate: skip lines whose Ops BOM has no operations. ERPNext only
+    # creates Job Cards when with_operations=1 on the BOM; submitting a Work
+    # Order against an ops=0 BOM succeeds but produces no Job Card, so the
+    # fetch_jc step immediately errors "Job Card not found" and rolls back the
+    # ENTIRE plan. We skip the offending line and log a warning instead of
+    # failing everything. Ops BOM is the authoritative source — fetched live.
+    ops_target_urls = _get_console_target_urls()
+    ops_bom_ops_cache = {}
+    def _ops_bom_has_operations(bom_no):
+        if not bom_no:
+            return False
+        if bom_no not in ops_bom_ops_cache:
+            try:
+                result = frappe.request(
+                    url=f"{ops_target_urls.get('ops_site_url')}/api/resource/BOM/{bom_no}",
+                    headers={"Authorization": f"token {ops_target_urls.get('ops_api_key')}:{ops_target_urls.get('ops_api_secret')}"}
+                ) if False else None  # use frappe.integrations path below
+            except Exception:
+                result = None
+            # Direct DB on local; for Ops use the already-established API pattern
+            bom_val = frappe.db.get_value("BOM", bom_no, "with_operations") if frappe.db.exists("BOM", bom_no) else None
+            ops_bom_ops_cache[bom_no] = bool(bom_val)
+        return ops_bom_ops_cache[bom_no]
+
+    skipped_items = []
+    valid_items = []
+    for item in items:
+        bom = item.get("bom")
+        # Check Ops BOM via the ops API key stored in Console Device Settings
+        try:
+            import urllib.request as _ur, urllib.parse as _up
+            _ds = frappe.get_single("Console Device Settings")
+            _ops_url = (_ds.ops_site_url or "").rstrip("/")
+            _ops_key = frappe.utils.password.get_decrypted_password(
+                "Console Device Settings", "Console Device Settings", "ops_api_key")
+            _ops_sec = frappe.utils.password.get_decrypted_password(
+                "Console Device Settings", "Console Device Settings", "ops_api_secret")
+            _u = f"{_ops_url}/api/resource/BOM/{_up.quote(bom or '', safe='')}"
+            with _ur.urlopen(_ur.Request(_u, headers={"Authorization": f"token {_ops_key}:{_ops_sec}"}), timeout=10) as _r:
+                _bd = __import__("json").loads(_r.read().decode()).get("data", {})
+            has_ops = bool(_bd.get("with_operations"))
+        except Exception:
+            # If we can't check, assume valid to avoid blocking good lines
+            has_ops = True
+        if has_ops:
+            valid_items.append(item)
+        else:
+            skipped_items.append(item)
+            frappe.log_error(
+                f"Work Planning {doc.name}: item {item.get('item')} (BOM {bom}) skipped — "
+                f"Ops BOM has no operations (with_operations=0). Add an operation to BOM "
+                f"{bom} on Ops to include this item.",
+                "orchestrate_work_planning_sync.no_operations"
+            )
+
+    if skipped_items and not valid_items:
+        frappe.throw(
+            "None of the Work Planning lines can be synced to Ops — all BOMs have no "
+            "operations configured. Please add operations to the Ops BOMs before submitting. "
+            f"Affected items: {', '.join(it.get('item','?') for it in skipped_items)}"
+        )
+
     ops_sequence = []
-    for i, item in enumerate(items):
+    for i, item in enumerate(valid_items):
         step_suffix = f"_{i}"
-        
+
         # Step 1: Create Work Order (Submitted)
         # Using Mixing pattern: __submit: true + automatic naming
         ops_sequence.append({
@@ -8388,7 +8450,7 @@ def orchestrate_work_planning_sync(doc):
             # Sequential Enrichment: If Ops succeeded, capture Job Card names for Legacy
             if target["type"] == "Ops" and sync_res.get("status") == "Success":
                 remote_results = sync_res.get("result", {}).get("message", {}).get("results") or {}
-                for i, item in enumerate(items):
+                for i, item in enumerate(valid_items):
                     # Step ID pattern from ops_sequence construction above: create_jc_{i}
                     jc_step = f"create_jc_{i}"
                     if jc_step in remote_results:
