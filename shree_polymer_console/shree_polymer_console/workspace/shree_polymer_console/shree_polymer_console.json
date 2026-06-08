@@ -23,12 +23,6 @@
             "type": "Link"
         },
         {
-            "label": "Console Bom Item",
-            "link_to": "Console Bom Item",
-            "link_type": "DocType",
-            "type": "Link"
-        },
-        {
             "label": "Console Warehouse",
             "link_to": "Console Warehouse",
             "link_type": "DocType",
