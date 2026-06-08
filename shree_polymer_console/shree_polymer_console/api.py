@@ -2629,15 +2629,22 @@ def _normalise_moulding_production_payload(payload):
     # a native create_doc -> Asset Movement action in the Ops payload.
     from frappe.utils import nowdate
 
-    empty_assets = [
-        {
-            "asset": b.get("bin"),
-            "source_location": MOULDING_OPS_BIN_FROM_LOCATION,
-            "target_location": MOULDING_OPS_BIN_TO_LOCATION,
-        }
-        for b in raw_bd
-        if b.get("is__consumed") and not b.get("is_balance_bin") and b.get("bin")
-    ]
+    # Resolve each consumed bin to its Ops Asset name. The BBI/payload carries the
+    # scan form ("BLB 020") but the Ops Asset is "BLB -00020"; sending the scan
+    # form makes ERPNext's Asset Movement validate_asset get_value() return None
+    # and crash with "cannot unpack non-iterable NoneType object". Skip any bin
+    # that can't be resolved rather than send a bad Asset that aborts the leg.
+    empty_assets = []
+    for b in raw_bd:
+        if not (b.get("is__consumed") and not b.get("is_balance_bin") and b.get("bin")):
+            continue
+        _asset = _resolve_blanking_bin_asset(b.get("bin"))
+        if _asset:
+            empty_assets.append({
+                "asset": _asset,
+                "source_location": MOULDING_OPS_BIN_FROM_LOCATION,
+                "target_location": MOULDING_OPS_BIN_TO_LOCATION,
+            })
     payload["has_empty_bins"] = 1 if empty_assets else 0
     payload["moulding_asset_movement"] = {
         "transaction_date": str(payload.get("moulding_date")
