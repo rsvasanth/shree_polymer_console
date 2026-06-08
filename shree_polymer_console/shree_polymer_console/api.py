@@ -2273,6 +2273,62 @@ def _moulding_line_rejection_kgs(lot, mould_ref, production_item):
     return flt(rejected_nos * avg_blank_kg, 3)
 
 
+def _compute_moulding_consumption(raw_bd, net_weight, compound_available_qty):
+    """Port of legacy MPE.validate_comsumption_details.
+
+    Distribute the net compound weight (weight_without_shell) across the scanned
+    bins and stamp each consumed bin with consumed__qty / balance__qty /
+    is__consumed, so the CONSUME aggregation can build the Manufacture SE raw
+    rows. Mutates raw_bd in place; mirrors the legacy two passes:
+      - balance bins consume proportionally to their share of available compound;
+      - fresh bins are then consumed FIFO by proportional share until the net
+        weight is fully sourced.
+    """
+    net_weight = flt(net_weight, 3)
+    avail = flt(compound_available_qty, 3)
+    if net_weight <= 0 or avail <= 0:
+        return raw_bd
+
+    consumed = 0.0
+    # Pass 1 — balance bins (already-open bins carried from a prior run).
+    for b in raw_bd:
+        if b.get("is_balance_bin"):
+            share = flt(flt(b.get("consumed__qty") or 0, 3) / avail * net_weight, 3)
+            b["consumed__qty"] = share
+            b["balance__qty"] = flt(flt(b.get("qty"), 3) - share, 3)
+            b["is__consumed"] = 1
+            consumed = flt(consumed + share, 3)
+
+    # Pass 2 — fresh bins, FIFO by proportional share.
+    initial = True
+    for k in raw_bd:
+        if k.get("is_balance_bin"):
+            continue
+        if consumed >= net_weight:
+            break
+        share = flt(flt(k.get("qty"), 3) / avail * net_weight, 3)
+        if initial and net_weight <= share:
+            k["consumed__qty"] = net_weight
+            k["balance__qty"] = flt(flt(k.get("qty"), 3) - net_weight, 3)
+            k["is__consumed"] = 1
+            consumed = net_weight
+            break
+        initial = False
+        remaining = flt(net_weight - consumed, 3)
+        if remaining >= share:
+            k["consumed__qty"] = share
+            k["balance__qty"] = flt(flt(k.get("qty"), 3) - share, 3)
+            k["is__consumed"] = 1
+            consumed = flt(consumed + share, 3)
+        else:
+            k["consumed__qty"] = remaining
+            k["balance__qty"] = flt(flt(k.get("qty"), 3) - remaining, 3)
+            k["is__consumed"] = 1
+            consumed = net_weight
+            break
+    return raw_bd
+
+
 def _normalise_moulding_production_payload(payload):
     """Assemble the Ops Manufacture Stock Entry for Moulding Production.
 
@@ -2313,6 +2369,33 @@ def _normalise_moulding_production_payload(payload):
             raw_bd = _json.loads(raw_bd or "[]")
         except (ValueError, TypeError):
             raw_bd = []
+
+    # ── Compound consumption (port of legacy MPE.validate_comsumption_details) ──
+    # validate_lot_number / the Dash send each scanned bin as
+    # {compound, spp_batch_number, qty, bin} with no consumed__qty, so the CONSUME
+    # aggregation below would stamp nothing and Ops rejects the Manufacture SE
+    # ("at least one raw material item required"). Compute the net compound weight
+    # (weight_without_shell) and distribute it across the bins exactly as legacy
+    # does, before the aggregation runs. These helper calls are read-only and are
+    # recomputed below for the FG / shell rows.
+    _c_mould = payload.get("mould_reference") or payload.get("mould")
+    _c_line_rej = _moulding_line_rejection_kgs(lot, _c_mould, production_item)
+    _c_bom = payload.get("bom") or (
+        frappe.db.get_value("Console Work Plan Item", {"lot_number": lot}, "bom") if lot else None)
+    _c_shell = _moulding_shell(_c_bom, _c_mould, production_item,
+                               payload.get("number_of_lifts"), payload.get("no_of_running_cavities"))
+    _c_shell_kgs = flt(_c_shell["shell_qty_kgs"], 3) if (_c_shell and _c_shell.get("shell_qty_nos", 0) > 0) else 0.0
+    _c_net = flt(weight + _c_line_rej + flt(payload.get("purged_compound"))
+                 + flt(payload.get("compound_leakage")) - _c_shell_kgs, 3)
+    _c_avail = 0.0
+    for _cb in raw_bd:
+        _c_avail = flt(_c_avail + (flt(_cb.get("consumed__qty")) if _cb.get("is_balance_bin") else flt(_cb.get("qty"))), 3)
+    if raw_bd and _c_net > _c_avail:
+        frappe.throw(
+            f"Insufficient compound stock scanned for lot {lot}: need {_c_net} Kg, "
+            f"scanned bins hold {_c_avail} Kg. Please scan more bins."
+        )
+    _compute_moulding_consumption(raw_bd, _c_net, _c_avail)
 
     # CONSUME rows — one compound row per scanned bin, aggregated by batch.
     agg = {}
