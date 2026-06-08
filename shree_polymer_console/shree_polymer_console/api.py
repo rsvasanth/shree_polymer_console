@@ -2262,7 +2262,10 @@ def _moulding_line_rejection_kgs(lot, mould_ref, production_item):
         filters={
             "lot_no": lot,
             "inspection_type": ["in", ["Line Inspection", "Patrol Inspection"]],
-            "legacy_sync_status": "Success",
+            # Use Ops sync status (not legacy) — the legacy leg may fail due to
+            # missing blank weight data while the Ops record is valid. The piece
+            # count is authoritative once Ops succeeds.
+            "ops_sync_status": "Success",
         },
         fields=["total_rejected_qty"],
     ):
@@ -2556,6 +2559,26 @@ def _normalise_inproc_rejection_draft(payload, kind):
     item = (payload.get("product_ref_no") or payload.get("production_item")
             or payload.get("item_code"))
     rejected_kg = flt(payload.get("total_rejected_qty_kg"))
+
+    # When the Dash sends kg=0 (mould spec blank weight not populated on Console),
+    # compute it server-side from rejected_nos × piece weight. This ensures the
+    # draft SE carries a non-zero qty even before master data is fully populated.
+    if not rejected_kg:
+        rejected_nos = flt(payload.get("total_rejected_qty"))
+        if rejected_nos > 0:
+            lot = payload.get("lot_no") or payload.get("scan_production_lot")
+            mould_ref = payload.get("mould") or payload.get("mould_reference")
+            if not mould_ref and lot:
+                mould_ref = frappe.db.get_value(
+                    "Console Work Plan Item", {"lot_number": lot}, "mould")
+            piece_kg = None
+            if mould_ref:
+                spec = _resolve_work_planning_mould_spec(mould_ref, item)
+                if spec:
+                    piece_kg = _piece_weight_kgs(spec.name)
+            if piece_kg:
+                rejected_kg = flt(rejected_nos * piece_kg, 6)
+                payload["total_rejected_qty_kg"] = rejected_kg
 
     items = []
     if item and rejected_kg > 0:
@@ -6063,9 +6086,13 @@ def validate_deflash_receiving_lot(lot_no: str) -> dict:
 def _piece_weight_kgs(console_mould_spec_name):
     """Resolve the No->Kg factor for a Console Mould Specification (legacy parity).
 
-    Prefers a stored one_no_qty_equal_kgs; if absent/zero, computes it the same
-    way legacy does: (avg_blank_wtproduct_gms + shell_weight) / 1000. Returns a
-    float, or None when no spec / no weight data is available.
+    Resolution order:
+      1. Console Mould Spec.one_no_qty_equal_kgs  (direct stored value)
+      2. Console Mould Spec.(avg_blank_wtproduct_gms + shell_weight) / 1000
+      3. Legacy Mould Specification.avg_blank_wtproduct_gms via bridge
+         (Console specs are often missing weight data that exists on legacy)
+
+    Returns a float, or None when no weight data found anywhere.
     """
     if not console_mould_spec_name:
         return None
@@ -6081,7 +6108,42 @@ def _piece_weight_kgs(console_mould_spec_name):
     if stored > 0:
         return stored
     base_gms = flt(spec.avg_blank_wtproduct_gms) + flt(spec.shell_weight)
-    return base_gms / 1000 if base_gms > 0 else None
+    if base_gms > 0:
+        return base_gms / 1000
+
+    # Fallback: fetch avg_blank_wtproduct_gms from the legacy bridge.
+    # Legacy Mould Specification.naming_id == Console Mould Specification.name.
+    try:
+        ds = frappe.get_single("Console Device Settings")
+        from frappe.utils.password import get_decrypted_password
+        import urllib.request as _ur, urllib.parse as _up, json as _json
+        bridge_url = (ds.legacy_bridge_url or "").rstrip("/")
+        if not bridge_url:
+            return None
+        bridge_key = get_decrypted_password(
+            "Console Device Settings", "Console Device Settings", "legacy_bridge_api_key")
+        bridge_sec = get_decrypted_password(
+            "Console Device Settings", "Console Device Settings", "legacy_bridge_api_secret")
+        params = _up.urlencode({
+            "doctype": "Mould Specification",
+            "filters": _json.dumps({"naming_id": console_mould_spec_name}),
+            "fields": _json.dumps(["avg_blank_wtproduct_gms", "shell_weight"]),
+            "limit_page_length": "1",
+        })
+        with _ur.urlopen(_ur.Request(
+            f"{bridge_url}/api/method/frappe.client.get_list?{params}",
+            headers={"Authorization": f"token {bridge_key}:{bridge_sec}"},
+        ), timeout=8) as r:
+            rows = _json.loads(r.read().decode()).get("message") or []
+        if rows:
+            legacy_gms = flt(rows[0].get("avg_blank_wtproduct_gms") or 0)
+            legacy_shell = flt(rows[0].get("shell_weight") or 0)
+            total = legacy_gms + legacy_shell
+            if total > 0:
+                return total / 1000
+    except Exception:
+        pass
+    return None
 
 
 @frappe.whitelist()
