@@ -258,6 +258,9 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                 // rejection. Nesting them under metadata silently empties the SE.
                 mould_reference: mouldReference,
                 batch_details: batchDetails,
+                // Legacy MPE validate() requires a balance bin unless no_balance_bin
+                // is set; propagate the operator's "No Balance Bin" choice.
+                no_balance_bin: noBalanceBin ? 1 : 0,
                 metadata: {
                     // Server reads metadata.process_code (api.py initialize_submission);
                     // every other process component puts it here. Top-level is ignored.
