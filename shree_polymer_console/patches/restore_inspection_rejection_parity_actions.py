@@ -39,7 +39,6 @@ def _line_patrol_payload(kind):
         "purpose": "Material Transfer",
         "company": "{{config.company}}",
         "items": "{{%s_rejection_se.items}}" % kind,
-        "referenceid": "{{reference_id}}",
         "__submit": False,
     }
 
@@ -99,7 +98,6 @@ def _restore_lot_template():
             "purpose": "Material Transfer",
             "company": "{{config.company}}",
             "items": "{{lot_rejection_se.items}}",
-            "referenceid": "{{reference_id}}",
             "__submit": True,
         },
     )

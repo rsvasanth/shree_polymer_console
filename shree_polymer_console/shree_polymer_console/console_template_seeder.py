@@ -599,7 +599,6 @@ def run():
               "purpose": "Material Transfer",
               "company": "{{config.company}}",
               "items": "{{line_rejection_se.items}}",
-              "referenceid": "{{reference_id}}",
               "__submit": False
             })
           }
@@ -676,7 +675,6 @@ def run():
               "purpose": "Material Transfer",
               "company": "{{config.company}}",
               "items": "{{patrol_rejection_se.items}}",
-              "referenceid": "{{reference_id}}",
               "__submit": False
             })
           }
@@ -779,7 +777,6 @@ def run():
               "purpose": "Material Transfer",
               "company": "{{config.company}}",
               "items": "{{lot_rejection_se.items}}",
-              "referenceid": "{{reference_id}}",
               "__submit": True
             })
           }
