@@ -2595,6 +2595,19 @@ def _normalise_moulding_production_payload(payload):
         "fg_warehouse": fg_wh,
     }
 
+    # Close the in-process Line/Patrol rejections the moment T<lot> exists — legacy
+    # submit_inspection_stock_entries_from_moulding, fired from MPE make_stock_entry
+    # right after the manufacture SE is submitted. Backfill T<lot> onto each waiting
+    # Line/Patrol DRAFT rejection SE and submit it (Ops actions ops_submit_line_draft
+    # / ops_submit_patrol_draft, ordered AFTER ops_moulding_stock_entry so the batch
+    # exists). The Lot inspection re-checks these as the legacy safety net.
+    line_draft = _inspection_draft_backfill(lot, "Line Inspection", production_item, fg_batch)
+    patrol_draft = _inspection_draft_backfill(lot, "Patrol Inspection", production_item, fg_batch)
+    payload["has_line_draft"] = 1 if line_draft else 0
+    payload["has_patrol_draft"] = 1 if patrol_draft else 0
+    payload["line_rejection_update"] = line_draft or {}
+    payload["patrol_rejection_update"] = patrol_draft or {}
+
     # Legacy update_bins parity: a NORMAL consumed bin is retired (it's emptied,
     # the physical bin returns to source); an already-balance bin (is_balance_bin)
     # is KEPT at its new balance__qty for the same lot's next moulding.
@@ -2688,6 +2701,35 @@ def _inspection_rejection_row(item, qty, batch=None):
     return row
 
 
+def _inspection_draft_backfill(lot, inspection_type, item, batch):
+    """Backfill `batch` (T<lot>) onto a waiting Line/Patrol DRAFT rejection SE and
+    mark it for submit. Returns an Ops update_doc payload
+    {name, values, __submit} or None (no inspection / no draft SE / zero rejection).
+
+    Shared by the MPE leg (legacy submit_inspection_stock_entries_from_moulding,
+    fired right after the manufacture SE) and the Lot inspection leg
+    (submit_inspection_stock_entry_immediately). The Ops update_doc handler is
+    idempotent on already-submitted SEs, so both may safely run.
+    """
+    if not lot:
+        return None
+    rows = frappe.get_all(
+        "Console SPP QC Inspection",
+        filters={"lot_no": lot, "inspection_type": inspection_type},
+        fields=["stock_entry_reference", "total_rejected_qty_kg"],
+        order_by="creation desc", limit_page_length=1,
+    )
+    if not rows:
+        return None
+    se = rows[0].get("stock_entry_reference")
+    kg = flt(rows[0].get("total_rejected_qty_kg"))
+    if not se or kg <= 0:
+        return None
+    return {"name": se,
+            "values": {"items": [_inspection_rejection_row(item, kg, batch)]},
+            "__submit": True}
+
+
 def _normalise_line_inspection_payload(payload):
     return _normalise_inproc_rejection_draft(payload, "line")
 
@@ -2764,27 +2806,12 @@ def _normalise_lot_inspection_payload(payload):
             or payload.get("item_code"))
     batch = ("T" + str(lot)) if lot else ""
 
-    def _draft_update(inspection_type):
-        """update_doc payload that batches + submits an in-process draft SE."""
-        if not lot:
-            return None
-        rows = frappe.get_all(
-            "Console SPP QC Inspection",
-            filters={"lot_no": lot, "inspection_type": inspection_type},
-            fields=["stock_entry_reference", "total_rejected_qty_kg"],
-            order_by="creation desc", limit_page_length=1,
-        )
-        if not rows:
-            return None
-        se = rows[0].get("stock_entry_reference")
-        kg = flt(rows[0].get("total_rejected_qty_kg"))
-        if not se or kg <= 0:
-            return None
-        return {"name": se, "values": {"items": [_inspection_rejection_row(item, kg, batch)]},
-                "__submit": True}
-
-    line_draft = _draft_update("Line Inspection")
-    patrol_draft = _draft_update("Patrol Inspection")
+    # Line/Patrol drafts are normally closed already at MPE time (see
+    # _normalise_moulding_production_payload); this re-check is the legacy safety
+    # net (submit_inspection_stock_entry_immediately). Ops update_doc is idempotent
+    # on already-submitted SEs, so re-running is a no-op.
+    line_draft = _inspection_draft_backfill(lot, "Line Inspection", item, batch)
+    patrol_draft = _inspection_draft_backfill(lot, "Patrol Inspection", item, batch)
     payload["has_line_draft"] = 1 if line_draft else 0
     payload["has_patrol_draft"] = 1 if patrol_draft else 0
     payload["line_rejection_update"] = line_draft or {}

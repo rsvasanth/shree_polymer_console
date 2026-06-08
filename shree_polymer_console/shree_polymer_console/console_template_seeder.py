@@ -1282,6 +1282,34 @@ def run():
             })
           },
           {
+            # Backfill T<lot> onto the waiting LINE draft rejection SE and submit it
+            # the moment the moulding batch exists (legacy
+            # submit_inspection_stock_entries_from_moulding). Ordered AFTER
+            # ops_moulding_stock_entry so T<lot> exists; Ops update_doc is idempotent
+            # if the Lot inspection later re-submits the same SE.
+            "action_id": "ops_submit_line_draft",
+            "action_type": "update_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_line_draft or 0) > 0",
+            "payload_template": json.dumps({
+              "name": "{{line_rejection_update.name}}",
+              "values": "{{line_rejection_update.values}}",
+              "__submit": True
+            })
+          },
+          {
+            # Same for the PATROL draft.
+            "action_id": "ops_submit_patrol_draft",
+            "action_type": "update_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_patrol_draft or 0) > 0",
+            "payload_template": json.dumps({
+              "name": "{{patrol_rejection_update.name}}",
+              "values": "{{patrol_rejection_update.values}}",
+              "__submit": True
+            })
+          },
+          {
             "action_id": "ops_moulding_bin_return",
             "action_type": "create_doc",
             "target_doctype": "Asset Movement",
