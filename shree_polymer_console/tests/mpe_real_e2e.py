@@ -32,11 +32,11 @@ COMPANY = "Shree Polymer Products"
 FG_ITEM = "T5071"
 COMPOUND = "C_4910"
 COMPOUND_BATCH = "C_4910/26/05/16/001"
-SPP_BATCH = "26C18X23-1"
+SPP_BATCH = "C_4910/26/05/16/001"   # matches Console Stock Cache spp_batch_no/batch_no
 MOULD_REF = "MLD-5071-B"
 BOM_NO = "BOM-T5071-006"
 JOB_CARD = "PO-JOB332628"
-WEIGHT = 12.568
+WEIGHT = 3.0   # sized to the available Sheeting-SPP stock for local repeat runs
 LIFTS = 92
 CAVITIES = 42
 OPERATOR = "hr-emp-00107"   # real legacy Employee (HR-EMP-00107, K Ansari)
@@ -60,23 +60,20 @@ def _jsonable(v: Any) -> Any:
 
 
 def _batch_details(lot: str) -> list[dict]:
-    """The three real consumed bins from MLDPE-31081 (2 normal + 1 balance bin)."""
-    def bin_row(bin_code, scan, consumed, balance, is_balance=0):
-        row = {
-            "bin": bin_code, "scan_bin": scan, "job_card": JOB_CARD,
-            "mould_reference": MOULD_REF, "no_of_running_cavities": CAVITIES,
+    """The three real consumed bins from MLDPE-31081 — in the RAW shape exactly as
+    validate_lot_number / the Dash emit them: {compound, spp_batch_number, qty,
+    bin}. No batch_no__ / consumed__qty / is__consumed (the Console normaliser
+    computes consumption). This is what the live cloud payload looks like."""
+    def bin_row(bin_code, scan, qty):
+        return {
+            "bin": bin_code, "scan_bin": scan,
             "compound": COMPOUND, "spp_batch_number": SPP_BATCH,
-            "batch_no__": COMPOUND_BATCH, "item_to_produce": FG_ITEM,
-            "qty": flt(consumed + balance, 3), "consumed__qty": flt(consumed, 3),
-            "balance__qty": flt(balance, 3), "is__consumed": 1,
+            "qty": flt(qty, 3),
         }
-        if is_balance:
-            row["is_balance_bin"] = 1
-        return row
     return [
-        bin_row("BLB -00092", "BLB 092", 4.172, 0.163),
-        bin_row("BLB -00084", "BLB 084", 4.700, 0.185),
-        bin_row("BLB -00003", "BLB 003", 3.803, 0.840, is_balance=1),
+        bin_row("BLB -00092", "BLB 092", 4.335),
+        bin_row("BLB -00084", "BLB 084", 4.885),
+        bin_row("BLB -00003", "BLB 003", 4.643),
     ]
 
 

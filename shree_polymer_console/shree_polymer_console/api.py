@@ -2329,6 +2329,38 @@ def _compute_moulding_consumption(raw_bd, net_weight, compound_available_qty):
     return raw_bd
 
 
+def _resolve_compound_batch_from_cache(spp_batch, item_code, warehouse):
+    """Console-side port of legacy MPE.validate_lot_number's batch lookup.
+
+    Legacy resolved each bin's ERPNext compound batch live from the source
+    transaction (Delivery Note / Material Transfer / Repack SE) keyed on
+    spp_batch_number. Console reads the same fact from the Ops-synced Console
+    Stock Cache, which exposes spp_batch_no / batch_no / mix_barcode ->
+    available_qty. Returns (batch_no, available_qty) or (None, 0.0).
+    """
+    if not spp_batch or not item_code:
+        return None, 0.0
+    params = {"k": spp_batch, "item": item_code, "wh": warehouse}
+    # 1. exact: same compound + source warehouse, most stock first
+    rows = warehouse and frappe.db.sql(
+        """SELECT batch_no, available_qty FROM `tabConsole Stock Cache`
+           WHERE (spp_batch_no=%(k)s OR batch_no=%(k)s OR mix_barcode=%(k)s)
+             AND item_code=%(item)s AND warehouse=%(wh)s
+           ORDER BY available_qty DESC, synced_at DESC LIMIT 1""",
+        params, as_dict=True)
+    # 2. fallback: same compound in any warehouse that still has stock
+    if not rows:
+        rows = frappe.db.sql(
+            """SELECT batch_no, available_qty FROM `tabConsole Stock Cache`
+               WHERE (spp_batch_no=%(k)s OR batch_no=%(k)s OR mix_barcode=%(k)s)
+                 AND item_code=%(item)s AND available_qty > 0
+               ORDER BY available_qty DESC LIMIT 1""",
+            params, as_dict=True)
+    if rows:
+        return rows[0].get("batch_no"), flt(rows[0].get("available_qty"))
+    return None, 0.0
+
+
 def _normalise_moulding_production_payload(payload):
     """Assemble the Ops Manufacture Stock Entry for Moulding Production.
 
@@ -2369,6 +2401,31 @@ def _normalise_moulding_production_payload(payload):
             raw_bd = _json.loads(raw_bd or "[]")
         except (ValueError, TypeError):
             raw_bd = []
+
+    # Stamp each scanned bin's ERPNext compound batch from the Console Stock Cache
+    # (Ops-synced). Legacy validate_lot_number resolved this live from the source
+    # DN / Material-Transfer / Repack SE; the cache holds the same fact. Without a
+    # batch_no the Ops consume row can't identify the batch ("cannot unpack
+    # NoneType") or resolves the wrong one.
+    _unresolved_batches = []
+    for _b in raw_bd:
+        if not _b.get("batch_no__"):
+            _bn, _ = _resolve_compound_batch_from_cache(
+                _b.get("spp_batch_number"),
+                _b.get("compound") or payload.get("compound"), source_wh)
+            if _bn:
+                _b["batch_no__"] = _bn
+            elif flt(_b.get("qty")) > 0:
+                _unresolved_batches.append(_b.get("spp_batch_number") or _b.get("bin"))
+    if _unresolved_batches:
+        # Fail fast Console-side with a clear reason instead of the cryptic Ops
+        # "cannot unpack non-iterable NoneType object" when the consume row has no
+        # batch. Usually means the compound stock has not synced to the Console
+        # Stock Cache, or the bin was already consumed.
+        frappe.throw(
+            "Could not resolve the compound batch from the Console Stock Cache for: "
+            + ", ".join(str(x) for x in _unresolved_batches)
+            + f" (compound {payload.get('compound')}). Refresh the stock cache and retry.")
 
     # ── Compound consumption (port of legacy MPE.validate_comsumption_details) ──
     # validate_lot_number / the Dash send each scanned bin as
