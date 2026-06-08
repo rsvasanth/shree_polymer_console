@@ -1439,23 +1439,28 @@ def _assert_chain_order(process_code, context):
             frappe.throw(f"Multiple active BOMs found for item <b>{produced_item}</b>; "
                          f"resolve the BOM before proceeding.")
 
-    # "Success" = the step actually completed on the legacy leg (today's system
-    # of record); this also means a failed/pending retry never false-blocks.
+    # Gate on the OPS leg — Ops is the transaction engine: stock updates flow from
+    # a successful Ops transaction back to the Console, so ops_sync_status is the
+    # Console's system of record for "did this step complete". The legacy leg is a
+    # parallel mirror (lot/mix-barcode lookup + bridge field population); it is
+    # captured but NEVER gates the Console chain — a legacy issue is resolved on
+    # the legacy site. ops "Success" also means a failed/pending retry never
+    # false-blocks.
     if process_code in _INSPECTION_TYPE_BY_CODE:
         itype = _INSPECTION_TYPE_BY_CODE[process_code]
         if frappe.db.exists("Console SPP QC Inspection",
-                            {"lot_no": lot, "inspection_type": itype, "legacy_sync_status": "Success"}):
+                            {"lot_no": lot, "inspection_type": itype, "ops_sync_status": "Success"}):
             frappe.throw(f"<b>{itype}</b> already recorded for lot <b>{lot}</b>.")
         if process_code == "LOT_INSPECTION":
             if not frappe.db.exists("Console Moulding Production Entry",
-                                    {"scan_lot_number": lot, "legacy_sync_status": "Success"}):
+                                    {"scan_lot_number": lot, "ops_sync_status": "Success"}):
                 frappe.throw(f"No <b>Moulding Production Entry</b> found for lot <b>{lot}</b>. "
                              f"Complete moulding before Lot Inspection.")
 
     elif process_code == "MOULDING_PRODUCTION_ENTRY":
         if not frappe.db.exists("Console SPP QC Inspection",
                                 {"lot_no": lot, "inspection_type": "Line Inspection",
-                                 "legacy_sync_status": "Success"}):
+                                 "ops_sync_status": "Success"}):
             frappe.throw(f"No <b>Line Inspection</b> found for lot <b>{lot}</b>. "
                          f"A Line Inspection is required before Moulding Production Entry.")
 
