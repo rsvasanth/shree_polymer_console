@@ -30,7 +30,7 @@
             "fieldname": "production_item",
             "fieldtype": "Link",
             "label": "Production Item",
-            "options": "Item",
+            "options": "Console Item",
             "in_list_view": 1,
             "reqd": 1
         },
@@ -45,21 +45,21 @@
             "fieldname": "press",
             "fieldtype": "Link",
             "label": "Press",
-            "options": "Workstation",
+            "options": "Console Workstation",
             "in_list_view": 1
         },
         {
             "fieldname": "mould",
             "fieldtype": "Link",
             "label": "Mould",
-            "options": "Asset",
+            "options": "Console Asset",
             "in_list_view": 1
         },
         {
             "fieldname": "bin",
             "fieldtype": "Link",
             "label": "Bin",
-            "options": "Asset",
+            "options": "Console Asset",
             "in_list_view": 1
         },
         {
@@ -79,7 +79,7 @@
             "fieldname": "compound",
             "fieldtype": "Link",
             "label": "Compound",
-            "options": "Item",
+            "options": "Console Item",
             "in_list_view": 1,
             "reqd": 1
         },
