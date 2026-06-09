@@ -20,7 +20,7 @@
             "fieldtype": "Link",
             "in_list_view": 1,
             "label": "Bin Code",
-            "options": "Asset",
+            "options": "Console Asset",
             "reqd": 1
         },
         {

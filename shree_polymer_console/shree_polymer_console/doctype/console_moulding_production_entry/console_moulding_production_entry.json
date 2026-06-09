@@ -148,7 +148,7 @@
             "fieldname": "batch_no",
             "fieldtype": "Link",
             "label": "Batch No",
-            "options": "Batch",
+            "options": "Console Batch",
             "read_only": 1,
             "in_list_view": 1
         },
