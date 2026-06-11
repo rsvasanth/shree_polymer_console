@@ -8480,6 +8480,11 @@ def orchestrate_work_planning_sync(doc):
         "supervisor_id": doc.supervisor_id,
         "supervisor_name": doc.supervisor_name,
         "reference_id": doc.reference_id,
+        # Route the legacy leg to the Add On Work Planning doctype when this is an
+        # add-on plan. The bridge's _is_add_on_work_planning reads is_add_on off the
+        # payload; without it the bridge silently created a regular Work Planning, so
+        # add-on plans never landed as add-ons on legacy.
+        "is_add_on": 1 if doc.is_add_on else 0,
         "items": legacy_items
     }
 
