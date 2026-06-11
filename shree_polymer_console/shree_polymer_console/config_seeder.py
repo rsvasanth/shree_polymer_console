@@ -35,6 +35,7 @@ def seed_sync_configurations():
         {"doctype": "Asset", "priority": 30},
         {"doctype": "Blanking Bin", "priority": 28},
         {"doctype": "Mould Specification", "priority": 25},
+        {"doctype": "Deflashing Vendor", "priority": 22},
         {"doctype": "Work Plan Item Target", "priority": 20},
     ]
     
