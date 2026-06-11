@@ -122,9 +122,12 @@ class ConsoleDeflashDispatchEntry(Document):
             update_modified=False,
         )
 
-        # ── Step 5: Self-heal auto-submit on full Synced ──────────────────
+        # ── Step 5: Self-heal auto-submit on Ops leg Synced ──────────────────
+        # Gate on Ops leg only — legacy failure must never block submission.
+        # Legacy failures are captured in legacy_sync_status + legacy_error_message
+        # for manual review; sync_status aggregate is kept for display only.
         if (
-            new_aggregate == "Synced"
+            self.ops_sync_status == "Success"
             and self.docstatus == 0
             and not self.get("amended_from")
         ):

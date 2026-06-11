@@ -137,9 +137,11 @@ class ConsoleSheetingProcess(Document):
             )
             final['sync_status'] = 'Success'
 
-        # 5. Auto-submit when sync_status is Success and doc is still Draft —
+        # 5. Auto-submit when the Ops leg succeeds and doc is still Draft —
+        # gate on ops_sync_status alone; a legacy failure must never block
+        # submission (it is recorded for manual review only).
         # fetch FRESH doc, never use self (which has stale memory state).
-        if final.get('sync_status') == 'Success' and final.get('docstatus') == 0:
+        if final.get('ops_sync_status') == 'Synced' and final.get('docstatus') == 0:
             fresh = frappe.get_doc(self.doctype, self.name)
             if fresh.docstatus == 0:
                 try:

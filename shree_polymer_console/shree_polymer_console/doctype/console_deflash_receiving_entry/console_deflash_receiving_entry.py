@@ -118,7 +118,7 @@ class ConsoleDeflashReceivingEntry(Document):
         )
 
         if (
-            new_aggregate == "Synced"
+            ops_st == "Success"
             and self.docstatus == 0
             and not self.get("amended_from")
         ):

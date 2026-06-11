@@ -117,9 +117,12 @@ class ConsoleBlankBinInwardEntry(Document):
             update_modified=False,
         )
 
-        # ── Step 5: Self-heal auto-submit if both legs succeeded ─────────
+        # ── Step 5: Self-heal auto-submit once the Ops leg succeeds ─────
+        # Gate on the Ops leg only; a legacy failure must never block
+        # submission — it is recorded above as legacy_sync_status='Failed'
+        # and surfaces in error_log_summary for manual review.
         if (
-            new_aggregate == "Synced"
+            ops_st == "Success"
             and self.docstatus == 0
             and not self.get("amended_from")
         ):

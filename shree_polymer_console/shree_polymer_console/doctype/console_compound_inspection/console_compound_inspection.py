@@ -76,8 +76,8 @@ class ConsoleCompoundInspection(Document):
         self.flags.ignore_validate_update_after_submit = True
         self.save(ignore_permissions=True)
 
-        # AUTO-SUBMIT: If verified success across all targets, transition from Draft to Submitted
-        if self.sync_status == 'Success' and self.docstatus == 0:
+        # AUTO-SUBMIT: Ops leg alone gates submission; legacy failure is a manual-review signal only
+        if self.ops_sync_status == 'Synced' and self.docstatus == 0:
             try:
                 self.submit()
             except Exception as e:

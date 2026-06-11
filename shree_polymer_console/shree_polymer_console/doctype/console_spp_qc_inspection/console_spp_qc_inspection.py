@@ -345,17 +345,15 @@ class ConsoleSPPQCInspection(Document):
 
         frappe.db.set_value(self.doctype, self.name, payload, update_modified=False)
 
-        # Auto-submit when both legs are Success and doc is still Draft
+        # Auto-submit when the Ops leg succeeds and doc is still Draft.
+        # Legacy failures are recorded for manual review but must NOT block submission;
+        # Ops is the system of record.
         snapshot = frappe.db.get_value(
             self.doctype, self.name,
             ["ops_sync_status", "legacy_sync_status", "docstatus"],
             as_dict=True,
         ) or {}
-        both_synced = (
-            snapshot.get("ops_sync_status") == "Success"
-            and snapshot.get("legacy_sync_status") == "Success"
-        )
-        if both_synced and snapshot.get("docstatus") == 0:
+        if snapshot.get("ops_sync_status") == "Success" and snapshot.get("docstatus") == 0:
             try:
                 fresh = frappe.get_doc(self.doctype, self.name)
                 fresh.submit()

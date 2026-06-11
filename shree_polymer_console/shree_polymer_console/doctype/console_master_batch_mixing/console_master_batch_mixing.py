@@ -115,9 +115,11 @@ class ConsoleMasterBatchMixing(Document):
             )
             final['sync_status'] = 'Success'
 
-        # 5. Auto-submit when sync_status is Success and doc is still Draft —
+        # 5. Auto-submit when Ops leg is Synced and doc is still Draft —
+        # gate on ops_sync_status alone (Ops is the system of record); legacy
+        # failures are recorded for manual review but must NOT block submission.
         # fetch FRESH doc, never use self (which has stale memory state).
-        if final.get('sync_status') == 'Success' and final.get('docstatus') == 0:
+        if final.get('ops_sync_status') == 'Synced' and final.get('docstatus') == 0:
             fresh = frappe.get_doc(self.doctype, self.name)
             if fresh.docstatus == 0:
                 try:

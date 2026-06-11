@@ -4605,6 +4605,14 @@ def apply_bridge_result(reference_id, target, status, remote_name=None, error=No
         "Console Cut Bit Transfer",
         "Console Blanking DC Entry",
         "Console Blank Bin Issue",
+        # Previously omitted -> the callback never reached these, so their records
+        # never auto-submitted (MPE 0/13, Bulk Clip 0/5 on console.m 2026-06-11).
+        # Every submittable Console process doctype must be listed here.
+        "Console Moulding Production Entry",
+        "Console Bulk Clip Release",
+        "Console Blank Bin Inward Entry",
+        "Console Deflash Dispatch Entry",
+        "Console Deflash Receiving Entry",
     ]
     
     found = False

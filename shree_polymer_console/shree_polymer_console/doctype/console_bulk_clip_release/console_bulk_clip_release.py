@@ -94,14 +94,22 @@ class ConsoleBulkClipRelease(Document):
                     )
                 row.mapping_name = mapping
             else:
-                # Trust-but-verify the mapping is still active
-                is_retired = frappe.db.get_value(
-                    "Console Item Clip Mapping", row.mapping_name, "is_retired"
-                )
-                if is_retired:
-                    frappe.throw(
-                        f"Clip {row.clip_barcode} (mapping {row.mapping_name}) is already released."
+                # Trust-but-verify the mapping is still active.
+                # Skip when Ops has already accepted the record — Legacy ack may
+                # have already retired the mappings via _retire_clip_mappings()
+                # before auto-submit fires, so this check would spuriously block
+                # a valid Ops-accepted submission.
+                ops_already_synced = frappe.db.get_value(
+                    self.doctype, self.name, "ops_sync_status"
+                ) == "Synced" if self.name else False
+                if not ops_already_synced:
+                    is_retired = frappe.db.get_value(
+                        "Console Item Clip Mapping", row.mapping_name, "is_retired"
                     )
+                    if is_retired:
+                        frappe.throw(
+                            f"Clip {row.clip_barcode} (mapping {row.mapping_name}) is already released."
+                        )
 
         # 3. Recompute total_qty
         self._recompute_total_qty()
@@ -229,8 +237,10 @@ class ConsoleBulkClipRelease(Document):
             )
             final["sync_status"] = "Success"
 
-        # 6. Auto-submit on Success when still Draft (fresh doc — avoid stale memory)
-        if final.get("sync_status") == "Success" and final.get("docstatus") == 0:
+        # 6. Auto-submit as soon as the Ops leg succeeds — regardless of the
+        #    legacy leg (Ops is the system of record; legacy failures are
+        #    captured for manual review but must NOT block submission).
+        if final.get("ops_sync_status") == "Synced" and final.get("docstatus") == 0:
             fresh = frappe.get_doc(self.doctype, self.name)
             if fresh.docstatus == 0:
                 try:

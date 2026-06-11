@@ -113,8 +113,9 @@ class ConsoleBlankBinIssue(Document):
         self.flags.ignore_validate_update_after_submit = True
         self.save(ignore_permissions=True)
 
-        # AUTO-SUBMIT: If verified success across all targets, transition from Draft to Submitted
-        if self.sync_status == 'Success' and self.docstatus == 0:
+        # AUTO-SUBMIT: Ops leg is the system of record; submit as soon as Ops succeeds,
+        # regardless of legacy leg outcome (legacy failures are manual-review signals only).
+        if self.ops_sync_status == 'Synced' and self.docstatus == 0:
             try:
                 self.submit()
             except Exception as e:

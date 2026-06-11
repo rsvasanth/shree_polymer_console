@@ -86,9 +86,9 @@ class ConsoleBlankingDCEntry(Document):
             frappe.db.set_value(self.doctype, self.name, 'sync_status', 'Success', update_modified=False)
             final['sync_status'] = 'Success'
 
-        # Step 5 — auto-submit on full success using a freshly-loaded doc
-        # (self has stale in-memory state from before the leg writes).
-        if final.get('sync_status') == 'Success' and final.get('docstatus') == 0:
+        # Step 5 — auto-submit as soon as the Ops leg succeeds; legacy
+        # failures are recorded for manual review but must NOT block submission.
+        if final.get('ops_sync_status') == 'Success' and final.get('docstatus') == 0:
             fresh = frappe.get_doc(self.doctype, self.name)
             if fresh.docstatus == 0:
                 try:

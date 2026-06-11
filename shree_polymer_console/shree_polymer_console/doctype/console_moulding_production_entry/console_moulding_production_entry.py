@@ -153,9 +153,14 @@ class ConsoleMouldingProductionEntry(Document):
             update_modified=False,
         )
 
-        # ── Step 5: Self-heal auto-submit if both legs succeeded ─────────
+        # ── Step 5: Self-heal auto-submit once Ops leg succeeds ──────────
+        # Gate on Ops leg only — legacy failures are manual-review signals,
+        # never submission blockers (project architecture: Ops is system of record).
+        ops_sync_status_fresh = frappe.db.get_value(
+            self.doctype, self.name, "ops_sync_status"
+        )
         if (
-            new_aggregate == "Success"
+            ops_sync_status_fresh == "Success"
             and self.docstatus == 0
             and not self.get("amended_from")
         ):
