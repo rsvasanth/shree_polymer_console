@@ -1532,6 +1532,14 @@ def initialize_submission(payload: dict) -> dict:
             create_local_deflash_dispatch_entry(prelim_payload, reference_id)
         elif process_code == "DEFLASH_RECEIVING":
             create_local_deflash_receiving_entry(prelim_payload, reference_id)
+        elif process_code == "PACKING":
+            create_local_console_packing_entry(prelim_payload, reference_id)
+        elif process_code == "U1_DISPATCH":
+            create_local_console_u1_dispatch_entry(prelim_payload, reference_id)
+        elif process_code == "U1_RECEIVE":
+            create_local_console_u1_receive_entry(prelim_payload, reference_id)
+        elif process_code == "SUB_LOT_PROCESS":
+            create_local_console_sub_lot_process(prelim_payload, reference_id)
 
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
         
@@ -4613,6 +4621,10 @@ def apply_bridge_result(reference_id, target, status, remote_name=None, error=No
         "Console Blank Bin Inward Entry",
         "Console Deflash Dispatch Entry",
         "Console Deflash Receiving Entry",
+        "Console Packing Entry",
+        "Console U1 Dispatch Entry",
+        "Console U1 Receive Entry",
+        "Console Sub Lot Process",
     ]
     
     found = False
@@ -5146,6 +5158,223 @@ def create_local_deflash_dispatch_entry(payload, reference_id):
         reference_id,
         "create_local_deflash_dispatch_entry",
     )
+
+
+_PACKING_ITEM_KEYMAP = {
+    "item_code": "item_code",
+    "batch_no": "batch_no",
+    "spp_batch_number": "spp_batch_number",
+    "qty": "qty",
+    "uom": "uom",
+    "s_warehouse": "s_warehouse",
+    "t_warehouse": "t_warehouse",
+    "is_finished_item": "is_finished_item",
+    "mix_barcode": "mix_barcode",
+}
+
+
+def create_local_console_packing_entry(payload, reference_id):
+    """Mirror Packing Entry payload locally. Maps packing_se items to Console Packing Item rows.
+
+    packing_se is populated by _normalise_packing_payload and carries:
+      - header: warehouse, packed_item, barcode_text, fg_completed_qty
+      - items[]: consume rows (s_warehouse set, t_warehouse None, is_finished_item=0)
+                 + one produce row (s_warehouse None, t_warehouse set, is_finished_item=1)
+
+    This function is self-contained: it only uses helpers already present in api.py
+    (_pick, flt, _backdate_fields, _normalize_items, _safe_local_create, json).
+    """
+    ctx = payload.get("context", payload)
+    posting_date, posting_time = _backdate_fields(ctx)
+    packing_se = ctx.get("packing_se") or {}
+    items_raw = packing_se.get("items") or []
+
+    local_doc = _safe_local_create(
+        "Console Packing Entry",
+        {
+            "packed_item": _pick(packing_se, "packed_item")
+                or _pick(ctx, "packed_item", "customer_item", "item"),
+            "barcode_text": _pick(packing_se, "barcode_text")
+                or _pick(ctx, "barcode_text", "mix_barcode"),
+            "packed_batch": _pick(ctx, "packed_batch")
+                or _pick(packing_se, "barcode_text"),
+            "warehouse": _pick(packing_se, "warehouse")
+                or _pick(ctx, "warehouse"),
+            "fg_completed_qty": flt(
+                _pick(packing_se, "fg_completed_qty")
+                or _pick(ctx, "total_qty_nos", "fg_completed_qty")
+            ),
+            "operator_name": _pick(ctx, "metadata.run_as", "operator_name"),
+            "posting_date": posting_date,
+            "posting_time": posting_time,
+            "process_code": "PACKING",
+            "payload_snapshot": json.dumps(payload, indent=1, default=str),
+        },
+        reference_id,
+        "create_local_console_packing_entry",
+        child_rows={"items": _normalize_items(items_raw, _PACKING_ITEM_KEYMAP)},
+    )
+    return local_doc
+
+
+def create_local_console_u1_dispatch_entry(payload, reference_id):
+    """Mirror U1 Dispatch payload locally for audit. Identity = reference_id.
+
+    Payload shape (after _normalise_u1_dispatch_payload):
+      context.lot_no / scan_lot_number   — scanned lot
+      context.item / item_code           — finished item
+      context.batch_no                   — ERPNext batch
+      context.spp_batch_no / spp_batch_number
+      context.qty_nos / qty              — total Nos (header summary)
+      context.vehicle_no                 — optional vehicle
+      context.operator_name / metadata.run_as
+      context.u1_dispatch_se.source_warehouse
+      context.u1_dispatch_se.transit_warehouse
+      context.u1_dispatch_se.vehicle_no
+      context.u1_dispatch_se.items[]     — per-lot SE rows:
+          item_code, batch_no, spp_batch_number, qty, s_warehouse, t_warehouse
+    """
+    ctx = payload.get("context", payload)
+    posting_date, posting_time = _backdate_fields(ctx)
+
+    se = ctx.get("u1_dispatch_se") or {}
+    se_items = se.get("items") or []
+    total_qty = sum(flt(i.get("qty")) for i in se_items) or flt(
+        _pick(ctx, "qty_nos", "qty")
+    )
+    first = se_items[0] if se_items else {}
+
+    _U1_DISPATCH_ITEM_KEYMAP = {
+        "item_code": "item_code",
+        "batch_no": "batch_no",
+        "spp_batch_number": "spp_batch_number",
+        "qty": "qty",
+        "s_warehouse": "s_warehouse",
+        "t_warehouse": "t_warehouse",
+    }
+
+    return _safe_local_create(
+        "Console U1 Dispatch Entry",
+        {
+            "lot_no": _pick(ctx, "lot_no", "scan_lot_number"),
+            "item_code": _pick(ctx, "item", "item_code", "product_ref")
+                or _pick(first, "item_code"),
+            "batch_no": _pick(ctx, "batch_no") or _pick(first, "batch_no"),
+            "spp_batch_no": _pick(ctx, "spp_batch_no", "spp_batch_number")
+                or _pick(first, "spp_batch_number"),
+            "qty": total_qty,
+            "source_warehouse": se.get("source_warehouse")
+                or _pick(ctx, "source_warehouse", "warehouse"),
+            "transit_warehouse": se.get("transit_warehouse")
+                or _pick(ctx, "transit_warehouse"),
+            "vehicle_no": se.get("vehicle_no") or _pick(ctx, "vehicle_no"),
+            "operator_name": _pick(ctx, "operator_name", "metadata.run_as"),
+            "posting_date": posting_date,
+            "posting_time": posting_time,
+            "process_code": "U1_DISPATCH",
+            "payload_snapshot": json.dumps(payload, indent=1, default=str),
+        },
+        reference_id,
+        "create_local_console_u1_dispatch_entry",
+        child_rows={"items": _normalize_items(se_items, _U1_DISPATCH_ITEM_KEYMAP)},
+    )
+
+
+def create_local_console_u1_receive_entry(payload, reference_id):
+    """Mirror the U1 Receive payload locally for audit. Identity = reference_id.
+
+    Reads header fields from context top-level keys and the normalised
+    u1_receive_se sub-block; maps item rows onto Console U1 Receive Item child
+    table.  Modelled exactly on create_local_cut_bit_transfer.
+    """
+    ctx = payload.get("context", payload)
+    posting_date, posting_time = _backdate_fields(ctx)
+
+    # The normalised SE sub-block carries the resolved warehouses and item rows.
+    se_block = ctx.get("u1_receive_se") or {}
+    items_raw = se_block.get("items") or []
+
+    _U1_RECEIVE_ITEM_KEYMAP = {
+        "item_code": "item_code",
+        "batch_no": "batch_no",
+        "spp_batch_number": "spp_batch_number",
+        "qty": "qty",
+        "s_warehouse": "s_warehouse",
+        "t_warehouse": "t_warehouse",
+    }
+
+    return _safe_local_create(
+        "Console U1 Receive Entry",
+        {
+            "scan_lot_number": _pick(ctx, "scan_lot_number", "lot_number"),
+            "lot_number": _pick(ctx, "lot_number", "scan_lot_number"),
+            "transit_warehouse": (
+                _pick(se_block, "transit_warehouse")
+                or _pick(ctx, "transit_warehouse")
+            ),
+            "destination_warehouse": (
+                _pick(se_block, "destination_warehouse")
+                or _pick(ctx, "destination_warehouse", "warehouse")
+            ),
+            "outgoing_stock_entry": (
+                _pick(se_block, "outgoing_stock_entry")
+                or _pick(ctx, "outgoing_stock_entry")
+            ),
+            "operator_name": _pick(ctx, "metadata.run_as", "operator", "operator_name"),
+            "posting_date": posting_date,
+            "posting_time": posting_time,
+            "process_code": "U1_RECEIVE",
+            "payload_snapshot": json.dumps(payload, indent=1, default=str),
+        },
+        reference_id,
+        "create_local_console_u1_receive_entry",
+        child_rows={"items": _normalize_items(items_raw, _U1_RECEIVE_ITEM_KEYMAP)},
+    )
+
+
+def create_local_console_sub_lot_process(payload, reference_id):
+    """Mirror Sub Lot Process payload locally as a Console Sub Lot Process doc.
+
+    Reads item/batch/qty/warehouse from the top-level payload (as normalised by
+    _normalise_sub_lot_payload) and the item legs from payload['sub_lot_se']['items'].
+    """
+    posting_date, posting_time = _backdate_fields(payload)
+    se = payload.get("sub_lot_se") or {}
+    items = se.get("items") or []
+    qty = flt(se.get("fg_completed_qty") or payload.get("sublot_qty") or payload.get("inspection_quantity") or payload.get("qty"), 3)
+
+    local_doc = _safe_local_create(
+        "Console Sub Lot Process",
+        {
+            "item_code": _pick(payload, "item_code", "item", "production_item"),
+            "parent_batch_no": _pick(payload, "batch_no", "parent_batch"),
+            "sub_lot_batch_no": _pick(payload, "sublot_batch", "barcode"),
+            "qty": qty,
+            "warehouse": _pick(payload, "warehouse"),
+            "operator_name": _pick(payload, "metadata.run_as", "operator_name"),
+            "posting_date": posting_date,
+            "posting_time": posting_time,
+            "process_code": "SUB_LOT_PROCESS",
+            "payload_snapshot": json.dumps(payload, indent=1),
+        },
+        reference_id,
+        "create_local_console_sub_lot_process",
+        child_rows={"items": _normalize_items(items, _SUB_LOT_ITEM_KEYMAP)},
+    )
+    return local_doc
+
+
+_SUB_LOT_ITEM_KEYMAP = {
+    "item_code": "item_code",
+    "batch_no": "batch_no",
+    "spp_batch_number": "spp_batch_number",
+    "qty": "qty",
+    "s_warehouse": "s_warehouse",
+    "t_warehouse": "t_warehouse",
+    "uom": "uom",
+    "is_finished_item": "is_finished_item",
+    "allow_zero_valuation_rate": "allow_zero_valuation_rate",
+}
 
 
 def create_local_deflash_receiving_entry(payload, reference_id):
