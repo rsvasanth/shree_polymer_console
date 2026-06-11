@@ -10,7 +10,6 @@ import {
     AlertCircle,
     Barcode,
     Loader2,
-    User,
     PackageX,
     Truck,
     ArrowRight,
@@ -23,7 +22,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog'
-import { SearchableSelect } from '@/components/ui/searchable-select'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
@@ -46,11 +44,6 @@ interface LotInfo {
 
 
 export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentProps) {
-    const [operator, setOperator] = useState<string>('')
-    const [operatorName, setOperatorName] = useState<string>('')
-    const [employeesList, setEmployeesList] = useState<any[]>([])
-    const [operatorListEmpty, setOperatorListEmpty] = useState<boolean>(false)
-
     const [vendorScan, setVendorScan] = useState<string>('')
     const [vendor, setVendor] = useState<VendorInfo | null>(null)
 
@@ -82,30 +75,9 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
     const { call: validateLot } = useFrappePostCall('shree_polymer_console.api.validate_deflash_dispatch_lot')
 
     useEffect(() => {
-        fetchEmployees()
-    }, [])
-
-    const fetchEmployees = async () => {
-        try {
-            const res = await fetch('/api/method/shree_polymer_console.api.get_available_employees?required_role=Deflashing%20Operator')
-            const data = await res.json()
-            const list = data.message || data || []
-            setEmployeesList(Array.isArray(list) ? list : [])
-            setOperatorListEmpty(list.length === 0)
-        } catch {
-            setEmployeesList([])
-            setOperatorListEmpty(true)
-        }
-    }
-
-    const handleOperatorSelect = (val: string) => {
-        setOperator(val)
-        const emp = employeesList.find((e: any) => e.employee_id === val || e.name === val)
-        if (emp) setOperatorName(emp.employee_name || emp.name || val)
-        setError('')
-        // Focus vendor input next
+        // Vendor is the first field now — focus it on mount.
         setTimeout(() => vendorInputRef.current?.focus(), 50)
-    }
+    }, [])
 
     const handleVendorScan = async (e?: React.FormEvent) => {
         e?.preventDefault()
@@ -172,7 +144,7 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
     }
 
     const generatePayload = () => {
-        if (!lot || !vendor || !operator) return null
+        if (!lot || !vendor) return null
         const referenceID = currentReferenceID || Date.now().toString()
         const qty = parseFloat(qtyOverride) || lot.qty
         const weight = parseFloat(productWeight) || 0
@@ -188,8 +160,6 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                 ops_source_warehouse: 'U2-Store - SPP',
             },
             entry_date: format(now, 'yyyy-MM-dd'),
-            operator_id: operator,
-            operator_name: operatorName,
             scan_deflashing_vendor: vendor.vendor_warehouse_id,
             scan_lot_number: lot.lot_no,
             vendor_warehouse: vendor.vendor_warehouse,
@@ -206,8 +176,8 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
     }
 
     const handleSubmit = async () => {
-        if (!lot || !vendor || !operator) {
-            setError('Missing operator, vendor, or lot')
+        if (!lot || !vendor) {
+            setError('Missing vendor or lot')
             return
         }
         const payload = generatePayload()
@@ -278,29 +248,6 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
             time={format(now, 'HH:mm')}
             onCancel={onCancel}
         >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                    <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                        <User className="w-3.5 h-3.5" /> Deflashing Operator
-                    </Label>
-                    <SearchableSelect
-                        options={employeesList.map((e: any) => ({
-                            value: e.employee_id || e.name,
-                            label: `${e.employee_name || e.name} (${e.employee_id || e.name})`,
-                        }))}
-                        value={operator}
-                        onChange={handleOperatorSelect}
-                        placeholder="Scan or select badge..."
-                        className="bg-slate-900 border-slate-700 text-white"
-                    />
-                    {operatorListEmpty && (
-                        <p className="text-xs text-amber-600 font-medium">
-                            No Deflashing Operators found. Assign the role to employees.
-                        </p>
-                    )}
-                </div>
-            </div>
-
             {error && (
                 <Alert className="mx-4 mt-4 py-2 px-4 bg-red-600 border-2 border-red-900 font-semibold animate-in zoom-in-95 duration-200">
                     <AlertCircle className="h-4 w-4 mr-2" />
@@ -335,11 +282,11 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                                         onChange={(e) => setVendorScan(e.target.value)}
                                         placeholder="Scan vendor code (e.g. DF039)..."
                                         className="pl-10 font-mono text-lg h-12"
-                                        disabled={!operator || isValidating}
+                                        disabled={isValidating}
                                     />
                                     <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                                 </div>
-                                <Button type="submit" disabled={!operator || isValidating || !vendorScan.trim()} className="h-12 px-6">
+                                <Button type="submit" disabled={isValidating || !vendorScan.trim()} className="h-12 px-6">
                                     {isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Lookup'}
                                 </Button>
                             </form>
