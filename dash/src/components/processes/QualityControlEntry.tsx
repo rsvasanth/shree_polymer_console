@@ -5,12 +5,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { CheckCircle2, AlertCircle, Barcode, Loader2, ShieldCheck, ArrowRight } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { CheckCircle2, AlertCircle, Barcode, Loader2, ShieldCheck, ArrowRight, Plus, Trash2 } from 'lucide-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 interface OpRow { operation_type: string; operator_id: string; qty: string }
+interface DefectRow { id: string; defect_type: string; rejected_nos: string; rejected_kg: string }
+interface DefectCatalogRow { defect_type: string; defect_label: string }
 
 export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentProps) {
     const today = format(new Date(), 'yyyy-MM-dd')
@@ -20,13 +23,15 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
     const [ctx, setCtx] = useState<any>(null)
     const [ops, setOps] = useState<OpRow[]>([])
     const [inspectedQty, setInspectedQty] = useState('')
-    const [rejectedQty, setRejectedQty] = useState('')
+    const [defects, setDefects] = useState<DefectRow[]>([])
+    const [defectCatalog, setDefectCatalog] = useState<DefectCatalogRow[]>([])
     const [error, setError] = useState<string | null>(null)
     const [submitting, setSubmitting] = useState(false)
     const [done, setDone] = useState<any>(null)
     const scanRef = useRef<HTMLInputElement>(null)
 
     const { call: getOps } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.get_final_visual_operations')
+    const { call: getDefects } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.get_inspection_defects')
     const { call: initSubmission } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
     const { call: execStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
 
@@ -43,7 +48,13 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
             setCtx(m)
             setOps((m.operations || []).map((o: string) => ({ operation_type: o, operator_id: '', qty: String(m.available_qty || '') })))
             setInspectedQty(String(m.available_qty || ''))
-            setRejectedQty('0')
+            setDefects([])
+            // Defect catalog for FINAL_VISUAL_INSPECTION + this item — drives the
+            // Defect Type dropdown (same source the Line/Patrol/Lot screens use).
+            try {
+                const dres = await getDefects({ inspection_type: 'FINAL_VISUAL_INSPECTION', item_code: m.item_code }) as any
+                setDefectCatalog((dres?.message || dres || []) as DefectCatalogRow[])
+            } catch { setDefectCatalog([]) }
             setPhase('entry')
         } catch (err: any) { setError(err?.message || 'Lookup failed') }
     }
@@ -51,14 +62,21 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
     const setOp = (i: number, k: keyof OpRow, v: string) =>
         setOps(prev => prev.map((o, idx) => idx === i ? { ...o, [k]: v } : o))
 
+    const addDefect = () => setDefects(prev => [...prev, { id: Math.random().toString(36).slice(2) + Date.now().toString(36), defect_type: '', rejected_nos: '', rejected_kg: '' }])
+    const removeDefect = (id: string) => setDefects(prev => prev.filter(r => r.id !== id))
+    const updateDefect = (id: string, k: keyof DefectRow, v: string) => setDefects(prev => prev.map(r => r.id === id ? { ...r, [k]: v } : r))
+
+    const rejectedTotal = defects.reduce((s, d) => s + (parseFloat(d.rejected_nos) || 0), 0)
+
     const submit = async () => {
         if (!ctx) return
         const inspected = parseFloat(inspectedQty) || 0
-        const rejected = parseFloat(rejectedQty) || 0
         if (inspected <= 0) { setError('Inspected qty must be greater than zero'); return }
-        if (rejected > inspected) { setError('Rejected cannot exceed inspected'); return }
+        if (rejectedTotal > inspected) { setError('Total rejected cannot exceed inspected'); return }
         const tagged = ops.filter(o => o.operator_id.trim())
         if (!tagged.length) { setError('Scan an operator for at least one operation'); return }
+        const defectItems = defects.filter(d => d.defect_type && (parseFloat(d.rejected_nos) || 0) > 0)
+        if (rejectedTotal > 0 && !defectItems.length) { setError('Pick a defect type for each rejected quantity'); return }
         setSubmitting(true); setError(null)
         const ref = `FV-${format(new Date(), 'yyyyMMddHHmmss')}`
         const payload = {
@@ -71,7 +89,11 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
             batch_no: ctx.batch_no, spp_batch_no: ctx.spp_batch_no,
             warehouse: ctx.warehouse,
             total_inspected_qty: inspected, total_inspected_qty_nos: inspected,
-            total_rejected_qty: rejected,
+            total_rejected_qty: rejectedTotal,
+            status: rejectedTotal > 0 ? 'Rejected' : 'Accepted',
+            // Defect breakdown -> Console SPP QC Inspection items (the rejection SE
+            // is driven by total_rejected_qty on the backend).
+            items: defectItems.map(d => ({ defect_type: d.defect_type, rejected_nos: d.rejected_nos, rejected_kg: d.rejected_kg || '' })),
             operations: tagged.map(o => ({ operation_type: o.operation_type, operator_id: o.operator_id.trim(), qty: parseFloat(o.qty) || inspected })),
         }
         try {
@@ -88,7 +110,7 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
         finally { setSubmitting(false) }
     }
 
-    const reset = () => { setPhase('scan'); setScan(''); setCtx(null); setOps([]); setInspectedQty(''); setRejectedQty(''); setDone(null); setError(null) }
+    const reset = () => { setPhase('scan'); setScan(''); setCtx(null); setOps([]); setInspectedQty(''); setDefects([]); setDefectCatalog([]); setDone(null); setError(null) }
 
     return (
         <ProcessScreen icon={ShieldCheck} title="Final Visual Inspection" subtitle="QC + Finishing Operations" date={today} time={now} onCancel={onCancel}>
@@ -125,9 +147,36 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
                             ))}
                         </div>
 
+                        <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                                <Label>Defects / Rejection</Label>
+                                <Button type="button" variant="outline" size="sm" onClick={addDefect}><Plus className="h-3.5 w-3.5 mr-1" /> Add Defect</Button>
+                            </div>
+                            {defects.map(row => (
+                                <div key={row.id} className="flex gap-2 items-end">
+                                    <div className="flex-1">
+                                        {defectCatalog.length > 0 ? (
+                                            <Select value={row.defect_type} onValueChange={v => updateDefect(row.id, 'defect_type', v)}>
+                                                <SelectTrigger><SelectValue placeholder="Select defect type…" /></SelectTrigger>
+                                                <SelectContent>
+                                                    {defectCatalog.map(d => <SelectItem key={d.defect_type} value={d.defect_type}>{d.defect_label || d.defect_type}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
+                                        ) : (
+                                            <Input value={row.defect_type} onChange={e => updateDefect(row.id, 'defect_type', e.target.value)} placeholder="No defect template — type to enter" />
+                                        )}
+                                    </div>
+                                    <Input className="w-20" value={row.rejected_nos} onChange={e => updateDefect(row.id, 'rejected_nos', e.target.value)} placeholder="Nos" />
+                                    <Input className="w-20" value={row.rejected_kg} onChange={e => updateDefect(row.id, 'rejected_kg', e.target.value)} placeholder="Kg" />
+                                    <Button type="button" variant="ghost" size="icon" onClick={() => removeDefect(row.id)}><Trash2 className="h-4 w-4" /></Button>
+                                </div>
+                            ))}
+                            {defects.length === 0 && <div className="text-xs text-muted-foreground">No defects — leave empty if accepted clean.</div>}
+                        </div>
+
                         <div className="grid grid-cols-2 gap-3">
                             <div><Label>Inspected Qty (Nos)</Label><Input value={inspectedQty} onChange={e => setInspectedQty(e.target.value)} /></div>
-                            <div><Label>Rejected Qty (Nos)</Label><Input value={rejectedQty} onChange={e => setRejectedQty(e.target.value)} /></div>
+                            <div><Label>Rejected Qty (Nos)</Label><Input value={String(rejectedTotal)} readOnly className="bg-muted" /></div>
                         </div>
 
                         <Button className="w-full" disabled={submitting} onClick={submit}>
