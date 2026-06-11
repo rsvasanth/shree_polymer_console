@@ -77,9 +77,9 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
 
     const binInputRef = useRef<HTMLInputElement>(null)
 
-    const { call: initializeSubmission } = useFrappePostCall('shree_polymer_console.api.initialize_submission')
-    const { call: executeSubmissionStep } = useFrappePostCall('shree_polymer_console.api.execute_submission_step')
-    const { call: validateBinBarcode } = useFrappePostCall('shree_polymer_console.api.validate_blank_bin_inward_barcode')
+    const { call: initializeSubmission } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
+    const { call: executeSubmissionStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
+    const { call: validateBinBarcode } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_blank_bin_inward_barcode')
 
     // Load Material Handler employees on mount
     useEffect(() => {
@@ -88,7 +88,7 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
 
     const fetchEmployees = async () => {
         try {
-            const res = await fetch('/api/method/shree_polymer_console.api.get_available_employees?required_role=Material%20Handler')
+            const res = await fetch('/api/method/shree_polymer_console.shree_polymer_console.api.get_available_employees?required_role=Material%20Handler')
             const data = await res.json()
             const list = data.message || data || []
             setEmployeesList(Array.isArray(list) ? list : [])

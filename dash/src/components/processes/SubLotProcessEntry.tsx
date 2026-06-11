@@ -59,13 +59,13 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [submitResult, setSubmitResult] = useState<any>(null)
 
-    const { call: validateLot } = useFrappePostCall('shree_polymer_console.api.validate_sub_lot_source_lot')
-    const { call: getOperations } = useFrappePostCall('shree_polymer_console.api.get_finishing_operations')
-    const { call: initializeSubmission } = useFrappePostCall('shree_polymer_console.api.initialize_submission')
-    const { call: executeSubmissionStep } = useFrappePostCall('shree_polymer_console.api.execute_submission_step')
+    const { call: validateLot } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_sub_lot_source_lot')
+    const { call: getOperations } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.get_finishing_operations')
+    const { call: initializeSubmission } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
+    const { call: executeSubmissionStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
 
     useEffect(() => {
-        fetch('/api/method/shree_polymer_console.api.get_available_employees?required_role=Finishing%20Operator&fallback_to_active=1')
+        fetch('/api/method/shree_polymer_console.shree_polymer_console.api.get_available_employees?required_role=Finishing%20Operator&fallback_to_active=1')
             .then(res => res.json())
             .then(data => {
                 const list = data.message || data || []

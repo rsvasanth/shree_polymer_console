@@ -71,10 +71,10 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
     const vendorInputRef = useRef<HTMLInputElement>(null)
     const lotInputRef = useRef<HTMLInputElement>(null)
 
-    const { call: initializeSubmission } = useFrappePostCall('shree_polymer_console.api.initialize_submission')
-    const { call: executeSubmissionStep } = useFrappePostCall('shree_polymer_console.api.execute_submission_step')
-    const { call: validateVendor } = useFrappePostCall('shree_polymer_console.api.validate_deflashing_vendor_code')
-    const { call: validateLot } = useFrappePostCall('shree_polymer_console.api.validate_deflash_receiving_lot')
+    const { call: initializeSubmission } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
+    const { call: executeSubmissionStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
+    const { call: validateVendor } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_deflashing_vendor_code')
+    const { call: validateLot } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_deflash_receiving_lot')
 
     useEffect(() => {
         // Vendor is the first field now — focus it on mount.
