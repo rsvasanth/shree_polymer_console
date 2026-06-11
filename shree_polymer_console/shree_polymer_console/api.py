@@ -5244,7 +5244,11 @@ def create_local_moulding_production_entry(payload, reference_id):
         },
         reference_id,
         "create_local_moulding_production_entry",
-        child_rows=balance_bin_rows,
+        # _safe_local_create expects {child_table_fieldname: [rows]} (like every other
+        # caller); passing the bare list made it call list.items() -> AttributeError, so
+        # the Console MPE doc was never created and Lot Inspection's gate ("No Moulding
+        # Production Entry found for lot") wrongly fired even after a successful Ops leg.
+        child_rows={"balance_bins": balance_bin_rows} if balance_bin_rows else None,
     )
     # NOTE: the bin lifecycle (retire/keep/register) runs at submit-SUCCESS in
     # Console Moulding Production Entry.on_submit (legacy update_bins parity),
