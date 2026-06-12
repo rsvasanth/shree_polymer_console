@@ -3577,20 +3577,30 @@ def _normalise_deflash_dispatch_payload(payload):
     batch_no = payload.get("batch_no")
     spp_batch = payload.get("spp_batch_no") or payload.get("spp_batch_number")
     src_override = payload.get("source_warehouse")
-    # Safety net: re-resolve the moulded FG from the Stock Cache when the screen sent
-    # an empty/compound batch or no source warehouse. The cache is authoritative for
-    # both the FG batch and its current location — legacy sources the dispatch from
-    # the lot's actual warehouse (return_response's t_warehouse), not a fixed one.
-    if not batch_no or not src_override:
-        lot = (payload.get("scan_lot_number") or payload.get("lot_number")
-               or payload.get("lot_no") or "")
-        fg = _resolve_fg_batch_for_lot(item, lot)
-        if fg:
-            if not batch_no:
-                batch_no = fg.get("batch_no")
-                spp_batch = fg.get("spp_batch_no") or batch_no
-            if not src_override:
-                src_override = fg.get("warehouse")
+    # Always resolve the moulded FG from the Stock Cache to get the authoritative
+    # batch, warehouse, AND available qty. The cache is authoritative for all three.
+    # Legacy `validate_lot_barcode` pre-fills qty from available stock so the
+    # operator can't over-dispatch; replicate that guard here so direct API callers
+    # also can't bypass it.
+    lot = (payload.get("scan_lot_number") or payload.get("lot_number")
+           or payload.get("lot_no") or "")
+    fg = _resolve_fg_batch_for_lot(item, lot) if lot and item else {}
+    if fg:
+        if not batch_no:
+            batch_no = fg.get("batch_no")
+            spp_batch = fg.get("spp_batch_no") or batch_no
+        if not src_override:
+            src_override = fg.get("warehouse")
+        # Guard: qty must not exceed the dispatchable FG stock in the cache.
+        # validate_deflash_dispatch_lot pre-fills this on the Dash, but a direct
+        # API payload or a modified qty could exceed available stock.
+        available = flt(fg.get("available_qty"), 3)
+        if qty > available:
+            frappe.throw(
+                f"Dispatch qty {qty} Kg exceeds available stock {available} Kg "
+                f"for lot {lot} (batch {batch_no}) in {fg.get('warehouse')}. "
+                f"Refresh the lot or reduce the qty."
+            )
     # Source = the lot's actual location (screen- or cache-resolved); the template
     # Source / constant are fallbacks only for bare/unseeded sites.
     source_wh = (src_override
