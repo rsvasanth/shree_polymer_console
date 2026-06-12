@@ -2374,6 +2374,36 @@ def _resolve_compound_batch_from_cache(spp_batch, item_code, warehouse):
     return None, 0.0
 
 
+def _resolve_fg_batch_for_lot(item_code, lot_no):
+    """Resolve a moulded FG's ERPNext batch from the Console Stock Cache for a lot.
+
+    The deflash / finishing flows move the moulded FG OUTPUT (item, batch T<lot>),
+    but validate_lot_number returns the moulding INPUT context — the compound batch
+    from the Blank Bin Issue — and no FG output batch. The FG batch lives in the
+    Ops-synced Console Stock Cache, keyed by its own identity (legacy
+    generate_batch_no makes mix_barcode = spp_batch_no = batch_no = 'T'+lot). Look it
+    up authoritatively here and return the cache's real row — never fabricate a batch
+    string. Returns {} when no FG stock is cached for the lot.
+    """
+    if not item_code or not lot_no:
+        return {}
+    fg_key = "T" + str(lot_no)  # legacy generate_batch_no: FG batch == T<lot>
+    rows = frappe.get_all(
+        "Console Stock Cache",
+        filters={"item_code": item_code, "available_qty": [">", 0]},
+        or_filters=[
+            ["Console Stock Cache", "mix_barcode", "=", fg_key],
+            ["Console Stock Cache", "spp_batch_no", "=", fg_key],
+            ["Console Stock Cache", "batch_no", "=", fg_key],
+        ],
+        fields=["batch_no", "spp_batch_no", "mix_barcode", "warehouse",
+                "available_qty", "stock_uom"],
+        order_by="available_qty desc, modified desc",
+        limit=1,
+    )
+    return rows[0] if rows else {}
+
+
 def _normalise_moulding_production_payload(payload):
     """Assemble the Ops Manufacture Stock Entry for Moulding Production.
 
@@ -3229,9 +3259,7 @@ def _normalise_deflash_dispatch_payload(payload):
 
     payload.setdefault("metadata", {})["process_code"] = "DEFLASH_DISPATCH"
 
-    # Warehouses from the DEFLASH_DISPATCH template (Source = U2-Store, Target =
-    # the single Ops vendor warehouse); constants only as fallback.
-    source_wh = _template_warehouse("DEFLASH_DISPATCH", "Source", DEFLASH_OPS_SOURCE_WAREHOUSE)
+    # Vendor target = the single Ops vendor warehouse from the template.
     vendor_wh = _template_warehouse("DEFLASH_DISPATCH", "Target", DEFLASH_OPS_VENDOR_WAREHOUSE)
 
     item = (payload.get("item") or payload.get("item_code")
@@ -3239,6 +3267,25 @@ def _normalise_deflash_dispatch_payload(payload):
     qty = flt(payload.get("qty"), 3)
     batch_no = payload.get("batch_no")
     spp_batch = payload.get("spp_batch_no") or payload.get("spp_batch_number")
+    src_override = payload.get("source_warehouse")
+    # Safety net: re-resolve the moulded FG from the Stock Cache when the screen sent
+    # an empty/compound batch or no source warehouse. The cache is authoritative for
+    # both the FG batch and its current location — legacy sources the dispatch from
+    # the lot's actual warehouse (return_response's t_warehouse), not a fixed one.
+    if not batch_no or not src_override:
+        lot = (payload.get("scan_lot_number") or payload.get("lot_number")
+               or payload.get("lot_no") or "")
+        fg = _resolve_fg_batch_for_lot(item, lot)
+        if fg:
+            if not batch_no:
+                batch_no = fg.get("batch_no")
+                spp_batch = fg.get("spp_batch_no") or batch_no
+            if not src_override:
+                src_override = fg.get("warehouse")
+    # Source = the lot's actual location (screen- or cache-resolved); the template
+    # Source / constant are fallbacks only for bare/unseeded sites.
+    source_wh = (src_override
+                 or _template_warehouse("DEFLASH_DISPATCH", "Source", DEFLASH_OPS_SOURCE_WAREHOUSE))
     vendor_value = (payload.get("scan_deflashing_vendor")
                     or payload.get("vendor_warehouse_id")
                     or payload.get("vendor_warehouse"))
@@ -6467,8 +6514,23 @@ def validate_deflash_dispatch_lot(lot_no: str) -> dict:
     if not base.get("ok"):
         return base
 
-    # Deflash dispatch always sources from Unit-2 Store on the Ops factory.
-    base["source_warehouse"] = "Unit-2 Store - SPP"
+    # validate_lot_number returns the moulding INPUT context (the compound batch
+    # from the Blank Bin Issue). Deflash dispatch moves the moulded FG OUTPUT, so
+    # resolve the FG batch from the Console Stock Cache and surface it as the lot's
+    # batch + dispatchable qty (else the SE fails "Serial No / Batch No mandatory").
+    fg = _resolve_fg_batch_for_lot(base.get("production_item"), lot_no)
+    if fg:
+        base["batch_no"] = fg.get("batch_no")
+        base["spp_batch_number"] = fg.get("spp_batch_no") or fg.get("batch_no")
+        # qty is what the screen + SE consume (validate_lot_number returns the
+        # compound's available_qty, not the FG's); default it to the dispatchable
+        # FG stock so the operator isn't left entering a qty that overshoots stock.
+        base["qty"] = flt(fg.get("available_qty"))
+        base["available_qty"] = flt(fg.get("available_qty"))
+
+    # Source from the lot's actual current warehouse (legacy dispatches from the
+    # lot's t_warehouse, not a fixed one); fall back to U2-Store if uncached.
+    base["source_warehouse"] = (fg.get("warehouse") if fg else None) or "Unit-2 Store - SPP"
     return base
 
 
