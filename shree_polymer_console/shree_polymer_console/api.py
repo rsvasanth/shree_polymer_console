@@ -3725,6 +3725,19 @@ def _normalise_deflash_receiving_payload(payload):
     product_weight = flt(payload.get("product_weight"), 3)
     scrap_weight = flt(payload.get("scrap_weight"), 3)
     qty_in_nos = flt(payload.get("qty_received_nos") or payload.get("qty_in_nos"), 3)
+
+    # FIX: When qty_in_nos is 0 but product_weight is available, derive the
+    # received piece count from weight using the mould specification's per-piece
+    # weight. This guards against the dispatch frontend sending the wrong nos
+    # value (it was previously pre-filling qtyOverride with kg stock qty).
+    if qty_in_nos <= 0 and product_weight > 0:
+        mould_spec = (payload.get("mould_reference")
+                      or payload.get("mould_spec")
+                      or (received_item and received_item.replace("T", "M")))
+        piece_wt = _piece_weight_kgs(mould_spec) if mould_spec else None
+        if piece_wt and piece_wt > 0:
+            qty_in_nos = round(product_weight / piece_wt)
+
     # Gross moulded material consumed back from the vendor = product + trimmed
     # flash. Do NOT read payload `qty` — the receiving UI overloads it as the
     # received PIECE count (Nos), not a weight, so reading it would consume a
