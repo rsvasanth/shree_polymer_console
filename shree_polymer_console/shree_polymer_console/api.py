@@ -2990,6 +2990,7 @@ def _inspection_rejection_row(item, qty, batch=None, source_wh=None):
     }
     if batch:
         row["batch_no"] = batch
+        row["spp_batch_number"] = batch
     return row
 
 
@@ -3175,6 +3176,7 @@ def _normalise_incoming_inspection_payload(payload):
             "use_serial_batch_fields": 1,
             "qty": rejected_nos, "transfer_qty": rejected_nos,
             "batch_no": batch,
+            "spp_batch_number": batch,
         })
 
     payload["has_incoming_rejection"] = 1 if items else 0
