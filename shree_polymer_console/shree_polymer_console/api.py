@@ -327,6 +327,211 @@ def get_available_batches(item_code: str, warehouse: str = None) -> dict:
 
 
 @frappe.whitelist()
+def validate_u1_dispatch_lot(barcode: str, warehouse: str = None) -> dict:
+    """Validate a lot for U1 Dispatch from Console Stock Cache.
+
+    Returns the lot's actual batch + warehouse so the Dash can pass the
+    correct source location in the payload, rather than falling back to the
+    template constant (Unit-2 Store - SPP).
+    """
+    try:
+        if not barcode:
+            return {"status": "Failed", "message": "Lot barcode is required"}
+
+        conditions = [
+            "(mix_barcode = %(barcode)s OR spp_batch_no = %(barcode)s OR batch_no = %(barcode)s)",
+            "available_qty > 0",
+        ]
+        params = {"barcode": barcode}
+
+        if warehouse:
+            conditions.append("warehouse = %(warehouse)s")
+            params["warehouse"] = warehouse
+
+        rows = frappe.db.sql(
+            f"""
+            SELECT
+                name,
+                item_code,
+                item_name,
+                warehouse,
+                batch_no,
+                spp_batch_no,
+                mix_barcode,
+                available_qty,
+                stock_uom
+            FROM `tabConsole Stock Cache`
+            WHERE {' AND '.join(conditions)}
+            ORDER BY available_qty DESC, modified DESC
+            LIMIT 10
+            """,
+            params,
+            as_dict=True,
+        )
+
+        if not rows:
+            return {
+                "status": "Failed",
+                "message": f"No available stock found for lot {barcode}",
+            }
+
+        row = rows[0]
+        return {
+            "status": "Success",
+            "lot": {
+                "item_code": row.item_code,
+                "item_name": row.item_name,
+                "warehouse": row.warehouse,
+                "batch_no": row.batch_no,
+                "spp_batch_no": row.spp_batch_no,
+                "mix_barcode": row.mix_barcode,
+                "available_qty": flt(row.available_qty),
+                "uom": row.stock_uom,
+            },
+            "matches": rows,
+        }
+    except Exception:
+        frappe.log_error(title="validate_u1_dispatch_lot", message=frappe.get_traceback())
+        return {"status": "Failed", "message": "Failed to validate U1 dispatch lot"}
+
+
+@frappe.whitelist()
+def validate_u1_receive_lot(barcode: str, warehouse: str = None) -> dict:
+    """Validate a lot for U1 Receive from Console Stock Cache.
+
+    Returns the lot's actual batch + warehouse from the transit location,
+    so the receive payload carries the correct batch identity.
+    """
+    try:
+        if not barcode:
+            return {"status": "Failed", "message": "Lot barcode is required"}
+
+        conditions = [
+            "(mix_barcode = %(barcode)s OR spp_batch_no = %(barcode)s OR batch_no = %(barcode)s)",
+            "available_qty > 0",
+        ]
+        params = {"barcode": barcode}
+
+        if warehouse:
+            conditions.append("warehouse = %(warehouse)s")
+            params["warehouse"] = warehouse
+
+        rows = frappe.db.sql(
+            f"""
+            SELECT
+                name,
+                item_code,
+                item_name,
+                warehouse,
+                batch_no,
+                spp_batch_no,
+                mix_barcode,
+                available_qty,
+                stock_uom
+            FROM `tabConsole Stock Cache`
+            WHERE {' AND '.join(conditions)}
+            ORDER BY available_qty DESC, modified DESC
+            LIMIT 10
+            """,
+            params,
+            as_dict=True,
+        )
+
+        if not rows:
+            return {
+                "status": "Failed",
+                "message": f"No available stock found for lot {barcode}",
+            }
+
+        row = rows[0]
+        return {
+            "status": "Success",
+            "lot": {
+                "item_code": row.item_code,
+                "item_name": row.item_name,
+                "warehouse": row.warehouse,
+                "batch_no": row.batch_no,
+                "spp_batch_no": row.spp_batch_no,
+                "mix_barcode": row.mix_barcode,
+                "available_qty": flt(row.available_qty),
+                "uom": row.stock_uom,
+            },
+            "matches": rows,
+        }
+    except Exception:
+        frappe.log_error(title="validate_u1_receive_lot", message=frappe.get_traceback())
+        return {"status": "Failed", "message": "Failed to validate U1 receive lot"}
+
+
+@frappe.whitelist()
+def validate_packing_lot(barcode: str, warehouse: str = None) -> dict:
+    """Validate a component lot for Packing from Console Stock Cache.
+
+    Returns the lot's actual batch + warehouse so each component's consume row
+    carries the correct batch identity, not a stale manifest value.
+    """
+    try:
+        if not barcode:
+            return {"status": "Failed", "message": "Lot barcode is required"}
+
+        conditions = [
+            "(mix_barcode = %(barcode)s OR spp_batch_no = %(barcode)s OR batch_no = %(barcode)s)",
+            "available_qty > 0",
+        ]
+        params = {"barcode": barcode}
+
+        if warehouse:
+            conditions.append("warehouse = %(warehouse)s")
+            params["warehouse"] = warehouse
+
+        rows = frappe.db.sql(
+            f"""
+            SELECT
+                name,
+                item_code,
+                item_name,
+                warehouse,
+                batch_no,
+                spp_batch_no,
+                mix_barcode,
+                available_qty,
+                stock_uom
+            FROM `tabConsole Stock Cache`
+            WHERE {' AND '.join(conditions)}
+            ORDER BY available_qty DESC, modified DESC
+            LIMIT 10
+            """,
+            params,
+            as_dict=True,
+        )
+
+        if not rows:
+            return {
+                "status": "Failed",
+                "message": f"No available stock found for lot {barcode}",
+            }
+
+        row = rows[0]
+        return {
+            "status": "Success",
+            "lot": {
+                "item_code": row.item_code,
+                "item_name": row.item_name,
+                "warehouse": row.warehouse,
+                "batch_no": row.batch_no,
+                "spp_batch_no": row.spp_batch_no,
+                "mix_barcode": row.mix_barcode,
+                "available_qty": flt(row.available_qty),
+                "uom": row.stock_uom,
+            },
+            "matches": rows,
+        }
+    except Exception:
+        frappe.log_error(title="validate_packing_lot", message=frappe.get_traceback())
+        return {"status": "Failed", "message": "Failed to validate packing lot"}
+
+
+@frappe.whitelist()
 def validate_sub_lot_source_lot(barcode: str, stage: str = None, warehouse: str = None) -> dict:
     """Validate a finishing/sub-lot source lot from Console Stock Cache.
 
@@ -2404,6 +2609,44 @@ def _resolve_fg_batch_for_lot(item_code, lot_no):
     return rows[0] if rows else {}
 
 
+def _resolve_stock_cache_for_item(item_code, barcode, warehouse=None):
+    """Resolve an item's batch + warehouse from the Console Stock Cache.
+
+    Any FG-moving process that trusts batch_no / warehouse from the payload
+    (without verifying against the cache) risks Trap A (wrong batch) or
+    Trap B (stock in the wrong warehouse). This helper provides a consistent
+    Stock Cache lookup for any item + barcode (batch identifier).
+
+    The barcode can be a mix_barcode, spp_batch_no, or batch_no — all three
+    are indexed in the cache. When warehouse is provided, prefers that location;
+    otherwise returns the row with the most available stock.
+
+    Returns {} when no cached stock is found.
+    """
+    if not item_code or not barcode:
+        return {}
+    params = {"item": item_code, "k": barcode}
+    conditions = [
+        "(mix_barcode = %(k)s OR spp_batch_no = %(k)s OR batch_no = %(k)s)",
+        "item_code = %(item)s",
+        "available_qty > 0",
+    ]
+    if warehouse:
+        conditions.append("warehouse = %(wh)s")
+        params["wh"] = warehouse
+    rows = frappe.db.sql(
+        f"""SELECT batch_no, spp_batch_no, mix_barcode, warehouse,
+                  available_qty, stock_uom
+           FROM `tabConsole Stock Cache`
+           WHERE {' AND '.join(conditions)}
+           ORDER BY available_qty DESC, modified DESC
+           LIMIT 1""",
+        params,
+        as_dict=True,
+    )
+    return rows[0] if rows else {}
+
+
 def _normalise_moulding_production_payload(payload):
     """Assemble the Ops Manufacture Stock Entry for Moulding Production.
 
@@ -2718,17 +2961,20 @@ REJECTION_OPS_SOURCE_WAREHOUSE = "Unit-2 Store - SPP"
 REJECTION_OPS_TARGET_WAREHOUSE = "F1 - Rejection - SPP"
 
 
-def _inspection_rejection_row(item, qty, batch=None):
+def _inspection_rejection_row(item, qty, batch=None, source_wh=None):
     """One Material-Transfer rejection row: moulding FG warehouse -> rejection
     warehouse, counted in Kg. Legacy moves the rejected weight off the moulded
-    FG batch; the FG lives in the moulding FG warehouse (decision: F1-Moulded),
-    so that is the source. `batch` is omitted for the in-process DRAFT (the
-    T<lot> batch only exists after moulding) and stamped at Lot inspection.
+    FG batch; the FG lives in the moulding FG warehouse, so that is the source.
+    `batch` is omitted for the in-process DRAFT (the T<lot> batch only exists
+    after moulding) and stamped at Lot inspection.
+
+    FIX: `source_wh` now comes from the Stock Cache (verified batch location),
+    not the hardcoded MOULDING_OPS_FG_WAREHOUSE constant.
     """
     row = {
         "item_code": item,
-        "s_warehouse": MOULDING_OPS_FG_WAREHOUSE,       # where the moulded FG actually is
-        "t_warehouse": REJECTION_OPS_TARGET_WAREHOUSE,  # rejection warehouse
+        "s_warehouse": source_wh or MOULDING_OPS_FG_WAREHOUSE,
+        "t_warehouse": REJECTION_OPS_TARGET_WAREHOUSE,
         "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
         "is_finished_item": 0, "allow_zero_valuation_rate": 1,
         "use_serial_batch_fields": 1,
@@ -2834,6 +3080,10 @@ def _normalise_lot_inspection_payload(payload):
 
     The Line / Patrol drafts are looked up from Console's OWN records
     (stock_entry_reference), decoupled from the legacy leg.
+
+    FIX: Resolve the actual batch + warehouse from the Console Stock Cache
+    instead of hardcoding "T"+lot. The cache is authoritative for where
+    the moulded FG actually sits.
     """
     import json as _json
     if isinstance(payload, str):
@@ -2842,7 +3092,12 @@ def _normalise_lot_inspection_payload(payload):
     lot = payload.get("lot_no")
     item = (payload.get("product_ref_no") or payload.get("production_item")
             or payload.get("item_code"))
-    batch = ("T" + str(lot)) if lot else ""
+
+    # FIX (Trap A + Trap B): Query Stock Cache for the actual FG batch + warehouse.
+    # The hardcoded "T"+lot construction is replaced with a verified cache lookup.
+    fg = _resolve_fg_batch_for_lot(item, lot) if lot and item else {}
+    batch = fg.get("batch_no") or (("T" + str(lot)) if lot else "")
+    source_wh = fg.get("warehouse") or MOULDING_OPS_FG_WAREHOUSE
 
     # Line/Patrol drafts are normally closed already at MPE time (see
     # _normalise_moulding_production_payload); this re-check is the legacy safety
@@ -2856,8 +3111,10 @@ def _normalise_lot_inspection_payload(payload):
     payload["patrol_rejection_update"] = patrol_draft or {}
 
     # The current Lot inspection's own rejection (batch exists now -> create + submit).
+    # FIX: Pass source_wh from the cache so the rejection SE consumes from the
+    # actual FG location, not the hardcoded MOULDING_OPS_FG_WAREHOUSE constant.
     cur = flt(payload.get("total_rejected_qty_kg"))
-    lot_items = [_inspection_rejection_row(item, cur, batch)] if cur > 0 else []
+    lot_items = [_inspection_rejection_row(item, cur, batch, source_wh)] if cur > 0 else []
     payload["has_lot_rejection"] = 1 if lot_items else 0
     payload["lot_rejection_se"] = {"items": lot_items, "batch_no": batch}
     return payload
@@ -2871,22 +3128,39 @@ def _normalise_incoming_inspection_payload(payload):
     rejected pieces from Unit-2 Store to the rejection warehouse (Material
     Transfer, counted in Nos). One rejection SE for this inspection's rejected
     qty — unlike Lot Inspection it is NOT consolidated (different stage/batch).
+
+    FIX: Resolve the actual P-item batch from the Console Stock Cache using
+    "P"+lot as the key, falling back to the hardcoded construction only if
+    uncached. The `production_item` in the payload may be the T-item; resolve
+    the P-item using _deflash_produced_item before the cache lookup.
     """
     import json as _json
     if isinstance(payload, str):
         payload = _json.loads(payload)
 
     lot = payload.get("lot_no") or payload.get("scan_lot_number")
-    item = (payload.get("product_ref_no") or payload.get("production_item")
-            or payload.get("item_code"))
-    batch = ("P" + str(lot)) if lot else ""
+    t_item = (payload.get("product_ref_no") or payload.get("production_item")
+              or payload.get("item_code"))
+    # FIX: Derive the P-item from the T-item (the payload may carry T).
+    item = _deflash_produced_item(t_item, payload.get("production_item"))
+    if not item:
+        item = t_item  # fallback if _deflash_produced_item returns None
+
+    # FIX (Trap A): Resolve the actual P batch from Stock Cache.
+    p_key = "P" + str(lot) if lot else None
+    cache = _resolve_stock_cache_for_item(item, p_key) if p_key else {}
+    batch = cache.get("batch_no") or (("P" + str(lot)) if lot else "")
+    # The source warehouse should be where the deflashed FG actually is (U2-Store).
+    # Prefer the cache's warehouse; fall back to REJECTION_OPS_SOURCE_WAREHOUSE.
+    source_wh = cache.get("warehouse") or REJECTION_OPS_SOURCE_WAREHOUSE
+
     rejected_nos = flt(payload.get("total_rejected_qty"))
 
     items = []
     if item and rejected_nos > 0:
         items.append({
             "item_code": item,
-            "s_warehouse": REJECTION_OPS_SOURCE_WAREHOUSE,
+            "s_warehouse": source_wh,
             "t_warehouse": REJECTION_OPS_TARGET_WAREHOUSE,
             "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
             "is_finished_item": 0, "allow_zero_valuation_rate": 1,
@@ -3033,20 +3307,20 @@ def _normalise_u1_dispatch_payload(payload):
     lot(s) from the source unit store to the Unit-1 Transit Store. Items are in
     Nos, carrying their batch + spp batch. The receive leg completes the transit.
     Supports a single scanned lot or a manifest list (payload.items).
+
+    FIX: Verify batch_no and source_warehouse against the Console Stock Cache
+    before building the SE. The payload's batch may be stale (already moved by
+    another process), and the source warehouse must reflect where the stock
+    actually sits — not a template constant.
     """
     import json as _json
     if isinstance(payload, str):
         payload = _json.loads(payload)
     payload.setdefault("metadata", {})["process_code"] = "U1_DISPATCH"
 
-    # Warehouses come from the template (Source/Target rows); the lot's payload
-    # location overrides the source, the constant is only a last-resort fallback.
-    source_wh = _resolve_location_warehouse(
-        payload.get("source_warehouse") or payload.get("warehouse"),
-        _template_warehouse("U1_DISPATCH", "Source", U1_DISPATCH_SOURCE_WAREHOUSE))
-    transit_wh = _resolve_location_warehouse(
-        payload.get("transit_warehouse"),
-        _template_warehouse("U1_DISPATCH", "Target", U1_TRANSIT_WAREHOUSE))
+    # Template warehouses as fallbacks (Source = Unit-2 Store, Target = Transit).
+    template_source = _template_warehouse("U1_DISPATCH", "Source", U1_DISPATCH_SOURCE_WAREHOUSE)
+    template_transit = _template_warehouse("U1_DISPATCH", "Target", U1_TRANSIT_WAREHOUSE)
 
     # Accept either a manifest (items[]) or a single scanned lot on the payload.
     raw_rows = payload.get("items")
@@ -3066,6 +3340,22 @@ def _normalise_u1_dispatch_payload(payload):
         qty = flt(r.get("qty") or r.get("qty_nos"), 3)
         if not item or qty <= 0:
             continue
+
+        # FIX (Trap A + Trap B): Verify batch + warehouse from Stock Cache.
+        # The barcode key is whichever identity the row carries (spp_batch_no
+        # preferred, fallback to batch_no). Use the payload source as a hint.
+        barcode_key = r.get("spp_batch_no") or r.get("spp_batch_number") or r.get("batch_no")
+        cache = _resolve_stock_cache_for_item(item, barcode_key) if barcode_key else {}
+        batch_no = cache.get("batch_no") or r.get("batch_no")
+        # source_warehouse: prefer cache location, then payload override, then template.
+        source_wh = (
+            cache.get("warehouse")
+            or _resolve_location_warehouse(
+                payload.get("source_warehouse") or payload.get("warehouse"), template_source)
+        )
+        transit_wh = _resolve_location_warehouse(
+            payload.get("transit_warehouse"), template_transit)
+
         items.append({
             "item_code": item,
             "s_warehouse": source_wh,
@@ -3074,14 +3364,14 @@ def _normalise_u1_dispatch_payload(payload):
             "is_finished_item": 0, "allow_zero_valuation_rate": 1,
             "use_serial_batch_fields": 1,
             "qty": qty, "transfer_qty": qty,
-            "batch_no": r.get("batch_no"),
+            "batch_no": batch_no,
             "spp_batch_number": r.get("spp_batch_no") or r.get("spp_batch_number"),
         })
 
     payload["has_u1_dispatch"] = 1 if items else 0
     payload["u1_dispatch_se"] = {
         "items": items,
-        "source_warehouse": source_wh,
+        "source_warehouse": items[0].get("s_warehouse") if items else source_wh,
         "transit_warehouse": transit_wh,
         "vehicle_no": payload.get("vehicle_no"),
         "add_to_transit": 1,
@@ -3097,6 +3387,10 @@ def _normalise_u1_receive_payload(payload):
     and lands the stock at Unit-1. When the originating Ops dispatch Stock Entry
     is known (resolved by the frontend / a prior submission), it is passed as
     `outgoing_stock_entry` so ERPNext links the two legs natively.
+
+    FIX: Verify batch_no from the Console Stock Cache. The transit warehouse is
+    template-driven (it should always be Unit-1 Transit Store), but the batch
+    identity must be verified against cache to avoid stale manifest data.
     """
     import json as _json
     if isinstance(payload, str):
@@ -3104,12 +3398,11 @@ def _normalise_u1_receive_payload(payload):
     payload.setdefault("metadata", {})["process_code"] = "U1_RECEIVE"
 
     # Template-driven (U1_RECEIVE Source = transit, Target = destination store).
-    transit_wh = _resolve_location_warehouse(
-        payload.get("transit_warehouse"),
-        _template_warehouse("U1_RECEIVE", "Source", U1_TRANSIT_WAREHOUSE))
+    template_transit = _template_warehouse("U1_RECEIVE", "Source", U1_TRANSIT_WAREHOUSE)
+    template_dest = _template_warehouse("U1_RECEIVE", "Target", U1_DESTINATION_WAREHOUSE)
+    transit_wh = _resolve_location_warehouse(payload.get("transit_warehouse"), template_transit)
     dest_wh = _resolve_location_warehouse(
-        payload.get("destination_warehouse") or payload.get("warehouse"),
-        _template_warehouse("U1_RECEIVE", "Target", U1_DESTINATION_WAREHOUSE))
+        payload.get("destination_warehouse") or payload.get("warehouse"), template_dest)
 
     raw_rows = payload.get("items")
     if not raw_rows:
@@ -3127,6 +3420,12 @@ def _normalise_u1_receive_payload(payload):
         qty = flt(r.get("qty") or r.get("qty_nos"), 3)
         if not item or qty <= 0:
             continue
+
+        # FIX (Trap A): Verify batch from Stock Cache.
+        barcode_key = r.get("spp_batch_no") or r.get("spp_batch_number") or r.get("batch_no")
+        cache = _resolve_stock_cache_for_item(item, barcode_key) if barcode_key else {}
+        batch_no = cache.get("batch_no") or r.get("batch_no")
+
         items.append({
             "item_code": item,
             "s_warehouse": transit_wh,
@@ -3135,7 +3434,7 @@ def _normalise_u1_receive_payload(payload):
             "is_finished_item": 0, "allow_zero_valuation_rate": 1,
             "use_serial_batch_fields": 1,
             "qty": qty, "transfer_qty": qty,
-            "batch_no": r.get("batch_no"),
+            "batch_no": batch_no,
             "spp_batch_number": r.get("spp_batch_no") or r.get("spp_batch_number"),
         })
 
@@ -3162,6 +3461,10 @@ def _normalise_packing_payload(payload):
     customer item) carrying the generated carton barcode (`barcode_text`) as its
     mix_barcode label and packed batch. Console owns the barcode/serial; Ops only
     moves the stock.
+
+    FIX: Verify each component's batch_no against the Console Stock Cache
+    before building the consume rows. The warehouse falls back to the template
+    constant, but each component's actual batch must be confirmed.
     """
     import json as _json
     if isinstance(payload, str):
@@ -3185,6 +3488,12 @@ def _normalise_packing_payload(payload):
         if not item or qty <= 0:
             continue
         total_qty = flt(total_qty + qty, 3)
+
+        # FIX (Trap A): Verify component batch from Stock Cache.
+        barcode_key = r.get("spp_batch_no") or r.get("spp_batch_number") or r.get("batch_no")
+        cache = _resolve_stock_cache_for_item(item, barcode_key) if barcode_key else {}
+        batch_no = cache.get("batch_no") or r.get("batch_no")
+
         consume.append({
             "item_code": item,
             "s_warehouse": warehouse, "t_warehouse": None,
@@ -3192,7 +3501,7 @@ def _normalise_packing_payload(payload):
             "is_finished_item": 0, "allow_zero_valuation_rate": 1,
             "use_serial_batch_fields": 1,
             "qty": qty, "transfer_qty": qty,
-            "batch_no": r.get("batch_no"),
+            "batch_no": batch_no,
         })
 
     total_qty = flt(payload.get("total_qty_nos") or total_qty, 3)
@@ -3366,6 +3675,12 @@ def _normalise_deflash_receiving_payload(payload):
     warehouse filtered by the `deflashing_vendor` (source) inventory dimension —
     produce the deflashed FG (P-item) into Unit-2 Store as batch P<lot> (Nos),
     and route the trimmed flash to scrap. Mass: gross consumed = product + scrap.
+
+    FIX (Trap B): The consume row's s_warehouse must be the T-item's actual
+    vendor-tagged location in the Console Stock Cache, not the generic
+    DEFLASH_OPS_VENDOR_WAREHOUSE template constant. The T-item sits in the
+    vendor's own sub-warehouse (tagged via to_deflashing_vendor), not the
+    shared vendor warehouse.
     """
     import json as _json
     if isinstance(payload, str):
@@ -3401,12 +3716,20 @@ def _normalise_deflash_receiving_payload(payload):
                     or payload.get("vendor_warehouse"))
     supplier = _resolve_deflashing_supplier(vendor_value)
 
+    # FIX (Trap B): Resolve the T-item's actual vendor warehouse from Stock Cache.
+    # The T-item (batch T<lot>) was dispatched to the vendor and sits in their
+    # tagged sub-warehouse. Use the cache to find the actual location, falling
+    # back to the template vendor warehouse only if uncached.
+    fg_key = "T" + str(lot) if lot else None
+    cache = _resolve_stock_cache_for_item(received_item, fg_key) if fg_key else {}
+    consume_wh = cache.get("warehouse") or vendor_wh
+
     items = []
     if received_item and consume_qty > 0:
         # consume the dispatched moulded item back from this vendor's tagged stock
         items.append({
             "item_code": received_item,
-            "s_warehouse": vendor_wh,
+            "s_warehouse": consume_wh,
             "t_warehouse": None,
             "deflashing_vendor": supplier,
             "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
