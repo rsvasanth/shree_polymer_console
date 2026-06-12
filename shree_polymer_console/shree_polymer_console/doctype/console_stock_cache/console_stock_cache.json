@@ -38,6 +38,14 @@
             "label": "Item Details"
         },
         {
+            "fieldname": "deflashing_vendor",
+            "fieldtype": "Data",
+            "label": "Deflashing Vendor",
+            "description": "Tracks which vendor's tagged sub-warehouse this stock belongs to (for deflashing dimension tracking)",
+            "in_list_view": 1,
+            "in_standard_filter": 1
+        },
+        {
             "fieldname": "item_code",
             "fieldtype": "Data",
             "in_list_view": 1,

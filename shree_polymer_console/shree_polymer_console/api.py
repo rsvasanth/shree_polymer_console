@@ -2100,6 +2100,7 @@ def apply_stock_updates(impacted_balances: list):
                         "stock_uom": record.get("stock_uom"),
                         "has_batch_no": record.get("has_batch_no", 0),
                         "batch_expiry": record.get("batch_expiry"),
+                        "deflashing_vendor": record.get("deflashing_vendor") or "",
                         "last_synced": timestamp
                     })
                 else:
@@ -2120,6 +2121,7 @@ def apply_stock_updates(impacted_balances: list):
                         "stock_uom": record.get("stock_uom"),
                         "has_batch_no": record.get("has_batch_no", 0),
                         "batch_expiry": record.get("batch_expiry"),
+                        "deflashing_vendor": record.get("deflashing_vendor") or "",
                         "last_synced": timestamp
                     }).insert(ignore_permissions=True)
                 
@@ -2609,7 +2611,7 @@ def _resolve_fg_batch_for_lot(item_code, lot_no):
     return rows[0] if rows else {}
 
 
-def _resolve_stock_cache_for_item(item_code, barcode, warehouse=None):
+def _resolve_stock_cache_for_item(item_code, barcode, warehouse=None, vendor=None):
     """Resolve an item's batch + warehouse from the Console Stock Cache.
 
     Any FG-moving process that trusts batch_no / warehouse from the payload
@@ -2620,6 +2622,9 @@ def _resolve_stock_cache_for_item(item_code, barcode, warehouse=None):
     The barcode can be a mix_barcode, spp_batch_no, or batch_no — all three
     are indexed in the cache. When warehouse is provided, prefers that location;
     otherwise returns the row with the most available stock.
+
+    When vendor is provided (for deflashing flows), filters by deflashing_vendor
+    to correctly identify stock in a vendor's tagged sub-warehouse.
 
     Returns {} when no cached stock is found.
     """
@@ -2634,9 +2639,12 @@ def _resolve_stock_cache_for_item(item_code, barcode, warehouse=None):
     if warehouse:
         conditions.append("warehouse = %(wh)s")
         params["wh"] = warehouse
+    if vendor:
+        conditions.append("deflashing_vendor = %(vendor)s")
+        params["vendor"] = vendor
     rows = frappe.db.sql(
         f"""SELECT batch_no, spp_batch_no, mix_barcode, warehouse,
-                  available_qty, stock_uom
+                  available_qty, stock_uom, deflashing_vendor
            FROM `tabConsole Stock Cache`
            WHERE {' AND '.join(conditions)}
            ORDER BY available_qty DESC, modified DESC
@@ -3728,10 +3736,11 @@ def _normalise_deflash_receiving_payload(payload):
 
     # FIX (Trap B): Resolve the T-item's actual vendor warehouse from Stock Cache.
     # The T-item (batch T<lot>) was dispatched to the vendor and sits in their
-    # tagged sub-warehouse. Use the cache to find the actual location, falling
-    # back to the template vendor warehouse only if uncached.
+    # tagged sub-warehouse. Use the cache to find the actual location, filtering
+    # by vendor to get the correct vendor-tagged stock row. Fall back to the
+    # template vendor warehouse only if uncached.
     fg_key = "T" + str(lot) if lot else None
-    cache = _resolve_stock_cache_for_item(received_item, fg_key) if fg_key else {}
+    cache = _resolve_stock_cache_for_item(received_item, fg_key, vendor=supplier) if fg_key else {}
     consume_wh = cache.get("warehouse") or vendor_wh
 
     items = []
