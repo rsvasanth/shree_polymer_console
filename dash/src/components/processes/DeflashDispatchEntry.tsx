@@ -135,7 +135,9 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                 source_warehouse: msg.source_warehouse || 'U2-Store - SPP',
                 qty: parseFloat(msg.qty) || 0,
             })
-            setQtyOverride(String(parseFloat(msg.qty) || 0))
+            // qtyOverride is Nos (piece count), not kg weight.
+            // Do NOT pre-fill with lot.qty (kg stock qty).
+            setQtyOverride('')
         } catch (err: any) {
             setError(err.message || 'Failed to validate lot')
         } finally {
@@ -421,8 +423,8 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                                 <span className="font-semibold">{r.target}</span>
                                 <span className={
                                     r.status === 'Success' ? 'text-emerald-600 font-bold' :
-                                    r.status === 'Failed' ? 'text-red-600 font-bold' :
-                                    'text-amber-600 font-semibold'
+                                        r.status === 'Failed' ? 'text-red-600 font-bold' :
+                                            'text-amber-600 font-semibold'
                                 }>{r.status}</span>
                             </div>
                         ))}
