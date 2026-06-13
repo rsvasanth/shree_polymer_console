@@ -1944,16 +1944,29 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
                 # Ops expects: {payload: "...json string..."}
                 req_params = {"payload": json.dumps(stored_payload, default=str)}
 
-        # Use form-encoded data (not JSON body) — Frappe @whitelist reads from frappe.form_dict reliably.
-        # Strip Content-Type from headers so requests can set the correct multipart/form-data boundary.
-        send_headers = {k: v for k, v in headers.items() if k.lower() != 'content-type'}
-        response = requests.post(
-            url,
-            headers=send_headers,
-            data=req_params,
-            timeout=120
-        )
-        
+        # Ops: send as JSON body (Content-Type: application/json).
+        #   Frappe Cloud's reverse proxy intermittently strips application/x-www-form-urlencoded
+        #   bodies on Ops, surfacing as 'Payload is required' throws at the Ops endpoint
+        #   (6+ instances observed across MPE / MASTER_BATCH_MIXING / COMPOUND_INSPECTION).
+        #   The Ops endpoint already has a JSON-body fallback: frappe.request.json.get('payload').
+        # Legacy: keep form-encoded — proven working, no transport issues observed there.
+        if is_legacy:
+            send_headers = {k: v for k, v in headers.items() if k.lower() != 'content-type'}
+            response = requests.post(
+                url,
+                headers=send_headers,
+                data=req_params,
+                timeout=120
+            )
+        else:
+            json_headers = {**headers, "Content-Type": "application/json"}
+            response = requests.post(
+                url,
+                headers=json_headers,
+                json=req_params,
+                timeout=120
+            )
+
         status = "Failed"
         res = {}
         err = None
@@ -7555,14 +7568,26 @@ def retry_transaction(log_name: str):
     url = f"{target_url}/api/method/{method}"
 
     try:
-        send_headers = {k: v for k, v in headers.items() if k.lower() != 'content-type'}
-        response = requests.post(
-            url,
-            headers=send_headers,
-            data=req_params,
-            timeout=120
-        )
-        
+        # Ops: JSON body (avoids Frappe Cloud proxy intermittently stripping form-encoded
+        #   bodies — see initialize_submission for the full context).
+        # Legacy: form-encoded (proven working, no transport issues observed).
+        if is_ops:
+            json_headers = {**headers, "Content-Type": "application/json"}
+            response = requests.post(
+                url,
+                headers=json_headers,
+                json=req_params,
+                timeout=120
+            )
+        else:
+            send_headers = {k: v for k, v in headers.items() if k.lower() != 'content-type'}
+            response = requests.post(
+                url,
+                headers=send_headers,
+                data=req_params,
+                timeout=120
+            )
+
         status = "Failed"
         res = {}
         err = None
