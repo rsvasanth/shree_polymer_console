@@ -1895,6 +1895,109 @@ def initialize_submission(payload: dict) -> dict:
         frappe.log_error(title="Initialize Submission Error", message=frappe.get_traceback())
         return {"status": "Error", "message": str(e)}
 
+
+def reconcile_ops_transaction(reference_id, base_url=None, headers=None):
+    """Ask Ops for the authoritative status of a transaction by its reference_id.
+
+    Used to resolve a split-brain: when a process_transaction response is lost
+    in transit (a stripped body surfacing as 'Payload is required', a non-200,
+    or a timeout), the transaction may have actually committed on Ops. Ops keeps
+    a durable MES Transaction Log keyed on idempotency_key (= reference_id);
+    this consults it so the Console can converge to Ops's real state.
+
+    Returns the Ops status dict (found/status/log_name/step_results/...), or
+    None if the lookup itself fails (network error, etc.). A None result means
+    'unknown' — the caller should NOT treat it as success.
+    """
+    import requests
+    if not reference_id:
+        return None
+    try:
+        from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user
+        if headers is None:
+            headers, _ = build_erp_headers_for_user()
+        if base_url is None:
+            base_url = frappe.get_single("Console Device Settings").ops_site_url
+        if not base_url:
+            return None
+        json_headers = {**headers, "Content-Type": "application/json"}
+        resp = requests.post(
+            f"{base_url}/api/method/shree_polymer_ops.api.get_transaction_status",
+            headers=json_headers,
+            json={"idempotency_key": reference_id},
+            timeout=30,
+        )
+        if resp.status_code != 200:
+            return None
+        return (resp.json() or {}).get("message") or {}
+    except Exception:
+        frappe.log_error(title="reconcile_ops_transaction failed",
+                         message=frappe.get_traceback())
+        return None
+
+
+@frappe.whitelist()
+def reconcile_failed_ops_transactions(lookback_hours=24, limit=200):
+    """Layer 3 — background recovery sweep for Ops split-brains.
+
+    Catches the cases the inline reconcile (in execute_submission_step) can
+    miss: the Console process died before it could reconcile, or a total
+    timeout meant the response never came back at all. Scans recent Failed Ops
+    logs, asks Ops for the authoritative status of each, and adopts any that
+    Ops actually committed — firing the normal apply_bridge_result path so the
+    parent Console doc reaches Success / auto-submits.
+
+    Scheduled (see hooks.py). Safe to run by hand; idempotent — a healed log
+    leaves the Failed filter and won't be revisited.
+    """
+    from frappe.utils import add_to_date, now_datetime
+
+    cutoff = add_to_date(now_datetime(), hours=-abs(cint(lookback_hours)))
+    logs = frappe.get_all(
+        "Console Transaction Log",
+        filters={"target_system": "Ops", "status": "Failed", "creation": [">", cutoff]},
+        fields=["name", "reference_id", "process_code"],
+        order_by="creation desc",
+        limit_page_length=cint(limit),
+    )
+
+    healed = 0
+    for log in logs:
+        if not log.reference_id:
+            continue
+        ops_state = reconcile_ops_transaction(log.reference_id)
+        if not (ops_state and ops_state.get("status") == "Success"):
+            continue
+        captured = {
+            "status": "success",
+            "reconciled": True,
+            "reference_name": ops_state.get("log_name"),
+            "log_name": ops_state.get("log_name"),
+        }
+        try:
+            update_local_domain_record(
+                log.process_code, log.reference_id, "Success", "Ops", captured, None,
+            )
+            frappe.db.set_value("Console Transaction Log", log.name, {
+                "status": "Success",
+                "ops_reference": ops_state.get("log_name"),
+                "error_message": None,
+            })
+            frappe.db.commit()
+            healed += 1
+        except Exception:
+            frappe.db.rollback()
+            frappe.log_error(title="reconcile sweep heal failed",
+                             message=frappe.get_traceback())
+
+    if healed:
+        frappe.log_error(
+            title="Ops reconcile sweep healed split-brain transactions",
+            message=f"Scanned {len(logs)} Failed Ops logs; healed {healed}.",
+        )
+    return {"scanned": len(logs), "healed": healed}
+
+
 @frappe.whitelist()
 def execute_submission_step(log_name: str, target_info: dict) -> dict:
     """
@@ -1989,6 +2092,31 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
             res = response.json()
             status = (res.get("message", {}).get("status") or "Success").title()
 
+        # RECONCILE-BEFORE-FAIL (Ops split-brain guard):
+        # If the Ops leg looks Failed but the failure signature is transport-level
+        # (lost/stripped response body, non-200, "Payload is required") rather than
+        # a genuine business rejection, the transaction may have actually committed
+        # on Ops. Ask Ops for the authoritative status before we record Failure;
+        # if Ops says Success, adopt it (prevents a destructive retry).
+        if status == "Failed" and not is_legacy:
+            ops_state = reconcile_ops_transaction(log.reference_id, base_url=base_url, headers=ops_headers)
+            if ops_state and ops_state.get("status") == "Success":
+                status = "Success"
+                err = None
+                res = {"message": {
+                    "status": "success",
+                    "reconciled": True,
+                    "reference_name": ops_state.get("log_name"),
+                    "log_name": ops_state.get("log_name"),
+                    "message": "Adopted prior successful Ops transaction (response was lost in transit).",
+                    **(ops_state.get("step_results") or {}),
+                }}
+                frappe.log_error(
+                    title="Ops transaction reconciled to Success",
+                    message=f"log={log_name} ref={log.reference_id} adopted Ops "
+                            f"{ops_state.get('log_name')} after transport-level failure.",
+                )
+
         # Update Log atomically to avoid TimestampMismatchError
         captured_msg = res.get("message", {})
         detailed_err_val = err or captured_msg.get("sync_error") or (captured_msg.get("message") if status == "Failed" else None)
@@ -2074,6 +2202,40 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
 
     except Exception as e:
         error_msg = str(e)
+        # RECONCILE-BEFORE-FAIL on a transport exception (timeout / connection
+        # reset mid-flight). The request may have reached Ops and committed even
+        # though we never saw the reply. Consult Ops's authoritative status
+        # before recording Failure, so a committed transaction isn't retried.
+        try:
+            is_ops_leg = bool(target_info) and target_info.get("target") != "Legacy"
+            log_ref = frappe.db.get_value("Console Transaction Log", log_name, "reference_id") if log_name else None
+            if is_ops_leg and log_ref:
+                ops_state = reconcile_ops_transaction(log_ref)
+                if ops_state and ops_state.get("status") == "Success":
+                    captured = {
+                        "status": "success",
+                        "reconciled": True,
+                        "reference_name": ops_state.get("log_name"),
+                        "log_name": ops_state.get("log_name"),
+                    }
+                    update_local_domain_record(
+                        frappe.db.get_value("Console Transaction Log", log_name, "process_code"),
+                        log_ref, "Success", "Ops", captured, None,
+                    )
+                    frappe.db.set_value("Console Transaction Log", log_name, {
+                        "status": "Success",
+                        "ops_reference": ops_state.get("log_name"),
+                        "error_message": None,
+                    })
+                    frappe.db.commit()
+                    frappe.log_error(
+                        title="Ops transaction reconciled to Success (exception path)",
+                        message=f"log={log_name} ref={log_ref} adopted Ops {ops_state.get('log_name')} after transport exception: {error_msg[:120]}",
+                    )
+                    return {"status": "Success", "result": {"message": captured}, "log_name": log_name}
+        except Exception:
+            frappe.log_error(title="reconcile-on-exception failed", message=frappe.get_traceback())
+
         if log_name:
             frappe.db.set_value("Console Transaction Log", log_name, {
                 "status": "Failed",
