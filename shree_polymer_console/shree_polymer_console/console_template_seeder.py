@@ -1251,7 +1251,8 @@ def run():
         "warehouses": [
           {"purpose": "Source", "ops_warehouse": "Sheeting - SPP", "legacy_warehouse": "Sheeting Warehouse - SPP INDIA"},
           {"purpose": "WIP", "ops_warehouse": "Unit-2 Store - SPP", "legacy_warehouse": "U2-Store - SPP INDIA"},
-          {"purpose": "Target", "ops_warehouse": "F1 - Moulded - SPP", "legacy_warehouse": "Moulding Unit - SPP INDIA"}
+          {"purpose": "Target", "ops_warehouse": "F1 - Moulded - SPP", "legacy_warehouse": "Moulding Unit - SPP INDIA"},
+          {"purpose": "Scrap", "ops_warehouse": "F1 - Scrap - SPP", "legacy_warehouse": "U3-Scrap - SPP INDIA"}
         ],
         "actions": [
           {

@@ -1644,10 +1644,12 @@ def _assert_chain_order(process_code, context):
                      or context.get("item_code"))
 
     # Multi-BOM guard — ambiguous routing if the produced item has >1 active BOM.
+    # Messages are emitted as plain text (not HTML) so the React dash can show them
+    # verbatim; Frappe Desk also renders plain text fine.
     if produced_item:
         active_boms = frappe.db.count("Console BOM", {"item": produced_item, "is_active_bom": 1})
         if active_boms > 1:
-            frappe.throw(f"Multiple active BOMs found for item <b>{produced_item}</b>; "
+            frappe.throw(f"Multiple active BOMs found for item {produced_item}; "
                          f"resolve the BOM before proceeding.")
 
     # Gate on the OPS leg — Ops is the transaction engine: stock updates flow from
@@ -1661,18 +1663,18 @@ def _assert_chain_order(process_code, context):
         itype = _INSPECTION_TYPE_BY_CODE[process_code]
         if frappe.db.exists("Console SPP QC Inspection",
                             {"lot_no": lot, "inspection_type": itype, "ops_sync_status": "Success"}):
-            frappe.throw(f"<b>{itype}</b> already recorded for lot <b>{lot}</b>.")
+            frappe.throw(f"{itype} already recorded for lot {lot}.")
         if process_code == "LOT_INSPECTION":
             if not frappe.db.exists("Console Moulding Production Entry",
                                     {"scan_lot_number": lot, "ops_sync_status": "Success"}):
-                frappe.throw(f"No <b>Moulding Production Entry</b> found for lot <b>{lot}</b>. "
+                frappe.throw(f"No Moulding Production Entry found for lot {lot}. "
                              f"Complete moulding before Lot Inspection.")
 
     elif process_code == "MOULDING_PRODUCTION_ENTRY":
         if not frappe.db.exists("Console SPP QC Inspection",
                                 {"lot_no": lot, "inspection_type": "Line Inspection",
                                  "ops_sync_status": "Success"}):
-            frappe.throw(f"No <b>Line Inspection</b> found for lot <b>{lot}</b>. "
+            frappe.throw(f"No Line Inspection found for lot {lot}. "
                          f"A Line Inspection is required before Moulding Production Entry.")
 
 
@@ -2435,6 +2437,7 @@ def _normalise_blanking_dc_asset_movement_payload(payload):
 # FG = the moulded-goods warehouse (confirm against routing).
 MOULDING_OPS_SOURCE_WAREHOUSE = "Sheeting - SPP"
 MOULDING_OPS_FG_WAREHOUSE = "F1 - Moulded - SPP"
+MOULDING_OPS_SCRAP_WAREHOUSE = "F1 - Scrap - SPP"  # purged compound + leakage scrap row
 # Shell stock is drawn from the unit-2 store (legacy SPP Settings.unit_2_warehouse).
 MOULDING_OPS_SHELL_WAREHOUSE = "Unit-2 Store - SPP"
 # Empty-bin return (legacy update_bins -> make_asset_movement): the emptied bin
@@ -2698,6 +2701,7 @@ def _normalise_moulding_production_payload(payload):
     source_wh = _template_warehouse("MOULDING_PRODUCTION_ENTRY", "Source", MOULDING_OPS_SOURCE_WAREHOUSE)
     shell_wh = _template_warehouse("MOULDING_PRODUCTION_ENTRY", "WIP", MOULDING_OPS_SHELL_WAREHOUSE)
     fg_wh = _template_warehouse("MOULDING_PRODUCTION_ENTRY", "Target", MOULDING_OPS_FG_WAREHOUSE)
+    scrap_wh = _template_warehouse("MOULDING_PRODUCTION_ENTRY", "Scrap", MOULDING_OPS_SCRAP_WAREHOUSE)
 
     lot = payload.get("scan_lot_number") or payload.get("lot_no")
     weight = flt(payload.get("weight"))
@@ -2817,10 +2821,13 @@ def _normalise_moulding_production_payload(payload):
                 "spp_batch_number": row["spp_batch_number"],
             })
     if total_purge > 0 and first_batch:
+        # Scrap items in a Manufacture SE are PRODUCED into a warehouse — ERPNext
+        # requires t_warehouse on every is_scrap_item row. Without it the parent
+        # SE fails with "Target warehouse is mandatory for row N" on submit.
         items.append({
             "item_code": first_batch["item_code"],
             "s_warehouse": source_wh,
-            "t_warehouse": None,
+            "t_warehouse": scrap_wh,
             "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
             "is_finished_item": 0,
             "is_scrap_item": 1,
@@ -4883,10 +4890,10 @@ def validate_blank_issue_barcode(barcode: str, scan_type: str, docname: str = No
             )
 
             if not work_plan_item:
-                return {"ok": False, "error": f"No Work Plan found for lot <b>{barcode}</b>."}
+                return {"ok": False, "error": f"No Work Plan found for lot {barcode}."}
 
             if not work_plan_item.job_card:
-                return {"ok": False, "error": f"Lot <b>{barcode}</b> has no Job Card assigned yet. Work Planning may not be submitted to Ops."}
+                return {"ok": False, "error": f"Lot {barcode} has no Job Card assigned yet. Work Planning may not be submitted to Ops."}
 
             return {
                 "ok": True,
@@ -4914,7 +4921,7 @@ def validate_blank_issue_barcode(barcode: str, scan_type: str, docname: str = No
             )
 
             if not bin_doc:
-                return {"ok": False, "error": f"Scanned Bin <b>{barcode}</b> not exist."}
+                return {"ok": False, "error": f"Scanned Bin {barcode} not exist."}
 
             if not bin_doc.is_active:
                 return {"ok": False, "error": f"Bin {barcode} is disabled."}
@@ -6948,7 +6955,7 @@ def get_final_visual_operations(scan=None, lot_no=None):
            or frappe.db.get_value("Console Stock Cache", {"spp_batch_no": key}, flds, as_dict=True)
            or frappe.db.get_value("Console Stock Cache", {"mix_barcode": key}, flds, as_dict=True))
     if not row:
-        return {"ok": False, "error": f"No stock found for <b>{key}</b>"}
+        return {"ok": False, "error": f"No stock found for {key}"}
     return {
         "ok": True,
         "item_code": row.item_code,
@@ -6976,7 +6983,7 @@ def get_lot_stock_context(scan=None):
            or frappe.db.get_value("Console Stock Cache", {"spp_batch_no": key}, flds, as_dict=True)
            or frappe.db.get_value("Console Stock Cache", {"mix_barcode": key}, flds, as_dict=True))
     if not row:
-        return {"ok": False, "error": f"No stock found for <b>{key}</b>"}
+        return {"ok": False, "error": f"No stock found for {key}"}
     return {
         "ok": True,
         "item_code": row.item_code,
@@ -7007,7 +7014,7 @@ def validate_deflashing_vendor_code(vendor_code: str) -> dict:
         {"code": code, "is_active": 1},
         ["code", "vendor_name", "supplier", "legacy_warehouse"], as_dict=True)
     if not vendor:
-        return {"ok": False, "error": f"Unknown deflashing vendor: <b>{code}</b>"}
+        return {"ok": False, "error": f"Unknown deflashing vendor: {code}"}
 
     # vendor_warehouse* carry the legacy per-vendor warehouse for the legacy leg;
     # supplier is the Ops inventory-dimension value. Fall back to the code.
@@ -7896,7 +7903,7 @@ def validate_compound_barcode(barcode: str, docname: str = None) -> dict:
         if not stock_details:
             return {
                 "status": "Failed",
-                "message": f"No Compound stock found for barcode <b>{barcode}</b> in the <b>Compound Inspection</b> warehouse. "
+                "message": f"No Compound stock found for barcode {barcode} in the Compound Inspection warehouse. "
                            f"The batch may have already been transferred or does not exist."
             }
         
@@ -8521,14 +8528,14 @@ def validate_sheeting_clip(barcode: str) -> dict:
     """
     clip = frappe.db.get_value("Console Sheeting Clip", {"barcode_text": barcode}, ["name", "clip_name"], as_dict=True)
     if not clip:
-        return {"status": "Failed", "message": f"Clip barcode <b>{barcode}</b> not recognized. Please sync master data."}
+        return {"status": "Failed", "message": f"Clip barcode {barcode} not recognized. Please sync master data."}
     
     # Check if clip is already in use
     active_mapping = frappe.db.get_value("Console Item Clip Mapping", {"sheeting_clip": clip.name, "is_retired": 0}, ["compound", "spp_batch_number"], as_dict=True)
     if active_mapping:
         return {
             "status": "Failed", 
-            "message": f"Clip <b>{clip.clip_name}</b> is already attached to batch <b>{active_mapping.spp_batch_number}</b>. Release it first."
+            "message": f"Clip {clip.clip_name} is already attached to batch {active_mapping.spp_batch_number}. Release it first."
         }
     
     return {"status": "Success", "clip": clip}
@@ -8562,7 +8569,7 @@ def validate_sheeting_barcode(barcode: str) -> dict:
     )
     
     if not stock:
-        return {"status": "Failed", "message": f"Batch <b>{barcode}</b> not found in <b>{warehouse}</b>. Please check stock."}
+        return {"status": "Failed", "message": f"Batch {barcode} not found in {warehouse}. Please check stock."}
     
     return {"status": "Success", "stock": stock[0]}
 
