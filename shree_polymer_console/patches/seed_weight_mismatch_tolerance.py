@@ -1,20 +1,25 @@
 """Seed per-process weight tolerance configuration for Console processes.
 
-Each process that handles physical weight (Deflash Dispatch, Deflash Receiving,
-U1 Transit, etc.) has a tolerance_kg threshold. When the operator's observed
-weight differs from the system weight by more than this tolerance, a
-Console Weight Mismatch Tracker entry is created automatically.
+Only two processes physically weigh material against system qty and so can
+trigger a Console Weight Mismatch Tracker:
+  - DEFLASH_DISPATCH : operator weighs at U2 before sending to vendor
+  - U1_RECEIVE       : operator weighs at U1 store on receipt from transit
+
+DEFLASH_RECEIVING and U1_DISPATCH intentionally do NOT have a tolerance —
+neither involves an operator-side physical weighing step that the system
+can reconcile against (vendor-signed return / system-initiated in-transit).
 
 Default tolerances:
-  - DEFLASH_DISPATCH    : 0.05 Kg  (50g — legacy convention)
-  - DEFLASH_RECEIVING   : 0.05 Kg  (50g)
-  - U1_DISPATCH         : 0.10 Kg  (100g — longer transit, more variance)
-  - U1_RECEIVE          : 0.10 Kg  (100g)
+  - DEFLASH_DISPATCH : 0.05 Kg  (50g — legacy convention)
+  - U1_RECEIVE       : 0.10 Kg  (100g — longer transit, more variance)
 
 The tolerance is stored in Console Process Template.custom_config as JSON:
   {"weight_tolerance_kg": 0.05, "weight_mismatch_enabled": true}
 
-Idempotent: only writes when the value is absent or differs.
+Idempotent: only writes when the value is absent or differs. Also
+scrubs stale weight_tolerance_kg / weight_mismatch_enabled keys from
+processes that should NOT have a tolerance (older runs of this patch
+seeded DEFLASH_RECEIVING and U1_DISPATCH by mistake).
 """
 
 import json
@@ -26,24 +31,18 @@ TOLERANCE_CONFIG = {
     "DEFLASH_DISPATCH": {
         "weight_tolerance_kg": 0.05,
         "weight_mismatch_enabled": True,
-        "description": "Deflash Dispatch — U2-Store to vendor. Default 50g tolerance.",
-    },
-    "DEFLASH_RECEIVING": {
-        "weight_tolerance_kg": 0.05,
-        "weight_mismatch_enabled": True,
-        "description": "Deflash Receiving — vendor back to U2-Store. Default 50g tolerance.",
-    },
-    "U1_DISPATCH": {
-        "weight_tolerance_kg": 0.10,
-        "weight_mismatch_enabled": True,
-        "description": "U1 Dispatch — U2-Store to transit. Default 100g tolerance (longer transit).",
+        "description": "Deflash Dispatch — operator weighs at U2 before vendor handoff. 50g tolerance.",
     },
     "U1_RECEIVE": {
         "weight_tolerance_kg": 0.10,
         "weight_mismatch_enabled": True,
-        "description": "U1 Receive — transit to U1-Store. Default 100g tolerance (longer transit).",
+        "description": "U1 Receive — operator weighs at U1 store on receipt from transit. 100g tolerance.",
     },
 }
+
+# Processes that older runs of this patch erroneously seeded; scrub their
+# tolerance keys so they do not appear in Console SPP Settings.
+SCRUB_PROCESSES = ("DEFLASH_RECEIVING", "U1_DISPATCH")
 
 
 def _load_config(existing_config_str):
@@ -68,6 +67,7 @@ def _save_config(doc, config):
 def execute():
     updated = 0
     skipped = 0
+    scrubbed = 0
 
     for process_code, tolerance_data in TOLERANCE_CONFIG.items():
         if not frappe.db.exists("Console Process Template", process_code):
@@ -94,5 +94,19 @@ def execute():
         print(f"  [seed_weight_mismatch_tolerance] {process_code}: tolerance = {target} Kg")
         updated += 1
 
+    # Scrub stale tolerance keys from processes that should not have them
+    for process_code in SCRUB_PROCESSES:
+        if not frappe.db.exists("Console Process Template", process_code):
+            continue
+        doc = frappe.get_doc("Console Process Template", process_code)
+        config = _load_config(doc.custom_config)
+        if not any(k in config for k in ("weight_tolerance_kg", "weight_mismatch_enabled", "_weight_tolerance_note")):
+            continue
+        for k in ("weight_tolerance_kg", "weight_mismatch_enabled", "_weight_tolerance_note"):
+            config.pop(k, None)
+        _save_config(doc, config)
+        print(f"  [seed_weight_mismatch_tolerance] {process_code}: stale tolerance keys scrubbed")
+        scrubbed += 1
+
     frappe.db.commit()
-    print(f"  [seed_weight_mismatch_tolerance] done — updated={updated} skipped={skipped}")
+    print(f"  [seed_weight_mismatch_tolerance] done — updated={updated} skipped={skipped} scrubbed={scrubbed}")
