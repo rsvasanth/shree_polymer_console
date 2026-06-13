@@ -1,0 +1,336 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "autoname": "format:WMT-{YYYY}{MM}{DD}-{####}",
+    "creation": "2026-06-12T12:45:00.000000",
+    "doctype": "DocType",
+    "engine": "InnoDB",
+    "field_order": [
+        "section_context",
+        "column_break_ctx",
+        "process_code",
+        "source_doctype",
+        "source_docname",
+        "column_break_lot",
+        "lot_number",
+        "batch_number",
+        "column_break_item",
+        "item_code",
+        "item_name",
+        "section_break_weight",
+        "system_weight",
+        "column_break_sys",
+        "observed_weight",
+        "difference_in_weight",
+        "column_break_diff",
+        "tolerance_kg",
+        "exceeds_tolerance",
+        "section_break_vendor",
+        "deflashing_vendor",
+        "column_break_wh",
+        "source_warehouse",
+        "target_warehouse",
+        "section_break_resolution",
+        "reason_code",
+        "column_break_reason",
+        "approved_weight",
+        "resolution_type",
+        "column_break_res",
+        "resolution_reference",
+        "resolution_notes",
+        "section_break_audit",
+        "observed_by",
+        "column_break_obs",
+        "created_by",
+        "column_break_cr",
+        "creation",
+        "modified",
+        "status",
+        "amended_from"
+    ],
+    "fields": [
+        {
+            "fieldname": "section_context",
+            "fieldtype": "Section Break",
+            "label": "Process Context"
+        },
+        {
+            "fieldname": "process_code",
+            "fieldtype": "Data",
+            "label": "Process Code",
+            "read_only": 1,
+            "description": "Discriminator: DEFLASH_DISPATCH, DEFLASH_RECEIVING, U1_TRANSIT, etc."
+        },
+        {
+            "fieldname": "source_doctype",
+            "fieldtype": "Data",
+            "label": "Source DocType",
+            "read_only": 1,
+            "description": "Console doctype that triggered this mismatch"
+        },
+        {
+            "fieldname": "source_docname",
+            "fieldtype": "Data",
+            "label": "Source DocName",
+            "read_only": 1,
+            "description": "Name of the Console document that created this mismatch"
+        },
+        {
+            "fieldname": "column_break_lot",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "lot_number",
+            "fieldtype": "Data",
+            "label": "Lot Number",
+            "read_only": 1
+        },
+        {
+            "fieldname": "batch_number",
+            "fieldtype": "Data",
+            "label": "Batch Number",
+            "read_only": 1
+        },
+        {
+            "fieldname": "column_break_item",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "item_code",
+            "fieldtype": "Link",
+            "label": "Item Code",
+            "options": "Item",
+            "read_only": 1
+        },
+        {
+            "fieldname": "item_name",
+            "fieldtype": "Data",
+            "label": "Item Name",
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_break_weight",
+            "fieldtype": "Section Break",
+            "label": "Weight Details"
+        },
+        {
+            "fieldname": "system_weight",
+            "fieldtype": "Float",
+            "label": "System Weight (Kg)",
+            "precision": 3,
+            "read_only": 1,
+            "description": "Weight calculated by the system (theoretical or cached)"
+        },
+        {
+            "fieldname": "column_break_sys",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "observed_weight",
+            "fieldtype": "Float",
+            "label": "Observed Weight (Kg)",
+            "precision": 3,
+            "description": "Weight observed on the scale at dispatch/receipt"
+        },
+        {
+            "fieldname": "difference_in_weight",
+            "fieldtype": "Float",
+            "label": "Difference (Kg)",
+            "precision": 3,
+            "read_only": 1,
+            "description": "observed_weight - system_weight"
+        },
+        {
+            "fieldname": "column_break_diff",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "tolerance_kg",
+            "fieldtype": "Float",
+            "label": "Tolerance (Kg)",
+            "precision": 3,
+            "default": "0.05",
+            "description": "Threshold in Kg beyond which a mismatch is flagged. Default: 0.05 Kg (50g)"
+        },
+        {
+            "fieldname": "exceeds_tolerance",
+            "fieldtype": "Check",
+            "label": "Exceeds Tolerance",
+            "read_only": 1,
+            "description": "True when |difference| > tolerance_kg"
+        },
+        {
+            "fieldname": "section_break_vendor",
+            "fieldtype": "Section Break",
+            "label": "Location Context"
+        },
+        {
+            "fieldname": "deflashing_vendor",
+            "fieldtype": "Data",
+            "label": "Deflashing Vendor",
+            "description": "Vendor code for deflashing flows (e.g. DF039)"
+        },
+        {
+            "fieldname": "column_break_wh",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "source_warehouse",
+            "fieldtype": "Link",
+            "label": "Source Warehouse",
+            "options": "Warehouse",
+            "read_only": 1
+        },
+        {
+            "fieldname": "target_warehouse",
+            "fieldtype": "Link",
+            "label": "Target Warehouse",
+            "options": "Warehouse",
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_break_resolution",
+            "fieldtype": "Section Break",
+            "label": "Resolution"
+        },
+        {
+            "fieldname": "reason_code",
+            "fieldtype": "Select",
+            "label": "Reason Code",
+            "options": "Stock Reconcile\nProduction Entry Wrong\nSpillage\nInspection Entry Wrong\nOthers",
+            "description": "Why the mismatch occurred"
+        },
+        {
+            "fieldname": "column_break_reason",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "approved_weight",
+            "fieldtype": "Float",
+            "label": "Approved Weight (Kg)",
+            "precision": 3,
+            "description": "Weight approved after review (defaults to observed_weight)"
+        },
+        {
+            "fieldname": "resolution_type",
+            "fieldtype": "Select",
+            "label": "Resolution Type",
+            "options": "\nStock Reconciliation\nStock Transfer\nWrite-off\nManual Approval",
+            "description": "How the mismatch was resolved"
+        },
+        {
+            "fieldname": "column_break_res",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "resolution_reference",
+            "fieldtype": "Data",
+            "label": "Resolution Reference",
+            "read_only": 1,
+            "description": "Link to Stock Reconciliation or Stock Entry that resolved this"
+        },
+        {
+            "fieldname": "resolution_notes",
+            "fieldtype": "Small Text",
+            "label": "Resolution Notes",
+            "description": "Free-text notes on how the mismatch was resolved"
+        },
+        {
+            "fieldname": "section_break_audit",
+            "fieldtype": "Section Break",
+            "label": "Audit"
+        },
+        {
+            "fieldname": "observed_by",
+            "fieldtype": "Link",
+            "label": "Observed By",
+            "options": "User",
+            "read_only": 1
+        },
+        {
+            "fieldname": "column_break_obs",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "created_by",
+            "fieldtype": "Link",
+            "label": "Created By",
+            "options": "User",
+            "read_only": 1
+        },
+        {
+            "fieldname": "column_break_cr",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "creation",
+            "fieldtype": "Datetime",
+            "label": "Created At",
+            "read_only": 1
+        },
+        {
+            "fieldname": "modified",
+            "fieldtype": "Datetime",
+            "label": "Modified At",
+            "read_only": 1
+        },
+        {
+            "fieldname": "status",
+            "fieldtype": "Select",
+            "label": "Status",
+            "options": "Open\nPending Approval\nResolved\nRejected",
+            "default": "Open",
+            "read_only": 1
+        },
+        {
+            "fieldname": "amended_from",
+            "fieldtype": "Link",
+            "label": "Amended From",
+            "options": "Console Weight Mismatch Tracker",
+            "no_copy": 1,
+            "print_hide": 1,
+            "read_only": 1,
+            "search_index": 1
+        }
+    ],
+    "index_web_pages_for_search": 1,
+    "is_submittable": 1,
+    "links": [],
+    "modified": "2026-06-12T12:45:00.000000",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Weight Mismatch Tracker",
+    "naming_rule": "Expression",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "System Manager",
+            "share": 1,
+            "write": 1
+        },
+        {
+            "create": 1,
+            "read": 1,
+            "role": "Deflashing Operator"
+        },
+        {
+            "create": 1,
+            "read": 1,
+            "write": 1,
+            "role": "Deflashing Supervisor"
+        }
+    ],
+    "sort_field": "creation",
+    "sort_order": "DESC",
+    "states": [],
+    "track_changes": 1,
+    "track_seen": 1,
+    "track_views": 1
+}

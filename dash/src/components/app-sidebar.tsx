@@ -18,6 +18,7 @@ import {
   Truck,
   ClipboardCheck,
   Zap,
+  Scale,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
@@ -71,6 +72,11 @@ const STATIC_BOTTOM: any[] = [
     ],
   },
   {
+    title: "Weight Mismatch",
+    url: "/wmt",
+    icon: Scale,
+  },
+  {
     title: "Stock Explorer",
     url: "/stock",
     icon: Package,
@@ -96,7 +102,7 @@ interface ProcessGroup {
 }
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
-  onNavigate?: (page: "dashboard" | "process" | "settings" | "history" | "review" | "stock", processCode?: string) => void
+  onNavigate?: (page: "dashboard" | "process" | "settings" | "history" | "review" | "stock" | "wmt", processCode?: string) => void
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -151,6 +157,8 @@ export function AppSidebar({ onNavigate, ...props }: AppSidebarProps) {
       onNavigate?.("history")
     } else if (url === "/review") {
       onNavigate?.("review")
+    } else if (url === "/wmt") {
+      onNavigate?.("wmt")
     } else if (url.startsWith("/process/")) {
       // Dynamic process route — e.g. /process/COMPOUND_INSPECTION
       const processCode = url.replace("/process/", "")

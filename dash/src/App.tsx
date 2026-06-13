@@ -5,6 +5,7 @@ import { LoginPage } from "@/pages/LoginPage"
 import SettingsPage from "@/pages/SettingsPage"
 import HistoryPage from "@/pages/HistoryPage"
 import StockExplorerPage from "@/pages/StockExplorerPage"
+import WeightMismatchTrackerPage from "@/pages/WeightMismatchTrackerPage"
 import InspectionReview from "@/components/processes/InspectionReview"
 import { getProcessComponent } from "@/lib/processRegistry"
 import { QuickActions } from "@/components/dashboard/QuickActions"
@@ -17,7 +18,7 @@ import { PageShell, type PageBreadcrumbItem } from "@/components/shared/PageShel
 import { useEffect, useState } from 'react'
 import { useFrappeGetCall } from 'frappe-react-sdk'
 
-type Page = 'dashboard' | 'process' | 'settings' | 'history' | 'review' | 'stock'
+type Page = 'dashboard' | 'process' | 'settings' | 'history' | 'review' | 'stock' | 'wmt'
 
 interface AppState {
   activePage: Page
@@ -209,6 +210,12 @@ function App() {
         {appState.activePage === 'history' && (
           <PageShell breadcrumb={[backToDashboard, { label: 'Transaction History' }]}>
             <HistoryPage />
+          </PageShell>
+        )}
+
+        {appState.activePage === 'wmt' && (
+          <PageShell breadcrumb={[backToDashboard, { label: 'Weight Mismatch Tracker' }]}>
+            <WeightMismatchTrackerPage />
           </PageShell>
         )}
 

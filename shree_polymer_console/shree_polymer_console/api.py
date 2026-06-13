@@ -1314,6 +1314,12 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if process_code == "PACKING" and not payload.get("packing_se"):
         payload = _normalise_packing_payload(payload)
 
+    if process_code == "WEIGHT_MISMATCH_RECONCILE" and not payload.get("wmt_reconcile_se"):
+        payload = _normalise_wmt_reconcile_payload(payload)
+
+    if process_code == "WEIGHT_MISMATCH_TRANSFER" and not payload.get("wmt_transfer_se"):
+        payload = _normalise_wmt_transfer_payload(payload)
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -1467,7 +1473,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "u1_dispatch_se", "u1_receive_se", "packing_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "final_visual_accept_se", "u1_dispatch_se", "u1_receive_se", "packing_se", "wmt_reconcile_se", "wmt_transfer_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -3221,6 +3227,30 @@ def _normalise_final_visual_payload(payload):
         })
     payload["has_final_rejection"] = 1 if items else 0
     payload["final_visual_se"] = {"items": items, "batch_no": batch}
+
+    # Accepted qty SE: move good pieces from source → Finished Goods.
+    # accepted = total_inspected - total_rejected; mirrors the legacy
+    # submit_vs_entry__only Manufacture SE (Console uses a simpler Material
+    # Transfer — no Work Order needed since Console owns the process state).
+    total_inspected = flt(
+        payload.get("total_inspected_qty") or payload.get("total_inspected_qty_nos")
+    )
+    accepted_nos = flt(total_inspected - rejected_nos, 3)
+    fg_wh = _template_warehouse("QUALITY_CONTROL", "Target", "Finished Goods - SPP")
+    accept_items = []
+    if item and accepted_nos > 0:
+        accept_items.append({
+            "item_code": item,
+            "s_warehouse": source_wh,
+            "t_warehouse": fg_wh,
+            "uom": "Nos", "stock_uom": "Nos", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "qty": accepted_nos, "transfer_qty": accepted_nos,
+            "batch_no": batch,
+        })
+    payload["has_final_acceptance"] = 1 if accept_items else 0
+    payload["final_visual_accept_se"] = {"items": accept_items, "batch_no": batch}
     return payload
 
 
@@ -3583,7 +3613,12 @@ def _normalise_deflash_dispatch_payload(payload):
 
     item = (payload.get("item") or payload.get("item_code")
             or payload.get("production_item"))
-    qty = flt(payload.get("qty"), 3)
+    # qty is the Nos (piece count) from the Dash — used for the legacy leg only.
+    # dispatch_weight is the Kg to actually move in the Ops SE and for the stock guard.
+    # product_weight is the operator-observed Kg (from the scale field on the Dash);
+    # fall back to the stock-cache available_qty when not supplied.
+    qty_nos = flt(payload.get("qty"), 3)
+    dispatch_weight = flt(payload.get("product_weight"), 3)
     batch_no = payload.get("batch_no")
     spp_batch = payload.get("spp_batch_no") or payload.get("spp_batch_number")
     src_override = payload.get("source_warehouse")
@@ -3601,16 +3636,27 @@ def _normalise_deflash_dispatch_payload(payload):
             spp_batch = fg.get("spp_batch_no") or batch_no
         if not src_override:
             src_override = fg.get("warehouse")
-        # Guard: qty must not exceed the dispatchable FG stock in the cache.
-        # validate_deflash_dispatch_lot pre-fills this on the Dash, but a direct
-        # API payload or a modified qty could exceed available stock.
         available = flt(fg.get("available_qty"), 3)
-        if qty > available:
+        # When the operator didn't weigh (product_weight = 0), dispatch the full
+        # available stock (same as legacy's pre-fill behaviour).
+        if dispatch_weight <= 0:
+            dispatch_weight = available
+        # Guard: observed dispatch weight must not exceed the available Kg in cache.
+        if dispatch_weight > available:
             frappe.throw(
-                f"Dispatch qty {qty} Kg exceeds available stock {available} Kg "
+                f"Dispatch qty {dispatch_weight} Kg exceeds available stock {available} Kg "
                 f"for lot {lot} (batch {batch_no}) in {fg.get('warehouse')}. "
                 f"Refresh the lot or reduce the qty."
             )
+    else:
+        # Console Stock Cache miss: the frontend's batch_no is the compound INPUT
+        # batch (C_...), not the FG OUTPUT batch. The FG batch is always "T" + lot_no
+        # (legacy generate_batch_no convention). Pass it as spp_batch_number so Ops
+        # _resolve_batch_identifiers can look it up by batch_id on the Ops Batch table.
+        fg_key = "T" + str(lot)
+        if not batch_no or (batch_no and str(batch_no).startswith("C_")):
+            batch_no = fg_key
+            spp_batch = fg_key
     # Source = the lot's actual location (screen- or cache-resolved); the template
     # Source / constant are fallbacks only for bare/unseeded sites.
     source_wh = (src_override
@@ -3627,7 +3673,7 @@ def _normalise_deflash_dispatch_payload(payload):
         if vendor_code else None) or vendor_value
 
     items = []
-    if item and qty > 0:
+    if item and dispatch_weight > 0:
         items.append({
             "item_code": item,
             "s_warehouse": source_wh,
@@ -3636,7 +3682,7 @@ def _normalise_deflash_dispatch_payload(payload):
             "to_deflashing_vendor": supplier,
             "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
             "allow_zero_valuation_rate": 1, "use_serial_batch_fields": 1,
-            "qty": qty, "transfer_qty": qty,
+            "qty": dispatch_weight, "transfer_qty": dispatch_weight,
             "batch_no": batch_no, "spp_batch_number": spp_batch,
         })
 
@@ -3648,13 +3694,12 @@ def _normalise_deflash_dispatch_payload(payload):
         "vendor_warehouse": vendor_wh,
     }
 
-    # Legacy leg keeps the per-vendor warehouse model: one child row carrying the
-    # legacy U2-Store + the vendor's own warehouse (the scanned vendor value).
+    # Legacy leg: qty is the Kg weight to transfer (legacy SE is also Kg-based).
     payload["legacy_dispatch_items"] = [
         {
             "lot_number": payload.get("lot_number") or payload.get("scan_lot_number"),
             "item": item,
-            "qty": qty,
+            "qty": dispatch_weight,
             "batch_no": batch_no,
             "spp_batch_no": spp_batch,
             "source_warehouse_id": "U2-Store - SPP INDIA",
@@ -3804,6 +3849,110 @@ def _normalise_deflash_receiving_payload(payload):
         "produce_warehouse": produce_wh,
         "fg_completed_qty": qty_in_nos,
     }
+    return payload
+
+
+# ---------------------------------------------------------------------------
+# WMT normalizers
+# ---------------------------------------------------------------------------
+
+_WMT_RECONCILE_REASON_MAP = {
+    "Spillage": "Scrap",
+    "Inspection Entry Wrong": "Scrap",
+}
+
+_WMT_RECONCILE_SOURCE_WAREHOUSE = "Unit-2 Store - SPP"
+
+
+def _normalise_wmt_reconcile_payload(payload):
+    """Build Stock Reconciliation item list for WEIGHT_MISMATCH_RECONCILE.
+
+    Adjusts the stored batch qty to `approved_weight` so the system balance
+    matches the physical count.  Warehouse is the lot's actual store.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    payload.setdefault("metadata", {})["process_code"] = "WEIGHT_MISMATCH_RECONCILE"
+
+    item_code   = payload.get("item_code") or ""
+    batch_no    = payload.get("batch_number") or ""
+    approved_wt = flt(payload.get("approved_weight", 0), 3)
+    warehouse   = (
+        payload.get("warehouse")
+        or _template_warehouse("WEIGHT_MISMATCH_RECONCILE", "Source", _WMT_RECONCILE_SOURCE_WAREHOUSE)
+    )
+
+    items = []
+    if item_code and approved_wt >= 0:
+        items.append({
+            "item_code": item_code,
+            "warehouse": warehouse,
+            "qty": approved_wt,
+            "uom": "Kg",
+            "stock_uom": "Kg",
+            "conversion_factor": 1,
+            "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "batch_no": batch_no,
+        })
+
+    payload["has_wmt_reconcile"] = 1 if items else 0
+    payload["wmt_reconcile_se"] = {"items": items}
+    return payload
+
+
+_WMT_TRANSFER_REASON_WAREHOUSE = {
+    "Spillage":              "F1 - Scrap - SPP",
+    "Inspection Entry Wrong": "F1 - Rejection - SPP",
+}
+_WMT_TRANSFER_SOURCE_WAREHOUSE = "Unit-2 Store - SPP"
+
+
+def _normalise_wmt_transfer_payload(payload):
+    """Build Material Transfer SE item list for WEIGHT_MISMATCH_TRANSFER.
+
+    Moves the weight difference from the store to Scrap or Rejection,
+    depending on reason_code.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    payload.setdefault("metadata", {})["process_code"] = "WEIGHT_MISMATCH_TRANSFER"
+
+    item_code     = payload.get("item_code") or ""
+    batch_no      = payload.get("batch_number") or ""
+    diff_weight   = flt(abs(flt(payload.get("difference_weight", 0))), 3)
+    reason_code   = payload.get("reason_code") or "Spillage"
+    source_wh     = (
+        payload.get("warehouse")
+        or _template_warehouse("WEIGHT_MISMATCH_TRANSFER", "Source", _WMT_TRANSFER_SOURCE_WAREHOUSE)
+    )
+    target_wh     = _WMT_TRANSFER_REASON_WAREHOUSE.get(
+        reason_code,
+        _template_warehouse("WEIGHT_MISMATCH_TRANSFER", "Scrap", "F1 - Scrap - SPP"),
+    )
+
+    items = []
+    if item_code and diff_weight > 0:
+        items.append({
+            "item_code": item_code,
+            "s_warehouse": source_wh,
+            "t_warehouse": target_wh,
+            "qty": diff_weight,
+            "transfer_qty": diff_weight,
+            "uom": "Kg",
+            "stock_uom": "Kg",
+            "conversion_factor": 1,
+            "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "batch_no": batch_no,
+        })
+
+    payload["has_wmt_transfer"] = 1 if items else 0
+    payload["wmt_transfer_se"] = {"items": items}
     return payload
 
 
@@ -7082,6 +7231,7 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         "LINE_INSPECTION":            "Console SPP QC Inspection",
         "PATROL_INSPECTION":          "Console SPP QC Inspection",
         "LOT_INSPECTION":             "Console SPP QC Inspection",
+        "INCOMING_INSPECTION":        "Console SPP QC Inspection",
         "QUALITY_CONTROL":            "Console SPP QC Inspection",
         "MASTER_BATCH_MIXING":        "Console Master Batch Mixing",
         "FINAL_BATCH_MIXING":         "Console Final Batch Mixing",
@@ -7093,19 +7243,31 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         "BULK_CLIP_RELEASE":          "Console Bulk Clip Release",
         "BLANK_BIN_INWARD":           "Console Blank Bin Inward Entry",
         "MOULDING_PRODUCTION_ENTRY":  "Console Moulding Production Entry",
+        "DEFLASH_DISPATCH":           "Console Deflash Dispatch Entry",
+        "DEFLASH_RECEIVING":          "Console Deflash Receiving Entry",
+        "PACKING":                    "Console Packing Entry",
+        "U1_DISPATCH":                "Console U1 Dispatch Entry",
+        "U1_RECEIVE":                 "Console U1 Receive Entry",
+        "SUB_LOT_PROCESS":            "Console Sub Lot Process",
+        "WEIGHT_MISMATCH_RECONCILE":  "Console Weight Mismatch Tracker",
+        "WEIGHT_MISMATCH_TRANSFER":   "Console Weight Mismatch Tracker",
     }
 
     doctype = doctype_map.get(process_type)
     if not doctype:
         return
-        
+
     try:
         from frappe.utils import now
         # DEBUG: Log incoming params
         frappe.log_error(f"Updating {doctype} for ref {reference_id} (Type: {type(reference_id)}) target {target} status {status}", "update_local_domain_record debug")
 
-        # Primary lookup: The parent document stores reference_id in its 'reference_id' field.
-        local_name = frappe.db.get_value(doctype, {"reference_id": reference_id}, "name")
+        # WMT uses its own document name as reference_id (no reference_id field on the doctype).
+        if doctype == "Console Weight Mismatch Tracker":
+            local_name = reference_id if frappe.db.exists(doctype, reference_id) else None
+        else:
+            # Primary lookup: The parent document stores reference_id in its 'reference_id' field.
+            local_name = frappe.db.get_value(doctype, {"reference_id": reference_id}, "name")
         
         if not local_name:
             # Try type casting just in case
@@ -9204,10 +9366,12 @@ def orchestrate_work_planning_sync(doc):
         else:
             skipped_items.append(item)
             frappe.log_error(
-                f"Work Planning {doc.name}: item {item.get('item')} (BOM {bom}) skipped — "
-                f"Ops BOM has no operations (with_operations=0). Add an operation to BOM "
-                f"{bom} on Ops to include this item.",
-                "orchestrate_work_planning_sync.no_operations"
+                title="orchestrate_work_planning_sync.no_operations",
+                message=(
+                    f"Work Planning {doc.name}: item {item.get('item')} (BOM {bom}) skipped — "
+                    f"Ops BOM has no operations (with_operations=0). Add an operation to BOM "
+                    f"{bom} on Ops to include this item."
+                ),
             )
 
     if skipped_items and not valid_items:
@@ -9733,3 +9897,62 @@ def get_work_planning_item_target(item_code: str, shift_time: str, shift_series:
             "get_work_planning_item_target"
         )
         return {"target_qty": 0.0, "multiplier": multiplier, "actual_weight": 0.0}
+
+
+@frappe.whitelist()
+def create_weight_mismatch(
+    process_code,
+    source_doctype,
+    source_docname,
+    lot_number,
+    item_code,
+    system_weight,
+    observed_weight,
+    batch_number=None,
+    deflashing_vendor=None,
+    source_warehouse=None,
+    target_warehouse=None,
+    tolerance_kg=0.05,
+    observed_by=None,
+):
+    """Create a Console Weight Mismatch Tracker entry.
+
+    Wrapper around ConsoleWeightMismatchTracker.create_weight_mismatch factory
+    so Dash can call it via shree_polymer_console.shree_polymer_console.api.create_weight_mismatch.
+
+    Args:
+        process_code: DEFLASH_DISPATCH, DEFLASH_RECEIVING, U1_TRANSIT, etc.
+        source_doctype: e.g. Console Deflash Dispatch Entry
+        source_docname: name of the source document
+        lot_number: the lot being dispatched/received
+        item_code: item code
+        system_weight: weight the system calculated (Kg)
+        observed_weight: weight observed on scale (Kg)
+        batch_number: optional batch number
+        deflashing_vendor: optional vendor code for deflashing flows
+        source_warehouse: optional override
+        target_warehouse: optional override
+        tolerance_kg: threshold in Kg (default 0.05 = 50g)
+        observed_by: user who observed the mismatch (default: session user)
+
+    Returns:
+        dict with ok=True and mismatch name, or ok=False with error.
+    """
+    from shree_polymer_console.shree_polymer_console.doctype.console_weight_mismatch_tracker.console_weight_mismatch_tracker import (
+        create_weight_mismatch as _factory,
+    )
+    return _factory(
+        process_code=process_code,
+        source_doctype=source_doctype,
+        source_docname=source_docname,
+        lot_number=lot_number,
+        item_code=item_code,
+        system_weight=system_weight,
+        observed_weight=observed_weight,
+        batch_number=batch_number,
+        deflashing_vendor=deflashing_vendor,
+        source_warehouse=source_warehouse,
+        target_warehouse=target_warehouse,
+        tolerance_kg=tolerance_kg,
+        observed_by=observed_by,
+    )

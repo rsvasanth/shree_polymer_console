@@ -111,6 +111,7 @@ class ConsoleBlankBinIssue(Document):
 
         # Use Document API for persistence
         self.flags.ignore_validate_update_after_submit = True
+        self.flags.ignore_links = True  # Bin master may not exist on Console; don't block status write
         self.save(ignore_permissions=True)
 
         # AUTO-SUBMIT: Ops leg is the system of record; submit as soon as Ops succeeds,

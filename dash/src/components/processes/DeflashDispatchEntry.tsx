@@ -14,6 +14,7 @@ import {
     Truck,
     ArrowRight,
     Hash,
+    AlertTriangle,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import {
@@ -21,9 +22,13 @@ import {
     DialogContent,
     DialogHeader,
     DialogTitle,
+    DialogDescription,
+    DialogFooter,
 } from '@/components/ui/dialog'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
+
+const DEFAULT_TOLERANCE_KG = 0.05  // 50g — legacy convention
 
 
 interface VendorInfo {
@@ -73,6 +78,16 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
     const { call: executeSubmissionStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
     const { call: validateVendor } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_deflashing_vendor_code')
     const { call: validateLot } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_deflash_dispatch_lot')
+    const { call: createWeightMismatch } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.create_weight_mismatch')
+
+    // Weight mismatch dialog state
+    const [showMismatchDialog, setShowMismatchDialog] = useState<boolean>(false)
+    const [mismatchInfo, setMismatchInfo] = useState<{
+        systemWeight: number
+        observedWeight: number
+        difference: number
+        tolerance: number
+    } | null>(null)
 
     useEffect(() => {
         // Vendor is the first field now — focus it on mount.
@@ -182,6 +197,29 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
             setError('Missing vendor or lot')
             return
         }
+
+        // Weight mismatch check: compare observed productWeight against system weight
+        const observedWeight = parseFloat(productWeight)
+        if (observedWeight > 0) {
+            // System weight is always the stock-cache Kg qty — NOT qtyOverride (which is Nos)
+            const systemWeight = lot.qty
+            const diff = Math.abs(observedWeight - systemWeight)
+            if (diff > DEFAULT_TOLERANCE_KG) {
+                setMismatchInfo({
+                    systemWeight,
+                    observedWeight,
+                    difference: observedWeight - systemWeight,
+                    tolerance: DEFAULT_TOLERANCE_KG,
+                })
+                setShowMismatchDialog(true)
+                return
+            }
+        }
+
+        await doSubmit()
+    }
+
+    const doSubmit = async () => {
         const payload = generatePayload()
         if (!payload) return
         setIsSubmitting(true)
@@ -228,6 +266,34 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
         } finally {
             setIsSubmitting(false)
         }
+    }
+
+    const handleMismatchConfirm = async () => {
+        // Create the weight mismatch record on the backend
+        if (mismatchInfo && lot && vendor) {
+            try {
+                await createWeightMismatch({
+                    process_code: 'DEFLASH_DISPATCH',
+                    source_doctype: 'Console Deflash Dispatch Entry',
+                    source_docname: currentReferenceID || 'pending',
+                    lot_number: lot.lot_no,
+                    item_code: lot.item_code,
+                    system_weight: mismatchInfo.systemWeight,
+                    observed_weight: mismatchInfo.observedWeight,
+                    batch_number: lot.batch_no,
+                    deflashing_vendor: vendor.vendor_warehouse_id,
+                    source_warehouse: lot.source_warehouse,
+                    target_warehouse: vendor.vendor_warehouse,
+                    tolerance_kg: DEFAULT_TOLERANCE_KG,
+                })
+            } catch (e) {
+                // Log but don't block — mismatch will be flagged in the UI regardless
+                console.warn('Weight mismatch record creation failed:', e)
+            }
+        }
+        setShowMismatchDialog(false)
+        setMismatchInfo(null)
+        await doSubmit()
     }
 
     const reset = () => {
@@ -441,6 +507,64 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                             {submissionResult?.status === 'Success' ? 'Done' : 'Close'}
                         </Button>
                     </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Weight mismatch warning dialog */}
+            <Dialog open={showMismatchDialog} onOpenChange={setShowMismatchDialog}>
+                <DialogContent className="max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-amber-600">
+                            <AlertTriangle className="h-5 w-5" />
+                            Weight Mismatch Detected
+                        </DialogTitle>
+                        <DialogDescription>
+                            The observed weight differs from the system weight by more than the tolerance ({DEFAULT_TOLERANCE_KG * 1000}g).
+                            A Weight Mismatch Tracker entry will be created for audit.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {mismatchInfo && (
+                        <div className="space-y-3 my-2">
+                            <div className="grid grid-cols-2 gap-3 text-sm">
+                                <div className="bg-muted/30 rounded p-2">
+                                    <p className="text-xs text-muted-foreground">System Weight (Kg)</p>
+                                    <p className="font-mono font-bold">{mismatchInfo.systemWeight.toFixed(3)}</p>
+                                </div>
+                                <div className="bg-muted/30 rounded p-2">
+                                    <p className="text-xs text-muted-foreground">Observed Weight (Kg)</p>
+                                    <p className="font-mono font-bold">{mismatchInfo.observedWeight.toFixed(3)}</p>
+                                </div>
+                                <div className="bg-muted/30 rounded p-2">
+                                    <p className="text-xs text-muted-foreground">Difference (Kg)</p>
+                                    <p className={`font-mono font-bold ${mismatchInfo.difference < 0 ? 'text-red-600' : 'text-amber-600'}`}>
+                                        {mismatchInfo.difference >= 0 ? '+' : ''}{mismatchInfo.difference.toFixed(3)}
+                                    </p>
+                                </div>
+                                <div className="bg-muted/30 rounded p-2">
+                                    <p className="text-xs text-muted-foreground">Tolerance (Kg)</p>
+                                    <p className="font-mono font-bold">{DEFAULT_TOLERANCE_KG.toFixed(3)}</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    <DialogFooter className="flex-row gap-2">
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setShowMismatchDialog(false)
+                                setMismatchInfo(null)
+                            }}
+                            className="flex-1"
+                        >
+                            Cancel Dispatch
+                        </Button>
+                        <Button
+                            onClick={handleMismatchConfirm}
+                            className="flex-1 bg-amber-600 hover:bg-amber-700"
+                        >
+                            Proceed & Log Mismatch
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </ProcessScreen>

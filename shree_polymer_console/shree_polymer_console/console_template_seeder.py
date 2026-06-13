@@ -1558,6 +1558,22 @@ def run():
             })
           },
           {
+            "action_id": "ops_acceptance_stock_entry",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_final_acceptance or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "company": "{{config.company}}",
+              "from_warehouse": "Unit-2 Store - SPP",
+              "to_warehouse": "Finished Goods - SPP",
+              "items": "{{final_visual_accept_se.items}}",
+              "__submit": True
+            })
+          },
+          {
             "action_id": "ops_rejection_stock_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
@@ -1843,6 +1859,57 @@ def run():
           {"idx": 3, "label": "Scan Supervisor", "method": "validate_operator_role", "validations": "designation IN ['Moulding Supervisor', 'Shift Engineer']", "is_primary_input": 1, "output_mapping": "supervisor_id,supervisor_name"},
           {"idx": 4, "label": "Add Items", "output_mapping": "items"},
           {"idx": 5, "label": "Submit", "output_mapping": ""}
+        ]
+      },
+
+      # -----------------------------------------------------------------------
+      # WEIGHT_MISMATCH_RECONCILE — adjusts batch qty on Ops via Stock Reconciliation
+      # -----------------------------------------------------------------------
+      "WEIGHT_MISMATCH_RECONCILE": {
+        "process_code": "WEIGHT_MISMATCH_RECONCILE",
+        "template_name": "Weight Mismatch Reconcile",
+        "process_name": "Weight Mismatch Reconcile",
+        "sync_strategy": "New ERP Only",
+        "actions": [
+          {
+            "action_id": "ops_stock_reconciliation",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Reconciliation",
+            "condition": "target_system == 'Ops' and (has_wmt_reconcile or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Reconciliation",
+              "purpose": "Stock Reconciliation",
+              "company": "{{config.company}}",
+              "items": "{{wmt_reconcile_se.items}}",
+              "__submit": True
+            })
+          }
+        ]
+      },
+
+      # -----------------------------------------------------------------------
+      # WEIGHT_MISMATCH_TRANSFER — moves difference weight to Scrap/Rejection on Ops
+      # -----------------------------------------------------------------------
+      "WEIGHT_MISMATCH_TRANSFER": {
+        "process_code": "WEIGHT_MISMATCH_TRANSFER",
+        "template_name": "Weight Mismatch Transfer",
+        "process_name": "Weight Mismatch Transfer",
+        "sync_strategy": "New ERP Only",
+        "actions": [
+          {
+            "action_id": "ops_weight_transfer",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_wmt_transfer or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "company": "{{config.company}}",
+              "items": "{{wmt_transfer_se.items}}",
+              "__submit": True
+            })
+          }
         ]
       }
     }
