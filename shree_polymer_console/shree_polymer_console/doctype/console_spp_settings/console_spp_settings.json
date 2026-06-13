@@ -17,11 +17,10 @@
             "label": "General"
         },
         {
-            "description": "Default company used as a fallback when a process template does not specify one.",
+            "description": "Default company name used as a fallback when a process template does not specify one. Free-text — Console deliberately does not host the ERPNext Company doctype (that lives on Ops).",
             "fieldname": "default_company",
-            "fieldtype": "Link",
-            "label": "Default Company",
-            "options": "Company"
+            "fieldtype": "Data",
+            "label": "Default Company"
         },
         {
             "default": "1",
