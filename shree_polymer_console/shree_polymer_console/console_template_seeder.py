@@ -558,12 +558,12 @@ def run():
           {
             "purpose": "Source",
             "legacy_warehouse": "Moulding Unit - SPP INDIA",
-            "ops_warehouse": "Moulding Unit - SPP"
+            "ops_warehouse": "F1 - Moulded - SPP"
           },
           {
             "purpose": "Target",
             "condition": "status == 'Accepted'",
-            "ops_warehouse": "Moulding Unit - SPP",
+            "ops_warehouse": "F1 - Moulded - SPP",
             "legacy_warehouse": "Moulding Unit - SPP INDIA"
           },
           {
@@ -636,12 +636,12 @@ def run():
           {
             "purpose": "Source",
             "legacy_warehouse": "Moulding Unit - SPP INDIA",
-            "ops_warehouse": "Moulding Unit - SPP"
+            "ops_warehouse": "F1 - Moulded - SPP"
           },
           {
             "purpose": "Target",
             "condition": "status == 'Accepted'",
-            "ops_warehouse": "Moulding Unit - SPP",
+            "ops_warehouse": "F1 - Moulded - SPP",
             "legacy_warehouse": "Moulding Unit - SPP INDIA"
           },
           {
@@ -711,12 +711,12 @@ def run():
           {
             "purpose": "Source",
             "legacy_warehouse": "Moulding Unit - SPP INDIA",
-            "ops_warehouse": "Moulding Unit - SPP"
+            "ops_warehouse": "F1 - Moulded - SPP"
           },
           {
             "purpose": "Target",
             "condition": "status == 'Accepted'",
-            "ops_warehouse": "Moulding Unit - SPP",
+            "ops_warehouse": "F1 - Moulded - SPP",
             "legacy_warehouse": "Moulding Unit - SPP INDIA"
           },
           {
@@ -813,18 +813,18 @@ def run():
           {
             "purpose": "Source",
             "legacy_warehouse": "U2-Store - SPP INDIA",
-            "ops_warehouse": "U2-Store - SPP"
+            "ops_warehouse": "Unit-2 Store - SPP"
           },
           {
             "purpose": "Target",
             "condition": "status == 'Accepted'",
-            "ops_warehouse": "U2-Store - SPP",
+            "ops_warehouse": "Unit-2 Store - SPP",
             "legacy_warehouse": "U2-Store - SPP INDIA"
           },
           {
             "purpose": "Scrap",
             "condition": "status == 'Rejected'",
-            "ops_warehouse": "Moulding Rejection - SPP",
+            "ops_warehouse": "F1 - Rejection - SPP",
             "legacy_warehouse": "Moulding Rejection  - SPP INDIA"
           }
         ],
@@ -1218,13 +1218,13 @@ def run():
             "purpose": "Target",
             "condition": "move_to_cut_bit_warehouse",
             "legacy_warehouse": "Cut-Bit Warehouse - SPP INDIA",
-            "ops_warehouse": "Cut-Bit - SPP"
+            "ops_warehouse": "Cutbit - SPP"
           },
           {
             "purpose": "Target",
             "condition": "not move_to_cut_bit_warehouse",
             "legacy_warehouse": "Moulding Unit - SPP INDIA",
-            "ops_warehouse": "Moulding Unit - SPP"
+            "ops_warehouse": "F1 - Moulded - SPP"
           }
         ],
         "steps": [

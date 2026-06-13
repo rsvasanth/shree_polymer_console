@@ -32,12 +32,13 @@ class TestConsoleWeightMismatchTracker(FrappeTestCase):
                     "process_code": "DEFLASH_DISPATCH",
                     "lot_number": "TESTLOT001",
                     "qty": 10.5,
+                    "entry_date": frappe.utils.today(),
                     "operator_id": frappe.db.get_value(
                         "Console Employee", {}, "name"
                     )
                     or "TEST-EMP-001",
                 }
-            ).insert(ignore_if_duplicate=True)
+            ).insert(ignore_if_duplicate=True, ignore_mandatory=True)
 
     def test_create_mismatch_creates_record(self):
         """create_weight_mismatch returns ok=True and creates a record."""
