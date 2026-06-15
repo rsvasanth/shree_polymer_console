@@ -1980,7 +1980,7 @@ def reconcile_failed_ops_transactions(lookback_hours=24, limit=200):
             )
             frappe.db.set_value("Console Transaction Log", log.name, {
                 "status": "Success",
-                "ops_reference": ops_state.get("log_name"),
+                "remote_log_name": ops_state.get("log_name"),
                 "error_message": None,
             })
             frappe.db.commit()
@@ -2224,7 +2224,7 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
                     )
                     frappe.db.set_value("Console Transaction Log", log_name, {
                         "status": "Success",
-                        "ops_reference": ops_state.get("log_name"),
+                        "remote_log_name": ops_state.get("log_name"),
                         "error_message": None,
                     })
                     frappe.db.commit()
