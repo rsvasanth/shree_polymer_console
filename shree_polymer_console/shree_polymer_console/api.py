@@ -3311,6 +3311,20 @@ def _normalise_lot_inspection_payload(payload):
     # FIX: Pass source_wh from the cache so the rejection SE consumes from the
     # actual FG location, not the hardcoded MOULDING_OPS_FG_WAREHOUSE constant.
     cur = flt(payload.get("total_rejected_qty_kg"))
+
+    # Lot rejection moves in Kg (Nos is UI reference only). When the Dash sends
+    # kg=0 (mould blank-weight not populated client-side), recompute it server-side
+    # from rejected pieces x piece weight, so Lot behaves the same as Line/Patrol.
+    if not cur:
+        rejected_nos = flt(payload.get("total_rejected_qty")) or sum(
+            flt(r.get("rejected_nos")) for r in (payload.get("items") or []))
+        if rejected_nos > 0:
+            piece_kg = _resolve_inspection_piece_kg(
+                payload.get("mould") or payload.get("mould_reference"), item, lot)
+            if piece_kg:
+                cur = flt(rejected_nos * piece_kg, 6)
+                payload["total_rejected_qty_kg"] = cur
+
     lot_items = [_inspection_rejection_row(item, cur, batch, source_wh)] if cur > 0 else []
     payload["has_lot_rejection"] = 1 if lot_items else 0
     payload["lot_rejection_se"] = {"items": lot_items, "batch_no": batch}
@@ -6740,10 +6754,11 @@ def create_local_spp_qc_inspection(payload, reference_id):
     # to stay truthful (legacy parity). Resolve the No->Kg factor if the payload
     # didn't carry one.
     factor = flt(fields.get("one_no_qty_equal_kgs") or 0)
-    if factor <= 0 and fields.get("mould_reference"):
-        spec = _resolve_work_planning_mould_spec(fields["mould_reference"], fields.get("product_ref_no"))
-        if spec:
-            factor = flt(_piece_weight_kgs(spec.name) or 0)
+    if factor <= 0:
+        factor = flt(_resolve_inspection_piece_kg(
+            fields.get("mould_reference"), fields.get("product_ref_no"),
+            fields.get("scan_production_lot")) or 0)
+        if factor > 0:
             fields["one_no_qty_equal_kgs"] = factor
     if inspection_type in ("Line Inspection", "Patrol Inspection", "Lot Inspection"):
         total_rejected = sum(cint(r.get("rejected_qty") or 0) for r in defect_rows)
@@ -7254,6 +7269,47 @@ def validate_deflash_receiving_lot(lot_no: str) -> dict:
         base["qty_despatched_nos"] = 0
 
     return base
+
+
+def _resolve_inspection_piece_kg(mould, item, lot=None):
+    """No->Kg piece weight for an inspection, from the identifiers an inspection
+    payload actually carries.
+
+    Inspection payloads send `mould` as a Mould Specification BASE name (e.g.
+    'MLD-5044-E'), NOT the ACC-ASS asset id that _resolve_work_planning_mould_spec
+    expects -- the real Console Mould Specification is '<base>-<item>'
+    (e.g. 'MLD-5044-E-T5044'). Resolve the spec by, in order:
+      1. `mould` as an exact Console Mould Specification name;
+      2. the '<base>-<item>' naming convention;
+      3. `mould` as an asset mould_ref (MPE-style payloads);
+      4. lot -> Console Work Plan Item.mould (asset) -> mould_ref;
+      5. the sole active spec for the item.
+    Returns the piece weight (Kg) via _piece_weight_kgs, or None.
+    """
+    spec_name = None
+    if mould and frappe.db.exists("Console Mould Specification", mould):
+        spec_name = mould
+    if not spec_name and mould and item:
+        cand = f"{mould}-{item}"
+        if frappe.db.exists("Console Mould Specification", cand):
+            spec_name = cand
+    if not spec_name:
+        spec = _resolve_work_planning_mould_spec(mould, item) if mould else None
+        if not spec and lot:
+            asset = frappe.db.get_value(
+                "Console Work Plan Item", {"lot_number": lot}, "mould")
+            if asset:
+                spec = _resolve_work_planning_mould_spec(asset, item)
+        if spec:
+            spec_name = spec.name
+    if not spec_name and item:
+        rows = frappe.get_all(
+            "Console Mould Specification",
+            filters={"spp_ref": item, "is_active": 1},
+            fields=["name"], limit_page_length=2)
+        if len(rows) == 1:
+            spec_name = rows[0].name
+    return _piece_weight_kgs(spec_name) if spec_name else None
 
 
 def _piece_weight_kgs(console_mould_spec_name):

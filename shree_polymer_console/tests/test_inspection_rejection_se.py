@@ -6,9 +6,12 @@ Inspection (which requires MPE) builds ONE consolidated rejection SE for the
 lot's total rejected FG across Line + Patrol + Lot, batched to T<lot>.
 """
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from shree_polymer_console.shree_polymer_console import api
 from shree_polymer_console.shree_polymer_console.api import build_transaction_payload
 
 
@@ -78,3 +81,47 @@ class TestInspectionRejectionSE(FrappeTestCase):
     def test_lot_no_rejection_omits_se(self):
         tx = build_transaction_payload(self._lot_payload(0), target_system="Ops")
         self.assertIsNone(_se_step(tx), "no rejection anywhere -> no SE")
+
+    # --- Nos -> Kg conversion for Lot inspection (the morning bug) -------------
+    # The Dash sends rejected pieces (Nos) with kg=0 when the mould blank weight
+    # isn't populated client-side. The Lot rejection moves in Kg, so the server
+    # must convert Nos -> Kg via the piece weight, else no rejection SE is built.
+
+    def _lot_nos_payload(self, **extra):
+        p = {"metadata": {"process_code": "LOT_INSPECTION"},
+             "reference_id": "P2-REJ-LOT-NOS", "inspection_type": "Lot Inspection",
+             "lot_no": self.LOT, "product_ref_no": "P2-REJ-ITEM",
+             "mould": "MLD-FAKE-A", "total_rejected_qty_kg": 0}
+        p.update(extra)
+        return p
+
+    def test_lot_rejection_converts_nos_to_kg_when_kg_zero(self):
+        with patch.object(api, "_resolve_inspection_piece_kg", return_value=0.002):
+            out = api._normalise_lot_inspection_payload(
+                self._lot_nos_payload(total_rejected_qty=3))
+        self.assertAlmostEqual(out["total_rejected_qty_kg"], 0.006, places=6)
+        items = out["lot_rejection_se"]["items"]
+        self.assertEqual(len(items), 1)
+        self.assertAlmostEqual(float(items[0]["qty"]), 0.006, places=3)
+
+    def test_lot_rejection_kg_from_defect_rows_without_total(self):
+        with patch.object(api, "_resolve_inspection_piece_kg", return_value=0.002):
+            out = api._normalise_lot_inspection_payload(self._lot_nos_payload(
+                items=[{"defect_type": "UNDER_CURE", "rejected_kg": "", "rejected_nos": "3"}]))
+        self.assertEqual(len(out["lot_rejection_se"]["items"]), 1)
+        self.assertAlmostEqual(out["total_rejected_qty_kg"], 0.006, places=6)
+
+    def test_lot_rejection_explicit_kg_is_not_recomputed(self):
+        with patch.object(api, "_resolve_inspection_piece_kg", return_value=0.002) as m:
+            out = api._normalise_lot_inspection_payload(
+                self._lot_nos_payload(total_rejected_qty=3, total_rejected_qty_kg=0.5))
+        self.assertEqual(out["total_rejected_qty_kg"], 0.5)
+        m.assert_not_called()
+
+    def test_lot_rejection_no_piece_weight_omits_se(self):
+        # Unresolvable piece weight -> no fabricated kg, no rejection SE.
+        with patch.object(api, "_resolve_inspection_piece_kg", return_value=None):
+            out = api._normalise_lot_inspection_payload(
+                self._lot_nos_payload(total_rejected_qty=3))
+        self.assertEqual(out["total_rejected_qty_kg"], 0)
+        self.assertFalse(out["lot_rejection_se"]["items"])
