@@ -3919,13 +3919,27 @@ def _deflash_produced_item(received_item, payload_production_item=None):
 
     Legacy resolves it as the parent of the BOM that consumes the T-item; the SPP
     convention is a 1:1 T<n> -> P<n> swap (BOM-P5053-001 produces P5053 from
-    T5053). Prefer an explicit P-item from the payload, else swap the leading T.
+    T5053). The moulded T-item may carry a grade suffix the P-item drops
+    (e.g. 'T4012 TI' -> 'P4012', NOT 'P4012 TI' which is not a stock Item), so
+    build the candidates and return the first that is a real stock Item in the
+    Console master; fall back to the suffix-stripped form when the master can't
+    confirm (which is the correct shape for suffixed items anyway).
     """
+    def _known(code):
+        return bool(code) and bool(frappe.db.exists("Console Item", code))
+
+    candidates = []
     if payload_production_item and str(payload_production_item).startswith("P"):
-        return payload_production_item
+        candidates.append(str(payload_production_item))
     if received_item and str(received_item).startswith("T"):
-        return "P" + str(received_item)[1:]
-    return payload_production_item or received_item
+        body = str(received_item)[1:]
+        candidates.append("P" + body)                       # T5053    -> P5053
+        candidates.append("P" + (body.split() or [body])[0])  # T4012 TI -> P4012
+
+    for cand in candidates:
+        if _known(cand):
+            return cand
+    return candidates[-1] if candidates else (payload_production_item or received_item)
 
 
 def _normalise_deflash_receiving_payload(payload):
