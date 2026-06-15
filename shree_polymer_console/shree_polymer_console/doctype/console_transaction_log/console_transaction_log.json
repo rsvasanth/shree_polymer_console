@@ -17,6 +17,8 @@
         "remote_log_name",
         "remote_reference_doctype",
         "remote_reference_name",
+        "local_docname",
+        "local_docstatus",
         "mix_barcode",
         "fg_item_batch_no",
         "barcode_image",
@@ -89,6 +91,18 @@
             "fieldname": "remote_reference_name",
             "fieldtype": "Data",
             "label": "Remote Reference Name",
+            "read_only": 1
+        },
+        {
+            "fieldname": "local_docname",
+            "fieldtype": "Data",
+            "label": "Local Docname",
+            "read_only": 1
+        },
+        {
+            "fieldname": "local_docstatus",
+            "fieldtype": "Int",
+            "label": "Local Docstatus",
             "read_only": 1
         },
         {
@@ -173,7 +187,7 @@
     ],
     "index_web_pages_for_search": 1,
     "links": [],
-    "modified": "2026-01-20 16:10:00.000000",
+    "modified": "2026-06-15 14:00:00.000000",
     "modified_by": "Administrator",
     "module": "Shree Polymer Console",
     "name": "Console Transaction Log",
