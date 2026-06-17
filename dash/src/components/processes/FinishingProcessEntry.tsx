@@ -172,7 +172,7 @@ export function FinishingProcessEntry({ onComplete, onCancel }: ProcessComponent
         }
     }
 
-    const today = format(now, 'EEE, dd MMM yyyy')
+    const today = format(now, 'yyyy-MM-dd')
     const timeStr = format(now, 'HH:mm')
     const empMismatch = !!(ctx?.operator_id && employee.trim() && employee.trim() !== ctx.operator_id)
 

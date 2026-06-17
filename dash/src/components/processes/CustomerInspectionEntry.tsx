@@ -77,7 +77,7 @@ export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessCompone
         finally { setIsSubmitting(false) }
     }
 
-    const today = format(now, 'EEE, dd MMM yyyy')
+    const today = format(now, 'yyyy-MM-dd')
     const timeStr = format(now, 'HH:mm')
 
     return (

@@ -122,7 +122,7 @@ export function PDIREntry({ onComplete, onCancel }: ProcessComponentProps) {
         } finally { setIsSubmitting(false) }
     }
 
-    const today = format(now, 'EEE, dd MMM yyyy')
+    const today = format(now, 'yyyy-MM-dd')
     const timeStr = format(now, 'HH:mm')
     const good = (parseFloat(inspectedWeight) || 0) - (parseFloat(rejectedWeight) || 0)
 

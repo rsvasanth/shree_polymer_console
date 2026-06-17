@@ -186,7 +186,7 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
         }
     }
 
-    const today = format(now, 'EEE, dd MMM yyyy')
+    const today = format(now, 'yyyy-MM-dd')
     const timeStr = format(now, 'HH:mm')
 
     return (

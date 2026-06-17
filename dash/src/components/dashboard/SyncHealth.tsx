@@ -3,6 +3,16 @@ import { Activity, ShieldCheck, ShieldAlert, Cpu } from "lucide-react"
 import { formatDistanceToNow } from "date-fns"
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
 
+// Guard: a malformed last_health_check (e.g. "0000-00-00 00:00:00" from MySQL,
+// or an unset/invalid value) would throw `RangeError: Invalid time value`
+// inside date-fns and crash the page that mounts this card.
+const safeFormatRelative = (value?: string | null) => {
+    if (!value) return 'N/A'
+    const d = new Date(value)
+    if (isNaN(d.getTime())) return 'N/A'
+    return formatDistanceToNow(d, { addSuffix: true })
+}
+
 export function SyncHealth() {
     const { data, isLoading } = useFrappeGetDoc('Console Device Settings', 'Console Device Settings')
 
@@ -34,7 +44,7 @@ export function SyncHealth() {
                 <div className="flex items-center justify-between">
                     <span className="text-mini font-bold uppercase opacity-60">Last Pulse</span>
                     <span className="text-xs font-semibold uppercase tabular-nums">
-                        {settings.last_health_check ? formatDistanceToNow(new Date(settings.last_health_check), { addSuffix: true }) : 'N/A'}
+                        {safeFormatRelative(settings.last_health_check)}
                     </span>
                 </div>
                 <div className="flex flex-col gap-1 border-t border-primary/5 pt-3">
