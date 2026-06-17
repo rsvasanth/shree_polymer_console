@@ -8,12 +8,30 @@
     "editable_grid": 1,
     "engine": "InnoDB",
     "field_order": [
-        "product",
-        "mould",
+        "mould_identity_section",
+        "mould_ref",
+        "spp_ref",
+        "compound_code",
+        "mould_status",
+        "column_break_identity",
+        "naming_id",
         "is_active",
-        "column_break_head",
         "source_bom",
         "seeded_from_bom",
+        "moulding_params_section",
+        "noof_cavities",
+        "cure_time",
+        "no_of_piece",
+        "no_of_cavity_per_blank",
+        "column_break_params",
+        "shell_weight",
+        "pot_residue",
+        "avg_blank_wtproduct_gms",
+        "wtpiece_avg_gms",
+        "one_no_qty_equal_kgs",
+        "wtlift_avg_gms",
+        "blank_spec_section",
+        "blank_specifications",
         "operations_section",
         "operations_help",
         "operations",
@@ -24,22 +42,45 @@
     ],
     "fields": [
         {
-            "fieldname": "product",
-            "fieldtype": "Link",
+            "fieldname": "mould_identity_section",
+            "fieldtype": "Section Break",
+            "label": "Mould"
+        },
+        {
+            "description": "The mould this definition applies to. One definition per mould.",
+            "fieldname": "mould_ref",
+            "fieldtype": "Data",
             "in_list_view": 1,
             "in_standard_filter": 1,
-            "label": "Product",
-            "options": "Console Item",
+            "label": "Mould Ref",
             "reqd": 1
         },
         {
-            "description": "Leave blank to apply to ALL moulds of this product. Set a specific mould only to override the default for that one mould.",
-            "fieldname": "mould",
-            "fieldtype": "Link",
+            "description": "The finished product (SPP ref) this mould produces.",
+            "fieldname": "spp_ref",
+            "fieldtype": "Data",
             "in_list_view": 1,
             "in_standard_filter": 1,
-            "label": "Mould (optional override)",
-            "options": "Console Mould Specification"
+            "label": "Product (SPP Ref)"
+        },
+        {
+            "fieldname": "compound_code",
+            "fieldtype": "Data",
+            "label": "Compound Code"
+        },
+        {
+            "fieldname": "mould_status",
+            "fieldtype": "Data",
+            "label": "Mould Status"
+        },
+        {
+            "fieldname": "column_break_identity",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "naming_id",
+            "fieldtype": "Data",
+            "label": "Naming ID"
         },
         {
             "default": "1",
@@ -49,11 +90,7 @@
             "label": "Active"
         },
         {
-            "fieldname": "column_break_head",
-            "fieldtype": "Column Break"
-        },
-        {
-            "description": "The BOM this definition's operations were seeded from (audit trail).",
+            "description": "BOM the finishing operations were seeded from (audit).",
             "fieldname": "source_bom",
             "fieldtype": "Data",
             "label": "Source BOM",
@@ -67,6 +104,76 @@
             "read_only": 1
         },
         {
+            "fieldname": "moulding_params_section",
+            "fieldtype": "Section Break",
+            "label": "Moulding Parameters"
+        },
+        {
+            "fieldname": "noof_cavities",
+            "fieldtype": "Data",
+            "label": "No. of Cavities"
+        },
+        {
+            "fieldname": "cure_time",
+            "fieldtype": "Int",
+            "label": "Cure Time"
+        },
+        {
+            "fieldname": "no_of_piece",
+            "fieldtype": "Data",
+            "label": "No. of Piece"
+        },
+        {
+            "fieldname": "no_of_cavity_per_blank",
+            "fieldtype": "Float",
+            "label": "No. of Cavity per Blank"
+        },
+        {
+            "fieldname": "column_break_params",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "shell_weight",
+            "fieldtype": "Float",
+            "label": "Shell Weight"
+        },
+        {
+            "fieldname": "pot_residue",
+            "fieldtype": "Float",
+            "label": "Pot Residue"
+        },
+        {
+            "fieldname": "avg_blank_wtproduct_gms",
+            "fieldtype": "Float",
+            "label": "Avg Blank Wt / Product (gms)"
+        },
+        {
+            "fieldname": "wtpiece_avg_gms",
+            "fieldtype": "Float",
+            "label": "Wt / Piece Avg (gms)"
+        },
+        {
+            "fieldname": "one_no_qty_equal_kgs",
+            "fieldtype": "Float",
+            "label": "1 No Qty = (Kgs)"
+        },
+        {
+            "fieldname": "wtlift_avg_gms",
+            "fieldtype": "Float",
+            "label": "Wt / Lift Avg (gms)"
+        },
+        {
+            "fieldname": "blank_spec_section",
+            "fieldtype": "Section Break",
+            "label": "Blank Specifications"
+        },
+        {
+            "fieldname": "blank_specifications",
+            "fieldtype": "Table",
+            "label": "Blank Specifications",
+            "options": "Console Mould Blank Specification"
+        },
+        {
             "fieldname": "operations_section",
             "fieldtype": "Section Break",
             "label": "Finishing Operations"
@@ -74,7 +181,7 @@
         {
             "fieldname": "operations_help",
             "fieldtype": "HTML",
-            "options": "<p class='text-muted small'>Ordered list of the <b>variable</b> finishing operations for this product/mould (Post Curing, ID/OD Trimming, specialty). Row order = the sequence performed. <b>Final Visual Inspection</b> and <b>PDIR</b> are fixed terminal steps run automatically and must NOT be added here.</p>"
+            "options": "<p class='text-muted small'>Ordered list of the <b>variable</b> finishing operations (Post Curing, ID/OD Trimming, specialty). Row order = sequence performed. <b>Final Visual Inspection</b> and <b>PDIR</b> are fixed terminal steps run automatically and must NOT be added here.</p>"
         },
         {
             "fieldname": "operations",
@@ -96,7 +203,7 @@
         },
         {
             "depends_on": "requires_customer_inspection",
-            "description": "Customer name (free text — Console does not host the Customer doctype; that lives on Ops/Legacy).",
+            "description": "Customer name (free text — Console does not host the Customer doctype).",
             "fieldname": "customer",
             "fieldtype": "Data",
             "label": "Customer"
