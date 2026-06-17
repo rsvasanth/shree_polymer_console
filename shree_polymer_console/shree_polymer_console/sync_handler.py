@@ -410,6 +410,7 @@ def sync_master_data(is_background=False, force=False):
 			"Sheeting Clip": _sync_sheeting_clips,
 			"Blanking Bin": _sync_blanking_bins,
 			"Mould Specification": _sync_mould_specifications,
+			"Product Mould Definition": _sync_product_mould_definitions,
 			"Asset": _sync_assets,
 			"Press Mould Specification": _sync_press_mould_specifications,
 			"Quality Inspection": lambda d: _sync_quality_inspections(d, data.get("quality_inspection_readings", [])),
@@ -1049,6 +1050,84 @@ def _sync_mould_specifications(specs):
 					"wtlift_max_gms": flt(row.get("wtlift_max_gms")),
 					"wtlift_avg_gms": flt(row.get("wtlift_avg_gms"))
 				}).insert(ignore_permissions=True)
+
+def _sync_product_mould_definitions(defs):
+	"""Mirror Ops Product Mould Definition -> Console Product Mould Definition.
+
+	Keyed by mould_ref (both sides autoincrement their names, so the stable
+	business key is the mould). Replaces the operations + blank-spec children
+	on each sync. ignore_links covers the customer QC template / operations
+	that may sync in a later pass.
+	"""
+	print(f"- Product Mould Definitions ({len(defs)})")
+	for d in defs:
+		mould_ref = d.get("mould_ref")
+		if not mould_ref:
+			continue
+
+		values = {
+			"mould_ref": mould_ref,
+			"spp_ref": d.get("spp_ref"),
+			"compound_code": d.get("compound_code"),
+			"mould_status": d.get("mould_status"),
+			"naming_id": d.get("naming_id"),
+			"is_active": cint(d.get("is_active")),
+			"noof_cavities": d.get("noof_cavities"),
+			"cure_time": cint(d.get("cure_time")),
+			"no_of_piece": d.get("no_of_piece"),
+			"no_of_cavity_per_blank": flt(d.get("no_of_cavity_per_blank")),
+			"shell_weight": flt(d.get("shell_weight")),
+			"pot_residue": flt(d.get("pot_residue")),
+			"avg_blank_wtproduct_gms": flt(d.get("avg_blank_wtproduct_gms")),
+			"wtpiece_avg_gms": flt(d.get("wtpiece_avg_gms")),
+			"wtlift_avg_gms": flt(d.get("wtlift_avg_gms")),
+			"requires_customer_inspection": cint(d.get("requires_customer_inspection")),
+			"customer": d.get("customer"),
+			"customer_qc_template": d.get("customer_qc_template"),
+			"ops_name": d.get("name"),
+		}
+
+		existing = frappe.db.get_value(
+			"Console Product Mould Definition", {"mould_ref": mould_ref}, "name"
+		)
+		if existing:
+			doc = frappe.get_doc("Console Product Mould Definition", existing)
+			doc.update(values)
+		else:
+			doc = frappe.get_doc({"doctype": "Console Product Mould Definition", **values})
+
+		doc.last_synced = now()
+		doc.sync_hash = _calculate_hash(values)
+
+		# Replace finishing operations (ordered)
+		doc.set("operations", [])
+		for op in (d.get("operations") or []):
+			doc.append("operations", {
+				"operation": op.get("operation"),
+				"is_mandatory": cint(op.get("is_mandatory")),
+				"notes": op.get("notes"),
+			})
+
+		# Replace blank specifications
+		doc.set("blank_specifications", [])
+		for row in (d.get("blank_specifications") or []):
+			doc.append("blank_specifications", {
+				"blank_type": row.get("blank_type"),
+				"blank_width_mm": flt(row.get("blank_width_mm")),
+				"blank_length_mm": flt(row.get("blank_length_mm")),
+				"blank_thickness_mm": flt(row.get("blank_thickness_mm")),
+				"no_of_piece": flt(row.get("no_of_piece")),
+				"wtpiece_min_gms": flt(row.get("wtpiece_min_gms")),
+				"wtpiece_max_gms": flt(row.get("wtpiece_max_gms")),
+				"wtpiece_avg_gms": flt(row.get("wtpiece_avg_gms")),
+				"wtlift_min_gms": flt(row.get("wtlift_min_gms")),
+				"wtlift_max_gms": flt(row.get("wtlift_max_gms")),
+				"wtlift_avg_gms": flt(row.get("wtlift_avg_gms")),
+			})
+
+		doc.flags.ignore_links = True
+		doc.save(ignore_permissions=True)
+
 
 # Removed _update_config_timestamps as it is now integrated into sync_master_data to prevent conflicts
 
