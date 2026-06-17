@@ -98,7 +98,13 @@ export function U1DispatchEntry({ onComplete, onCancel }: ProcessComponentProps)
                             <div><span className="text-muted-foreground text-xs">Item</span><div className="font-semibold">{ctx.item_code}</div></div>
                             <div><span className="text-muted-foreground text-xs">Batch</span><div className="font-semibold">{ctx.batch_no}</div></div>
                             <div><span className="text-muted-foreground text-xs">From</span><div className="font-semibold">{ctx.warehouse}</div></div>
-                            <div><span className="text-muted-foreground text-xs">Available</span><div className="font-semibold">{ctx.available_qty}</div></div>
+                            <div>
+                                <span className="text-muted-foreground text-xs">Available</span>
+                                <div className="font-semibold">
+                                    {ctx.available_qty} Nos
+                                    {ctx.product_weight > 0 && <span className="ml-2 text-xs opacity-70">({ctx.product_weight} Kg)</span>}
+                                </div>
+                            </div>
                         </CardContent></Card>
                         <div><Label>Dispatch Qty (Nos)</Label><Input value={qty} onChange={e => setQty(e.target.value)} /></div>
                         <Button className="w-full" disabled={submitting} onClick={submit}>

@@ -327,6 +327,35 @@ def get_available_batches(item_code: str, warehouse: str = None) -> dict:
 
 
 @frappe.whitelist()
+def _piece_kgs_for_lot(lot_or_batch):
+    """Best-effort piece weight (Kg) for a finishing/dispatch lot.
+
+    Resolves Console Work Plan Item -> mould -> Mould Specification ->
+    one_no_qty_equal_kgs. Accepts either the raw lot number or a "T<lot>" /
+    "P<lot>" batch — strips the prefix when looking up the work plan item.
+    Returns 0 when nothing matches (the screen treats 0 as "no system weight").
+    """
+    if not lot_or_batch:
+        return 0
+    candidates = {str(lot_or_batch)}
+    s = str(lot_or_batch)
+    if s and s[0].upper() in {"T", "P", "F"}:
+        candidates.add(s[1:])
+    for cand in candidates:
+        wpi = frappe.db.get_value(
+            "Console Work Plan Item",
+            {"lot_number": cand},
+            ["mould", "item"], as_dict=True,
+        )
+        if not wpi or not wpi.mould:
+            continue
+        spec = _resolve_work_planning_mould_spec(wpi.mould, wpi.item)
+        if not spec:
+            continue
+        return flt(_piece_weight_kgs(spec.name) or 0, 6)
+    return 0
+
+
 def validate_u1_dispatch_lot(barcode: str, warehouse: str = None) -> dict:
     """Validate a lot for U1 Dispatch from Console Stock Cache.
 
@@ -376,6 +405,8 @@ def validate_u1_dispatch_lot(barcode: str, warehouse: str = None) -> dict:
             }
 
         row = rows[0]
+        piece_kgs = _piece_kgs_for_lot(row.mix_barcode or row.batch_no or barcode)
+        product_weight = flt(flt(row.available_qty) * piece_kgs, 3) if piece_kgs > 0 else 0
         return {
             "status": "Success",
             "lot": {
@@ -387,6 +418,8 @@ def validate_u1_dispatch_lot(barcode: str, warehouse: str = None) -> dict:
                 "mix_barcode": row.mix_barcode,
                 "available_qty": flt(row.available_qty),
                 "uom": row.stock_uom,
+                "one_no_qty_equal_kgs": piece_kgs,
+                "product_weight": product_weight,
             },
             "matches": rows,
         }
@@ -444,6 +477,8 @@ def validate_u1_receive_lot(barcode: str, warehouse: str = None) -> dict:
             }
 
         row = rows[0]
+        piece_kgs = _piece_kgs_for_lot(row.mix_barcode or row.batch_no or barcode)
+        product_weight = flt(flt(row.available_qty) * piece_kgs, 3) if piece_kgs > 0 else 0
         return {
             "status": "Success",
             "lot": {
@@ -455,6 +490,8 @@ def validate_u1_receive_lot(barcode: str, warehouse: str = None) -> dict:
                 "mix_barcode": row.mix_barcode,
                 "available_qty": flt(row.available_qty),
                 "uom": row.stock_uom,
+                "one_no_qty_equal_kgs": piece_kgs,
+                "product_weight": product_weight,
             },
             "matches": rows,
         }
@@ -1637,11 +1674,17 @@ def _assert_chain_order(process_code, context):
       - Lot Inspection requires a Moulding Production Entry  [Lot needs MPE]
       - Moulding Production Entry requires a Line Inspection [MPE needs Line]
       - single active BOM for the produced item             [multi-BOM guard]
+      - Deflash Dispatch requires Lot Inspection             [post-moulding QC done]
+      - U1 Dispatch requires Deflash Receiving               [vendor return done]
+      - U1 Receive requires U1 Dispatch                      [in-transit started]
 
     Raises frappe.ValidationError; initialize_submission's try/except surfaces
     it to the Dash as a blocking error before any dispatch happens.
     """
-    if process_code not in _INSPECTION_TYPE_BY_CODE and process_code != "MOULDING_PRODUCTION_ENTRY":
+    _CHAIN_GUARDED_CODES = {"DEFLASH_DISPATCH", "U1_DISPATCH", "U1_RECEIVE"}
+    if (process_code not in _INSPECTION_TYPE_BY_CODE
+            and process_code != "MOULDING_PRODUCTION_ENTRY"
+            and process_code not in _CHAIN_GUARDED_CODES):
         return
 
     lot = (context.get("lot_no") or context.get("scan_production_lot")
@@ -1685,6 +1728,40 @@ def _assert_chain_order(process_code, context):
                                  "ops_sync_status": "Success"}):
             frappe.throw(f"No Line Inspection found for lot {lot}. "
                          f"A Line Inspection is required before Moulding Production Entry.")
+
+    # Post-moulding chain: Deflash Dispatch / Receiving -> U1 Dispatch -> U1 Receive.
+    # Each step's local Console doctype is the canonical "did this complete" marker
+    # (ops_sync_status == 'Success'), same convention as the moulding chain above.
+    elif process_code == "DEFLASH_DISPATCH":
+        if not frappe.db.exists(
+            "Console SPP QC Inspection",
+            {"lot_no": lot, "inspection_type": "Lot Inspection", "ops_sync_status": "Success"},
+        ):
+            frappe.throw(
+                f"No Lot Inspection found for lot {lot}. "
+                f"Complete Lot Inspection before Deflash Dispatch."
+            )
+
+    elif process_code == "U1_DISPATCH":
+        if not frappe.db.exists(
+            "Console Deflash Receiving Entry",
+            {"lot_number": lot, "ops_sync_status": "Success"},
+        ):
+            frappe.throw(
+                f"No Deflash Receiving found for lot {lot}. "
+                f"Complete Deflash Receiving before U1 Dispatch."
+            )
+
+    elif process_code == "U1_RECEIVE":
+        # Console U1 Dispatch Entry stores the scanned lot in `lot_no` (not `lot_number`).
+        if not frappe.db.exists(
+            "Console U1 Dispatch Entry",
+            {"lot_no": lot, "ops_sync_status": "Success"},
+        ):
+            frappe.throw(
+                f"No U1 Dispatch found for lot {lot}. "
+                f"Complete U1 Dispatch before U1 Receive."
+            )
 
 
 @frappe.whitelist()
@@ -3463,9 +3540,48 @@ def _normalise_final_visual_payload(payload):
 SUB_LOT_OPS_WAREHOUSE = "Unit-2 Store - SPP"
 
 
+def _next_sublot_batch(parent_batch, explicit=None):
+    """Return the next available sub-lot batch for a parent batch.
+
+    Mirrors smart_screens.utils.generate_sublot.get_next_available_batch_number:
+    counts the prior Repack stock entries against parent_batch and uses
+    `<parent_batch>-<count+1>`, falling forward if that exact name is taken.
+    If the caller passes an explicit sub-lot batch, that wins (only used for
+    re-submission / amendment scenarios).
+    """
+    if explicit:
+        return explicit
+    if not parent_batch:
+        return ""
+    try:
+        repack_count = frappe.db.sql(
+            """SELECT COUNT(DISTINCT sed.parent)
+                 FROM `tabStock Entry Detail` sed
+                 JOIN `tabStock Entry` se ON sed.parent = se.name
+                WHERE sed.batch_no = %s
+                  AND sed.docstatus = 1
+                  AND se.purpose = 'Repack'""",
+            (parent_batch,),
+        )[0][0] or 0
+    except Exception:
+        repack_count = 0
+    suffix = int(repack_count) + 1
+    candidate = f"{parent_batch}-{suffix}"
+    # Avoid collision if a prior Batch exists under the same name
+    while frappe.db.exists("Batch", candidate):
+        suffix += 1
+        candidate = f"{parent_batch}-{suffix}"
+    return candidate
+
+
 def _normalise_sub_lot_payload(payload):
     # Smart-screens generate_sublot: a Repack splitting the parent batch into a
     # sub-lot batch (parent + "-N") for the same item, same warehouse, same qty.
+    #
+    # The sub-lot batch is ALWAYS derived from the P-prefixed parent_batch
+    # (e.g. P26C26Z03 -> P26C26Z03-1). The frontend's `barcode` field is the
+    # scannable mix_barcode used for label printing — NOT the stock batch.
+    # Mixing them up gave us sub-lot batches missing the P prefix.
     import json as _json
     if isinstance(payload, str):
         payload = _json.loads(payload)
@@ -3474,8 +3590,8 @@ def _normalise_sub_lot_payload(payload):
     item = payload.get("item_code") or payload.get("item") or payload.get("production_item")
     parent_batch = payload.get("batch_no") or payload.get("parent_batch")
     qty = flt(payload.get("sublot_qty") or payload.get("inspection_quantity") or payload.get("qty"), 3)
-    sub_batch = (payload.get("barcode") or payload.get("sublot_batch")
-                 or ((str(parent_batch) + "-1") if parent_batch else ""))
+
+    sub_batch = _next_sublot_batch(parent_batch, payload.get("sublot_batch"))
     wh = _resolve_location_warehouse(
         payload.get("warehouse"),
         _template_warehouse("SUB_LOT_PROCESS", "Source", SUB_LOT_OPS_WAREHOUSE))
@@ -7657,6 +7773,8 @@ def get_lot_stock_context(scan=None):
            or frappe.db.get_value("Console Stock Cache", {"mix_barcode": key}, flds, as_dict=True))
     if not row:
         return {"ok": False, "error": f"No stock found for {key}"}
+    piece_kgs = _piece_kgs_for_lot(row.spp_batch_no or row.batch_no or key)
+    product_weight = flt(flt(row.available_qty) * piece_kgs, 3) if piece_kgs > 0 else 0
     return {
         "ok": True,
         "item_code": row.item_code,
@@ -7665,6 +7783,8 @@ def get_lot_stock_context(scan=None):
         "lot_no": row.spp_batch_no or row.batch_no,
         "warehouse": row.warehouse,
         "available_qty": flt(row.available_qty),
+        "one_no_qty_equal_kgs": piece_kgs,
+        "product_weight": product_weight,
     }
 
 
@@ -7730,6 +7850,13 @@ def validate_deflash_dispatch_lot(lot_no: str) -> dict:
     # Source from the lot's actual current warehouse (legacy dispatches from the
     # lot's t_warehouse, not a fixed one); fall back to U2-Store if uncached.
     base["source_warehouse"] = (fg.get("warehouse") if fg else None) or "Unit-2 Store - SPP"
+
+    # System Kg weight = Nos * one_no_qty_equal_kgs (mould-spec piece weight).
+    # The Dash uses this to pre-fill the Product Weight (Kg) input so the operator
+    # sees the expected weight at scan time instead of an empty box.
+    piece_kgs = flt(base.get("one_no_qty_equal_kgs"), 6)
+    qty_nos = flt(base.get("qty"))
+    base["product_weight"] = flt(qty_nos * piece_kgs, 3) if piece_kgs > 0 else 0
     return base
 
 

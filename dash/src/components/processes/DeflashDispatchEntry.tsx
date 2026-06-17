@@ -45,6 +45,7 @@ interface LotInfo {
     batch_no: string
     source_warehouse: string
     qty: number
+    product_weight: number
 }
 
 
@@ -140,6 +141,7 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                 setError(msg?.error || 'Lot not found')
                 return
             }
+            const systemWeightKg = parseFloat(msg.product_weight) || 0
             setLot({
                 lot_no: msg.lot_no || lotScan.trim(),
                 job_card: msg.job_card || '',
@@ -149,10 +151,15 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                 batch_no: msg.batch_no || '',
                 source_warehouse: msg.source_warehouse || 'U2-Store - SPP',
                 qty: parseFloat(msg.qty) || 0,
+                product_weight: systemWeightKg,
             })
             // qtyOverride is Nos (piece count), not kg weight.
             // Do NOT pre-fill with lot.qty (kg stock qty).
             setQtyOverride('')
+            // Product Weight (Kg) — pre-fill with the system-computed Kg weight
+            // (Nos * one_no_qty_equal_kgs from the mould spec). Operator can
+            // override with the observed scale weight if it differs.
+            setProductWeight(systemWeightKg > 0 ? systemWeightKg.toFixed(3) : '')
         } catch (err: any) {
             setError(err.message || 'Failed to validate lot')
         } finally {
