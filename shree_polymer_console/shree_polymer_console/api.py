@@ -1482,7 +1482,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "final_visual_accept_se", "u1_dispatch_se", "u1_receive_se", "packing_se", "wmt_reconcile_se", "wmt_transfer_se", "finishing_pickup_se", "finishing_rejection_se", "finishing_return_se", "pdir_reject_se", "pdir_manufacture_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "final_visual_accept_se", "u1_dispatch_se", "u1_receive_se", "packing_se", "wmt_reconcile_se", "wmt_transfer_se", "finishing_pickup_se", "finishing_rejection_se", "finishing_return_se", "pdir_reject_se", "pdir_manufacture_se", "pdir_manufacture", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -4504,6 +4504,12 @@ def _normalise_pdir_payload(payload):
     payload["fg_batch"] = f_batch
     payload["has_pdir_manufacture"] = 1 if man_items else 0
     payload["pdir_manufacture_se"] = {"items": man_items, "fg_completed_qty": good}
+    # Flat args for the Ops call_function (Work Order + dummy job cards + manufacture)
+    payload["pdir_manufacture"] = {
+        "item": item, "good_qty": good, "lot": lot,
+        "p_batch": p_batch, "f_batch": f_batch,
+        "source_warehouse": insp_wh, "fg_warehouse": fg_wh,
+    }
     return payload
 
 

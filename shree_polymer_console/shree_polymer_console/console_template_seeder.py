@@ -2025,13 +2025,22 @@ def run():
             })
           },
           {
-            "action_id": "ops_pdir_manufacture_se",
-            "action_type": "create_doc",
+            "action_id": "ops_pdir_manufacture",
+            "action_type": "call_function",
             "target_doctype": "Stock Entry",
             "condition": "target_system == 'Ops' and (has_pdir_manufacture or 0) > 0",
             "payload_template": json.dumps({
-              "doctype": "Stock Entry", "stock_entry_type": "Manufacture", "purpose": "Manufacture",
-              "company": "{{config.company}}", "items": "{{pdir_manufacture_se.items}}", "__submit": True
+              "method": "shree_polymer_ops.finishing.pdir_manufacture",
+              "args": {
+                "item": "{{pdir_manufacture.item}}",
+                "good_qty": "{{pdir_manufacture.good_qty}}",
+                "lot": "{{pdir_manufacture.lot}}",
+                "p_batch": "{{pdir_manufacture.p_batch}}",
+                "f_batch": "{{pdir_manufacture.f_batch}}",
+                "source_warehouse": "{{pdir_manufacture.source_warehouse}}",
+                "fg_warehouse": "{{pdir_manufacture.fg_warehouse}}",
+                "company": "{{config.company}}"
+              }
             })
           }
         ],
