@@ -3675,6 +3675,27 @@ def _template_warehouse(process_code, purpose, fallback=None):
     return fallback
 
 
+def _allowed_template_warehouses(process_code, purposes=None):
+    """Return the SET of distinct ops_warehouses configured on a Console Process
+    Template (optionally filtered to specific purposes). Used by normalisers
+    that need to refuse warehouses the template doesn't sanction — e.g. the
+    Packing screen sends the lot's current Stock Cache location, which could
+    silently be a rejection/scrap warehouse the template never allowed.
+    The TEMPLATE is the source of truth; this enforces it."""
+    try:
+        filters = {"parent": process_code, "parenttype": "Console Process Template"}
+        if purposes:
+            filters["purpose"] = ["in", list(purposes)]
+        rows = frappe.get_all(
+            "Console Process Warehouse",
+            filters=filters,
+            fields=["ops_warehouse"],
+        )
+    except Exception:
+        rows = []
+    return {r["ops_warehouse"] for r in rows if r.get("ops_warehouse")}
+
+
 def _normalise_u1_dispatch_payload(payload):
     """Legacy Despatch To U1 Entry.create_stock_entry, ported declaratively.
 
@@ -3850,15 +3871,18 @@ def _normalise_packing_payload(payload):
         payload.get("warehouse"),
         _template_warehouse("PACKING", "Source", PACKING_OPS_WAREHOUSE))
 
-    # Guard against packing rejected/scrapped stock. The screen passes the
-    # lot's current Stock Cache location verbatim — if the scanned lot is
-    # sitting in a rejection or scrap warehouse, the operator has scanned the
-    # wrong batch and the Repack would otherwise produce a "packed" carton
-    # from rejected stock (see SEB-26-01538 — packed F2-Rejection->F2-Rejection).
-    if _looks_like_reject_or_scrap(warehouse):
+    # TEMPLATE is the source of truth: the resolved source warehouse MUST be
+    # one of the warehouses configured on the PACKING process template.
+    # The Packing screen passes warehouse = lot's current Stock Cache location
+    # — which could be a rejection / scrap / wrong-stage warehouse the template
+    # never sanctioned (see SEB-26-01538: packed F2-Rejection -> F2-Rejection).
+    # Refuse upfront with a precise, plain-text error pointing at the config.
+    allowed = _allowed_template_warehouses("PACKING")
+    if allowed and warehouse not in allowed:
         frappe.throw(
-            f"Cannot pack from {warehouse}. The scanned lot is in a "
-            f"rejection / scrap warehouse — verify the batch / lot is correct."
+            f"Packing is not configured for warehouse '{warehouse}'. "
+            f"Allowed (per PACKING process template): "
+            f"{', '.join(sorted(allowed))}. Verify the scanned lot or update the template."
         )
 
     packed_item = (payload.get("packed_item") or payload.get("customer_item")
