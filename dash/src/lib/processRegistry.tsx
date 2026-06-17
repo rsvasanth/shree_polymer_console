@@ -27,6 +27,7 @@ import { DespatchEntry } from '@/components/processes/DespatchEntry'
 import { WorkPlanningEntry } from '@/components/processes/WorkPlanningEntry';
 import { InspectionEntryEntry } from '@/components/processes/InspectionEntryEntry';
 import { FinishingPickupEntry } from '@/components/processes/FinishingPickupEntry';
+import { FinishingProcessEntry } from '@/components/processes/FinishingProcessEntry';
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -112,6 +113,8 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     // Finishing flow
     'FINISHING_PICKUP': FinishingPickupEntry,
     'FinishingPickupEntry': FinishingPickupEntry,
+    'FINISHING_PROCESS': FinishingProcessEntry,
+    'FinishingProcessEntry': FinishingProcessEntry,
 };
 
 /**

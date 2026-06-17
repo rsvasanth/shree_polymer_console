@@ -1323,6 +1323,9 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if process_code == "FINISHING_PICKUP" and not payload.get("finishing_pickup_se"):
         payload = _normalise_finishing_pickup_payload(payload)
 
+    if process_code == "FINISHING_PROCESS" and not payload.get("finishing_rejection_se"):
+        payload = _normalise_finishing_process_payload(payload)
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -1476,7 +1479,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "final_visual_accept_se", "u1_dispatch_se", "u1_receive_se", "packing_se", "wmt_reconcile_se", "wmt_transfer_se", "finishing_pickup_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "final_visual_accept_se", "u1_dispatch_se", "u1_receive_se", "packing_se", "wmt_reconcile_se", "wmt_transfer_se", "finishing_pickup_se", "finishing_rejection_se", "finishing_return_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -4196,6 +4199,134 @@ def get_finishing_pickup_context(scan):
         "customer": pmd.get("customer"),
         "customer_qc_template": pmd.get("customer_qc_template"),
     }
+
+
+FINISHING_REJECTION_WAREHOUSE = "F1 - Rejection - SPP"
+
+
+def _normalise_finishing_process_payload(payload):
+    """Build the stock entries for a Material Processing entry.
+
+    Good portion: no stock action (stays in F1-Finishing tagged the operation,
+    re-tagged at the next pickup; weight loss reconciled at PDIR).
+
+    Rejection (rejected_weight > 0): Material Transfer F1-Finishing -> F1-Rejection,
+    depleting the current operation (from_finishing_operation).
+
+    Return-without-processing (returned_weight > 0): a Repack that splits the
+    returned quantity into a NEW sub-lot and sends it back to the prior
+    operation (or to F1-Store, op cleared, if this was the first operation).
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    payload.setdefault("metadata", {})["process_code"] = "FINISHING_PROCESS"
+
+    item      = payload.get("item") or payload.get("item_code") or ""
+    lot       = payload.get("lot_number") or payload.get("scan_lot_number") or ""
+    batch_no  = payload.get("batch_no") or (("P" + str(lot)) if lot else "")
+    operation = payload.get("operation") or ""
+    prev_op   = payload.get("previous_operation") or ""
+    rejected  = flt(payload.get("rejected_weight"), 3)
+    returned  = flt(payload.get("returned_weight"), 3)
+
+    wip_wh   = _template_warehouse("FINISHING_PROCESS", "Source", FINISHING_WIP_WAREHOUSE)
+    rej_wh   = _template_warehouse("FINISHING_PROCESS", "Scrap", FINISHING_REJECTION_WAREHOUSE)
+    store_wh = _template_warehouse("FINISHING_PICKUP", "Source", FINISHING_SOURCE_WAREHOUSE)
+
+    # --- rejection (Material Transfer) ---
+    rej_items = []
+    if item and rejected > 0:
+        rej_items.append({
+            "item_code": item, "s_warehouse": wip_wh, "t_warehouse": rej_wh,
+            "qty": rejected, "transfer_qty": rejected,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "allow_zero_valuation_rate": 1, "use_serial_batch_fields": 1,
+            "batch_no": batch_no,
+            "from_finishing_operation": operation,
+        })
+    payload["has_finishing_rejection"] = 1 if rej_items else 0
+    payload["finishing_rejection_se"] = {"items": rej_items}
+
+    # --- return without processing (Repack into a new sub-lot, back a step) ---
+    ret_items = []
+    return_sublot = ""
+    if item and returned > 0:
+        is_first = not prev_op
+        return_sublot = (str(batch_no) + "-R1")
+        target_wh = store_wh if is_first else wip_wh
+        target_op = "" if is_first else prev_op
+        # consume from the current operation
+        ret_items.append({
+            "item_code": item, "s_warehouse": wip_wh, "t_warehouse": None,
+            "qty": returned, "transfer_qty": returned,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1, "batch_no": batch_no,
+            "from_finishing_operation": operation,
+        })
+        # produce the returned sub-lot, tagged to the prior operation (or none)
+        ret_items.append({
+            "item_code": item, "s_warehouse": None, "t_warehouse": target_wh,
+            "qty": returned, "transfer_qty": returned,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "is_finished_item": 1, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1, "batch_no": return_sublot,
+            "spp_batch_number": return_sublot,
+            "to_from_finishing_operation": target_op,
+        })
+    payload["return_sublot"] = return_sublot
+    payload["has_finishing_return"] = 1 if ret_items else 0
+    payload["finishing_return_se"] = {"items": ret_items, "fg_completed_qty": returned}
+    return payload
+
+
+@frappe.whitelist()
+def get_finishing_process_context(scan):
+    """Resolve a scanned lot into the OPEN finishing operation to be processed.
+
+    Finds the most recent submitted Product Pickup for the lot that does not yet
+    have a Material Processing entry, and returns its operation, the employee it
+    was issued to (for the must-match validation), and the issued weight.
+    """
+    if not scan:
+        return {"ok": False, "error": "Scan a lot/batch."}
+    lot = str(scan).strip()
+    if lot.upper().startswith("P") and frappe.db.exists("Console Work Plan Item", {"lot_number": lot[1:]}):
+        lot = lot[1:]
+
+    pickups = frappe.get_all(
+        "Console Finishing Pickup Entry",
+        filters={"lot_number": lot, "docstatus": 1},
+        fields=["name", "operation", "previous_operation", "operator_id", "operator_name",
+                "product_weight", "item", "mould", "batch_no"],
+        order_by="creation desc",
+    )
+    if not pickups:
+        return {"ok": False, "error": f"No submitted pickup found for lot {lot}."}
+
+    for p in pickups:
+        processed = frappe.db.exists(
+            "Console Finishing Process Entry",
+            {"lot_number": lot, "operation": p.operation, "docstatus": ["!=", 2]},
+        )
+        if not processed:
+            return {
+                "ok": True,
+                "pickup_reference": p.name,
+                "lot_number": lot,
+                "batch_no": p.batch_no or ("P" + lot),
+                "item": p.item,
+                "mould": p.mould,
+                "operation": p.operation,
+                "previous_operation": p.previous_operation,
+                "operator_id": p.operator_id,
+                "operator_name": p.operator_name,
+                "issued_weight": p.product_weight,
+            }
+
+    return {"ok": False, "error": f"All pickups for lot {lot} are already processed."}
 
 
 # ---------------------------------------------------------------------------
@@ -7638,6 +7769,7 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         "U1_RECEIVE":                 "Console U1 Receive Entry",
         "SUB_LOT_PROCESS":            "Console Sub Lot Process",
         "FINISHING_PICKUP":           "Console Finishing Pickup Entry",
+        "FINISHING_PROCESS":          "Console Finishing Process Entry",
         "WEIGHT_MISMATCH_RECONCILE":  "Console Weight Mismatch Tracker",
         "WEIGHT_MISMATCH_TRANSFER":   "Console Weight Mismatch Tracker",
     }

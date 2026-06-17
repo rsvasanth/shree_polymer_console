@@ -1909,6 +1909,66 @@ def run():
       },
 
       # -----------------------------------------------------------------------
+      # FINISHING_PROCESS — record completion of one finishing operation
+      # -----------------------------------------------------------------------
+      "FINISHING_PROCESS": {
+        "process_code": "FINISHING_PROCESS",
+        "template_name": "Material Processing",
+        "process_category": "Finishing",
+        "sequence": 81,
+        "description": "Record completion of a finishing operation: post-op weight, rejection (-> F1-Rejection), and Return-Without-Processing (-> new sub-lot back to the prior operation). Good portion stays in F1-Finishing (reconciled at PDIR).",
+        "icon": "scissors",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "FinishingProcessEntry",
+        "entry_role": "Finishing Operator",
+        "output_doctypes": "Stock Entry, Console Finishing Process Entry",
+        "sync_strategy": "New ERP Only",
+        "warehouses": [
+          {"purpose": "Source", "ops_warehouse": "F1 - Finishing - SPP", "legacy_warehouse": "F1-Finishing - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "F1 - Finishing - SPP", "legacy_warehouse": "F1-Finishing - SPP INDIA"},
+          {"purpose": "Scrap", "ops_warehouse": "F1 - Rejection - SPP", "legacy_warehouse": "U3-Rejection - SPP INDIA"}
+        ],
+        "actions": [
+          {
+            "action_id": "ops_finishing_rejection_se",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_finishing_rejection or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "company": "{{config.company}}",
+              "items": "{{finishing_rejection_se.items}}",
+              "__submit": True
+            })
+          },
+          {
+            "action_id": "ops_finishing_return_se",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_finishing_return or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Repack",
+              "purpose": "Repack",
+              "company": "{{config.company}}",
+              "items": "{{finishing_return_se.items}}",
+              "__submit": True
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Batch", "is_primary_input": 1, "output_mapping": "scan_lot_number,lot_number,operation"},
+          {"idx": 2, "label": "Scan Employee", "output_mapping": "operator_id"},
+          {"idx": 3, "label": "Processed Weight", "output_mapping": "processed_weight"},
+          {"idx": 4, "label": "Rejection / Return", "output_mapping": "rejected_weight,returned_weight"},
+          {"idx": 5, "label": "Submit", "output_mapping": ""}
+        ]
+      },
+
+      # -----------------------------------------------------------------------
       # WEIGHT_MISMATCH_RECONCILE — adjusts batch qty on Ops via Stock Reconciliation
       # -----------------------------------------------------------------------
       "WEIGHT_MISMATCH_RECONCILE": {
