@@ -3644,6 +3644,20 @@ def _resolve_location_warehouse(value, default):
     return name
 
 
+def _looks_like_reject_or_scrap(warehouse_name):
+    """Heuristic — warehouse name contains 'rejection' or 'scrap'.
+
+    Used by forward-flow normalisers (Packing, etc.) to refuse moving stock
+    OUT of a rejection/scrap warehouse; stock there was already rejected and
+    moving it forward would create a 'packed reject' contradiction. Tied to
+    naming convention (F1 - Rejection - SPP / F1 - Scrap - SPP).
+    """
+    if not warehouse_name:
+        return False
+    lower = str(warehouse_name).lower()
+    return "rejection" in lower or "scrap" in lower
+
+
 def _template_warehouse(process_code, purpose, fallback=None):
     """Read the Ops warehouse for a purpose ('Source'/'Target'/'WIP'/'Scrap')
     from the Console Process Template's `warehouses` child table — the template
@@ -3835,6 +3849,18 @@ def _normalise_packing_payload(payload):
     warehouse = _resolve_location_warehouse(
         payload.get("warehouse"),
         _template_warehouse("PACKING", "Source", PACKING_OPS_WAREHOUSE))
+
+    # Guard against packing rejected/scrapped stock. The screen passes the
+    # lot's current Stock Cache location verbatim — if the scanned lot is
+    # sitting in a rejection or scrap warehouse, the operator has scanned the
+    # wrong batch and the Repack would otherwise produce a "packed" carton
+    # from rejected stock (see SEB-26-01538 — packed F2-Rejection->F2-Rejection).
+    if _looks_like_reject_or_scrap(warehouse):
+        frappe.throw(
+            f"Cannot pack from {warehouse}. The scanned lot is in a "
+            f"rejection / scrap warehouse — verify the batch / lot is correct."
+        )
+
     packed_item = (payload.get("packed_item") or payload.get("customer_item")
                    or payload.get("item"))
     barcode_text = payload.get("barcode_text") or payload.get("mix_barcode")
