@@ -4176,6 +4176,14 @@ def get_finishing_pickup_context(scan):
 
     ops = [o["operation"] for o in pmd.get("operations", [])]
 
+    # Customer pre-pickup gate: clear it once a Pass customer inspection exists.
+    requires_customer = cint(pmd.get("requires_customer_inspection"))
+    if requires_customer and frappe.db.exists(
+        "Console Customer Inspection Entry",
+        {"lot_number": lot, "result": "Pass", "docstatus": 1},
+    ):
+        requires_customer = 0
+
     # Which operations are already done for this lot (from prior pickups)?
     done = frappe.get_all(
         "Console Finishing Pickup Entry",
@@ -4198,10 +4206,89 @@ def get_finishing_pickup_context(scan):
         "next_operations": next_ops,
         "is_first_pickup": 1 if is_first else 0,
         "previous_operation": previous_operation,
-        "requires_customer_inspection": pmd.get("requires_customer_inspection"),
+        "requires_customer_inspection": requires_customer,
         "customer": pmd.get("customer"),
         "customer_qc_template": pmd.get("customer_qc_template"),
     }
+
+
+@frappe.whitelist()
+def get_customer_inspection_context(scan):
+    """Resolve a lot for the customer pre-pickup inspection.
+
+    Returns the customer + QC template the PMD requires, and whether a Pass has
+    already been recorded. ok=False if the PMD does not require a customer
+    inspection (nothing to do).
+    """
+    if not scan:
+        return {"ok": False, "error": "Scan a lot/batch."}
+    lot = str(scan).strip()
+    if lot.upper().startswith("P") and frappe.db.exists("Console Work Plan Item", {"lot_number": lot[1:]}):
+        lot = lot[1:]
+
+    wpi = frappe.db.get_value("Console Work Plan Item", {"lot_number": lot}, ["item", "mould"], as_dict=True)
+    if not wpi or not wpi.mould:
+        return {"ok": False, "error": f"Lot {lot} not found / no mould."}
+
+    from shree_polymer_console.shree_polymer_console.doctype.console_product_mould_definition.console_product_mould_definition import (
+        get_finishing_operations,
+    )
+    pmd = get_finishing_operations(wpi.mould)
+    if not pmd.get("ok"):
+        return {"ok": False, "error": pmd.get("error")}
+    if not cint(pmd.get("requires_customer_inspection")):
+        return {"ok": False, "error": f"Lot {lot} does not require a customer inspection."}
+
+    already = frappe.db.get_value(
+        "Console Customer Inspection Entry",
+        {"lot_number": lot, "docstatus": 1}, ["name", "result"], as_dict=True,
+    )
+    return {
+        "ok": True,
+        "lot_number": lot,
+        "batch_no": "P" + lot,
+        "item": wpi.item,
+        "mould": wpi.mould,
+        "customer": pmd.get("customer"),
+        "customer_qc_template": pmd.get("customer_qc_template"),
+        "already_inspected": already.name if already else None,
+        "already_result": already.result if already else None,
+    }
+
+
+@frappe.whitelist()
+def record_customer_inspection(lot_number, result, notes=None, operator_id=None, batch_no=None,
+                               item=None, mould=None, customer=None, customer_qc_template=None):
+    """Record a customer pre-pickup inspection (Console-local, no stock movement).
+
+    A submitted Pass clears the Product Pickup gate for the lot.
+    """
+    if not lot_number:
+        return {"ok": False, "error": "lot_number is required."}
+    if result not in ("Pass", "Fail"):
+        return {"ok": False, "error": "result must be Pass or Fail."}
+
+    doc = frappe.get_doc({
+        "doctype": "Console Customer Inspection Entry",
+        "lot_number": lot_number,
+        "scan_lot_number": lot_number,
+        "batch_no": batch_no or ("P" + str(lot_number)),
+        "item": item,
+        "mould": mould,
+        "customer": customer,
+        "customer_qc_template": customer_qc_template,
+        "result": result,
+        "notes": notes or "",
+        "operator_id": operator_id,
+        "entry_date": frappe.utils.today(),
+        "submitted_by": frappe.session.user,
+    })
+    doc.flags.ignore_links = True
+    doc.insert(ignore_permissions=True)
+    doc.submit()
+    frappe.db.commit()
+    return {"ok": True, "name": doc.name, "result": result,
+            "gate_cleared": result == "Pass"}
 
 
 FINISHING_REJECTION_WAREHOUSE = "F1 - Rejection - SPP"

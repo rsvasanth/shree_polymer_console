@@ -29,6 +29,7 @@ import { InspectionEntryEntry } from '@/components/processes/InspectionEntryEntr
 import { FinishingPickupEntry } from '@/components/processes/FinishingPickupEntry';
 import { FinishingProcessEntry } from '@/components/processes/FinishingProcessEntry';
 import { PDIREntry } from '@/components/processes/PDIREntry';
+import { CustomerInspectionEntry } from '@/components/processes/CustomerInspectionEntry';
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -118,6 +119,8 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'FinishingProcessEntry': FinishingProcessEntry,
     'PDIR_ENTRY': PDIREntry,
     'PDIREntry': PDIREntry,
+    'CUSTOMER_INSPECTION': CustomerInspectionEntry,
+    'CustomerInspectionEntry': CustomerInspectionEntry,
 };
 
 /**

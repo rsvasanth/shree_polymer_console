@@ -1,0 +1,53 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "autoname": "naming_series:",
+    "creation": "2026-06-17 00:00:00.000000",
+    "docstatus": 0,
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "process_code", "naming_series", "entry_date",
+        "operator_id", "operator_name", "column_break_head",
+        "scan_lot_number", "lot_number", "batch_no", "mould", "item",
+        "inspection_section", "customer", "customer_qc_template", "result",
+        "column_break_insp", "notes", "submitted_by"
+    ],
+    "fields": [
+        {"fieldname": "process_code", "fieldtype": "Data", "label": "Process Code", "read_only": 1, "default": "CUSTOMER_INSPECTION"},
+        {"fieldname": "naming_series", "fieldtype": "Select", "label": "Naming Series", "options": "CCI-.YYYY.-", "reqd": 1},
+        {"fieldname": "entry_date", "fieldtype": "Date", "label": "Entry Date", "default": "Today"},
+        {"fieldname": "operator_id", "fieldtype": "Link", "label": "Inspector", "options": "Console Employee"},
+        {"fieldname": "operator_name", "fieldtype": "Data", "label": "Inspector Name"},
+        {"fieldname": "column_break_head", "fieldtype": "Column Break"},
+        {"fieldname": "scan_lot_number", "fieldtype": "Data", "label": "Scan Lot", "options": "Barcode", "in_list_view": 1},
+        {"fieldname": "lot_number", "fieldtype": "Data", "label": "Lot Number"},
+        {"fieldname": "batch_no", "fieldtype": "Data", "label": "Batch No"},
+        {"fieldname": "mould", "fieldtype": "Data", "label": "Mould", "read_only": 1},
+        {"fieldname": "item", "fieldtype": "Link", "label": "Item", "options": "Console Item"},
+        {"fieldname": "inspection_section", "fieldtype": "Section Break", "label": "Customer Inspection"},
+        {"fieldname": "customer", "fieldtype": "Data", "label": "Customer", "read_only": 1},
+        {"fieldname": "customer_qc_template", "fieldtype": "Data", "label": "Customer QC Template", "read_only": 1},
+        {"fieldname": "result", "fieldtype": "Select", "label": "Result", "options": "\nPass\nFail", "in_list_view": 1, "reqd": 1},
+        {"fieldname": "column_break_insp", "fieldtype": "Column Break"},
+        {"fieldname": "notes", "fieldtype": "Small Text", "label": "Notes / Defects"},
+        {"fieldname": "submitted_by", "fieldtype": "Link", "label": "Submitted By", "options": "Console User"}
+    ],
+    "index_web_pages_for_search": 1,
+    "is_submittable": 1,
+    "links": [],
+    "modified": "2026-06-17 00:00:00.000000",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Customer Inspection Entry",
+    "naming_rule": "By \"Naming Series\" field",
+    "owner": "Administrator",
+    "permissions": [
+        {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "share": 1, "submit": 1, "write": 1, "cancel": 1}
+    ],
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": [],
+    "track_changes": 1
+}

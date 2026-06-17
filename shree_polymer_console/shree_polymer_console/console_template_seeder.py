@@ -1969,6 +1969,30 @@ def run():
       },
 
       # -----------------------------------------------------------------------
+      # CUSTOMER_INSPECTION — pre-pickup gate (Console-local, no stock)
+      # -----------------------------------------------------------------------
+      "CUSTOMER_INSPECTION": {
+        "process_code": "CUSTOMER_INSPECTION",
+        "template_name": "Customer Inspection",
+        "process_category": "Finishing",
+        "sequence": 79,
+        "description": "Customer pre-pickup inspection against the customer-defined SPP QC template. A Pass clears the gate so the lot can be issued into finishing. Console-local — no stock movement.",
+        "icon": "shield-check",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "CustomerInspectionEntry",
+        "entry_role": "Quality Inspector",
+        "output_doctypes": "Console Customer Inspection Entry",
+        "sync_strategy": "New ERP Only",
+        "actions": [],
+        "steps": [
+          {"idx": 1, "label": "Scan Batch", "is_primary_input": 1, "output_mapping": "scan_lot_number,lot_number"},
+          {"idx": 2, "label": "Inspect (Customer Template)", "output_mapping": "result,notes"},
+          {"idx": 3, "label": "Submit", "output_mapping": ""}
+        ]
+      },
+
+      # -----------------------------------------------------------------------
       # PDIR_ENTRY — the ONLY P->F manufacture in finishing (terminal)
       # -----------------------------------------------------------------------
       "PDIR_ENTRY": {
@@ -2081,8 +2105,58 @@ def run():
     except Exception as e:
         print(f"  ⚠️  Failed to seed sync configs: {str(e)}")
 
+    try:
+        seed_material_issue_slip()
+    except Exception as e:
+        print(f"  ⚠️  Failed to seed Material Issue Slip print format: {str(e)}")
+
     frappe.db.commit()
     print("✅ Console templates setup complete!")
+
+
+_MATERIAL_ISSUE_SLIP_HTML = """
+<div style="font-family: monospace; width: 300px; padding: 8px;">
+  <h3 style="text-align:center; margin:4px 0;">MATERIAL ISSUE SLIP</h3>
+  <hr/>
+  <table style="width:100%; font-size:12px;">
+    <tr><td><b>Slip</b></td><td style="text-align:right;">{{ doc.name }}</td></tr>
+    <tr><td><b>Date</b></td><td style="text-align:right;">{{ doc.get("entry_date") }}</td></tr>
+    <tr><td><b>Item</b></td><td style="text-align:right;">{{ doc.get("item") }}</td></tr>
+    <tr><td><b>Batch</b></td><td style="text-align:right;">{{ doc.get("batch_no") }}</td></tr>
+    <tr><td><b>Operation</b></td><td style="text-align:right;">{{ doc.get("operation") }}</td></tr>
+    <tr><td><b>Issued To</b></td><td style="text-align:right;">{{ doc.get("operator_id") }}</td></tr>
+    <tr><td><b>Weight (Kg)</b></td>
+        <td style="text-align:right;"><b>{{ doc.get("processed_weight") or doc.get("product_weight") }}</b></td></tr>
+  </table>
+  <hr/>
+  <p style="text-align:center; font-size:10px;">Scan batch on return to Material Processing</p>
+</div>
+"""
+
+
+def seed_material_issue_slip():
+    """Material Issue Slip print format — usable from both Product Pickup and
+    Material Processing (latest weight). Re-seeded on every migrate."""
+    for dt in ("Console Finishing Pickup Entry", "Console Finishing Process Entry"):
+        if not frappe.db.exists("DocType", dt):
+            continue
+        name = f"Material Issue Slip - {dt.split()[-2]}"  # ...Pickup / ...Process
+        data = {
+            "doctype": "Print Format",
+            "name": name,
+            "doc_type": dt,
+            "standard": "No",
+            "custom_format": 1,
+            "print_format_type": "Jinja",
+            "html": _MATERIAL_ISSUE_SLIP_HTML,
+        }
+        if frappe.db.exists("Print Format", name):
+            pf = frappe.get_doc("Print Format", name)
+            pf.update(data)
+            pf.save(ignore_permissions=True)
+        else:
+            frappe.get_doc(data).insert(ignore_permissions=True)
+    print("  ✅ Material Issue Slip print format seeded")
 
 def upsert_template(code, data):
     """Create or update a Console Process Template with full data."""
