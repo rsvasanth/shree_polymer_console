@@ -1,0 +1,138 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "autoname": "autoincrement",
+    "creation": "2026-06-17 00:00:00.000000",
+    "docstatus": 0,
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "product",
+        "mould",
+        "is_active",
+        "column_break_head",
+        "source_bom",
+        "seeded_from_bom",
+        "operations_section",
+        "operations_help",
+        "operations",
+        "customer_section",
+        "requires_customer_inspection",
+        "customer",
+        "customer_qc_template"
+    ],
+    "fields": [
+        {
+            "fieldname": "product",
+            "fieldtype": "Link",
+            "in_list_view": 1,
+            "in_standard_filter": 1,
+            "label": "Product",
+            "options": "Console Item",
+            "reqd": 1
+        },
+        {
+            "description": "Leave blank to apply to ALL moulds of this product. Set a specific mould only to override the default for that one mould.",
+            "fieldname": "mould",
+            "fieldtype": "Link",
+            "in_list_view": 1,
+            "in_standard_filter": 1,
+            "label": "Mould (optional override)",
+            "options": "Console Mould Specification"
+        },
+        {
+            "default": "1",
+            "fieldname": "is_active",
+            "fieldtype": "Check",
+            "in_list_view": 1,
+            "label": "Active"
+        },
+        {
+            "fieldname": "column_break_head",
+            "fieldtype": "Column Break"
+        },
+        {
+            "description": "The BOM this definition's operations were seeded from (audit trail).",
+            "fieldname": "source_bom",
+            "fieldtype": "Data",
+            "label": "Source BOM",
+            "read_only": 1
+        },
+        {
+            "default": "0",
+            "fieldname": "seeded_from_bom",
+            "fieldtype": "Check",
+            "label": "Seeded from BOM",
+            "read_only": 1
+        },
+        {
+            "fieldname": "operations_section",
+            "fieldtype": "Section Break",
+            "label": "Finishing Operations"
+        },
+        {
+            "fieldname": "operations_help",
+            "fieldtype": "HTML",
+            "options": "<p class='text-muted small'>Ordered list of the <b>variable</b> finishing operations for this product/mould (Post Curing, ID/OD Trimming, specialty). Row order = the sequence performed. <b>Final Visual Inspection</b> and <b>PDIR</b> are fixed terminal steps run automatically and must NOT be added here.</p>"
+        },
+        {
+            "fieldname": "operations",
+            "fieldtype": "Table",
+            "label": "Operations",
+            "options": "Console Product Mould Operation"
+        },
+        {
+            "fieldname": "customer_section",
+            "fieldtype": "Section Break",
+            "label": "Customer Inspection"
+        },
+        {
+            "default": "0",
+            "description": "When set, a customer inspection (using the template below) must be verified BEFORE material can be issued into finishing (before Product Pickup).",
+            "fieldname": "requires_customer_inspection",
+            "fieldtype": "Check",
+            "label": "Requires Customer Inspection (pre-pickup gate)"
+        },
+        {
+            "depends_on": "requires_customer_inspection",
+            "description": "Customer name (free text — Console does not host the Customer doctype; that lives on Ops/Legacy).",
+            "fieldname": "customer",
+            "fieldtype": "Data",
+            "label": "Customer"
+        },
+        {
+            "depends_on": "requires_customer_inspection",
+            "fieldname": "customer_qc_template",
+            "fieldtype": "Link",
+            "label": "Customer QC Template",
+            "options": "Console SPP Inspection Template"
+        }
+    ],
+    "index_web_pages_for_search": 1,
+    "links": [],
+    "modified": "2026-06-17 00:00:00.000000",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Product Mould Definition",
+    "naming_rule": "Autoincrement",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "System Manager",
+            "share": 1,
+            "write": 1
+        }
+    ],
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": [],
+    "track_changes": 1
+}
