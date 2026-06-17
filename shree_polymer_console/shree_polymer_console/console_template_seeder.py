@@ -1969,6 +1969,57 @@ def run():
       },
 
       # -----------------------------------------------------------------------
+      # PDIR_ENTRY — the ONLY P->F manufacture in finishing (terminal)
+      # -----------------------------------------------------------------------
+      "PDIR_ENTRY": {
+        "process_code": "PDIR_ENTRY",
+        "template_name": "PDIR (Finishing)",
+        "process_category": "Finishing",
+        "sequence": 83,
+        "description": "Pre-Dispatch Inspection Report — terminal finishing step. P->F Manufacture: good qty F1-Inspection -> F1-Store (becomes F<lot>); rejected qty stays P -> F1-Rejection. Gated on Final Visual complete.",
+        "icon": "badge-check",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "PDIREntry",
+        "entry_role": "Quality Inspector",
+        "output_doctypes": "Stock Entry, Console PDIR Entry",
+        "sync_strategy": "New ERP Only",
+        "warehouses": [
+          {"purpose": "Source", "ops_warehouse": "F1 - Inspection - SPP", "legacy_warehouse": "F1-Inspection - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "F1 - Store - SPP", "legacy_warehouse": "F1-Store - SPP INDIA"},
+          {"purpose": "Scrap", "ops_warehouse": "F1 - Rejection - SPP", "legacy_warehouse": "U3-Rejection - SPP INDIA"}
+        ],
+        "actions": [
+          {
+            "action_id": "ops_pdir_reject_se",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_pdir_reject or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry", "stock_entry_type": "Material Transfer", "purpose": "Material Transfer",
+              "company": "{{config.company}}", "items": "{{pdir_reject_se.items}}", "__submit": True
+            })
+          },
+          {
+            "action_id": "ops_pdir_manufacture_se",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_pdir_manufacture or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry", "stock_entry_type": "Manufacture", "purpose": "Manufacture",
+              "company": "{{config.company}}", "items": "{{pdir_manufacture_se.items}}", "__submit": True
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Batch", "is_primary_input": 1, "output_mapping": "scan_lot_number,lot_number"},
+          {"idx": 2, "label": "Inspected Weight", "output_mapping": "inspected_weight"},
+          {"idx": 3, "label": "Rejection", "output_mapping": "rejected_weight,rejection_reason"},
+          {"idx": 4, "label": "Submit", "output_mapping": ""}
+        ]
+      },
+
+      # -----------------------------------------------------------------------
       # WEIGHT_MISMATCH_RECONCILE — adjusts batch qty on Ops via Stock Reconciliation
       # -----------------------------------------------------------------------
       "WEIGHT_MISMATCH_RECONCILE": {

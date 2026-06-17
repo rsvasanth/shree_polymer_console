@@ -1326,6 +1326,9 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if process_code == "FINISHING_PROCESS" and not payload.get("finishing_rejection_se"):
         payload = _normalise_finishing_process_payload(payload)
 
+    if process_code == "PDIR_ENTRY" and not payload.get("pdir_manufacture_se"):
+        payload = _normalise_pdir_payload(payload)
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -1479,7 +1482,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "final_visual_accept_se", "u1_dispatch_se", "u1_receive_se", "packing_se", "wmt_reconcile_se", "wmt_transfer_se", "finishing_pickup_se", "finishing_rejection_se", "finishing_return_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "final_visual_accept_se", "u1_dispatch_se", "u1_receive_se", "packing_se", "wmt_reconcile_se", "wmt_transfer_se", "finishing_pickup_se", "finishing_rejection_se", "finishing_return_se", "pdir_reject_se", "pdir_manufacture_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -4327,6 +4330,125 @@ def get_finishing_process_context(scan):
             }
 
     return {"ok": False, "error": f"All pickups for lot {lot} are already processed."}
+
+
+FINISHING_INSPECTION_WAREHOUSE = "F1 - Inspection - SPP"
+FINISHING_FG_WAREHOUSE         = "F1 - Store - SPP"  # finished good lands back in F1-Store
+
+
+def _all_pmd_ops_done(lot):
+    """(done, pending, mould, item) — True when every PMD operation for the lot's
+    mould has a submitted Material Processing entry."""
+    wpi = frappe.db.get_value("Console Work Plan Item", {"lot_number": lot}, ["mould", "item"], as_dict=True)
+    if not wpi or not wpi.mould:
+        return (False, [], None, None)
+    from shree_polymer_console.shree_polymer_console.doctype.console_product_mould_definition.console_product_mould_definition import (
+        get_finishing_operations,
+    )
+    pmd = get_finishing_operations(wpi.mould)
+    if not pmd.get("ok"):
+        return (False, [], wpi.mould, wpi.item)
+    required = [o["operation"] for o in pmd.get("operations", [])]
+    processed = set(frappe.get_all(
+        "Console Finishing Process Entry",
+        filters={"lot_number": lot, "docstatus": 1}, pluck="operation",
+    ))
+    pending = [op for op in required if op not in processed]
+    return (len(pending) == 0 and len(required) > 0, pending, wpi.mould, wpi.item)
+
+
+def _normalise_pdir_payload(payload):
+    """PDIR — the ONLY P->F manufacture in the finishing flow.
+
+    Good qty: Manufacture entry consuming P+lot from F1-Inspection and producing
+    F+lot into F1-Store. Rejected qty: stays P, moves F1-Inspection -> F1-Rejection.
+    (Dummy job cards for BOM operations not in the PMD are a follow-up; the stock
+    movement here is a standalone Manufacture SE, no Work Order required —
+    consistent with Moulding Production Entry.)
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    payload.setdefault("metadata", {})["process_code"] = "PDIR_ENTRY"
+
+    item     = payload.get("item") or payload.get("item_code") or ""
+    lot      = payload.get("lot_number") or payload.get("scan_lot_number") or ""
+    p_batch  = payload.get("batch_no") or (("P" + str(lot)) if lot else "")
+    f_batch  = ("F" + str(lot)) if lot else ""
+    total    = flt(payload.get("inspected_weight") or payload.get("total_weight"), 3)
+    rejected = flt(payload.get("rejected_weight"), 3)
+    good     = flt(total - rejected, 3)
+
+    insp_wh = _template_warehouse("PDIR_ENTRY", "Source", FINISHING_INSPECTION_WAREHOUSE)
+    fg_wh   = _template_warehouse("PDIR_ENTRY", "Target", FINISHING_FG_WAREHOUSE)
+    rej_wh  = _template_warehouse("PDIR_ENTRY", "Scrap", FINISHING_REJECTION_WAREHOUSE)
+
+    # rejected stays P -> F1-Rejection
+    rej_items = []
+    if item and rejected > 0:
+        rej_items.append({
+            "item_code": item, "s_warehouse": insp_wh, "t_warehouse": rej_wh,
+            "qty": rejected, "transfer_qty": rejected,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "allow_zero_valuation_rate": 1, "use_serial_batch_fields": 1,
+            "batch_no": p_batch,
+        })
+    payload["has_pdir_reject"] = 1 if rej_items else 0
+    payload["pdir_reject_se"] = {"items": rej_items}
+
+    # good qty: P -> F manufacture (consume P+lot, produce F+lot to F1-Store)
+    man_items = []
+    if item and good > 0:
+        man_items.append({
+            "item_code": item, "s_warehouse": insp_wh, "t_warehouse": None,
+            "qty": good, "transfer_qty": good,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "is_finished_item": 0, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1, "batch_no": p_batch,
+        })
+        man_items.append({
+            "item_code": item, "s_warehouse": None, "t_warehouse": fg_wh,
+            "qty": good, "transfer_qty": good,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "is_finished_item": 1, "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1, "batch_no": f_batch, "spp_batch_number": f_batch,
+        })
+    payload["fg_batch"] = f_batch
+    payload["has_pdir_manufacture"] = 1 if man_items else 0
+    payload["pdir_manufacture_se"] = {"items": man_items, "fg_completed_qty": good}
+    return payload
+
+
+@frappe.whitelist()
+def get_pdir_context(scan):
+    """Resolve a lot for PDIR — gate on Final Visual completed (good qty in
+    F1-Inspection). Returns item / batch / mould for the P->F manufacture."""
+    if not scan:
+        return {"ok": False, "error": "Scan a lot/batch."}
+    lot = str(scan).strip()
+    if lot.upper().startswith("P") and frappe.db.exists("Console Work Plan Item", {"lot_number": lot[1:]}):
+        lot = lot[1:]
+
+    done, pending, mould, item = _all_pmd_ops_done(lot)
+    if not done:
+        if pending:
+            return {"ok": False, "error": f"Finishing not complete for lot {lot}: {', '.join(pending)} pending."}
+        return {"ok": False, "error": f"Lot {lot} has no completed finishing / definition."}
+
+    fv = frappe.db.exists("Console Finishing Final Visual Entry", {"lot_number": lot, "docstatus": 1}) \
+        if frappe.db.exists("DocType", "Console Finishing Final Visual Entry") else True
+    if not fv:
+        return {"ok": False, "error": f"Final Visual not completed for lot {lot}."}
+
+    return {
+        "ok": True,
+        "lot_number": lot,
+        "batch_no": "P" + lot,
+        "fg_batch": "F" + lot,
+        "item": item,
+        "mould": mould,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -7770,6 +7892,7 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         "SUB_LOT_PROCESS":            "Console Sub Lot Process",
         "FINISHING_PICKUP":           "Console Finishing Pickup Entry",
         "FINISHING_PROCESS":          "Console Finishing Process Entry",
+        "PDIR_ENTRY":                 "Console PDIR Entry",
         "WEIGHT_MISMATCH_RECONCILE":  "Console Weight Mismatch Tracker",
         "WEIGHT_MISMATCH_TRANSFER":   "Console Weight Mismatch Tracker",
     }
