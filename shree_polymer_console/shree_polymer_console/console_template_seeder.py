@@ -1864,6 +1864,51 @@ def run():
       },
 
       # -----------------------------------------------------------------------
+      # FINISHING_PICKUP — issue P-material into finishing (Product Pickup screen)
+      # -----------------------------------------------------------------------
+      "FINISHING_PICKUP": {
+        "process_code": "FINISHING_PICKUP",
+        "template_name": "Product Pickup",
+        "process_category": "Finishing",
+        "sequence": 80,
+        "description": "Issue P-material from F1-Store into F1-Finishing, tagged to the operation + employee. First pickup moves stock; later pickups only re-tag the operation.",
+        "icon": "package-open",
+        "is_active": 1,
+        "company": "Shree Polymer Products",
+        "component_name": "FinishingPickupEntry",
+        "entry_role": "Finishing Operator",
+        "output_doctypes": "Stock Entry, Console Finishing Pickup Entry",
+        "sync_strategy": "New ERP Only",
+        "warehouses": [
+          {"purpose": "Source", "ops_warehouse": "F1 - Store - SPP", "legacy_warehouse": "F1-Store - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "F1 - Finishing - SPP", "legacy_warehouse": "F1-Finishing - SPP INDIA"}
+        ],
+        "actions": [
+          {
+            "action_id": "ops_finishing_pickup_se",
+            "action_type": "create_doc",
+            "target_doctype": "Stock Entry",
+            "condition": "target_system == 'Ops' and (has_finishing_pickup or 0) > 0",
+            "payload_template": json.dumps({
+              "doctype": "Stock Entry",
+              "stock_entry_type": "Material Transfer",
+              "purpose": "Material Transfer",
+              "company": "{{config.company}}",
+              "items": "{{finishing_pickup_se.items}}",
+              "__submit": True
+            })
+          }
+        ],
+        "steps": [
+          {"idx": 1, "label": "Scan Batch", "is_primary_input": 1, "output_mapping": "scan_lot_number,lot_number,batch_no,mould,item"},
+          {"idx": 2, "label": "Issued To (Employee)", "output_mapping": "operator_id,operator_name"},
+          {"idx": 3, "label": "Operation", "output_mapping": "operation"},
+          {"idx": 4, "label": "Weight", "output_mapping": "product_weight"},
+          {"idx": 5, "label": "Submit", "output_mapping": ""}
+        ]
+      },
+
+      # -----------------------------------------------------------------------
       # WEIGHT_MISMATCH_RECONCILE — adjusts batch qty on Ops via Stock Reconciliation
       # -----------------------------------------------------------------------
       "WEIGHT_MISMATCH_RECONCILE": {

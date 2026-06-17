@@ -26,6 +26,7 @@ import { U1ReceiveEntry } from '@/components/processes/U1ReceiveEntry';
 import { DespatchEntry } from '@/components/processes/DespatchEntry'
 import { WorkPlanningEntry } from '@/components/processes/WorkPlanningEntry';
 import { InspectionEntryEntry } from '@/components/processes/InspectionEntryEntry';
+import { FinishingPickupEntry } from '@/components/processes/FinishingPickupEntry';
 
 // Type for process component props
 export interface ProcessComponentProps {
@@ -107,6 +108,10 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'LOT_INSPECTION': InspectionEntryEntry,
     'INCOMING_INSPECTION': InspectionEntryEntry,
     'InspectionEntryEntry': InspectionEntryEntry,
+
+    // Finishing flow
+    'FINISHING_PICKUP': FinishingPickupEntry,
+    'FinishingPickupEntry': FinishingPickupEntry,
 };
 
 /**

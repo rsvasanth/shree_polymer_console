@@ -1320,6 +1320,9 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if process_code == "WEIGHT_MISMATCH_TRANSFER" and not payload.get("wmt_transfer_se"):
         payload = _normalise_wmt_transfer_payload(payload)
 
+    if process_code == "FINISHING_PICKUP" and not payload.get("finishing_pickup_se"):
+        payload = _normalise_finishing_pickup_payload(payload)
+
     # Normalize items in stock_entry_data (Raw Materials use native batch, Finished Items get generated)
     if payload.get("stock_entry_data") and "items" in payload["stock_entry_data"]:
         for item in payload["stock_entry_data"]["items"]:
@@ -1473,7 +1476,7 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
             action_payload_str = _replace_placeholder(action_payload_str, f"config.{key}", value)
 
         # 2. Resolve {{obj_key.field}} — handles both scalars and lists (e.g. stock_entry_data.items)
-        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "final_visual_accept_se", "u1_dispatch_se", "u1_receive_se", "packing_se", "wmt_reconcile_se", "wmt_transfer_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
+        for obj_key in ["job_card_data", "work_order_data", "stock_entry_data", "asset_movement_data", "manufacture_se", "moulding_asset_movement", "lot_rejection_se", "deflash_dispatch_se", "deflash_receipt_se", "incoming_rejection_se", "sub_lot_se", "final_visual_se", "final_visual_accept_se", "u1_dispatch_se", "u1_receive_se", "packing_se", "wmt_reconcile_se", "wmt_transfer_se", "finishing_pickup_se", "metadata", "legacy_payload", "compound_inspection_data", "quality_inspection_data", "compound_deviation_data", "rework_data", "final_mixing_data"]:
             obj = payload.get(obj_key, {})
             if isinstance(obj, dict):
                 for key, value in obj.items():
@@ -4060,6 +4063,139 @@ def _normalise_deflash_receiving_payload(payload):
         "fg_completed_qty": qty_in_nos,
     }
     return payload
+
+
+# ---------------------------------------------------------------------------
+# Finishing normalizers
+# ---------------------------------------------------------------------------
+
+FINISHING_SOURCE_WAREHOUSE = "F1 - Store - SPP"      # P-material waits here
+FINISHING_WIP_WAREHOUSE    = "F1 - Finishing - SPP"  # finishing happens here
+
+
+def _normalise_finishing_pickup_payload(payload):
+    """Build the Material Transfer SE for a Product Pickup.
+
+    First pickup: move the P-item F1-Store -> F1-Finishing and tag the target
+    with the operation it is issued for (to_from_finishing_operation).
+
+    Re-tag (is_first_pickup = 0): a same-warehouse F1-Finishing -> F1-Finishing
+    move that advances the operation tag — deplete the previous operation
+    (from_finishing_operation) and add to the new one
+    (to_from_finishing_operation). No physical warehouse change.
+
+    The dimension fields are the ones ERPNext generates for the 'Finishing
+    Operation' inventory dimension (source_fieldname=from_finishing_operation):
+      - from_finishing_operation     -> source / outgoing dimension
+      - to_from_finishing_operation  -> target / incoming dimension
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    payload.setdefault("metadata", {})["process_code"] = "FINISHING_PICKUP"
+
+    item       = payload.get("item") or payload.get("item_code") or ""
+    lot        = payload.get("lot_number") or payload.get("scan_lot_number") or ""
+    batch_no   = payload.get("batch_no") or (("P" + str(lot)) if lot else "")
+    spp_batch  = payload.get("spp_batch_no") or lot
+    weight     = flt(payload.get("product_weight") or payload.get("weight"), 3)
+    operation  = payload.get("operation") or ""
+    prev_op    = payload.get("previous_operation") or ""
+    is_first   = cint(payload.get("is_first_pickup", 1))
+
+    wip_wh = _template_warehouse("FINISHING_PICKUP", "Target", FINISHING_WIP_WAREHOUSE)
+    if is_first:
+        source_wh = (payload.get("source_warehouse")
+                     or _template_warehouse("FINISHING_PICKUP", "Source", FINISHING_SOURCE_WAREHOUSE))
+        from_op = ""          # P-material in F1-Store carries no operation yet
+    else:
+        # Re-tag: stock stays in F1-Finishing; only the operation advances.
+        source_wh = wip_wh
+        from_op = prev_op
+
+    items = []
+    if item and weight > 0:
+        items.append({
+            "item_code": item,
+            "s_warehouse": source_wh,
+            "t_warehouse": wip_wh,
+            "qty": weight, "transfer_qty": weight,
+            "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
+            "allow_zero_valuation_rate": 1,
+            "use_serial_batch_fields": 1,
+            "batch_no": batch_no,
+            "spp_batch_number": spp_batch,
+            "from_finishing_operation": from_op,
+            "to_from_finishing_operation": operation,
+        })
+
+    payload["has_finishing_pickup"] = 1 if items else 0
+    payload["finishing_pickup_se"] = {"items": items, "is_first_pickup": is_first}
+    return payload
+
+
+@frappe.whitelist()
+def get_finishing_pickup_context(scan):
+    """Resolve a scanned finishing lot/batch into its pickup context.
+
+    Scan the P-lot -> find the mould it was produced from (via Console Work Plan
+    Item) -> resolve the Product Mould Definition -> return the operation route
+    and the pre-pickup customer-inspection gate, plus what's already been picked
+    up (to decide first-pickup vs re-tag and which operation is next).
+    """
+    if not scan:
+        return {"ok": False, "error": "Scan a lot/batch."}
+
+    lot = str(scan).strip()
+    # Tolerate a scanned P-batch like "P26F13X01"
+    if lot.upper().startswith("P") and frappe.db.exists("Console Work Plan Item", {"lot_number": lot[1:]}):
+        lot = lot[1:]
+
+    wpi = frappe.db.get_value(
+        "Console Work Plan Item", {"lot_number": lot},
+        ["item", "mould", "lot_number"], as_dict=True,
+    )
+    if not wpi:
+        return {"ok": False, "error": f"Lot {lot} not found in Work Planning."}
+    if not wpi.mould:
+        return {"ok": False, "error": f"Lot {lot} has no mould assigned."}
+
+    from shree_polymer_console.shree_polymer_console.doctype.console_product_mould_definition.console_product_mould_definition import (
+        get_finishing_operations,
+    )
+    pmd = get_finishing_operations(wpi.mould)
+    if not pmd.get("ok"):
+        return {"ok": False, "error": pmd.get("error"), "mould": wpi.mould, "item": wpi.item}
+
+    ops = [o["operation"] for o in pmd.get("operations", [])]
+
+    # Which operations are already done for this lot (from prior pickups)?
+    done = frappe.get_all(
+        "Console Finishing Pickup Entry",
+        filters={"lot_number": lot, "docstatus": 1},
+        pluck="operation",
+    )
+    next_ops = [o for o in ops if o not in done]
+    is_first = len(done) == 0
+    previous_operation = done[-1] if done else ""
+
+    return {
+        "ok": True,
+        "lot_number": lot,
+        "batch_no": "P" + lot,
+        "item": wpi.item,
+        "mould": wpi.mould,
+        "definition": pmd.get("definition"),
+        "operations": ops,
+        "operations_done": done,
+        "next_operations": next_ops,
+        "is_first_pickup": 1 if is_first else 0,
+        "previous_operation": previous_operation,
+        "requires_customer_inspection": pmd.get("requires_customer_inspection"),
+        "customer": pmd.get("customer"),
+        "customer_qc_template": pmd.get("customer_qc_template"),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -7501,6 +7637,7 @@ def update_local_domain_record(process_type, reference_id, status, target, captu
         "U1_DISPATCH":                "Console U1 Dispatch Entry",
         "U1_RECEIVE":                 "Console U1 Receive Entry",
         "SUB_LOT_PROCESS":            "Console Sub Lot Process",
+        "FINISHING_PICKUP":           "Console Finishing Pickup Entry",
         "WEIGHT_MISMATCH_RECONCILE":  "Console Weight Mismatch Tracker",
         "WEIGHT_MISMATCH_TRANSFER":   "Console Weight Mismatch Tracker",
     }
