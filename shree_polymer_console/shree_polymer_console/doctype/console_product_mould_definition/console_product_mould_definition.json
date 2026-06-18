@@ -10,6 +10,7 @@
     "field_order": [
         "mould_identity_section",
         "mould_ref",
+        "mould_item_name",
         "spp_ref",
         "compound_code",
         "mould_status",
@@ -49,13 +50,23 @@
             "label": "Mould"
         },
         {
-            "description": "The mould this definition applies to. One definition per mould.",
+            "description": "Asset ID of the mould (mirror of Ops PMD.mould_ref).",
             "fieldname": "mould_ref",
             "fieldtype": "Data",
             "in_list_view": 1,
             "in_standard_filter": 1,
-            "label": "Mould Ref",
-            "reqd": 1
+            "label": "Mould Ref (Asset ID)",
+            "reqd": 1,
+            "read_only": 1
+        },
+        {
+            "description": "Asset's Item Name (e.g. MLD-5044-C). This is the key the Console business layer (MPE / inspection) uses for PMD lookups.",
+            "fieldname": "mould_item_name",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "in_standard_filter": 1,
+            "label": "Mould Item Name",
+            "read_only": 1
         },
         {
             "description": "The finished product (SPP ref) this mould produces.",

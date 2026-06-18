@@ -1070,6 +1070,7 @@ def _sync_product_mould_definitions(defs):
 
 		values = {
 			"mould_ref": mould_ref,
+			"mould_item_name": d.get("mould_item_name"),
 			"spp_ref": d.get("spp_ref"),
 			"compound_code": d.get("compound_code"),
 			"mould_status": d.get("mould_status"),

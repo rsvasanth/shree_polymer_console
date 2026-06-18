@@ -2716,7 +2716,15 @@ def _moulding_shell(bom_no, mould_ref, production_item, lifts, cavities):
     if not mould_ref or not (flt(lifts) and flt(cavities)):
         return None
 
+    # mould_ref can arrive as either the Asset ID (ACC-ASS-...) or the Asset's
+    # Item Name (MLD-...). PMD stores both — try the Item Name key first since
+    # that's what MPE/inspection payloads use; fall back to the Asset-ID key.
     pmd = frappe.db.get_value(
+        "Console Product Mould Definition",
+        {"mould_item_name": mould_ref},
+        ["has_shell", "shell_item", "shell_weight"],
+        as_dict=True,
+    ) or frappe.db.get_value(
         "Console Product Mould Definition",
         {"mould_ref": mould_ref},
         ["has_shell", "shell_item", "shell_weight"],
@@ -8111,7 +8119,14 @@ def _piece_weight_kgs(console_mould_spec_name):
 
     shell_gms = 0.0
     if spec.mould_ref:
+        # Console Mould Spec.mould_ref is the Item Name (MLD-xxx); PMD stores
+        # this on mould_item_name. Fall back to PMD.mould_ref for legacy rows.
         pmd = frappe.db.get_value(
+            "Console Product Mould Definition",
+            {"mould_item_name": spec.mould_ref},
+            ["has_shell", "shell_weight"],
+            as_dict=True,
+        ) or frappe.db.get_value(
             "Console Product Mould Definition",
             {"mould_ref": spec.mould_ref},
             ["has_shell", "shell_weight"],

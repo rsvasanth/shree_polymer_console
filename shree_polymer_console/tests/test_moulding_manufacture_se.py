@@ -183,7 +183,8 @@ class TestMouldingManufactureSE(FrappeTestCase):
 
         frappe.get_doc({
             "doctype": "Console Product Mould Definition",
-            "mould_ref": "TEST-SHELL-MOULD", "spp_ref": "T-SHELLITEM",
+            "mould_ref": "ACC-ASS-TEST-SHELL", "mould_item_name": "TEST-SHELL-MOULD",
+            "spp_ref": "T-SHELLITEM",
             "has_shell": 1, "shell_item": "TEST-SHELL-ITEM", "shell_weight": 20,
             "ops_name": "TEST-SHELL-PMD",
         }).insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
@@ -220,14 +221,15 @@ class TestMouldingManufactureSE(FrappeTestCase):
         # A mould with no PMD shell -> no shell row.
         frappe.get_doc({
             "doctype": "Console Product Mould Definition",
-            "mould_ref": "TEST-NOSHELL-MOULD", "spp_ref": "T-NOSHELL",
+            "mould_ref": "ACC-ASS-TEST-NOSHELL", "mould_item_name": "TEST-NOSHELL-MOULD",
+            "spp_ref": "T-NOSHELL",
             "has_shell": 0, "ops_name": "TEST-NOSHELL-PMD",
         }).insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
         self.assertIsNone(_moulding_shell(None, "TEST-NOSHELL-MOULD", "T-NOSHELL", 10, 8))
 
         frappe.db.delete("Console Stock Cache", {"item_code": "TEST-SHELL-ITEM"})
-        frappe.db.delete("Console Product Mould Definition", {"mould_ref": "TEST-SHELL-MOULD"})
-        frappe.db.delete("Console Product Mould Definition", {"mould_ref": "TEST-NOSHELL-MOULD"})
+        frappe.db.delete("Console Product Mould Definition", {"mould_ref": "ACC-ASS-TEST-SHELL"})
+        frappe.db.delete("Console Product Mould Definition", {"mould_ref": "ACC-ASS-TEST-NOSHELL"})
 
     def test_line_patrol_rejection_mass_balance(self):
         lot = "MPE-LR-LOT"
