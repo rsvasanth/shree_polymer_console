@@ -6,32 +6,37 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { CheckCircle2, AlertCircle, Barcode, Loader2, ShieldCheck, XCircle } from 'lucide-react'
+import { CheckCircle2, AlertCircle, Barcode, Loader2, ShieldCheck, XCircle, ListChecks } from 'lucide-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
+interface OpRow {
+    operation: string
+    customer_qc_template?: string | null
+    already_inspected?: string | null
+    already_result?: string | null
+    gate_cleared: number
+}
 interface CustomerCtx {
     lot_number: string
     batch_no: string
     item: string
     mould: string
-    customer?: string
-    customer_qc_template?: string
-    already_inspected?: string | null
-    already_result?: string | null
+    operations: OpRow[]
 }
 
 export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessComponentProps) {
     const [lotScan, setLotScan] = useState<string>('')
     const [ctx, setCtx] = useState<CustomerCtx | null>(null)
+    const [selectedOp, setSelectedOp] = useState<string>('')
     const [employee, setEmployee] = useState<string>('')
     const [notes, setNotes] = useState<string>('')
 
-    const [isValidating, setIsValidating] = useState<boolean>(false)
-    const [error, setError] = useState<string>('')
-    const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
-    const [done, setDone] = useState<{ result: string; name: string } | null>(null)
+    const [isValidating, setIsValidating] = useState(false)
+    const [error, setError] = useState('')
+    const [isSubmitting, setIsSubmitting] = useState(false)
+    const [recap, setRecap] = useState<{ operation: string; result: string; name: string } | null>(null)
 
     const [now, setNow] = useState<Date>(new Date())
     useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t) }, [])
@@ -42,104 +47,149 @@ export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessCompone
 
     useEffect(() => { setTimeout(() => lotInputRef.current?.focus(), 50) }, [])
 
+    const refreshContext = async (lot: string) => {
+        const result = await getContext({ scan: lot }) as any
+        return (result?.message || result) as { ok?: boolean; error?: string } & CustomerCtx
+    }
+
     const handleLotScan = async (e?: React.FormEvent) => {
         e?.preventDefault()
         if (!lotScan.trim()) { setError('Scan a lot/batch'); return }
         setIsValidating(true); setError('')
         try {
-            const result = await getContext({ scan: lotScan.trim() }) as any
-            const msg = result?.message || result
+            const msg = await refreshContext(lotScan.trim())
             if (!msg?.ok) { setError(msg?.error || 'Lot not recognized'); setCtx(null); return }
             setCtx(msg as CustomerCtx)
+            const firstPending = msg.operations?.find(o => !o.gate_cleared)
+            setSelectedOp(firstPending?.operation || msg.operations?.[0]?.operation || '')
         } catch (err: any) { setError(err.message || 'Failed to resolve lot') }
         finally { setIsValidating(false) }
     }
 
     const reset = () => {
-        setLotScan(''); setCtx(null); setEmployee(''); setNotes(''); setError(''); setDone(null)
+        setLotScan(''); setCtx(null); setSelectedOp(''); setEmployee(''); setNotes('')
+        setError(''); setRecap(null)
         setTimeout(() => lotInputRef.current?.focus(), 50)
     }
 
     const submit = async (result: 'Pass' | 'Fail') => {
-        if (!ctx) return
+        if (!ctx || !selectedOp) { setError('Pick an operation first'); return }
         if (result === 'Fail' && !notes.trim()) { setError('Enter the failure details'); return }
         setIsSubmitting(true); setError('')
         try {
+            const opRow = ctx.operations.find(o => o.operation === selectedOp)
             const res = await recordInspection({
-                lot_number: ctx.lot_number, result, notes: notes.trim(),
+                lot_number: ctx.lot_number, operation: selectedOp, result, notes: notes.trim(),
                 operator_id: employee.trim(), batch_no: ctx.batch_no, item: ctx.item,
-                mould: ctx.mould, customer: ctx.customer, customer_qc_template: ctx.customer_qc_template,
+                mould: ctx.mould, customer: null, customer_qc_template: opRow?.customer_qc_template || null,
             }) as any
             const msg = res?.message || res
             if (!msg?.ok) { setError(msg?.error || 'Failed to record inspection'); return }
-            setDone({ result: msg.result, name: msg.name })
+            setRecap({ operation: selectedOp, result: msg.result, name: msg.name })
+            // Refresh the per-op context so the row shows as cleared.
+            const fresh = await refreshContext(ctx.lot_number)
+            if (fresh?.ok) {
+                setCtx(fresh as CustomerCtx)
+                // Auto-advance selection to the next pending op (if any)
+                const nextPending = (fresh as CustomerCtx).operations.find(o => !o.gate_cleared)
+                setSelectedOp(nextPending?.operation || '')
+                setNotes('')
+            }
         } catch (err: any) { setError(err.message || String(err)) }
         finally { setIsSubmitting(false) }
     }
 
     const today = format(now, 'yyyy-MM-dd')
     const timeStr = format(now, 'HH:mm')
+    const allDone = ctx && ctx.operations.every(o => o.gate_cleared)
 
     return (
-        <ProcessScreen icon={ShieldCheck} title="Customer Inspection" subtitle="Pre-pickup gate" date={today} time={timeStr} onCancel={onCancel}>
-            <div className="flex flex-col gap-4 max-w-2xl">
+        <ProcessScreen icon={ShieldCheck} title="Customer Inspection" subtitle="Per-operation gate" date={today} time={timeStr} onCancel={onCancel}>
+            <div className="flex flex-col gap-4 max-w-3xl">
                 {error && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
-
-                {!done && (
-                    <form onSubmit={handleLotScan} className="flex gap-2 items-end">
-                        <div className="flex-1">
-                            <Label className="text-xs uppercase tracking-wide opacity-70">Scan Lot / Batch</Label>
-                            <div className="relative">
-                                <Barcode className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 opacity-50" />
-                                <Input ref={lotInputRef} value={lotScan} onChange={e => setLotScan(e.target.value)} placeholder="Scan P-lot…" className="pl-8 font-mono" disabled={!!ctx} />
-                            </div>
-                        </div>
-                        {!ctx && <Button type="submit" disabled={isValidating}>{isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Resolve'}</Button>}
-                        {ctx && <Button type="button" variant="outline" onClick={reset}>Reset</Button>}
-                    </form>
+                {recap && (
+                    <Alert>
+                        <AlertDescription>Recorded <b>{recap.result}</b> for <b>{recap.operation}</b> · {recap.name}</AlertDescription>
+                    </Alert>
                 )}
 
-                {ctx && !done && (
+                <form onSubmit={handleLotScan} className="flex gap-2 items-end">
+                    <div className="flex-1">
+                        <Label className="text-xs uppercase tracking-wide opacity-70">Scan Lot / Batch</Label>
+                        <div className="relative">
+                            <Barcode className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 opacity-50" />
+                            <Input ref={lotInputRef} value={lotScan} onChange={e => setLotScan(e.target.value)} placeholder="Scan P-lot…" className="pl-8 font-mono" disabled={!!ctx} />
+                        </div>
+                    </div>
+                    {!ctx && <Button type="submit" disabled={isValidating}>{isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Resolve'}</Button>}
+                    {ctx && <Button type="button" variant="outline" onClick={reset}>Reset</Button>}
+                </form>
+
+                {ctx && (
                     <Card>
                         <CardContent className="pt-6 flex flex-col gap-4">
-                            <div className="grid grid-cols-2 gap-3 text-sm">
+                            <div className="grid grid-cols-3 gap-3 text-sm">
+                                <div><span className="opacity-60">Lot</span><p className="font-mono font-semibold">{ctx.lot_number}</p></div>
                                 <div><span className="opacity-60">Item</span><p className="font-mono font-semibold">{ctx.item}</p></div>
-                                <div><span className="opacity-60">Customer</span><p className="font-semibold">{ctx.customer || '—'}</p></div>
-                                <div className="col-span-2"><span className="opacity-60">QC Template</span><p className="font-mono">{ctx.customer_qc_template || '—'}</p></div>
+                                <div><span className="opacity-60">Mould</span><p className="font-mono font-semibold">{ctx.mould}</p></div>
                             </div>
-                            {ctx.already_inspected && (
-                                <Alert><AlertDescription>Already inspected: <b>{ctx.already_result}</b> ({ctx.already_inspected})</AlertDescription></Alert>
-                            )}
-                            <div>
-                                <Label className="text-xs uppercase tracking-wide opacity-70">Inspector (optional)</Label>
-                                <Input value={employee} onChange={e => setEmployee(e.target.value)} placeholder="Scan inspector ID…" className="font-mono" />
-                            </div>
-                            <div>
-                                <Label className="text-xs uppercase tracking-wide opacity-70">Notes / Defects</Label>
-                                <Textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Inspection notes…" rows={3} />
-                            </div>
-                            <div className="grid grid-cols-2 gap-3">
-                                <Button onClick={() => submit('Pass')} disabled={isSubmitting} className="bg-green-600 hover:bg-green-700">
-                                    {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />} Pass — clear gate
-                                </Button>
-                                <Button onClick={() => submit('Fail')} disabled={isSubmitting} variant="destructive">
-                                    <XCircle className="h-4 w-4 mr-2" /> Fail
-                                </Button>
-                            </div>
-                        </CardContent>
-                    </Card>
-                )}
 
-                {done && (
-                    <Card>
-                        <CardContent className="pt-6 flex flex-col gap-3 items-center text-center">
-                            {done.result === 'Pass'
-                                ? <CheckCircle2 className="h-10 w-10 text-green-600" />
-                                : <XCircle className="h-10 w-10 text-red-600" />}
-                            <p className="font-semibold text-lg">{done.result === 'Pass' ? 'Gate cleared' : 'Inspection failed'}</p>
-                            <p className="text-sm opacity-60 font-mono">{done.name}</p>
-                            <p className="text-sm opacity-70">{done.result === 'Pass' ? 'Lot can now be issued into finishing.' : 'Lot cannot be issued — resolve and re-inspect.'}</p>
-                            <Button className="mt-2 w-full" onClick={() => { reset(); onComplete?.() }}>Next Lot</Button>
+                            {/* Per-op status list */}
+                            <div className="border rounded">
+                                <div className="px-3 py-2 text-xs uppercase tracking-wide opacity-60 border-b flex items-center gap-2"><ListChecks className="h-3 w-3" /> Operations Requiring Customer Inspection</div>
+                                {ctx.operations.map(op => (
+                                    <button
+                                        key={op.operation}
+                                        type="button"
+                                        onClick={() => !op.gate_cleared && setSelectedOp(op.operation)}
+                                        disabled={!!op.gate_cleared}
+                                        className={`w-full flex items-center justify-between px-3 py-2 text-sm border-b last:border-b-0 ${
+                                            op.gate_cleared
+                                                ? 'bg-green-50 text-green-700 cursor-default'
+                                                : selectedOp === op.operation ? 'bg-blue-50' : 'hover:bg-muted/50'
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-2">
+                                            {op.gate_cleared ? <CheckCircle2 className="h-4 w-4 text-green-600" /> : <ShieldCheck className="h-4 w-4 opacity-50" />}
+                                            <span className="font-medium">{op.operation}</span>
+                                            {op.customer_qc_template && <span className="text-xs opacity-60 font-mono">({op.customer_qc_template})</span>}
+                                        </div>
+                                        <span className="text-xs font-semibold uppercase">
+                                            {op.gate_cleared ? 'PASS' : op.already_result === 'Fail' ? 'Fail — redo' : 'PENDING'}
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
+
+                            {allDone ? (
+                                <Alert>
+                                    <CheckCircle2 className="h-4 w-4 text-green-600" />
+                                    <AlertDescription>All required customer inspections are <b>Pass</b>. Pickups can proceed.</AlertDescription>
+                                </Alert>
+                            ) : (
+                                <>
+                                    <div>
+                                        <Label className="text-xs uppercase tracking-wide opacity-70">Inspector (optional)</Label>
+                                        <Input value={employee} onChange={e => setEmployee(e.target.value)} placeholder="Scan inspector ID…" className="font-mono" />
+                                    </div>
+                                    <div>
+                                        <Label className="text-xs uppercase tracking-wide opacity-70">Notes / Defects</Label>
+                                        <Textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Inspection notes…" rows={3} />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <Button onClick={() => submit('Pass')} disabled={isSubmitting || !selectedOp} className="bg-green-600 hover:bg-green-700">
+                                            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />} Pass for {selectedOp || '—'}
+                                        </Button>
+                                        <Button onClick={() => submit('Fail')} disabled={isSubmitting || !selectedOp} variant="destructive">
+                                            <XCircle className="h-4 w-4 mr-2" /> Fail
+                                        </Button>
+                                    </div>
+                                </>
+                            )}
+
+                            {allDone && (
+                                <Button className="mt-1 w-full" onClick={() => { reset(); onComplete?.() }}>Next Lot</Button>
+                            )}
                         </CardContent>
                     </Card>
                 )}

@@ -11,7 +11,7 @@
         "process_code", "naming_series", "entry_date",
         "operator_id", "operator_name", "column_break_head",
         "scan_lot_number", "lot_number", "batch_no", "mould", "item",
-        "inspection_section", "customer", "customer_qc_template", "result",
+        "inspection_section", "operation", "customer", "customer_qc_template", "result",
         "column_break_insp", "notes", "submitted_by"
     ],
     "fields": [
@@ -27,6 +27,8 @@
         {"fieldname": "mould", "fieldtype": "Data", "label": "Mould", "read_only": 1},
         {"fieldname": "item", "fieldtype": "Link", "label": "Item", "options": "Console Item"},
         {"fieldname": "inspection_section", "fieldtype": "Section Break", "label": "Customer Inspection"},
+        {"fieldname": "operation", "fieldtype": "Data", "label": "Operation", "in_list_view": 1, "reqd": 1,
+         "description": "The PMD operation this inspection is for. A Pass clears the pickup gate ONLY for this operation."},
         {"fieldname": "customer", "fieldtype": "Data", "label": "Customer", "read_only": 1},
         {"fieldname": "customer_qc_template", "fieldtype": "Data", "label": "Customer QC Template", "read_only": 1},
         {"fieldname": "result", "fieldtype": "Select", "label": "Result", "options": "\nPass\nFail", "in_list_view": 1, "reqd": 1},

@@ -25,20 +25,29 @@ import {
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
+interface OperationState {
+    operation: string
+    is_mandatory?: number
+    requires_customer_inspection: number
+    customer_qc_template?: string | null
+    gate_cleared: number
+    is_done: number
+}
+
 interface PickupContext {
     lot_number: string
     batch_no: string
     item: string
     mould: string
     definition: string
+    f_item?: string
     operations: string[]
+    operation_states: OperationState[]
     operations_done: string[]
     next_operations: string[]
     is_first_pickup: number
     previous_operation: string
-    requires_customer_inspection: number
-    customer?: string
-    customer_qc_template?: string
+    has_pending_customer_inspection: number
 }
 
 export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentProps) {
@@ -136,11 +145,18 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
 
     const handleSubmit = async () => {
         if (!ctx) { setError('Scan a lot first'); return }
-        if (ctx.requires_customer_inspection) {
-            setError(`Customer inspection (${ctx.customer_qc_template || 'customer template'}) must be completed before issuing this lot.`)
+        if (!operation) { setError('Select an operation'); return }
+        // Per-op gate: block only if THIS operation requires customer inspection
+        // and a Pass hasn't been recorded for THIS operation yet.
+        const opState = ctx.operation_states?.find(s => s.operation === operation)
+        if (opState?.requires_customer_inspection && !opState.gate_cleared) {
+            setError(
+                `Customer inspection required for "${operation}"`
+                + (opState.customer_qc_template ? ` (template ${opState.customer_qc_template})` : '')
+                + ' — complete it in Customer Inspection before issuing this pickup.'
+            )
             return
         }
-        if (!operation) { setError('Select an operation'); return }
         if (!employee.trim()) { setError('Scan the employee this is issued to'); return }
         if (!(parseFloat(weight) > 0)) { setError('Enter the issued weight (Kg)'); return }
 

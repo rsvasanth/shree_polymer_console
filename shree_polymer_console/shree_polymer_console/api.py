@@ -4340,15 +4340,16 @@ def get_finishing_pickup_context(scan):
     if not pmd.get("ok"):
         return {"ok": False, "error": pmd.get("error"), "mould": wpi.mould, "item": wpi.item}
 
-    ops = [o["operation"] for o in pmd.get("operations", [])]
+    op_rows = pmd.get("operations", [])
+    ops = [o["operation"] for o in op_rows]
 
-    # Customer pre-pickup gate: clear it once a Pass customer inspection exists.
-    requires_customer = cint(pmd.get("requires_customer_inspection"))
-    if requires_customer and frappe.db.exists(
+    # Per-op customer-inspection gate: lookup which ops already have a submitted
+    # Pass CCI for THIS lot, then build the per-op `gate_cleared` map.
+    passed_ops = set(frappe.get_all(
         "Console Customer Inspection Entry",
-        {"lot_number": lot, "result": "Pass", "docstatus": 1},
-    ):
-        requires_customer = 0
+        filters={"lot_number": lot, "result": "Pass", "docstatus": 1},
+        pluck="operation",
+    ))
 
     # Which operations are already done for this lot (from prior pickups)?
     done = frappe.get_all(
@@ -4360,6 +4361,21 @@ def get_finishing_pickup_context(scan):
     is_first = len(done) == 0
     previous_operation = done[-1] if done else ""
 
+    # Per-op gate states for the dash (so the picker can show locked/unlocked).
+    op_states = []
+    for r in op_rows:
+        op = r.get("operation")
+        requires = cint(r.get("requires_customer_inspection"))
+        cleared = (not requires) or (op in passed_ops)
+        op_states.append({
+            "operation": op,
+            "is_mandatory": r.get("is_mandatory"),
+            "requires_customer_inspection": requires,
+            "customer_qc_template": r.get("customer_qc_template"),
+            "gate_cleared": 1 if cleared else 0,
+            "is_done": 1 if op in done else 0,
+        })
+
     return {
         "ok": True,
         "lot_number": lot,
@@ -4367,14 +4383,20 @@ def get_finishing_pickup_context(scan):
         "item": wpi.item,
         "mould": wpi.mould,
         "definition": pmd.get("definition"),
-        "operations": ops,
+        "f_item": pmd.get("f_item"),
+        "operations": ops,                 # backwards-compat: bare list of names
+        "operation_states": op_states,     # NEW: per-op gate + done states
         "operations_done": done,
         "next_operations": next_ops,
         "is_first_pickup": 1 if is_first else 0,
         "previous_operation": previous_operation,
-        "requires_customer_inspection": requires_customer,
-        "customer": pmd.get("customer"),
-        "customer_qc_template": pmd.get("customer_qc_template"),
+        # Convenience flag for the Pickup screen: are any pending pickup ops still
+        # gated by a missing customer inspection? Lets the screen offer a
+        # one-click jump to the Customer Inspection screen.
+        "has_pending_customer_inspection": 1 if any(
+            (s["requires_customer_inspection"] and not s["gate_cleared"] and not s["is_done"])
+            for s in op_states
+        ) else 0,
     }
 
 
@@ -4382,9 +4404,10 @@ def get_finishing_pickup_context(scan):
 def get_customer_inspection_context(scan):
     """Resolve a lot for the customer pre-pickup inspection.
 
-    Returns the customer + QC template the PMD requires, and whether a Pass has
-    already been recorded. ok=False if the PMD does not require a customer
-    inspection (nothing to do).
+    Returns the LIST of operations on the lot's PMD that require a customer
+    inspection, with each operation's QC template + whether a Pass has already
+    been recorded (per operation). The Customer Inspection screen renders one
+    row per pending operation.
     """
     if not scan:
         return {"ok": False, "error": "Scan a lot/batch."}
@@ -4402,35 +4425,57 @@ def get_customer_inspection_context(scan):
     pmd = get_finishing_operations(wpi.mould)
     if not pmd.get("ok"):
         return {"ok": False, "error": pmd.get("error")}
-    if not cint(pmd.get("requires_customer_inspection")):
-        return {"ok": False, "error": f"Lot {lot} does not require a customer inspection."}
 
-    already = frappe.db.get_value(
+    # Build the per-op list, filtered to ops that REQUIRE customer inspection.
+    required_ops = [r for r in pmd.get("operations", []) if cint(r.get("requires_customer_inspection"))]
+    if not required_ops:
+        return {"ok": False, "error": f"Lot {lot}: no PMD operation requires a customer inspection."}
+
+    # Existing submitted inspections for this lot, keyed by operation.
+    existing = {}
+    for r in frappe.get_all(
         "Console Customer Inspection Entry",
-        {"lot_number": lot, "docstatus": 1}, ["name", "result"], as_dict=True,
-    )
+        filters={"lot_number": lot, "docstatus": 1},
+        fields=["name", "operation", "result"],
+    ):
+        # Latest per-op wins (the get_all default order is creation desc).
+        existing.setdefault(r["operation"], {"name": r["name"], "result": r["result"]})
+
+    op_list = []
+    for r in required_ops:
+        op = r["operation"]
+        prior = existing.get(op)
+        op_list.append({
+            "operation": op,
+            "customer_qc_template": r.get("customer_qc_template"),
+            "already_inspected": prior["name"] if prior else None,
+            "already_result": prior["result"] if prior else None,
+            "gate_cleared": 1 if (prior and prior["result"] == "Pass") else 0,
+        })
+
     return {
         "ok": True,
         "lot_number": lot,
         "batch_no": "P" + lot,
         "item": wpi.item,
         "mould": wpi.mould,
-        "customer": pmd.get("customer"),
-        "customer_qc_template": pmd.get("customer_qc_template"),
-        "already_inspected": already.name if already else None,
-        "already_result": already.result if already else None,
+        "operations": op_list,
     }
 
 
 @frappe.whitelist()
-def record_customer_inspection(lot_number, result, notes=None, operator_id=None, batch_no=None,
-                               item=None, mould=None, customer=None, customer_qc_template=None):
-    """Record a customer pre-pickup inspection (Console-local, no stock movement).
+def record_customer_inspection(lot_number, operation, result, notes=None, operator_id=None,
+                               batch_no=None, item=None, mould=None,
+                               customer=None, customer_qc_template=None):
+    """Record a customer pre-pickup inspection for ONE operation on a lot.
 
-    A submitted Pass clears the Product Pickup gate for the lot.
+    A submitted Pass clears the pickup gate for ONLY that operation. Different
+    operations on the same lot each need their own Pass.
     """
     if not lot_number:
         return {"ok": False, "error": "lot_number is required."}
+    if not operation:
+        return {"ok": False, "error": "operation is required."}
     if result not in ("Pass", "Fail"):
         return {"ok": False, "error": "result must be Pass or Fail."}
 
@@ -4441,6 +4486,7 @@ def record_customer_inspection(lot_number, result, notes=None, operator_id=None,
         "batch_no": batch_no or ("P" + str(lot_number)),
         "item": item,
         "mould": mould,
+        "operation": operation,
         "customer": customer,
         "customer_qc_template": customer_qc_template,
         "result": result,
@@ -4453,7 +4499,7 @@ def record_customer_inspection(lot_number, result, notes=None, operator_id=None,
     doc.insert(ignore_permissions=True)
     doc.submit()
     frappe.db.commit()
-    return {"ok": True, "name": doc.name, "result": result,
+    return {"ok": True, "name": doc.name, "operation": operation, "result": result,
             "gate_cleared": result == "Pass"}
 
 
