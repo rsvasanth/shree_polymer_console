@@ -4371,7 +4371,7 @@ def get_finishing_pickup_context(scan):
             "operation": op,
             "is_mandatory": r.get("is_mandatory"),
             "requires_customer_inspection": requires,
-            "customer_qc_template": r.get("customer_qc_template"),
+            "qc_template": r.get("qc_template"),
             "gate_cleared": 1 if cleared else 0,
             "is_done": 1 if op in done else 0,
         })
@@ -4447,7 +4447,7 @@ def get_customer_inspection_context(scan):
         prior = existing.get(op)
         op_list.append({
             "operation": op,
-            "customer_qc_template": r.get("customer_qc_template"),
+            "qc_template": r.get("qc_template"),
             "already_inspected": prior["name"] if prior else None,
             "already_result": prior["result"] if prior else None,
             "gate_cleared": 1 if (prior and prior["result"] == "Pass") else 0,
@@ -4465,12 +4465,13 @@ def get_customer_inspection_context(scan):
 
 @frappe.whitelist()
 def record_customer_inspection(lot_number, operation, result, notes=None, operator_id=None,
-                               batch_no=None, item=None, mould=None,
-                               customer=None, customer_qc_template=None):
-    """Record a customer pre-pickup inspection for ONE operation on a lot.
+                               batch_no=None, item=None, mould=None, qc_template=None):
+    """Record an SPP QC inspection for ONE operation on a lot.
 
     A submitted Pass clears the pickup gate for ONLY that operation. Different
-    operations on the same lot each need their own Pass.
+    operations on the same lot each need their own Pass. The qc_template
+    captured here is the SPP QC template configured on the PMD operation row;
+    no separate customer reference (the template's own metadata is enough).
     """
     if not lot_number:
         return {"ok": False, "error": "lot_number is required."}
@@ -4487,8 +4488,7 @@ def record_customer_inspection(lot_number, operation, result, notes=None, operat
         "item": item,
         "mould": mould,
         "operation": operation,
-        "customer": customer,
-        "customer_qc_template": customer_qc_template,
+        "qc_template": qc_template,
         "result": result,
         "notes": notes or "",
         "operator_id": operator_id,

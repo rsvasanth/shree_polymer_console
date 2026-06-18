@@ -13,7 +13,7 @@ import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 interface OpRow {
     operation: string
-    customer_qc_template?: string | null
+    qc_template?: string | null
     already_inspected?: string | null
     already_result?: string | null
     gate_cleared: number
@@ -81,7 +81,7 @@ export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessCompone
             const res = await recordInspection({
                 lot_number: ctx.lot_number, operation: selectedOp, result, notes: notes.trim(),
                 operator_id: employee.trim(), batch_no: ctx.batch_no, item: ctx.item,
-                mould: ctx.mould, customer: null, customer_qc_template: opRow?.customer_qc_template || null,
+                mould: ctx.mould, qc_template: opRow?.qc_template || null,
             }) as any
             const msg = res?.message || res
             if (!msg?.ok) { setError(msg?.error || 'Failed to record inspection'); return }
@@ -152,7 +152,7 @@ export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessCompone
                                         <div className="flex items-center gap-2">
                                             {op.gate_cleared ? <CheckCircle2 className="h-4 w-4 text-green-600" /> : <ShieldCheck className="h-4 w-4 opacity-50" />}
                                             <span className="font-medium">{op.operation}</span>
-                                            {op.customer_qc_template && <span className="text-xs opacity-60 font-mono">({op.customer_qc_template})</span>}
+                                            {op.qc_template && <span className="text-xs opacity-60 font-mono">({op.qc_template})</span>}
                                         </div>
                                         <span className="text-xs font-semibold uppercase">
                                             {op.gate_cleared ? 'PASS' : op.already_result === 'Fail' ? 'Fail — redo' : 'PENDING'}

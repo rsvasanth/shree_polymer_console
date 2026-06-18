@@ -29,7 +29,7 @@ interface OperationState {
     operation: string
     is_mandatory?: number
     requires_customer_inspection: number
-    customer_qc_template?: string | null
+    qc_template?: string | null
     gate_cleared: number
     is_done: number
 }
@@ -151,8 +151,8 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
         const opState = ctx.operation_states?.find(s => s.operation === operation)
         if (opState?.requires_customer_inspection && !opState.gate_cleared) {
             setError(
-                `Customer inspection required for "${operation}"`
-                + (opState.customer_qc_template ? ` (template ${opState.customer_qc_template})` : '')
+                `SPP QC inspection required for "${operation}"`
+                + (opState.qc_template ? ` (template ${opState.qc_template})` : '')
                 + ' — complete it in Customer Inspection before issuing this pickup.'
             )
             return
@@ -253,40 +253,37 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
                                 ))}
                             </div>
 
-                            {ctx.requires_customer_inspection ? (
+                            {ctx.has_pending_customer_inspection ? (
                                 <Alert>
                                     <ShieldAlert className="h-4 w-4" />
                                     <AlertDescription>
-                                        Customer inspection required for <b>{ctx.customer || 'this customer'}</b> ({ctx.customer_qc_template || 'template'}) before this lot can be issued.
+                                        One or more operations on this lot require an SPP QC inspection. Open Customer Inspection to clear the gate before picking those ops.
                                     </AlertDescription>
                                 </Alert>
-                            ) : (
-                                <>
-                                    <div>
-                                        <Label className="text-xs uppercase tracking-wide opacity-70">Operation</Label>
-                                        <Select value={operation} onValueChange={setOperation}>
-                                            <SelectTrigger><SelectValue placeholder="Select operation" /></SelectTrigger>
-                                            <SelectContent>
-                                                {ctx.operations.map(op => (
-                                                    <SelectItem key={op} value={op} disabled={ctx.operations_done.includes(op)}>{op}</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <div>
-                                        <Label className="text-xs uppercase tracking-wide opacity-70">Issued To (Employee)</Label>
-                                        <Input ref={empInputRef} value={employee} onChange={e => setEmployee(e.target.value)} placeholder="Scan employee ID…" className="font-mono" />
-                                    </div>
-                                    <div>
-                                        <Label className="text-xs uppercase tracking-wide opacity-70">Issued Weight (Kg)</Label>
-                                        <Input value={weight} onChange={e => setWeight(e.target.value)} placeholder="0.000" type="number" step="0.001" className="font-mono" />
-                                    </div>
-                                    <Button onClick={handleSubmit} disabled={isSubmitting} className="mt-2">
-                                        {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <PackageOpen className="h-4 w-4 mr-2" />}
-                                        Issue to Finishing
-                                    </Button>
-                                </>
-                            )}
+                            ) : null}
+                            <div>
+                                <Label className="text-xs uppercase tracking-wide opacity-70">Operation</Label>
+                                <Select value={operation} onValueChange={setOperation}>
+                                    <SelectTrigger><SelectValue placeholder="Select operation" /></SelectTrigger>
+                                    <SelectContent>
+                                        {ctx.operations.map(op => (
+                                            <SelectItem key={op} value={op} disabled={ctx.operations_done.includes(op)}>{op}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div>
+                                <Label className="text-xs uppercase tracking-wide opacity-70">Issued To (Employee)</Label>
+                                <Input ref={empInputRef} value={employee} onChange={e => setEmployee(e.target.value)} placeholder="Scan employee ID…" className="font-mono" />
+                            </div>
+                            <div>
+                                <Label className="text-xs uppercase tracking-wide opacity-70">Issued Weight (Kg)</Label>
+                                <Input value={weight} onChange={e => setWeight(e.target.value)} placeholder="0.000" type="number" step="0.001" className="font-mono" />
+                            </div>
+                            <Button onClick={handleSubmit} disabled={isSubmitting} className="mt-2">
+                                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <PackageOpen className="h-4 w-4 mr-2" />}
+                                Issue to Finishing
+                            </Button>
                         </CardContent>
                     </Card>
                 )}

@@ -26,7 +26,7 @@
         },
         {
             "default": "0",
-            "description": "When set, a customer inspection (against the template below) must pass BEFORE this operation's pickup can be issued.",
+            "description": "When set, an SPP QC inspection (against the template below) must pass BEFORE this operation's pickup can be issued.",
             "fieldname": "requires_customer_inspection",
             "fieldtype": "Check",
             "in_list_view": 1,
@@ -35,10 +35,10 @@
         },
         {
             "depends_on": "requires_customer_inspection",
-            "fieldname": "customer_qc_template",
+            "fieldname": "qc_template",
             "fieldtype": "Link",
             "in_list_view": 1,
-            "label": "Customer QC Template",
+            "label": "SPP QC Template",
             "options": "Console SPP Inspection Template",
             "columns": 3
         },

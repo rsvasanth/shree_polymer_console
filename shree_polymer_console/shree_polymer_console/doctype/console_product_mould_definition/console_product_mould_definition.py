@@ -159,10 +159,10 @@ def resolve_definition(mould_ref):
 def get_finishing_operations(mould_ref):
     """Dash helper: resolve the definition for a mould and return its ordered
     operation list. The customer-inspection gate is now PER OPERATION (the child
-    row carries `requires_customer_inspection` + `customer_qc_template`).
+    row carries `requires_customer_inspection` + `qc_template`).
 
     Returns {ok, definition, product, f_item, operations: [{operation, is_mandatory,
-    notes, requires_customer_inspection, customer_qc_template}, ...]} or
+    notes, requires_customer_inspection, qc_template}, ...]} or
     {ok: False, error}.
     """
     name = resolve_definition(mould_ref)
@@ -181,7 +181,7 @@ def get_finishing_operations(mould_ref):
                 "is_mandatory": r.is_mandatory,
                 "notes": r.notes,
                 "requires_customer_inspection": r.requires_customer_inspection,
-                "customer_qc_template": r.customer_qc_template,
+                "qc_template": r.qc_template,
             }
             for r in doc.operations
         ],
