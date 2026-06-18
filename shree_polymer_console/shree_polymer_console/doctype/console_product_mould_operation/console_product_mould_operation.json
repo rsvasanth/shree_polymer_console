@@ -9,12 +9,12 @@
     "fields": [
         {
             "fieldname": "operation",
-            "fieldtype": "Link",
+            "fieldtype": "Data",
             "in_list_view": 1,
             "label": "Operation",
-            "options": "Console Operation",
             "reqd": 1,
-            "columns": 5
+            "columns": 3,
+            "description": "Operation name. Constrained at save to operations present in the F-item's active BOM (the F-item is resolved by reverse-BOM lookup of this PMD's product)."
         },
         {
             "fieldname": "is_mandatory",
@@ -22,14 +22,32 @@
             "in_list_view": 1,
             "label": "Mandatory",
             "default": "1",
-            "columns": 2
+            "columns": 1
+        },
+        {
+            "default": "0",
+            "description": "When set, a customer inspection (against the template below) must pass BEFORE this operation's pickup can be issued.",
+            "fieldname": "requires_customer_inspection",
+            "fieldtype": "Check",
+            "in_list_view": 1,
+            "label": "Cust Insp",
+            "columns": 1
+        },
+        {
+            "depends_on": "requires_customer_inspection",
+            "fieldname": "customer_qc_template",
+            "fieldtype": "Link",
+            "in_list_view": 1,
+            "label": "Customer QC Template",
+            "options": "Console SPP Inspection Template",
+            "columns": 3
         },
         {
             "fieldname": "notes",
             "fieldtype": "Data",
             "in_list_view": 1,
             "label": "Notes",
-            "columns": 4
+            "columns": 3
         }
     ],
     "index_web_pages_for_search": 1,

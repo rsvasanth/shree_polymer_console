@@ -35,10 +35,6 @@
         "operations_section",
         "operations_help",
         "operations",
-        "customer_section",
-        "requires_customer_inspection",
-        "customer",
-        "customer_qc_template",
         "sync_section",
         "ops_name",
         "last_synced",
@@ -192,32 +188,6 @@
             "fieldtype": "Table",
             "label": "Operations",
             "options": "Console Product Mould Operation"
-        },
-        {
-            "fieldname": "customer_section",
-            "fieldtype": "Section Break",
-            "label": "Customer Inspection"
-        },
-        {
-            "default": "0",
-            "description": "When set, a customer inspection (using the template below) must be verified BEFORE material can be issued into finishing (before Product Pickup).",
-            "fieldname": "requires_customer_inspection",
-            "fieldtype": "Check",
-            "label": "Requires Customer Inspection (pre-pickup gate)"
-        },
-        {
-            "depends_on": "requires_customer_inspection",
-            "description": "Customer name (free text — Console does not host the Customer doctype).",
-            "fieldname": "customer",
-            "fieldtype": "Data",
-            "label": "Customer"
-        },
-        {
-            "depends_on": "requires_customer_inspection",
-            "fieldname": "customer_qc_template",
-            "fieldtype": "Link",
-            "label": "Customer QC Template",
-            "options": "Console SPP Inspection Template"
         },
         {
             "fieldname": "sync_section",
