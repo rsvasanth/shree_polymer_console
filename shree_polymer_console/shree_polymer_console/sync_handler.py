@@ -1056,8 +1056,11 @@ def _sync_product_mould_definitions(defs):
 
 	Keyed by mould_ref (both sides autoincrement their names, so the stable
 	business key is the mould). Replaces the operations + blank-spec children
-	on each sync. ignore_links covers the customer QC template / operations
-	that may sync in a later pass.
+	on each sync.
+
+	The customer-inspection gate is PER OPERATION (carried on each child row:
+	requires_customer_inspection + qc_template). Parent-level customer fields
+	were removed.
 	"""
 	print(f"- Product Mould Definitions ({len(defs)})")
 	for d in defs:
@@ -1081,9 +1084,6 @@ def _sync_product_mould_definitions(defs):
 			"avg_blank_wtproduct_gms": flt(d.get("avg_blank_wtproduct_gms")),
 			"wtpiece_avg_gms": flt(d.get("wtpiece_avg_gms")),
 			"wtlift_avg_gms": flt(d.get("wtlift_avg_gms")),
-			"requires_customer_inspection": cint(d.get("requires_customer_inspection")),
-			"customer": d.get("customer"),
-			"customer_qc_template": d.get("customer_qc_template"),
 			"ops_name": d.get("name"),
 		}
 
@@ -1099,13 +1099,15 @@ def _sync_product_mould_definitions(defs):
 		doc.last_synced = now()
 		doc.sync_hash = _calculate_hash(values)
 
-		# Replace finishing operations (ordered)
+		# Replace finishing operations (ordered) — carries the per-op gate fields.
 		doc.set("operations", [])
 		for op in (d.get("operations") or []):
 			doc.append("operations", {
 				"operation": op.get("operation"),
 				"is_mandatory": cint(op.get("is_mandatory")),
 				"notes": op.get("notes"),
+				"requires_customer_inspection": cint(op.get("requires_customer_inspection")),
+				"qc_template": op.get("qc_template"),
 			})
 
 		# Replace blank specifications
