@@ -1079,6 +1079,8 @@ def _sync_product_mould_definitions(defs):
 			"cure_time": cint(d.get("cure_time")),
 			"no_of_piece": d.get("no_of_piece"),
 			"no_of_cavity_per_blank": flt(d.get("no_of_cavity_per_blank")),
+			"has_shell": cint(d.get("has_shell")),
+			"shell_item": d.get("shell_item"),
 			"shell_weight": flt(d.get("shell_weight")),
 			"pot_residue": flt(d.get("pot_residue")),
 			"avg_blank_wtproduct_gms": flt(d.get("avg_blank_wtproduct_gms")),

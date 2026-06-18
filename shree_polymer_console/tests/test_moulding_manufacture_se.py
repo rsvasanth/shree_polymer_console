@@ -174,35 +174,37 @@ class TestMouldingManufactureSE(FrappeTestCase):
 
     def test_shell_detection_consume_row_and_weight_without_shell(self):
         from shree_polymer_console.shree_polymer_console.api import _moulding_shell
-        frappe.db.delete("Console BOM Item", {"item_code": "TEST-SHELL-ITEM"})
-        frappe.db.delete("Console Item", {"name": "TEST-SHELL-ITEM"})
-        frappe.db.delete("Console Mould Specification", {"mould_ref": "TEST-SHELL-MOULD"})
+        # Shell is now declared on Console Product Mould Definition (mirror of
+        # Ops PMD), not derived from the BOM. The stock pre-check + FIFO batch
+        # pick read Console Stock Cache.
+        frappe.db.delete("Console Product Mould Definition", {"mould_ref": "TEST-SHELL-MOULD"})
+        frappe.db.delete("Console Product Mould Definition", {"mould_ref": "TEST-NOSHELL-MOULD"})
+        frappe.db.delete("Console Stock Cache", {"item_code": "TEST-SHELL-ITEM"})
 
-        frappe.get_doc({"doctype": "Console Item", "item_code": "TEST-SHELL-ITEM",
-                        "item_name": "shell", "item_group": "Shell"}).insert(
-            ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
-        bom = frappe.get_doc({"doctype": "Console BOM", "item": "T-SHELLITEM",
-                              "ops_name": "TEST-SHELL-BOM"})
-        bom.insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
-        # Console BOM Item rows are standalone children keyed by `parent`.
-        frappe.get_doc({"doctype": "Console BOM Item", "parent": bom.name,
-                        "parenttype": "Console BOM", "parentfield": "bom_items",
-                        "item_code": "TEST-SHELL-ITEM", "qty": 1}).insert(
-            ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
-        frappe.get_doc({"doctype": "Console Mould Specification", "naming_id": "TEST-SHELL-MS",
-                        "mould_ref": "TEST-SHELL-MOULD", "spp_ref": "T-SHELLITEM",
-                        "shell_weight": 20, "is_active": 1}).insert(
-            ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
+        frappe.get_doc({
+            "doctype": "Console Product Mould Definition",
+            "mould_ref": "TEST-SHELL-MOULD", "spp_ref": "T-SHELLITEM",
+            "has_shell": 1, "shell_item": "TEST-SHELL-ITEM", "shell_weight": 20,
+            "ops_name": "TEST-SHELL-PMD",
+        }).insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
+
+        # Stock for the shell item — one batch with enough Nos.
+        frappe.get_doc({
+            "doctype": "Console Stock Cache",
+            "item_code": "TEST-SHELL-ITEM", "warehouse": "Unit-2 Store - SPP",
+            "batch_no": "SH-BATCH-A", "actual_qty": 200, "available_qty": 200,
+        }).insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
 
         # helper: detect + qty  (10 lifts x 8 cavities = 80 nos ; 20g/1000 x 80 = 1.6 kg)
-        res = _moulding_shell(bom.name, "TEST-SHELL-MOULD", "T-SHELLITEM", 10, 8)
+        res = _moulding_shell(None, "TEST-SHELL-MOULD", "T-SHELLITEM", 10, 8)
         self.assertEqual(res["shell_item"], "TEST-SHELL-ITEM")
         self.assertEqual(res["shell_qty_nos"], 80)
         self.assertEqual(res["shell_qty_kgs"], 1.6)
+        self.assertEqual(res["shell_batch"], "SH-BATCH-A")
 
         # build: shell consume row present + weight_without_shell = 23 - 1.6
         raw = {"metadata": {"process_code": "MOULDING_PRODUCTION_ENTRY"}, "reference_id": "MPE-SH",
-               "scan_lot_number": "MPE-SH-LOT", "bom": bom.name, "mould_reference": "TEST-SHELL-MOULD",
+               "scan_lot_number": "MPE-SH-LOT", "mould_reference": "TEST-SHELL-MOULD",
                "production_item": "T-SHELLITEM", "compound": "C_X", "weight": 23.0,
                "number_of_lifts": 10, "no_of_running_cavities": 8}
         tx = build_transaction_payload(raw, target_system="Ops")
@@ -212,18 +214,20 @@ class TestMouldingManufactureSE(FrappeTestCase):
         self.assertEqual(shell_row["uom"], "Nos")
         self.assertEqual(float(shell_row["qty"]), 80)
         self.assertEqual(shell_row["s_warehouse"], "Unit-2 Store - SPP")
+        self.assertEqual(shell_row["batch_no"], "SH-BATCH-A")
         self.assertEqual(ms["weight_without_shell"], 21.4)
 
-        # a BOM without a Shell-group item -> no shell
-        bom2 = frappe.get_doc({"doctype": "Console BOM", "item": "T-NOSHELL",
-                               "ops_name": "TEST-NOSHELL-BOM", "bom_items": []})
-        bom2.insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
-        self.assertIsNone(_moulding_shell(bom2.name, "TEST-SHELL-MOULD", "T-NOSHELL", 10, 8))
+        # A mould with no PMD shell -> no shell row.
+        frappe.get_doc({
+            "doctype": "Console Product Mould Definition",
+            "mould_ref": "TEST-NOSHELL-MOULD", "spp_ref": "T-NOSHELL",
+            "has_shell": 0, "ops_name": "TEST-NOSHELL-PMD",
+        }).insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
+        self.assertIsNone(_moulding_shell(None, "TEST-NOSHELL-MOULD", "T-NOSHELL", 10, 8))
 
-        frappe.db.delete("Console BOM Item", {"parent": bom.name})
-        frappe.db.delete("Console BOM", {"name": ["in", [bom.name, bom2.name]]})
-        frappe.db.delete("Console Item", {"name": "TEST-SHELL-ITEM"})
-        frappe.db.delete("Console Mould Specification", {"mould_ref": "TEST-SHELL-MOULD"})
+        frappe.db.delete("Console Stock Cache", {"item_code": "TEST-SHELL-ITEM"})
+        frappe.db.delete("Console Product Mould Definition", {"mould_ref": "TEST-SHELL-MOULD"})
+        frappe.db.delete("Console Product Mould Definition", {"mould_ref": "TEST-NOSHELL-MOULD"})
 
     def test_line_patrol_rejection_mass_balance(self):
         lot = "MPE-LR-LOT"

@@ -24,6 +24,8 @@
         "no_of_piece",
         "no_of_cavity_per_blank",
         "column_break_params",
+        "has_shell",
+        "shell_item",
         "shell_weight",
         "pot_residue",
         "avg_blank_wtproduct_gms",
@@ -133,9 +135,25 @@
             "fieldtype": "Column Break"
         },
         {
+            "default": "0",
+            "description": "Mirror of Ops PMD. Set on Ops; do not edit here.",
+            "fieldname": "has_shell",
+            "fieldtype": "Check",
+            "label": "Has Shell",
+            "read_only": 1
+        },
+        {
+            "description": "Mirror of Ops PMD shell_item (Item code).",
+            "fieldname": "shell_item",
+            "fieldtype": "Data",
+            "label": "Shell Item",
+            "read_only": 1
+        },
+        {
             "fieldname": "shell_weight",
             "fieldtype": "Float",
-            "label": "Shell Weight"
+            "label": "Shell Weight (gms / piece)",
+            "read_only": 1
         },
         {
             "fieldname": "pot_residue",
