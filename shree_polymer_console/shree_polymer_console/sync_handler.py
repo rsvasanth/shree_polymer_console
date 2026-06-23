@@ -1072,19 +1072,20 @@ def _sync_product_mould_definitions(defs):
 			"mould_ref": mould_ref,
 			"mould_item_name": d.get("mould_item_name"),
 			"spp_ref": d.get("spp_ref"),
-			"compound_code": d.get("compound_code"),
 			"mould_status": d.get("mould_status"),
+			"mould_type": d.get("mould_type"),
+			"mould_size": d.get("mould_size"),
+			"release_spray": d.get("release_spray"),
 			"naming_id": d.get("naming_id"),
 			"is_active": cint(d.get("is_active")),
 			"noof_cavities": d.get("noof_cavities"),
 			"cure_time": cint(d.get("cure_time")),
 			"no_of_piece": d.get("no_of_piece"),
 			"no_of_cavity_per_blank": flt(d.get("no_of_cavity_per_blank")),
-			"has_shell": cint(d.get("has_shell")),
-			"shell_item": d.get("shell_item"),
-			"shell_weight": flt(d.get("shell_weight")),
 			"pot_residue": flt(d.get("pot_residue")),
 			"avg_blank_wtproduct_gms": flt(d.get("avg_blank_wtproduct_gms")),
+			"avg_product_wt": flt(d.get("avg_product_wt")),
+			"avg_mat_wt": flt(d.get("avg_mat_wt")),
 			"wtpiece_avg_gms": flt(d.get("wtpiece_avg_gms")),
 			"wtlift_avg_gms": flt(d.get("wtlift_avg_gms")),
 			"ops_name": d.get("name"),
@@ -1113,7 +1114,7 @@ def _sync_product_mould_definitions(defs):
 				"qc_template": op.get("qc_template"),
 			})
 
-		# Replace blank specifications
+		# Replace blank/preform specifications
 		doc.set("blank_specifications", [])
 		for row in (d.get("blank_specifications") or []):
 			doc.append("blank_specifications", {
@@ -1129,6 +1130,40 @@ def _sync_product_mould_definitions(defs):
 				"wtlift_max_gms": flt(row.get("wtlift_max_gms")),
 				"wtlift_avg_gms": flt(row.get("wtlift_avg_gms")),
 			})
+
+		# Replace Production Items (compound + shell raw materials)
+		doc.set("production_items", [])
+		for row in (d.get("production_items") or []):
+			doc.append("production_items", {
+				"item": row.get("item"),
+				"item_group": row.get("item_group"),
+			})
+
+		# Replace Insert Specification (shell + other inserts, per-piece weight)
+		doc.set("insert_specifications", [])
+		for row in (d.get("insert_specifications") or []):
+			doc.append("insert_specifications", {
+				"item_code": row.get("item_code"),
+				"item_group": row.get("item_group"),
+				"weight": flt(row.get("weight")),
+				"no_of_piece": cint(row.get("no_of_piece")),
+			})
+
+		# Replace Required Certifications
+		doc.set("required_certifications", [])
+		for row in (d.get("required_certifications") or []):
+			doc.append("required_certifications", {
+				"certification": row.get("certification"),
+				"notes": row.get("notes"),
+			})
+
+		# Replace Fixture Ref (Asset names) + Allowed Work Stations
+		doc.set("fixture_ref", [])
+		for row in (d.get("fixture_ref") or []):
+			doc.append("fixture_ref", {"fixture": row.get("fixture")})
+		doc.set("allowed_workstations", [])
+		for row in (d.get("allowed_workstations") or []):
+			doc.append("allowed_workstations", {"workstation": row.get("workstation")})
 
 		doc.flags.ignore_links = True
 		doc.save(ignore_permissions=True)

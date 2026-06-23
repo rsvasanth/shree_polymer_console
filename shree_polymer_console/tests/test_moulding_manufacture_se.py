@@ -181,13 +181,22 @@ class TestMouldingManufactureSE(FrappeTestCase):
         frappe.db.delete("Console Product Mould Definition", {"mould_ref": "TEST-NOSHELL-MOULD"})
         frappe.db.delete("Console Stock Cache", {"item_code": "TEST-SHELL-ITEM"})
 
-        frappe.get_doc({
+        shell_pmd = frappe.get_doc({
             "doctype": "Console Product Mould Definition",
             "mould_ref": "ACC-ASS-TEST-SHELL", "mould_item_name": "TEST-SHELL-MOULD",
             "spp_ref": "T-SHELLITEM",
-            "has_shell": 1, "shell_item": "TEST-SHELL-ITEM", "shell_weight": 20,
             "ops_name": "TEST-SHELL-PMD",
-        }).insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
+            # Shell now lives in the Production Items + Insert Specification tables.
+            "production_items": [
+                {"item": "C_X", "item_group": "Compound"},
+                {"item": "TEST-SHELL-ITEM", "item_group": "Shell"},
+            ],
+            "insert_specifications": [
+                {"item_code": "TEST-SHELL-ITEM", "item_group": "Shell",
+                 "weight": 20, "no_of_piece": 1},
+            ],
+        })
+        shell_pmd.insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
 
         # Stock for the shell item — one batch with enough Nos.
         frappe.get_doc({
@@ -218,12 +227,13 @@ class TestMouldingManufactureSE(FrappeTestCase):
         self.assertEqual(shell_row["batch_no"], "SH-BATCH-A")
         self.assertEqual(ms["weight_without_shell"], 21.4)
 
-        # A mould with no PMD shell -> no shell row.
+        # A mould whose PMD has no Shell-group production item -> no shell row.
         frappe.get_doc({
             "doctype": "Console Product Mould Definition",
             "mould_ref": "ACC-ASS-TEST-NOSHELL", "mould_item_name": "TEST-NOSHELL-MOULD",
             "spp_ref": "T-NOSHELL",
-            "has_shell": 0, "ops_name": "TEST-NOSHELL-PMD",
+            "ops_name": "TEST-NOSHELL-PMD",
+            "production_items": [{"item": "C_X", "item_group": "Compound"}],
         }).insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
         self.assertIsNone(_moulding_shell(None, "TEST-NOSHELL-MOULD", "T-NOSHELL", 10, 8))
 

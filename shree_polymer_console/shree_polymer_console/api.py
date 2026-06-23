@@ -2695,16 +2695,52 @@ MOULDING_OPS_BIN_FROM_LOCATION = "Moulding"
 MOULDING_OPS_BIN_TO_LOCATION = "Blanking"
 
 
+def _resolve_pmd_shell(mould_ref):
+    """Resolve (pmd_name, shell_item, shell_weight_gms) for a mould.
+
+    Single source of truth: Console Product Mould Definition mirror of Ops PMD.
+    The shell ITEM is the Production Items row with item_group='Shell'; its
+    per-piece WEIGHT is the matching Insert Specification row. Returns
+    (pmd_name, None, 0) when the PMD has no shell.
+
+    mould_ref can arrive as the Asset ID (ACC-ASS-...) or the Asset's Item Name
+    (MLD-...); PMD stores both, so try mould_item_name first (what MPE /
+    inspection payloads send), then mould_ref.
+    """
+    pmd_name = frappe.db.get_value(
+        "Console Product Mould Definition", {"mould_item_name": mould_ref}, "name"
+    ) or frappe.db.get_value(
+        "Console Product Mould Definition", {"mould_ref": mould_ref}, "name"
+    )
+    if not pmd_name:
+        return None, None, 0.0
+
+    shell_item = frappe.db.get_value(
+        "Console Product Mould Production Item",
+        {"parent": pmd_name, "item_group": "Shell"},
+        "item",
+    )
+    if not shell_item:
+        return pmd_name, None, 0.0
+
+    shell_weight_gms = flt(frappe.db.get_value(
+        "Console Product Mould Insert Specification",
+        {"parent": pmd_name, "item_code": shell_item},
+        "weight",
+    ))
+    return pmd_name, shell_item, shell_weight_gms
+
+
 def _moulding_shell(bom_no, mould_ref, production_item, lifts, cavities):
     """Legacy MPE.validate_shell, Console-side (business layer).
 
-    Single source of truth: Console Product Mould Definition mirror, keyed by
-    mould_ref. PMD declares has_shell + shell_item + shell_weight; this no
-    longer walks the BOM. ~8% of production has a shell; otherwise returns None.
+    Reads the shell from the PMD mirror's Production Items table (the
+    item_group='Shell' row) and its per-piece weight from the Insert
+    Specification table. ~8% of production has a shell; otherwise None.
 
     When present:
         shell_qty_nos  = lifts x running cavities
-        shell_qty_kgs  = (PMD.shell_weight / 1000) x shell_qty_nos
+        shell_qty_kgs  = (shell_weight / 1000) x shell_qty_nos
 
     Stock guard (legacy parity): pre-validates Console Stock Cache for the
     shell item in the moulding shell warehouse, FIFO-picks the earliest-expiry
@@ -2716,32 +2752,14 @@ def _moulding_shell(bom_no, mould_ref, production_item, lifts, cavities):
     if not mould_ref or not (flt(lifts) and flt(cavities)):
         return None
 
-    # mould_ref can arrive as either the Asset ID (ACC-ASS-...) or the Asset's
-    # Item Name (MLD-...). PMD stores both — try the Item Name key first since
-    # that's what MPE/inspection payloads use; fall back to the Asset-ID key.
-    pmd = frappe.db.get_value(
-        "Console Product Mould Definition",
-        {"mould_item_name": mould_ref},
-        ["has_shell", "shell_item", "shell_weight"],
-        as_dict=True,
-    ) or frappe.db.get_value(
-        "Console Product Mould Definition",
-        {"mould_ref": mould_ref},
-        ["has_shell", "shell_item", "shell_weight"],
-        as_dict=True,
-    )
-    if not pmd or not cint(pmd.has_shell):
+    pmd_name, shell_item, shell_weight_gms = _resolve_pmd_shell(mould_ref)
+    if not shell_item:
         return None
-    if not pmd.shell_item:
-        frappe.throw(
-            f"PMD for mould {mould_ref} has Has Shell=1 but no Shell Item. "
-            f"Update the PMD on Ops first."
-        )
-    shell_weight_gms = flt(pmd.shell_weight)
     if shell_weight_gms <= 0:
         frappe.throw(
-            f"PMD for mould {mould_ref} has Has Shell=1 but Shell Weight is "
-            f"zero. Enter the per-piece shell weight (gms) on the Ops PMD first."
+            f"PMD for mould {mould_ref} lists shell item {shell_item} in "
+            f"Production Items but no Insert Specification weight. Enter the "
+            f"per-piece shell weight (gms) on the Ops PMD first."
         )
 
     shell_qty_nos = flt(lifts) * flt(cavities)
@@ -2754,12 +2772,12 @@ def _moulding_shell(bom_no, mould_ref, production_item, lifts, cavities):
              AND actual_qty > 0
              AND (batch_expiry IS NULL OR batch_expiry >= CURDATE())
            ORDER BY batch_expiry ASC, batch_no ASC""",
-        (pmd.shell_item, MOULDING_OPS_SHELL_WAREHOUSE),
+        (shell_item, MOULDING_OPS_SHELL_WAREHOUSE),
         as_dict=True,
     )
     if not batches:
         frappe.throw(
-            f"No stock found for shell item {pmd.shell_item} in "
+            f"No stock found for shell item {shell_item} in "
             f"{MOULDING_OPS_SHELL_WAREHOUSE}. Refresh Stock Cache and retry."
         )
 
@@ -2771,14 +2789,14 @@ def _moulding_shell(bom_no, mould_ref, production_item, lifts, cavities):
     if not shell_batch:
         total_avail = sum(flt(b.actual_qty) for b in batches)
         frappe.throw(
-            f"Not enough stock for shell item {pmd.shell_item} in "
+            f"Not enough stock for shell item {shell_item} in "
             f"{MOULDING_OPS_SHELL_WAREHOUSE}. Need {shell_qty_nos} Nos in a "
             f"single batch; largest batch has {max(flt(b.actual_qty) for b in batches)} Nos "
             f"(total across batches: {total_avail} Nos)."
         )
 
     return {
-        "shell_item": pmd.shell_item,
+        "shell_item": shell_item,
         "shell_qty_nos": shell_qty_nos,
         "shell_qty_kgs": flt((shell_weight_gms / 1000.0) * shell_qty_nos, 3),
         "shell_batch": shell_batch,
@@ -8095,9 +8113,10 @@ def _piece_weight_kgs(console_mould_spec_name):
 
     Resolution order:
       1. Console Mould Spec.one_no_qty_equal_kgs  (direct stored value)
-      2. (Console Mould Spec.avg_blank_wtproduct_gms + PMD.shell_weight) / 1000
-         shell_weight now lives on Console Product Mould Definition (mirror of
-         Ops PMD); avg_blank_wtproduct_gms stays on Mould Spec.
+      2. (Console Mould Spec.avg_blank_wtproduct_gms + shell insert weight) / 1000
+         The shell's per-piece weight lives in the PMD mirror's Insert
+         Specification table (resolved via _resolve_pmd_shell);
+         avg_blank_wtproduct_gms stays on Mould Spec.
       3. Legacy Mould Specification.avg_blank_wtproduct_gms via bridge
          (Console specs are often missing weight data that exists on legacy)
 
@@ -8119,23 +8138,12 @@ def _piece_weight_kgs(console_mould_spec_name):
 
     shell_gms = 0.0
     if spec.mould_ref:
-        # Console Mould Spec.mould_ref is the Item Name (MLD-xxx); PMD stores
-        # this on mould_item_name. Fall back to PMD.mould_ref for legacy rows.
-        pmd = frappe.db.get_value(
-            "Console Product Mould Definition",
-            {"mould_item_name": spec.mould_ref},
-            ["has_shell", "shell_weight"],
-            as_dict=True,
-        ) or frappe.db.get_value(
-            "Console Product Mould Definition",
-            {"mould_ref": spec.mould_ref},
-            ["has_shell", "shell_weight"],
-            as_dict=True,
-        )
-        if pmd and cint(pmd.has_shell):
-            shell_gms = flt(pmd.shell_weight)
+        # Console Mould Spec.mould_ref is the Item Name (MLD-xxx). _resolve_pmd_shell
+        # finds the PMD by that key and returns the shell's per-piece weight from
+        # the Insert Specification table.
+        _pmd_name, _shell_item, shell_gms = _resolve_pmd_shell(spec.mould_ref)
 
-    base_gms = flt(spec.avg_blank_wtproduct_gms) + shell_gms
+    base_gms = flt(spec.avg_blank_wtproduct_gms) + flt(shell_gms)
     if base_gms > 0:
         return base_gms / 1000
 
