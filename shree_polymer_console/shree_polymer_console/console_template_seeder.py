@@ -100,7 +100,7 @@ def run():
                   }
                 ],
                 "employee": [
-                  {"employee": "{{job_card_data.employee_code}}"}
+                  {"employee": "{{job_card_data.employee_code}}", "completed_qty": "{{job_card_data.completed_qty}}"}
                 ]
               },
               "__run_methods": ["validate"],
@@ -246,7 +246,7 @@ def run():
                   }
                 ],
                 "employee": [
-                  {"employee": "{{job_card_data.employee_code}}"}
+                  {"employee": "{{job_card_data.employee_code}}", "completed_qty": "{{job_card_data.completed_qty}}"}
                 ]
               },
               "__run_methods": ["validate"],
