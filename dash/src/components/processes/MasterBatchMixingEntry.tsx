@@ -1035,6 +1035,20 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                                         </table>
                                     ) : <div className="flex flex-col items-center justify-center p-12 text-muted-foreground/40"><Circle className="h-12 w-12 mb-2 opacity-20" /><p className="text-sm font-medium">No items scanned yet</p></div>}
                                 </div>
+                                {(() => {
+                                    const totalRequired = (bomInfo?.bom_items || []).reduce((s, bi) => s + (bi.qty || 0), 0)
+                                    const totalConsumed = scannedItems.reduce((s, it) => s + (it.qty || 0), 0)
+                                    const devPct = totalRequired > 0 ? Math.abs(totalConsumed - totalRequired) / totalRequired * 100 : 0
+                                    if (scannedItems.length === 0 || devPct <= 10) return null
+                                    return (
+                                        <Alert className="m-4 border-amber-500/40 bg-amber-50 text-amber-900">
+                                            <AlertTriangle className="h-4 w-4 text-amber-600" />
+                                            <AlertDescription className="font-medium">
+                                                Batching weight off by {devPct.toFixed(1)}%: consumed <b>{totalConsumed.toFixed(3)} Kg</b> vs required <b>{totalRequired.toFixed(3)} Kg</b> (&gt;10%). Verify the batch before completing.
+                                            </AlertDescription>
+                                        </Alert>
+                                    )
+                                })()}
                             </CardContent>
                             <CardFooter className="p-4 border-t-2 border-secondary bg-primary flex flex-col gap-4">
                                 <div className="w-full flex justify-between items-center">
