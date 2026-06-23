@@ -137,6 +137,10 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
                 dispatch_reference: msg.dispatch_reference || '',
                 qty_despatched_nos: parseFloat(msg.qty_despatched_nos) || 0,
             })
+            // Pre-fill the expected product weight (Kg) from the scan so the
+            // operator isn't left with a blank box (factory feedback item 6).
+            const sysWeight = parseFloat(msg.product_weight) || 0
+            if (sysWeight > 0) setProductWeight(sysWeight.toFixed(3))
             // Vendor returned by lot lookup wins (the originating dispatch's vendor)
             if (msg.vendor_warehouse_id) {
                 setVendor({

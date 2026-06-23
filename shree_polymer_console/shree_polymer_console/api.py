@@ -2938,19 +2938,46 @@ def _resolve_fg_batch_for_lot(item_code, lot_no):
     up authoritatively here and return the cache's real row — never fabricate a batch
     string. Returns {} when no FG stock is cached for the lot.
     """
-    if not item_code or not lot_no:
+    if not lot_no:
         return {}
-    fg_key = "T" + str(lot_no)  # legacy generate_batch_no: FG batch == T<lot>
+
+    # The moulded FG is batched T<lot> at moulding (item = T-item) and REBATCHED
+    # to P<lot> downstream (item = P-item, spp_batch_no = bare lot). A lot can
+    # therefore live under any of these keys depending on its stage; whichever
+    # has been consumed by the rebatch has available_qty 0, so filtering on
+    # available_qty > 0 naturally selects the live stage. We also do NOT hard-
+    # constrain item_code (post-rebatch the cache item is the P-item, but the
+    # caller passes the T-item) — instead we prefer the caller's item_code and
+    # fall back to any item carrying the lot's batch.
+    lot = str(lot_no)
+    keys = ["T" + lot, "P" + lot, lot]
+    fields = ["batch_no", "spp_batch_no", "mix_barcode", "item_code",
+              "warehouse", "available_qty", "stock_uom"]
+    key_filter = [
+        ["Console Stock Cache", "batch_no", "in", keys],
+        ["Console Stock Cache", "spp_batch_no", "in", keys],
+        ["Console Stock Cache", "mix_barcode", "in", keys],
+    ]
+
+    # Pass 1: prefer rows for the caller's item_code.
+    if item_code:
+        rows = frappe.get_all(
+            "Console Stock Cache",
+            filters={"item_code": item_code, "available_qty": [">", 0]},
+            or_filters=key_filter,
+            fields=fields,
+            order_by="available_qty desc, modified desc",
+            limit=1,
+        )
+        if rows:
+            return rows[0]
+
+    # Pass 2: any item carrying the lot's batch (covers the T->P item rebatch).
     rows = frappe.get_all(
         "Console Stock Cache",
-        filters={"item_code": item_code, "available_qty": [">", 0]},
-        or_filters=[
-            ["Console Stock Cache", "mix_barcode", "=", fg_key],
-            ["Console Stock Cache", "spp_batch_no", "=", fg_key],
-            ["Console Stock Cache", "batch_no", "=", fg_key],
-        ],
-        fields=["batch_no", "spp_batch_no", "mix_barcode", "warehouse",
-                "available_qty", "stock_uom"],
+        filters={"available_qty": [">", 0]},
+        or_filters=key_filter,
+        fields=fields,
         order_by="available_qty desc, modified desc",
         limit=1,
     )
@@ -8064,6 +8091,12 @@ def validate_deflash_receiving_lot(lot_no: str) -> dict:
         base["dispatch_reference"] = ""
         base["qty_despatched_nos"] = 0
 
+    # Pre-fill the expected product weight (Kg) on scan so the operator sees it
+    # instead of a blank box (factory feedback: deflash receipt not showing
+    # product Wt). System Kg = dispatched Nos x piece weight (one_no_qty_equal_kgs).
+    piece_kgs = flt(base.get("one_no_qty_equal_kgs"), 6)
+    qty_nos = flt(base.get("qty_despatched_nos"))
+    base["product_weight"] = flt(qty_nos * piece_kgs, 3) if piece_kgs > 0 else 0
     return base
 
 
