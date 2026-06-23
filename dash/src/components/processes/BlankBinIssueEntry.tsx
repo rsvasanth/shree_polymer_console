@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
+import { useFrappePostCall } from 'frappe-react-sdk'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/shared/IconButton'
@@ -17,7 +17,6 @@ import {
     ArrowRight,
     Loader2,
     Box,
-    User,
     Calendar,
     Clock,
     PlusCircle,
@@ -33,7 +32,6 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog"
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
-import { SearchableSelect } from '@/components/ui/searchable-select'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 interface BBIDraftItem {
@@ -54,7 +52,6 @@ interface BBIDraftItem {
 
 export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentProps) {
     const [draftItems, setDraftItems] = useState<BBIDraftItem[]>([])
-    const [operator, setOperator] = useState<string>('')
 
     // Scan states
     const [productionLotBarcode, setProductionLotBarcode] = useState<string>('')
@@ -81,12 +78,6 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
     const binInputRef = useRef<HTMLInputElement>(null)
 
     // API Hooks
-    const { data: availableEmployees } = useFrappeGetCall<any[]>(
-        'shree_polymer_console.shree_polymer_console.api.get_available_employees',
-        { required_role: 'Blanker', fallback_to_active: 1 }
-    )
-    const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
-
     const { call: initializeSubmission } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.initialize_submission'
     )
@@ -194,7 +185,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
     }
 
     const handleSubmit = async () => {
-        if (draftItems.length === 0 || !operator) return
+        if (draftItems.length === 0) return
 
         setIsSubmitting(true)
         setError('')
@@ -204,10 +195,9 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                 metadata: {
                     process_code: 'BLANK_BIN_ISSUE',
                     reference_id: `BBI-${Date.now()}`,
-                    run_as: operator,
+                    // run_as is stamped server-side with the logged-in user.
                 },
                 context: {
-                    operator_id: operator,
                     scan_production_lot: draftItems[0]?.lot_number,
                     scan_bin: draftItems[0]?.scan_bin,
                     job_card: draftItems[0]?.job_card,
@@ -300,32 +290,15 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                     {/* Header */}
                     <div className="flex flex-col gap-1">
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">Process Sequence</span>
-                        <h2 className="text-base font-extrabold text-slate-900 leading-tight">Operator & Bin Scanning</h2>
+                        <h2 className="text-base font-extrabold text-slate-900 leading-tight">Bin Scanning</h2>
                     </div>
-                    
+
                     <Separator className="bg-slate-100" />
 
-                    {/* Step 1: Employee Selection */}
-                    <div className="space-y-2">
+                    {/* Lot Scan (operator defaults to the logged-in user) */}
+                    <div className="space-y-3 transition-all duration-200">
                         <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            01. Select Employee / Operator
-                        </label>
-                        <div className="relative">
-                            <User className="absolute left-3 top-3 h-4 w-4 text-slate-400 z-10" />
-                            <SearchableSelect
-                                placeholder="Select Operator..."
-                                options={employeesList.map((emp: any) => ({ value: emp.name, label: emp.employee_name || emp.name }))}
-                                value={operator}
-                                onChange={setOperator}
-                                className="pl-10 h-11 font-semibold text-slate-700 border-slate-200 focus:border-primary bg-slate-50/50 hover:bg-slate-50 transition-all rounded-sm"
-                            />
-                        </div>
-                    </div>
-
-                    {/* Step 2: Lot Scan */}
-                    <div className={`space-y-3 transition-all duration-200 ${operator ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            02. Scan Production Lot Barcode
+                            01. Scan Production Lot Barcode
                         </label>
                         <div className="flex gap-2">
                             <div className="relative flex-1">
