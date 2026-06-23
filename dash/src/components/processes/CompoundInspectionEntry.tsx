@@ -311,6 +311,9 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             batch_no: compoundInfo.batch_no,
             sample_weight: parseFloat(sampleWeight) || 0,
             transfer_qty: transferQty,
+            // Sample consumed in testing — moved to scrap (gms -> Kg). transfer_qty
+            // already excludes this, so it's a separate scrap leg on the SE.
+            sample_scrap_qty: (parseFloat(sampleWeight) || 0) / 1000,
             from_warehouse: opsSourceWarehouse,
             to_warehouse: opsTargetWarehouse,
             allow_zero_valuation_rate: 1,
