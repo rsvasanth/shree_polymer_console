@@ -6066,7 +6066,7 @@ def create_local_compound_inspection(payload, reference_id):
             "status": "status"
         })
 
-        return _safe_local_create(
+        result = _safe_local_create(
             "Console Compound Inspection",
             {
                 "item_code": _pick(ctx, "item_code", "metadata.produced_item"),
@@ -6088,6 +6088,33 @@ def create_local_compound_inspection(payload, reference_id):
             "create_local_compound_inspection",
             child_rows={"readings": readings}
         )
+
+        # Factory feedback: a compound can fail CI (-> a Pending Compound
+        # Deviation) and later pass a retest. When this CI ACCEPTS the batch,
+        # clear any Pending deviation for the same batch so it drops off the
+        # pending list. Matched on any of the batch identifiers the CI carries.
+        if _pick(ctx, "status") == "Accepted":
+            _keys = [k for k in [spp_batch, mix_code, _pick(ctx, "batch_no")] if k]
+            if _keys:
+                pending_devs = frappe.get_all(
+                    "Console Compound Deviation",
+                    filters={"status": "Pending"},
+                    or_filters=[
+                        ["Console Compound Deviation", "spp_batch_no", "in", _keys],
+                        ["Console Compound Deviation", "batch_no", "in", _keys],
+                        ["Console Compound Deviation", "mix_barcode", "in", _keys],
+                    ],
+                    pluck="name",
+                )
+                for dev in pending_devs:
+                    frappe.db.set_value(
+                        "Console Compound Deviation", dev, "status", "Accepted",
+                        update_modified=False,
+                    )
+                if pending_devs:
+                    frappe.db.commit()
+
+        return result
     except Exception:
         frappe.log_error(title="create_local_compound_inspection error", message=frappe.get_traceback())
         return None
