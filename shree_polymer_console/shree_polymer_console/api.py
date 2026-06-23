@@ -2281,7 +2281,7 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
             "status": status,
             "response_payload": json.dumps(res, default=str),
             "remote_log_name": captured_msg.get("log_name"),
-            "remote_reference_doctype": captured_msg.get("reference_doctype") or ("Shree Polymer MES Log" if target_info.get("target") == "Ops" else "Legacy Transaction Log"),
+            "remote_reference_doctype": captured_msg.get("reference_doctype") or ("MES Transaction Log" if target_info.get("target") == "Ops" else "Legacy Transaction Log"),
             "remote_reference_name": captured_msg.get("reference_name") or captured_msg.get("log_name"),
             "mix_barcode": mix_barcode,
             "fg_item_batch_no": fg_item_batch_no,
@@ -8748,7 +8748,7 @@ def retry_transaction(log_name: str):
         log.status = status
         log.response_payload = json.dumps(res, default=str)
         log.remote_log_name = captured_msg.get("log_name")
-        log.remote_reference_doctype = captured_msg.get("reference_doctype") or ("Shree Polymer MES Log" if log.target_system != "Legacy" else "Legacy Transaction Log")
+        log.remote_reference_doctype = captured_msg.get("reference_doctype") or ("MES Transaction Log" if log.target_system != "Legacy" else "Legacy Transaction Log")
         log.remote_reference_name = captured_msg.get("reference_name") or captured_msg.get("log_name")
         log.mix_barcode = mix_barcode
         log.fg_item_batch_no = fg_item_batch_no
