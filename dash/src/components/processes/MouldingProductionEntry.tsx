@@ -64,6 +64,8 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
     const [mouldReference, setMouldReference] = useState('')
     const [compound, setCompound] = useState('')
     const [compoundName, setCompoundName] = useState('')
+    const [sppBatchNumber, setSppBatchNumber] = useState('')
+    const [compoundAvailable, setCompoundAvailable] = useState(0)
     const [weight, setWeight] = useState('')
     const [numberOfLifts, setNumberOfLifts] = useState('')
     const [noOfRunningCavities, setNoOfRunningCavities] = useState('')
@@ -120,6 +122,15 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
         loadEmployees()
     }, [])
 
+    // Resolve the operator's name when the badge is SCANNED (the select path
+    // already sets it via handleOperatorSelect). Without this, a scanned
+    // operator shows a blank name. Factory feedback (item 4).
+    useEffect(() => {
+        if (!operator) { setOperatorName(''); return }
+        const emp = employeesList.find((e: any) => e.name === operator)
+        if (emp) setOperatorName(emp.employee_name || operator)
+    }, [operator, employeesList])
+
     const handleLotScan = async (e?: React.FormEvent) => {
         e?.preventDefault()
         if (!scanLotNumber.trim()) return
@@ -152,6 +163,8 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                 }
             }
             if (result.mould_reference) setMouldReference(result.mould_reference)
+            if (result.spp_batch_number) setSppBatchNumber(result.spp_batch_number)
+            if (result.available_qty !== undefined) setCompoundAvailable(Number(result.available_qty) || 0)
             if (result.batch_details) setBatchDetails(result.batch_details)
             if (result.bin_objects) setBalanceBins(result.bin_objects)
             if (result.is_injection_moulding !== undefined) {
@@ -356,6 +369,8 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
         setIsInjectionMoulding(false)
         setPurgedCompound('')
         setCompoundLeakage('')
+        setSppBatchNumber('')
+        setCompoundAvailable(0)
         setOperator('')
         setOperatorName('')
         setSupervisor('')
@@ -477,6 +492,14 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                     <div className="col-span-2">
                                         <span className="text-slate-500">Mould:</span>
                                         <span className="ml-2 font-bold text-slate-900">{mouldReference || '-'}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-500">SPP Batch:</span>
+                                        <span className="ml-2 font-mono font-bold text-slate-900">{sppBatchNumber || '-'}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-500">Compound Avail:</span>
+                                        <span className="ml-2 font-bold text-slate-900">{compoundAvailable ? `${compoundAvailable.toFixed(3)} Kg` : '-'}</span>
                                     </div>
                                 </div>
                             </CardContent>
