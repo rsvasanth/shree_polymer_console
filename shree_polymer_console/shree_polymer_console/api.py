@@ -356,6 +356,24 @@ def _piece_kgs_for_lot(lot_or_batch):
     return 0
 
 
+def _lot_barcode_candidates(barcode):
+    """Expand a scanned lot barcode into the batch-prefix variants stock can be
+    under. The moulded FG is batched T<lot> at moulding and REBATCHED to P<lot>
+    downstream, while operators scan the bare lot. So a scan of '26F20Y01' must
+    also match 'P26F20Y01'/'T26F20Y01', and a scan of 'P26F20Y01' must also
+    match the bare '26F20Y01'. Returns the distinct candidate strings.
+    """
+    b = (str(barcode) if barcode is not None else "").strip()
+    if not b:
+        return []
+    cands = {b}
+    for pfx in ("P", "T"):
+        cands.add(pfx + b)
+        if b.startswith(pfx) and len(b) > 1:
+            cands.add(b[len(pfx):])
+    return list(cands)
+
+
 def validate_u1_dispatch_lot(barcode: str, warehouse: str = None) -> dict:
     """Validate a lot for U1 Dispatch from Console Stock Cache.
 
@@ -368,10 +386,10 @@ def validate_u1_dispatch_lot(barcode: str, warehouse: str = None) -> dict:
             return {"status": "Failed", "message": "Lot barcode is required"}
 
         conditions = [
-            "(mix_barcode = %(barcode)s OR spp_batch_no = %(barcode)s OR batch_no = %(barcode)s)",
+            "(mix_barcode IN %(barcodes)s OR spp_batch_no IN %(barcodes)s OR batch_no IN %(barcodes)s)",
             "available_qty > 0",
         ]
-        params = {"barcode": barcode}
+        params = {"barcodes": tuple(_lot_barcode_candidates(barcode))}
 
         if warehouse:
             conditions.append("warehouse = %(warehouse)s")
@@ -391,7 +409,7 @@ def validate_u1_dispatch_lot(barcode: str, warehouse: str = None) -> dict:
                 stock_uom
             FROM `tabConsole Stock Cache`
             WHERE {' AND '.join(conditions)}
-            ORDER BY available_qty DESC, modified DESC
+            ORDER BY (warehouse LIKE '%%eject%%') ASC, available_qty DESC, modified DESC
             LIMIT 10
             """,
             params,
@@ -440,10 +458,10 @@ def validate_u1_receive_lot(barcode: str, warehouse: str = None) -> dict:
             return {"status": "Failed", "message": "Lot barcode is required"}
 
         conditions = [
-            "(mix_barcode = %(barcode)s OR spp_batch_no = %(barcode)s OR batch_no = %(barcode)s)",
+            "(mix_barcode IN %(barcodes)s OR spp_batch_no IN %(barcodes)s OR batch_no IN %(barcodes)s)",
             "available_qty > 0",
         ]
-        params = {"barcode": barcode}
+        params = {"barcodes": tuple(_lot_barcode_candidates(barcode))}
 
         if warehouse:
             conditions.append("warehouse = %(warehouse)s")
@@ -463,7 +481,7 @@ def validate_u1_receive_lot(barcode: str, warehouse: str = None) -> dict:
                 stock_uom
             FROM `tabConsole Stock Cache`
             WHERE {' AND '.join(conditions)}
-            ORDER BY available_qty DESC, modified DESC
+            ORDER BY (warehouse LIKE '%%eject%%') ASC, available_qty DESC, modified DESC
             LIMIT 10
             """,
             params,
@@ -512,10 +530,10 @@ def validate_packing_lot(barcode: str, warehouse: str = None) -> dict:
             return {"status": "Failed", "message": "Lot barcode is required"}
 
         conditions = [
-            "(mix_barcode = %(barcode)s OR spp_batch_no = %(barcode)s OR batch_no = %(barcode)s)",
+            "(mix_barcode IN %(barcodes)s OR spp_batch_no IN %(barcodes)s OR batch_no IN %(barcodes)s)",
             "available_qty > 0",
         ]
-        params = {"barcode": barcode}
+        params = {"barcodes": tuple(_lot_barcode_candidates(barcode))}
 
         if warehouse:
             conditions.append("warehouse = %(warehouse)s")
@@ -535,7 +553,7 @@ def validate_packing_lot(barcode: str, warehouse: str = None) -> dict:
                 stock_uom
             FROM `tabConsole Stock Cache`
             WHERE {' AND '.join(conditions)}
-            ORDER BY available_qty DESC, modified DESC
+            ORDER BY (warehouse LIKE '%%eject%%') ASC, available_qty DESC, modified DESC
             LIMIT 10
             """,
             params,
@@ -582,10 +600,10 @@ def validate_sub_lot_source_lot(barcode: str, stage: str = None, warehouse: str 
             return {"status": "Failed", "message": "Lot barcode is required"}
 
         conditions = [
-            "(mix_barcode = %(barcode)s OR spp_batch_no = %(barcode)s OR batch_no = %(barcode)s)",
+            "(mix_barcode IN %(barcodes)s OR spp_batch_no IN %(barcodes)s OR batch_no IN %(barcodes)s)",
             "available_qty > 0",
         ]
-        params = {"barcode": barcode}
+        params = {"barcodes": tuple(_lot_barcode_candidates(barcode))}
 
         if stage:
             conditions.append("item_group = %(stage)s")
@@ -610,7 +628,7 @@ def validate_sub_lot_source_lot(barcode: str, stage: str = None, warehouse: str 
                 stock_uom
             FROM `tabConsole Stock Cache`
             WHERE {' AND '.join(conditions)}
-            ORDER BY synced_at DESC, modified DESC
+            ORDER BY (warehouse LIKE '%%eject%%') ASC, synced_at DESC, modified DESC
             LIMIT 10
             """,
             params,
@@ -1750,10 +1768,14 @@ def _assert_chain_order(process_code, context):
     # Post-moulding chain: Deflash Dispatch / Receiving -> U1 Dispatch -> U1 Receive.
     # Each step's local Console doctype is the canonical "did this complete" marker
     # (ops_sync_status == 'Success'), same convention as the moulding chain above.
+    # The post-deflash chain crosses the T<lot> -> P<lot> rebatch boundary, so a
+    # step scanned under one prefix must still find the prior step recorded under
+    # the other (or bare). Match the lot against all prefix candidates.
     elif process_code == "DEFLASH_DISPATCH":
         if not frappe.db.exists(
             "Console SPP QC Inspection",
-            {"lot_no": lot, "inspection_type": "Lot Inspection", "ops_sync_status": "Success"},
+            {"lot_no": ["in", _lot_barcode_candidates(lot)],
+             "inspection_type": "Lot Inspection", "ops_sync_status": "Success"},
         ):
             frappe.throw(
                 f"No Lot Inspection found for lot {lot}. "
@@ -1763,7 +1785,7 @@ def _assert_chain_order(process_code, context):
     elif process_code == "U1_DISPATCH":
         if not frappe.db.exists(
             "Console Deflash Receiving Entry",
-            {"lot_number": lot, "ops_sync_status": "Success"},
+            {"lot_number": ["in", _lot_barcode_candidates(lot)], "ops_sync_status": "Success"},
         ):
             frappe.throw(
                 f"No Deflash Receiving found for lot {lot}. "
@@ -1774,7 +1796,7 @@ def _assert_chain_order(process_code, context):
         # Console U1 Dispatch Entry stores the scanned lot in `lot_no` (not `lot_number`).
         if not frappe.db.exists(
             "Console U1 Dispatch Entry",
-            {"lot_no": lot, "ops_sync_status": "Success"},
+            {"lot_no": ["in", _lot_barcode_candidates(lot)], "ops_sync_status": "Success"},
         ):
             frappe.throw(
                 f"No U1 Dispatch found for lot {lot}. "
