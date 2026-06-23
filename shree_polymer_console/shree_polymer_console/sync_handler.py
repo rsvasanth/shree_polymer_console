@@ -1086,6 +1086,7 @@ def _sync_product_mould_definitions(defs):
 			"avg_blank_wtproduct_gms": flt(d.get("avg_blank_wtproduct_gms")),
 			"avg_product_wt": flt(d.get("avg_product_wt")),
 			"avg_mat_wt": flt(d.get("avg_mat_wt")),
+			"one_no_qty_equal_kgs": flt(d.get("one_no_qty_equal_kgs")),
 			"wtpiece_avg_gms": flt(d.get("wtpiece_avg_gms")),
 			"wtlift_avg_gms": flt(d.get("wtlift_avg_gms")),
 			"ops_name": d.get("name"),
