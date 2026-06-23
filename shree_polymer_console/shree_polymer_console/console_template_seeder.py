@@ -379,6 +379,8 @@ def run():
                 {
                   "item_code": "{{compound_ref}}",
                   "batch_no": "{{batch_no}}",
+                  "spp_batch_number": "{{stock_id}}",
+                  "use_serial_batch_fields": 1,
                   "qty": "{{transfer_qty}}",
                   "s_warehouse": "{{config.ops_source_warehouse}}",
                   "t_warehouse": "{{config.ops_target_warehouse}}"
