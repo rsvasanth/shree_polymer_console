@@ -9318,6 +9318,23 @@ def generate_barcode_image(barcode_text: str) -> str:
         frappe.log_error(title="generate_barcode_image", message=frappe.get_traceback())
         return ""
 
+
+@frappe.whitelist()
+def get_barcode_label_image(barcode_text: str) -> dict:
+    """Return a base64/URL barcode image for any batch/lot identifier.
+
+    Generic helper for screens that print a label from a scannable code without
+    persisting a process-specific label doc (e.g. Sub Lot). Mixing uses
+    save_mixing_label instead because it also records a Console Mixing Label.
+    """
+    if not barcode_text:
+        return {"status": "Failed", "message": "barcode_text is required"}
+    img = generate_barcode_image(str(barcode_text))
+    if not img:
+        return {"status": "Failed", "message": "Could not generate barcode image"}
+    return {"status": "Success", "barcode_image": img}
+
+
 @frappe.whitelist()
 def save_mixing_label(label_data: str) -> dict:
     """

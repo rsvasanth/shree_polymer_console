@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
 import { format } from 'date-fns'
 import {
@@ -8,6 +8,7 @@ import {
     Layers3,
     Loader2,
     Package,
+    Printer,
     ScanBarcode,
     Split,
     User,
@@ -58,11 +59,15 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
     const [isValidating, setIsValidating] = useState(false)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [submitResult, setSubmitResult] = useState<any>(null)
+    const [printedLabel, setPrintedLabel] = useState<any>(null)
+    const [barcodeImageUrl, setBarcodeImageUrl] = useState<string>('')
+    const labelRef = useRef<HTMLDivElement>(null)
 
     const { call: validateLot } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_sub_lot_source_lot')
     const { call: getOperations } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.get_finishing_operations')
     const { call: initializeSubmission } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
     const { call: executeSubmissionStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
+    const { call: getBarcodeLabel } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.get_barcode_label_image')
 
     useEffect(() => {
         fetch('/api/method/shree_polymer_console.shree_polymer_console.api.get_available_employees?required_role=Finishing%20Operator&fallback_to_active=1')
@@ -214,11 +219,98 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                 return
             }
 
+            // Capture the label payload so the operator can print the sub-lot tag.
+            setPrintedLabel({
+                sub_lot_number: payload.sub_lot_number,
+                item_code: payload.item_code,
+                item_name: payload.item_name,
+                qty: payload.sublot_qty,
+                uom: sourceLot?.uom || '',
+                warehouse: payload.target_warehouse,
+                reference_id: init.reference_id,
+                date: payload.posting_date,
+            })
+
             onComplete?.({ reference_id: init.reference_id, results })
         } catch (err: any) {
             setError(err?.message || 'Sub Lot Process submission failed.')
         } finally {
             setIsSubmitting(false)
+        }
+    }
+
+    const triggerActualPrint = (printWindow: Window) => {
+        const printContent = labelRef.current
+        if (!printContent || !printWindow) return
+        const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+            .map(s => s.outerHTML)
+            .join('\n')
+        printWindow.document.open()
+        printWindow.document.write(`
+      <html>
+        <head>
+          <title>Print Label</title>
+          ${styles}
+          <style>
+            @page { size: 75mm 75mm; margin: 0; }
+            body { margin: 0; padding: 0; background: white; font-family: 'Inter', sans-serif; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
+            img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+          </style>
+        </head>
+        <body>
+          ${printContent.innerHTML}
+          <script>
+            window.onload = function() {
+              const images = document.getElementsByTagName('img');
+              if (images.length > 0) {
+                let loadedCount = 0;
+                const onImageLoad = () => {
+                  loadedCount++;
+                  if (loadedCount === images.length) {
+                    window.focus(); window.print(); setTimeout(() => window.close(), 500);
+                  }
+                };
+                for (let i = 0; i < images.length; i++) {
+                  if (images[i].complete) { onImageLoad(); }
+                  else { images[i].onload = onImageLoad; images[i].onerror = onImageLoad; }
+                }
+              } else {
+                window.focus(); window.print(); setTimeout(() => window.close(), 500);
+              }
+            };
+          </script>
+        </body>
+      </html>
+    `)
+        printWindow.document.close()
+    }
+
+    const handlePrint = async () => {
+        if (!printedLabel) {
+            setError('Cannot print: submit the sub lot first.')
+            return
+        }
+        const printWindow = window.open('', '_blank', 'width=800,height=900,toolbar=0,scrollbars=0,status=0')
+        if (!printWindow) {
+            alert('Popup blocked! Please allow popups for this site to print labels.')
+            return
+        }
+        printWindow.document.write('<html><head><title>Preparing Label...</title></head><body style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;"><h3>Generating Label...</h3></body></html>')
+        try {
+            const res = await getBarcodeLabel({ barcode_text: printedLabel.sub_lot_number }) as any
+            const out = res?.message || res
+            if (out?.status === 'Success' && out.barcode_image) {
+                setBarcodeImageUrl(out.barcode_image)
+                setTimeout(() => triggerActualPrint(printWindow), 200)
+            } else {
+                setError('Failed to generate barcode image from server.')
+                printWindow.close()
+            }
+        } catch (err) {
+            console.error('Failed to generate or print sub lot label:', err)
+            setError('Network error while generating label.')
+            printWindow.close()
         }
     }
 
@@ -367,6 +459,11 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                                         </Badge>
                                     </div>
                                 ))}
+                                {printedLabel && (
+                                    <Button onClick={handlePrint} variant="outline" className="w-full mt-2 font-bold uppercase tracking-wide">
+                                        <Printer className="h-4 w-4 mr-2" /> Print Sub Lot Label
+                                    </Button>
+                                )}
                             </div>
                         )}
 
@@ -381,8 +478,58 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                         )}
                     </CardContent>
                 </Card>
+
+                {/* Hidden printable label — its innerHTML is copied into the print window. */}
+                <div style={{ position: 'absolute', left: '-9999px', top: 0 }}>
+                    <div ref={labelRef}>
+                        {printedLabel && (
+                            <SubLotLabel data={{ ...printedLabel, barcode_image: barcodeImageUrl }} />
+                        )}
+                    </div>
+                </div>
             </div>
         </ProcessScreen>
+    )
+}
+
+interface SubLotLabelData {
+    sub_lot_number: string
+    item_code?: string
+    item_name?: string
+    qty?: number
+    uom?: string
+    warehouse?: string
+    reference_id?: string
+    date?: string
+    barcode_image?: string
+}
+
+const SubLotLabel = ({ data }: { data: SubLotLabelData }) => {
+    return (
+        <div className="w-[75mm] h-[75mm] bg-white text-black p-4 border-2 border-black flex flex-col justify-between overflow-hidden">
+            <div className="border-b-2 border-black pb-1 flex justify-between items-center text-mini font-semibold tracking-tighter">
+                <span>SUB LOT</span>
+                <span>{data.date || format(new Date(), 'dd-MM-yyyy')}</span>
+            </div>
+            <div className="flex flex-col items-center justify-center py-2 flex-1">
+                {data.barcode_image ? (
+                    <img
+                        src={data.barcode_image.startsWith('http') ? data.barcode_image : `${window.location.origin}${data.barcode_image}`}
+                        alt="Barcode"
+                        className="w-full h-auto object-contain max-h-[25mm]"
+                    />
+                ) : (
+                    <div className="w-full border-2 border-black p-2 text-center text-xl font-semibold font-mono">{data.sub_lot_number}</div>
+                )}
+                <div className="text-center text-base font-bold font-mono mt-1">{data.sub_lot_number}</div>
+            </div>
+            <div className="space-y-1 py-2 border-t-2 border-black">
+                <div className="flex items-baseline leading-none"><span className="w-16 font-semibold text-tiny uppercase tracking-tight">Item</span><span className="text-[11px] font-bold">: {data.item_code} {data.item_name || ''}</span></div>
+                <div className="flex items-baseline leading-none"><span className="w-16 font-semibold text-tiny uppercase tracking-tight">Qty</span><span className="text-[11px] font-bold">: {data.qty ?? ''} {data.uom || ''}</span></div>
+                <div className="flex items-baseline leading-none"><span className="w-16 font-semibold text-tiny uppercase tracking-tight">Store</span><span className="text-[11px] font-bold">: {data.warehouse || ''}</span></div>
+                <div className="flex items-baseline leading-none"><span className="w-16 font-semibold text-tiny uppercase tracking-tight">Ref</span><span className="text-[10px] font-mono">: {data.reference_id || ''}</span></div>
+            </div>
+        </div>
     )
 }
 
