@@ -1682,6 +1682,24 @@ def _assert_chain_order(process_code, context):
     it to the Dash as a blocking error before any dispatch happens.
     """
     _CHAIN_GUARDED_CODES = {"DEFLASH_DISPATCH", "U1_DISPATCH", "U1_RECEIVE"}
+
+    # Incoming Inspection: one inspection per lot (it inspects the deflashed
+    # P-item batch P<lot>). Self-contained duplicate guard — deliberately NOT
+    # added to _INSPECTION_TYPE_BY_CODE so the legacy-bridge process type stays
+    # "INCOMING_INSPECTION" (adding it would reroute to "INSPECTION_ENTRY"), and
+    # kept out of the multi-BOM guard path below. Factory feedback: a repeat
+    # scan of the same lot wasn't raising "already recorded".
+    if process_code == "INCOMING_INSPECTION":
+        lot = (context.get("lot_no") or context.get("scan_production_lot")
+               or context.get("scan_lot_number"))
+        if lot and frappe.db.exists(
+            "Console SPP QC Inspection",
+            {"lot_no": lot, "inspection_type": "Incoming Inspection",
+             "ops_sync_status": "Success"},
+        ):
+            frappe.throw(f"Incoming Inspection already recorded for lot {lot}.")
+        return
+
     if (process_code not in _INSPECTION_TYPE_BY_CODE
             and process_code != "MOULDING_PRODUCTION_ENTRY"
             and process_code not in _CHAIN_GUARDED_CODES):
