@@ -411,6 +411,7 @@ def sync_master_data(is_background=False, force=False):
 			"Blanking Bin": _sync_blanking_bins,
 			"Mould Specification": _sync_mould_specifications,
 			"Product Mould Definition": _sync_product_mould_definitions,
+			"SPP Material Receipt": _sync_spp_material_receipts,
 			"Asset": _sync_assets,
 			"Press Mould Specification": _sync_press_mould_specifications,
 			"Quality Inspection": lambda d: _sync_quality_inspections(d, data.get("quality_inspection_readings", [])),
@@ -1318,3 +1319,50 @@ def _sync_work_plan_item_targets(targets):
 		if t.get("shift_series"):
 			values["shift_series"] = t.get("shift_series")
 		_upsert_doc("Console Work Plan Item Target", t["name"], values)
+
+
+def _sync_spp_material_receipts(receipts):
+	"""Mirror Ops SPP Material Receipt -> Console SPP Material Receipt.
+
+	Keyed by ops_name (the Ops doc name). Replaces child items on each sync.
+	"""
+	print(f"- SPP Material Receipts ({len(receipts)})")
+	for r in receipts:
+		ops_name = r.get("name")
+		if not ops_name:
+			continue
+
+		values = {
+			"ops_name": ops_name,
+			"stock_entry": r.get("stock_entry"),
+			"receipt_date": r.get("receipt_date"),
+			"company": r.get("company"),
+			"remarks": r.get("remarks"),
+		}
+
+		existing = frappe.db.get_value(
+			"Console SPP Material Receipt", {"ops_name": ops_name}, "name"
+		)
+		if existing:
+			doc = frappe.get_doc("Console SPP Material Receipt", existing)
+			doc.update(values)
+		else:
+			doc = frappe.get_doc({"doctype": "Console SPP Material Receipt", **values})
+
+		doc.set("items", [])
+		for item in (r.get("items") or []):
+			doc.append("items", {
+				"item_code": item.get("item_code"),
+				"item_name": item.get("item_name"),
+				"batch_no": item.get("batch_no"),
+				"mix_barcode": item.get("mix_barcode"),
+				"spp_batch_no": item.get("spp_batch_no"),
+				"product_mould_definition": item.get("product_mould_definition"),
+				"one_no_qty_equal_kgs": flt(item.get("one_no_qty_equal_kgs")),
+				"qty": flt(item.get("qty")),
+				"uom": item.get("uom"),
+				"warehouse": item.get("warehouse"),
+			})
+
+		doc.flags.ignore_links = True
+		doc.save(ignore_permissions=True)
