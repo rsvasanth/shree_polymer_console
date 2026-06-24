@@ -379,7 +379,7 @@ def run():
                 {
                   "item_code": "{{compound_ref}}",
                   "batch_no": "{{batch_no}}",
-                  "spp_batch_number": "{{stock_id}}",
+                  "spp_batch_number": "{{compound_inspection_data.mix_barcode}}",
                   "use_serial_batch_fields": 1,
                   "qty": "{{transfer_qty}}",
                   "s_warehouse": "{{config.ops_source_warehouse}}",
@@ -388,7 +388,7 @@ def run():
                 {
                   "item_code": "{{compound_ref}}",
                   "batch_no": "{{batch_no}}",
-                  "spp_batch_number": "{{stock_id}}",
+                  "spp_batch_number": "{{compound_inspection_data.mix_barcode}}",
                   "use_serial_batch_fields": 1,
                   "qty": "{{sample_scrap_qty}}",
                   "s_warehouse": "{{config.ops_source_warehouse}}",

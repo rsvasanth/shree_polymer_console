@@ -8320,27 +8320,39 @@ def validate_lot_number(lot_no: str) -> dict:
     if mould_spec:
         one_no_qty_equal_kgs = _piece_weight_kgs(mould_spec.name)
 
-    bbi = frappe.db.get_value(
+    # A lot can be issued MULTIPLE bins — each bin is a row in the Blank Bin
+    # Issue's items child table (parent.qty is just one bin). Aggregate every
+    # bin across all (non-cancelled) Blank Bin Issues for the lot so the MPE
+    # shows the full compound available and consumes from every scanned bin.
+    bbis = frappe.get_all(
         "Console Blank Bin Issue",
-        {
-            "scan_production_lot": lot_no,
-            "docstatus": ["!=", 2],
-        },
-        ["name", "compound", "spp_batch_number", "qty", "bin"],
-        as_dict=True,
+        filters={"scan_production_lot": lot_no, "docstatus": ["!=", 2]},
+        fields=["name", "compound", "spp_batch_number", "qty", "bin"],
         order_by="creation desc",
     )
     batch_details = []
-    if bbi:
-        batch_details.append(
-            {
-                "blank_bin_issue": bbi.name,
-                "compound": bbi.compound,
-                "spp_batch_number": bbi.spp_batch_number,
-                "qty": flt(bbi.qty),
-                "bin": bbi.bin,
-            }
+    total_available = 0.0
+    for b in bbis:
+        children = frappe.get_all(
+            "Console Blank Bin Issue Item",
+            filters={"parent": b.name},
+            fields=["compound", "spp_batch_number", "qty", "bin"],
         )
+        rows = children or [{
+            "compound": b.compound, "spp_batch_number": b.spp_batch_number,
+            "qty": b.qty, "bin": b.bin,
+        }]
+        for r in rows:
+            total_available += flt(r.get("qty"))
+            batch_details.append({
+                "blank_bin_issue": b.name,
+                "compound": r.get("compound") or b.compound,
+                "spp_batch_number": r.get("spp_batch_number") or b.spp_batch_number,
+                "qty": flt(r.get("qty")),
+                "bin": r.get("bin") or b.bin,
+            })
+
+    header = bbis[0] if bbis else None
 
     return {
         "ok": True,
@@ -8354,9 +8366,9 @@ def validate_lot_number(lot_no: str) -> dict:
         "workstation": work_plan_item.work_station,
         "mould": work_plan_item.mould,
         "mould_reference": work_plan_item.mould,
-        "compound": bbi.compound if bbi else None,
-        "spp_batch_number": bbi.spp_batch_number if bbi else None,
-        "available_qty": flt(bbi.qty) if bbi else 0,
+        "compound": header.compound if header else None,
+        "spp_batch_number": header.spp_batch_number if header else None,
+        "available_qty": flt(total_available),
         "batch_details": batch_details,
         "bin_objects": [],
         "is_injection_moulding": 0,
