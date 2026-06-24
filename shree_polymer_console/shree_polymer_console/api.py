@@ -8100,30 +8100,28 @@ def validate_deflash_dispatch_lot(lot_no: str) -> dict:
     if not base.get("ok"):
         return base
 
-    # validate_lot_number returns the moulding INPUT context (the compound batch
-    # from the Blank Bin Issue). Deflash dispatch moves the moulded FG OUTPUT, so
-    # resolve the FG batch from the Console Stock Cache and surface it as the lot's
-    # batch + dispatchable qty (else the SE fails "Serial No / Batch No mandatory").
     fg = _resolve_fg_batch_for_lot(base.get("production_item"), lot_no)
     if fg:
         base["batch_no"] = fg.get("batch_no")
         base["spp_batch_number"] = fg.get("spp_batch_no") or fg.get("batch_no")
-        # qty is what the screen + SE consume (validate_lot_number returns the
-        # compound's available_qty, not the FG's); default it to the dispatchable
-        # FG stock so the operator isn't left entering a qty that overshoots stock.
         base["qty"] = flt(fg.get("available_qty"))
         base["available_qty"] = flt(fg.get("available_qty"))
 
-    # Source from the lot's actual current warehouse (legacy dispatches from the
-    # lot's t_warehouse, not a fixed one); fall back to U2-Store if uncached.
     base["source_warehouse"] = (fg.get("warehouse") if fg else None) or "Unit-2 Store - SPP"
 
-    # System Kg weight = Nos * one_no_qty_equal_kgs (mould-spec piece weight).
-    # The Dash uses this to pre-fill the Product Weight (Kg) input so the operator
-    # sees the expected weight at scan time instead of an empty box.
+    # Product Weight (Kg): the FG stock cache stores available_qty in Kg (the
+    # stock UoM for moulded items). Use it directly — the old formula multiplied
+    # this Kg value by piece_kgs (treating Kg as Nos), giving absurdly small
+    # values like 0.001 instead of the real 0.486.
+    fg_uom = (fg.get("stock_uom") if fg else None) or "Kg"
     piece_kgs = flt(base.get("one_no_qty_equal_kgs"), 6)
-    qty_nos = flt(base.get("qty"))
-    base["product_weight"] = flt(qty_nos * piece_kgs, 3) if piece_kgs > 0 else 0
+    if fg and fg_uom == "Kg":
+        base["product_weight"] = flt(fg.get("available_qty"), 3)
+        base["qty_nos"] = round(flt(fg.get("available_qty")) / piece_kgs) if piece_kgs > 0 else 0
+    else:
+        qty_nos = flt(base.get("qty"))
+        base["product_weight"] = flt(qty_nos * piece_kgs, 3) if piece_kgs > 0 else 0
+        base["qty_nos"] = int(qty_nos)
     return base
 
 
@@ -8139,13 +8137,20 @@ def validate_deflash_receiving_lot(lot_no: str) -> dict:
     if not base.get("ok"):
         return base
 
+    # Resolve the FG batch context so the screen shows the FG batch (T<lot>),
+    # not the compound batch (C_xxx) from validate_lot_number.
+    fg = _resolve_fg_batch_for_lot(base.get("production_item"), lot_no)
+    if fg:
+        base["batch_no"] = fg.get("batch_no")
+        base["spp_batch_number"] = fg.get("spp_batch_no") or fg.get("batch_no")
+
     cdde = frappe.db.get_value(
         "Console Deflash Dispatch Entry",
         {
             "lot_number": lot_no,
             "docstatus": ["!=", 2],
         },
-        ["name", "qty", "vendor_warehouse", "vendor_warehouse_id"],
+        ["name", "qty", "product_weight", "vendor_warehouse", "vendor_warehouse_id"],
         as_dict=True,
         order_by="creation desc",
     )
@@ -8158,12 +8163,16 @@ def validate_deflash_receiving_lot(lot_no: str) -> dict:
         base["dispatch_reference"] = ""
         base["qty_despatched_nos"] = 0
 
-    # Pre-fill the expected product weight (Kg) on scan so the operator sees it
-    # instead of a blank box (factory feedback: deflash receipt not showing
-    # product Wt). System Kg = dispatched Nos x piece weight (one_no_qty_equal_kgs).
-    piece_kgs = flt(base.get("one_no_qty_equal_kgs"), 6)
-    qty_nos = flt(base.get("qty_despatched_nos"))
-    base["product_weight"] = flt(qty_nos * piece_kgs, 3) if piece_kgs > 0 else 0
+    # Pre-fill product weight from the dispatched weight recorded on the CDDE
+    # (the actual Kg the operator weighed/confirmed at dispatch). Fall back to
+    # Nos × piece_kgs when the CDDE doesn't carry a weight.
+    dispatched_kg = flt(cdde.product_weight, 3) if cdde else 0
+    if dispatched_kg > 0:
+        base["product_weight"] = dispatched_kg
+    else:
+        piece_kgs = flt(base.get("one_no_qty_equal_kgs"), 6)
+        qty_nos = flt(base.get("qty_despatched_nos"))
+        base["product_weight"] = flt(qty_nos * piece_kgs, 3) if piece_kgs > 0 else 0
     return base
 
 

@@ -45,6 +45,7 @@ interface LotInfo {
     batch_no: string
     source_warehouse: string
     qty: number
+    qty_nos: number
     product_weight: number
 }
 
@@ -151,11 +152,11 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                 batch_no: msg.batch_no || '',
                 source_warehouse: msg.source_warehouse || 'U2-Store - SPP',
                 qty: parseFloat(msg.qty) || 0,
+                qty_nos: parseInt(msg.qty_nos) || 0,
                 product_weight: systemWeightKg,
             })
-            // qtyOverride is Nos (piece count), not kg weight.
-            // Do NOT pre-fill with lot.qty (kg stock qty).
-            setQtyOverride('')
+            const sysNos = parseInt(msg.qty_nos) || 0
+            if (sysNos > 0) setQtyOverride(String(sysNos))
             // Product Weight (Kg) — pre-fill with the system-computed Kg weight
             // (Nos * one_no_qty_equal_kgs from the mould spec). Operator can
             // override with the observed scale weight if it differs.
@@ -434,7 +435,9 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                                         onChange={(e) => setQtyOverride(e.target.value)}
                                         className="font-mono text-lg h-12"
                                     />
-                                    <p className="text-xs text-muted-foreground">From lot: {lot.qty}</p>
+                                    <p className="text-xs text-muted-foreground">
+                                        From lot: {lot.qty_nos > 0 ? `${lot.qty_nos} Nos` : lot.qty}
+                                    </p>
                                 </div>
                                 <div className="space-y-1.5">
                                     <Label className="text-xs">Product Weight (Kg)</Label>

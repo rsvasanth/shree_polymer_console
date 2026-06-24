@@ -9,8 +9,10 @@ export function DashboardStats() {
         'frappe.client.get_count',
         {
             doctype: 'Console Transaction Log',
+            // NOTE: filter column is `process_code` on Console Transaction Log
+            // (not `process_type`). Wrong column → frappe.DataError → HTTP 417.
             filters: JSON.stringify([
-                ['process_type', '=', 'MIXING_PROCESS'],
+                ['process_code', '=', 'MIXING_PROCESS'],
                 ['submission_time', '>=', `${today} 00:00:00`],
                 ['status', '=', 'Success']
             ])
