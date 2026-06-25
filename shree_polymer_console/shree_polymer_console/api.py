@@ -4475,19 +4475,19 @@ def get_finishing_pickup_context(scan):
     if not scan:
         return {"ok": False, "error": "Scan a lot/batch."}
 
-    lot = str(scan).strip()
-    # Tolerate a scanned P-batch like "P26F13X01"
-    if lot.upper().startswith("P") and frappe.db.exists("Console Work Plan Item", {"lot_number": lot[1:]}):
-        lot = lot[1:]
+    # Mould / PMD live on the MAIN lot's Work Plan Item; finishing is tracked
+    # per SUB-lot (Customer Inspection + Pickup entries keyed by the sub-lot).
+    sub_lot, main_lot = _lot_keys_from_scan(scan)
+    lot = sub_lot
 
     wpi = frappe.db.get_value(
-        "Console Work Plan Item", {"lot_number": lot},
+        "Console Work Plan Item", {"lot_number": main_lot},
         ["item", "mould", "lot_number"], as_dict=True,
     )
     if not wpi:
-        return {"ok": False, "error": f"Lot {lot} not found in Work Planning."}
+        return {"ok": False, "error": f"Lot {main_lot} not found in Work Planning."}
     if not wpi.mould:
-        return {"ok": False, "error": f"Lot {lot} has no mould assigned."}
+        return {"ok": False, "error": f"Lot {main_lot} has no mould assigned."}
 
     from shree_polymer_console.shree_polymer_console.doctype.console_product_mould_definition.console_product_mould_definition import (
         get_finishing_operations,
@@ -4567,13 +4567,12 @@ def get_customer_inspection_context(scan):
     """
     if not scan:
         return {"ok": False, "error": "Scan a lot/batch."}
-    lot = str(scan).strip()
-    if lot.upper().startswith("P") and frappe.db.exists("Console Work Plan Item", {"lot_number": lot[1:]}):
-        lot = lot[1:]
+    sub_lot, main_lot = _lot_keys_from_scan(scan)
+    lot = sub_lot  # customer-inspection entries are tracked per sub-lot
 
-    wpi = frappe.db.get_value("Console Work Plan Item", {"lot_number": lot}, ["item", "mould"], as_dict=True)
+    wpi = frappe.db.get_value("Console Work Plan Item", {"lot_number": main_lot}, ["item", "mould"], as_dict=True)
     if not wpi or not wpi.mould:
-        return {"ok": False, "error": f"Lot {lot} not found / no mould."}
+        return {"ok": False, "error": f"Lot {main_lot} not found / no mould."}
 
     from shree_polymer_console.shree_polymer_console.doctype.console_product_mould_definition.console_product_mould_definition import (
         get_finishing_operations,
@@ -4750,9 +4749,9 @@ def get_finishing_process_context(scan):
     """
     if not scan:
         return {"ok": False, "error": "Scan a lot/batch."}
-    lot = str(scan).strip()
-    if lot.upper().startswith("P") and frappe.db.exists("Console Work Plan Item", {"lot_number": lot[1:]}):
-        lot = lot[1:]
+    # Pickup entries are tracked per sub-lot; match on the sub-lot key.
+    sub_lot, _main_lot = _lot_keys_from_scan(scan)
+    lot = sub_lot
 
     pickups = frappe.get_all(
         "Console Finishing Pickup Entry",
