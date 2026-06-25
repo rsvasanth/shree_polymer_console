@@ -4791,10 +4791,39 @@ FINISHING_INSPECTION_WAREHOUSE = "F1 - Inspection - SPP"
 FINISHING_FG_WAREHOUSE         = "F1 - Store - SPP"  # finished good lands back in F1-Store
 
 
-def _all_pmd_ops_done(lot):
+def _lot_keys_from_scan(scan):
+    """From a scanned lot/batch derive (sub_lot, main_lot).
+
+    Operators scan the bare sub-lot ('26F24X04-1') or sometimes a prefixed
+    batch ('P26F24X04-1'). Finishing is tracked PER SUB-LOT, but the mould/PMD
+    definition lives on the MAIN lot's Work Plan Item (no '-N' suffix). So:
+      • sub_lot  — leading T/P/F prefix stripped, '-N' suffix kept  -> '26F24X04-1'
+      • main_lot — sub_lot with a trailing numeric '-N' suffix dropped -> '26F24X04'
+    Non-numeric suffixes (e.g. '-R1' return sub-lots) are left intact.
+    """
+    s = (str(scan) if scan is not None else "").strip()
+    i = 0
+    while i < len(s) and s[i].isalpha():
+        i += 1
+    sub_lot = s[i:] or s
+    main_lot = sub_lot
+    if "-" in sub_lot:
+        head, _, tail = sub_lot.rpartition("-")
+        if head and tail.isdigit():
+            main_lot = head
+    return sub_lot, main_lot
+
+
+def _all_pmd_ops_done(sub_lot, main_lot=None):
     """(done, pending, mould, item) — True when every PMD operation for the lot's
-    mould has a submitted Material Processing entry."""
-    wpi = frappe.db.get_value("Console Work Plan Item", {"lot_number": lot}, ["mould", "item"], as_dict=True)
+    mould has a submitted Finishing Process entry.
+
+    Finishing is tracked per SUB-lot, but the mould/PMD definition lives on the
+    MAIN lot's Work Plan Item. Resolve the required ops via main_lot; check
+    completion (Console Finishing Process Entry) via sub_lot.
+    """
+    main_lot = main_lot or sub_lot
+    wpi = frappe.db.get_value("Console Work Plan Item", {"lot_number": main_lot}, ["mould", "item"], as_dict=True)
     if not wpi or not wpi.mould:
         return (False, [], None, None)
     from shree_polymer_console.shree_polymer_console.doctype.console_product_mould_definition.console_product_mould_definition import (
@@ -4806,7 +4835,7 @@ def _all_pmd_ops_done(lot):
     required = [o["operation"] for o in pmd.get("operations", [])]
     processed = set(frappe.get_all(
         "Console Finishing Process Entry",
-        filters={"lot_number": lot, "docstatus": 1}, pluck="operation",
+        filters={"lot_number": sub_lot, "docstatus": 1}, pluck="operation",
     ))
     pending = [op for op in required if op not in processed]
     return (len(pending) == 0 and len(required) > 0, pending, wpi.mould, wpi.item)
@@ -4887,26 +4916,24 @@ def get_pdir_context(scan):
     F1-Inspection). Returns item / batch / mould for the P->F manufacture."""
     if not scan:
         return {"ok": False, "error": "Scan a lot/batch."}
-    lot = str(scan).strip()
-    if lot.upper().startswith("P") and frappe.db.exists("Console Work Plan Item", {"lot_number": lot[1:]}):
-        lot = lot[1:]
+    sub_lot, main_lot = _lot_keys_from_scan(scan)
 
-    done, pending, mould, item = _all_pmd_ops_done(lot)
+    done, pending, mould, item = _all_pmd_ops_done(sub_lot, main_lot)
     if not done:
         if pending:
-            return {"ok": False, "error": f"Finishing not complete for lot {lot}: {', '.join(pending)} pending."}
-        return {"ok": False, "error": f"Lot {lot} has no completed finishing / definition."}
+            return {"ok": False, "error": f"Finishing not complete for lot {sub_lot}: {', '.join(pending)} pending."}
+        return {"ok": False, "error": f"Lot {sub_lot} has no completed finishing / definition."}
 
-    fv = frappe.db.exists("Console Finishing Final Visual Entry", {"lot_number": lot, "docstatus": 1}) \
+    fv = frappe.db.exists("Console Finishing Final Visual Entry", {"lot_number": sub_lot, "docstatus": 1}) \
         if frappe.db.exists("DocType", "Console Finishing Final Visual Entry") else True
     if not fv:
-        return {"ok": False, "error": f"Final Visual not completed for lot {lot}."}
+        return {"ok": False, "error": f"Final Visual not completed for lot {sub_lot}."}
 
     return {
         "ok": True,
-        "lot_number": lot,
-        "batch_no": "P" + lot,
-        "fg_batch": "F" + lot,
+        "lot_number": sub_lot,
+        "batch_no": "P" + sub_lot,
+        "fg_batch": "F" + sub_lot,
         "item": item,
         "mould": mould,
     }
