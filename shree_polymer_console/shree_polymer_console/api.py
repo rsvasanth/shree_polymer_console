@@ -357,20 +357,32 @@ def _piece_kgs_for_lot(lot_or_batch):
 
 
 def _lot_barcode_candidates(barcode):
-    """Expand a scanned lot barcode into the batch-prefix variants stock can be
-    under. The moulded FG is batched T<lot> at moulding and REBATCHED to P<lot>
-    downstream, while operators scan the bare lot. So a scan of '26F20Y01' must
-    also match 'P26F20Y01'/'T26F20Y01', and a scan of 'P26F20Y01' must also
-    match the bare '26F20Y01'. Returns the distinct candidate strings.
+    """Expand a scanned lot/batch barcode into the batch-prefix variants stock
+    can be under. The moulded FG is batched T<lot> at moulding, REBATCHED to
+    P<lot> after deflash, and again to F<lot> at PDIR; operators always scan the
+    bare lot (legacy smart_screens.generate_sublot.strip_leading_alphabets mints
+    the scan label by dropping the leading letter off the batch). So any scan —
+    whether it arrives bare or already carrying a T/P/F prefix — must match the
+    bare lot AND every T/P/F prefixed form of it.
+
+    Normalise by stripping the leading alphabets to recover the bare lot, then
+    re-prefix with each stage letter. This mirrors the legacy rule exactly and
+    avoids the double-prefix junk ('PP...'/'TP...') the old blind-prepend
+    produced. The '-N' sub-lot suffix is preserved, so a sub-lot scan
+    '26F24X04-1' correctly expands to 'P26F24X04-1' / 'F26F24X04-1'.
     """
     b = (str(barcode) if barcode is not None else "").strip()
     if not b:
         return []
-    cands = {b}
-    for pfx in ("P", "T"):
-        cands.add(pfx + b)
-        if b.startswith(pfx) and len(b) > 1:
-            cands.add(b[len(pfx):])
+
+    i = 0
+    while i < len(b) and b[i].isalpha():
+        i += 1
+    bare = b[i:] or b  # fall back to the original if it is all letters
+
+    cands = {b, bare}
+    for pfx in ("T", "P", "F"):
+        cands.add(pfx + bare)
     return list(cands)
 
 
@@ -7998,6 +8010,35 @@ def validate_production_inspection_business_rules(doc):
         )
 
 
+def _cache_row_for_scan(scan):
+    """Resolve a scanned lot/batch to its Console Stock Cache row, trying all
+    T/P/F prefix candidates (operators scan the bare lot, but stock is batched
+    under a prefix — legacy strip_leading_alphabets). Prefers a row with
+    available stock; falls back to any matching row. Returns {} if none match."""
+    key = (str(scan) if scan is not None else "").strip()
+    if not key:
+        return {}
+    cands = _lot_barcode_candidates(key)
+    flds = ["item_code", "batch_no", "spp_batch_no", "mix_barcode",
+            "warehouse", "available_qty"]
+    or_filters = [
+        ["Console Stock Cache", "batch_no", "in", cands],
+        ["Console Stock Cache", "spp_batch_no", "in", cands],
+        ["Console Stock Cache", "mix_barcode", "in", cands],
+    ]
+    rows = frappe.get_all(
+        "Console Stock Cache", filters={"available_qty": [">", 0]},
+        or_filters=or_filters, fields=flds,
+        order_by="available_qty desc, modified desc", limit=1,
+    )
+    if not rows:
+        rows = frappe.get_all(
+            "Console Stock Cache", or_filters=or_filters, fields=flds,
+            order_by="available_qty desc, modified desc", limit=1,
+        )
+    return rows[0] if rows else {}
+
+
 @frappe.whitelist()
 def get_final_visual_operations(scan=None, lot_no=None):
     """Resolve a scanned final batch + serve the SPP finishing operations the
@@ -8006,10 +8047,7 @@ def get_final_visual_operations(scan=None, lot_no=None):
     key = (scan or lot_no or "").strip()
     if not key:
         return {"ok": False, "error": "Scan a lot / batch"}
-    flds = ["item_code", "batch_no", "spp_batch_no", "warehouse", "available_qty"]
-    row = (frappe.db.get_value("Console Stock Cache", {"batch_no": key}, flds, as_dict=True)
-           or frappe.db.get_value("Console Stock Cache", {"spp_batch_no": key}, flds, as_dict=True)
-           or frappe.db.get_value("Console Stock Cache", {"mix_barcode": key}, flds, as_dict=True))
+    row = _cache_row_for_scan(key)
     if not row:
         return {"ok": False, "error": f"No stock found for {key}"}
     return {
@@ -8034,10 +8072,7 @@ def get_lot_stock_context(scan=None):
     key = (scan or "").strip()
     if not key:
         return {"ok": False, "error": "Scan a lot / batch"}
-    flds = ["item_code", "batch_no", "spp_batch_no", "warehouse", "available_qty"]
-    row = (frappe.db.get_value("Console Stock Cache", {"batch_no": key}, flds, as_dict=True)
-           or frappe.db.get_value("Console Stock Cache", {"spp_batch_no": key}, flds, as_dict=True)
-           or frappe.db.get_value("Console Stock Cache", {"mix_barcode": key}, flds, as_dict=True))
+    row = _cache_row_for_scan(key)
     if not row:
         return {"ok": False, "error": f"No stock found for {key}"}
     piece_kgs = _piece_kgs_for_lot(row.spp_batch_no or row.batch_no or key)
