@@ -1725,7 +1725,7 @@ def _assert_chain_order(process_code, context):
         if lot and frappe.db.exists(
             "Console SPP QC Inspection",
             {"lot_no": lot, "inspection_type": "Incoming Inspection",
-             "ops_sync_status": "Success"},
+             "ops_sync_status": ["in", ["Synced", "Success"]]},
         ):
             frappe.throw(f"Incoming Inspection already recorded for lot {lot}.")
         return
@@ -1762,18 +1762,18 @@ def _assert_chain_order(process_code, context):
     if process_code in _INSPECTION_TYPE_BY_CODE:
         itype = _INSPECTION_TYPE_BY_CODE[process_code]
         if frappe.db.exists("Console SPP QC Inspection",
-                            {"lot_no": lot, "inspection_type": itype, "ops_sync_status": "Success"}):
+                            {"lot_no": lot, "inspection_type": itype, "ops_sync_status": ["in", ["Synced", "Success"]]}):
             frappe.throw(f"{itype} already recorded for lot {lot}.")
         if process_code == "LOT_INSPECTION":
             if not frappe.db.exists("Console Moulding Production Entry",
-                                    {"scan_lot_number": lot, "ops_sync_status": "Success"}):
+                                    {"scan_lot_number": lot, "ops_sync_status": ["in", ["Synced", "Success"]]}):
                 frappe.throw(f"No Moulding Production Entry found for lot {lot}. "
                              f"Complete moulding before Lot Inspection.")
 
     elif process_code == "MOULDING_PRODUCTION_ENTRY":
         if not frappe.db.exists("Console SPP QC Inspection",
                                 {"lot_no": lot, "inspection_type": "Line Inspection",
-                                 "ops_sync_status": "Success"}):
+                                 "ops_sync_status": ["in", ["Synced", "Success"]]}):
             frappe.throw(f"No Line Inspection found for lot {lot}. "
                          f"A Line Inspection is required before Moulding Production Entry.")
 
@@ -1787,7 +1787,7 @@ def _assert_chain_order(process_code, context):
         if not frappe.db.exists(
             "Console SPP QC Inspection",
             {"lot_no": ["in", _lot_chain_candidates(lot)],
-             "inspection_type": "Lot Inspection", "ops_sync_status": "Success"},
+             "inspection_type": "Lot Inspection", "ops_sync_status": ["in", ["Synced", "Success"]]},
         ):
             frappe.throw(
                 f"No Lot Inspection found for lot {lot}. "
@@ -1797,7 +1797,7 @@ def _assert_chain_order(process_code, context):
     elif process_code == "U1_DISPATCH":
         if not frappe.db.exists(
             "Console Deflash Receiving Entry",
-            {"lot_number": ["in", _lot_chain_candidates(lot)], "ops_sync_status": "Success"},
+            {"lot_number": ["in", _lot_chain_candidates(lot)], "ops_sync_status": ["in", ["Synced", "Success"]]},
         ):
             frappe.throw(
                 f"No Deflash Receiving found for lot {lot}. "
@@ -1808,7 +1808,7 @@ def _assert_chain_order(process_code, context):
         # Console U1 Dispatch Entry stores the scanned lot in `lot_no` (not `lot_number`).
         if not frappe.db.exists(
             "Console U1 Dispatch Entry",
-            {"lot_no": ["in", _lot_chain_candidates(lot)], "ops_sync_status": "Success"},
+            {"lot_no": ["in", _lot_chain_candidates(lot)], "ops_sync_status": ["in", ["Synced", "Success"]]},
         ):
             frappe.throw(
                 f"No U1 Dispatch found for lot {lot}. "
@@ -2883,7 +2883,7 @@ def _moulding_line_rejection_kgs(lot, mould_ref, production_item):
             # Use Ops sync status (not legacy) — the legacy leg may fail due to
             # missing blank weight data while the Ops record is valid. The piece
             # count is authoritative once Ops succeeds.
-            "ops_sync_status": "Success",
+            "ops_sync_status": ["in", ["Synced", "Success"]],
         },
         fields=["total_rejected_qty"],
     ):
