@@ -1786,7 +1786,7 @@ def _assert_chain_order(process_code, context):
     elif process_code == "DEFLASH_DISPATCH":
         if not frappe.db.exists(
             "Console SPP QC Inspection",
-            {"lot_no": ["in", _lot_barcode_candidates(lot)],
+            {"lot_no": ["in", _lot_chain_candidates(lot)],
              "inspection_type": "Lot Inspection", "ops_sync_status": "Success"},
         ):
             frappe.throw(
@@ -1797,7 +1797,7 @@ def _assert_chain_order(process_code, context):
     elif process_code == "U1_DISPATCH":
         if not frappe.db.exists(
             "Console Deflash Receiving Entry",
-            {"lot_number": ["in", _lot_barcode_candidates(lot)], "ops_sync_status": "Success"},
+            {"lot_number": ["in", _lot_chain_candidates(lot)], "ops_sync_status": "Success"},
         ):
             frappe.throw(
                 f"No Deflash Receiving found for lot {lot}. "
@@ -1808,7 +1808,7 @@ def _assert_chain_order(process_code, context):
         # Console U1 Dispatch Entry stores the scanned lot in `lot_no` (not `lot_number`).
         if not frappe.db.exists(
             "Console U1 Dispatch Entry",
-            {"lot_no": ["in", _lot_barcode_candidates(lot)], "ops_sync_status": "Success"},
+            {"lot_no": ["in", _lot_chain_candidates(lot)], "ops_sync_status": "Success"},
         ):
             frappe.throw(
                 f"No U1 Dispatch found for lot {lot}. "
@@ -4811,6 +4811,21 @@ def _lot_keys_from_scan(scan):
         if head and tail.isdigit():
             main_lot = head
     return sub_lot, main_lot
+
+
+def _lot_chain_candidates(scan):
+    """Prefix candidates for matching a PRIOR finishing-chain step.
+
+    A prior step may have been recorded at the MAIN-lot level (Deflash Receiving
+    / Lot Inspection are done before the sub-lot is minted) while the current
+    step is scanned with the SUB-lot. So match against the prefix variants of
+    BOTH the sub-lot and the main-lot. All variants share the same bare lot
+    number, so this never false-matches a different physical lot.
+    """
+    sub_lot, main_lot = _lot_keys_from_scan(scan)
+    cands = set(_lot_barcode_candidates(sub_lot))
+    cands |= set(_lot_barcode_candidates(main_lot))
+    return list(cands)
 
 
 def _all_pmd_ops_done(sub_lot, main_lot=None):
