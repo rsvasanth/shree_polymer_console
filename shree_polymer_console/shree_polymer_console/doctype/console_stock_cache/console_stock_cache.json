@@ -18,6 +18,8 @@
         "batch_no",
         "spp_batch_no",
         "mix_barcode",
+        "product_mould_definition",
+        "one_no_qty_equal_kgs",
         "stock_section",
         "actual_qty",
         "reserved_qty",
@@ -103,6 +105,20 @@
             "fieldname": "mix_barcode",
             "fieldtype": "Data",
             "label": "Mix Barcode"
+        },
+        {
+            "fieldname": "product_mould_definition",
+            "fieldtype": "Data",
+            "label": "Product Mould Definition",
+            "in_standard_filter": 1,
+            "description": "PMD assigned to this batch's stock (denormalised for Kg<->Nos conversion without a separate lookup)"
+        },
+        {
+            "fieldname": "one_no_qty_equal_kgs",
+            "fieldtype": "Float",
+            "label": "1 No = Kgs",
+            "precision": "6",
+            "description": "Per-piece weight from the PMD; lets process screens convert this stock between Kg and Nos directly off the cache"
         },
         {
             "fieldname": "stock_section",
