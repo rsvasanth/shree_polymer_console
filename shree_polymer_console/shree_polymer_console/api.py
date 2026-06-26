@@ -2128,12 +2128,51 @@ def reconcile_failed_ops_transactions(lookback_hours=24, limit=200):
             frappe.log_error(title="reconcile sweep heal failed",
                              message=frappe.get_traceback())
 
-    if healed:
+    # Pass B — the REVERSE split-brain: the Ops log is Success (the write
+    # committed and the log was healed) but the parent domain record never
+    # adopted it and is still stuck Failed/Pending — so the chain gates that
+    # read the parent's ops_sync_status false-block downstream steps. Re-assert
+    # the success onto the parent. No Ops round-trip needed: a Success log means
+    # Ops already committed. Guarded to a genuine mismatch so healthy parents
+    # are untouched.
+    reasserted = 0
+    success_logs = frappe.get_all(
+        "Console Transaction Log",
+        filters={"target_system": "Ops", "status": "Success", "creation": [">", cutoff]},
+        fields=["name", "reference_id", "process_code", "remote_log_name"],
+        order_by="creation desc",
+        limit_page_length=cint(limit),
+    )
+    for log in success_logs:
+        doctype = _DOMAIN_DOCTYPE_BY_PROCESS.get(log.process_code)
+        if not log.reference_id or not doctype or doctype == "Console Weight Mismatch Tracker":
+            continue
+        parent = frappe.db.get_value(
+            doctype, {"reference_id": log.reference_id}, ["name", "ops_sync_status"], as_dict=True
+        )
+        if not parent or parent.ops_sync_status == "Synced":
+            continue  # no parent or already healthy — nothing to do
+        try:
+            update_local_domain_record(
+                log.process_code, log.reference_id, "Success", "Ops",
+                {"status": "success", "reconciled": True,
+                 "reference_name": log.remote_log_name, "log_name": log.remote_log_name},
+                None,
+            )
+            frappe.db.commit()
+            reasserted += 1
+        except Exception:
+            frappe.db.rollback()
+            frappe.log_error(title="reconcile sweep parent re-heal failed",
+                             message=frappe.get_traceback())
+
+    if healed or reasserted:
         frappe.log_error(
             title="Ops reconcile sweep healed split-brain transactions",
-            message=f"Scanned {len(logs)} Failed Ops logs; healed {healed}.",
+            message=(f"Scanned {len(logs)} Failed Ops logs (healed {healed}); "
+                     f"re-asserted {reasserted} Success-log/Failed-parent mismatches."),
         )
-    return {"scanned": len(logs), "healed": healed}
+    return {"scanned": len(logs), "healed": healed, "reasserted": reasserted}
 
 
 @frappe.whitelist()
@@ -8461,44 +8500,45 @@ def validate_lot_number(lot_no: str) -> dict:
     }
 
 
+_DOMAIN_DOCTYPE_BY_PROCESS = {
+    "COMPOUND_INSPECTION":        "Console Compound Inspection",
+    "COMPOUND_DEVIATION":         "Console Compound Deviation",
+    "LINE_INSPECTION":            "Console SPP QC Inspection",
+    "PATROL_INSPECTION":          "Console SPP QC Inspection",
+    "LOT_INSPECTION":             "Console SPP QC Inspection",
+    "INCOMING_INSPECTION":        "Console SPP QC Inspection",
+    "QUALITY_CONTROL":            "Console SPP QC Inspection",
+    "MASTER_BATCH_MIXING":        "Console Master Batch Mixing",
+    "FINAL_BATCH_MIXING":         "Console Final Batch Mixing",
+    "SHEETING_PROCESS":           "Console Sheeting Process",
+    "CUT_BIT_TRANSFER":           "Console Cut Bit Transfer",
+    "WORK_PLANNING":              "Console Work Planning",
+    "BLANK_BIN_ISSUE":            "Console Blank Bin Issue",
+    "BLANKING_DC_ENTRY":          "Console Blanking DC Entry",
+    "BULK_CLIP_RELEASE":          "Console Bulk Clip Release",
+    "BLANK_BIN_INWARD":           "Console Blank Bin Inward Entry",
+    "MOULDING_PRODUCTION_ENTRY":  "Console Moulding Production Entry",
+    "DEFLASH_DISPATCH":           "Console Deflash Dispatch Entry",
+    "DEFLASH_RECEIVING":          "Console Deflash Receiving Entry",
+    "PACKING":                    "Console Packing Entry",
+    "U1_DISPATCH":                "Console U1 Dispatch Entry",
+    "U1_RECEIVE":                 "Console U1 Receive Entry",
+    "SUB_LOT_PROCESS":            "Console Sub Lot Process",
+    "FINISHING_PICKUP":           "Console Finishing Pickup Entry",
+    "FINISHING_PROCESS":          "Console Finishing Process Entry",
+    "PDIR_ENTRY":                 "Console PDIR Entry",
+    "WEIGHT_MISMATCH_RECONCILE":  "Console Weight Mismatch Tracker",
+    "WEIGHT_MISMATCH_TRANSFER":   "Console Weight Mismatch Tracker",
+}
+
+
 def update_local_domain_record(process_type, reference_id, status, target, captured_msg, detailed_err_val):
     """Route a Bridge callback to the right Console doctype's apply_bridge_result.
 
     Fully explicit per-process-code routing — no is_inspection_type lookup.
     Console Inspection (unified) has been decommissioned.
     """
-    doctype_map = {
-        "COMPOUND_INSPECTION":        "Console Compound Inspection",
-        "COMPOUND_DEVIATION":         "Console Compound Deviation",
-        "LINE_INSPECTION":            "Console SPP QC Inspection",
-        "PATROL_INSPECTION":          "Console SPP QC Inspection",
-        "LOT_INSPECTION":             "Console SPP QC Inspection",
-        "INCOMING_INSPECTION":        "Console SPP QC Inspection",
-        "QUALITY_CONTROL":            "Console SPP QC Inspection",
-        "MASTER_BATCH_MIXING":        "Console Master Batch Mixing",
-        "FINAL_BATCH_MIXING":         "Console Final Batch Mixing",
-        "SHEETING_PROCESS":           "Console Sheeting Process",
-        "CUT_BIT_TRANSFER":           "Console Cut Bit Transfer",
-        "WORK_PLANNING":              "Console Work Planning",
-        "BLANK_BIN_ISSUE":            "Console Blank Bin Issue",
-        "BLANKING_DC_ENTRY":          "Console Blanking DC Entry",
-        "BULK_CLIP_RELEASE":          "Console Bulk Clip Release",
-        "BLANK_BIN_INWARD":           "Console Blank Bin Inward Entry",
-        "MOULDING_PRODUCTION_ENTRY":  "Console Moulding Production Entry",
-        "DEFLASH_DISPATCH":           "Console Deflash Dispatch Entry",
-        "DEFLASH_RECEIVING":          "Console Deflash Receiving Entry",
-        "PACKING":                    "Console Packing Entry",
-        "U1_DISPATCH":                "Console U1 Dispatch Entry",
-        "U1_RECEIVE":                 "Console U1 Receive Entry",
-        "SUB_LOT_PROCESS":            "Console Sub Lot Process",
-        "FINISHING_PICKUP":           "Console Finishing Pickup Entry",
-        "FINISHING_PROCESS":          "Console Finishing Process Entry",
-        "PDIR_ENTRY":                 "Console PDIR Entry",
-        "WEIGHT_MISMATCH_RECONCILE":  "Console Weight Mismatch Tracker",
-        "WEIGHT_MISMATCH_TRANSFER":   "Console Weight Mismatch Tracker",
-    }
-
-    doctype = doctype_map.get(process_type)
+    doctype = _DOMAIN_DOCTYPE_BY_PROCESS.get(process_type)
     if not doctype:
         return
 
