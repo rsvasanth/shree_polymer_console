@@ -4483,9 +4483,9 @@ def _normalise_finishing_pickup_payload(payload):
 
     # Re-resolve the lot's authoritative FG context from the Stock Cache: after
     # deflash the lot lives under the P-item / P-batch in its actual warehouse,
-    # NOT the moulding T-item on the Work Plan Item. Trusting payload.item here
-    # is what caused Ops to receive item=T4012 TI with batch=P26F24X04 (mismatch).
-    fg = _resolve_fg_batch_for_lot(payload.get("item") or payload.get("item_code"), lot) if lot else {}
+    # NOT the moulding T-item on the Work Plan Item. Direct P-batch lookup
+    # (not item-keyed) so we never land on leftover T-residuals.
+    fg = _resolve_p_batch_for_finishing(lot) if lot else {}
     item       = (fg.get("item_code")
                   or payload.get("item") or payload.get("item_code") or "")
     batch_no   = (fg.get("batch_no")
@@ -4604,14 +4604,18 @@ def get_finishing_pickup_context(scan):
             "is_done": 1 if op in done else 0,
         })
 
-    # Resolve the lot's REAL post-deflash stock from the cache. wpi.item is the
-    # moulding INPUT (T-item); after deflash the lot lives under the P-item +
-    # P-batch with its actual warehouse + qty. Pickup screens / payloads must
-    # use the cache row — otherwise the SE goes out with item=T4012 TI /
-    # batch=P26F24X04 and Ops rejects on item/batch mismatch.
-    fg = _resolve_fg_batch_for_lot(wpi.item, lot)
-    fg_item       = fg.get("item_code") or wpi.item
-    fg_batch      = fg.get("batch_no") or ("P" + lot)
+    # Resolve the lot's REAL post-deflash stock — strictly the P-batch row in
+    # the cache. Earlier this passed wpi.item (the moulding T-item) to the
+    # generic resolver, which then filtered by T-item and returned leftover
+    # T-residuals instead of the actual P-stock. _resolve_p_batch_for_finishing
+    # queries by batch_no="P"+lot directly, so it always lands on the right row.
+    fg = _resolve_p_batch_for_finishing(lot)
+    if not fg:
+        return {"ok": False,
+                "error": f"No post-deflash P-stock for lot {lot}. "
+                         f"Complete Deflash Receiving first."}
+    fg_item       = fg.get("item_code")
+    fg_batch      = fg.get("batch_no")
     fg_warehouse  = fg.get("warehouse")
     fg_available  = flt(fg.get("available_qty"))
 
@@ -4858,14 +4862,15 @@ def get_finishing_process_context(scan):
         if not processed:
             # Cross-check the cache for current available qty in F1-Finishing
             # (under the operation's dimension), so the Process screen can
-            # display "issued / available" to the operator.
-            fg = _resolve_fg_batch_for_lot(p.item, lot)
+            # display "issued / available" to the operator. Direct P-batch
+            # lookup so we don't land on T-residuals.
+            fg = _resolve_p_batch_for_finishing(lot)
             return {
                 "ok": True,
                 "pickup_reference": p.name,
                 "lot_number": lot,
                 "batch_no": p.batch_no or fg.get("batch_no") or ("P" + lot),
-                "item": p.item or fg.get("item_code"),
+                "item": fg.get("item_code") or p.item,
                 "mould": p.mould,
                 "operation": p.operation,
                 "previous_operation": p.previous_operation,
@@ -4881,6 +4886,31 @@ def get_finishing_process_context(scan):
 
 FINISHING_INSPECTION_WAREHOUSE = "F1 - Inspection - SPP"
 FINISHING_FG_WAREHOUSE         = "F1 - Store - SPP"  # finished good lands back in F1-Store
+
+
+def _resolve_p_batch_for_finishing(lot):
+    """Find the post-deflash P-stock row for a lot — the canonical source for
+    Product Pickup / Material Processing / PDIR. Strictly looks for 'P'+lot
+    (covers sub-lots: P26F24X04-1) with available qty > 0, picking the
+    location with the most stock. Returns {} if no P-stock exists (i.e.
+    deflash receiving hasn't completed for this lot).
+
+    Why not the general _resolve_fg_batch_for_lot? That helper filters by
+    item_code passed in. The caller has the T-item from the Work Plan Item,
+    but post-deflash stock is under the P-item — so passing the T-item
+    silently returns leftover T-residuals instead of the real P-stock.
+    """
+    if not lot:
+        return {}
+    rows = frappe.get_all(
+        "Console Stock Cache",
+        filters={"batch_no": "P" + str(lot), "available_qty": [">", 0]},
+        fields=["item_code", "batch_no", "spp_batch_no", "warehouse",
+                "available_qty", "stock_uom"],
+        order_by="available_qty desc, modified desc",
+        limit=1,
+    )
+    return rows[0] if rows else {}
 
 
 def _lot_keys_from_scan(scan):
@@ -4968,11 +4998,9 @@ def _normalise_pdir_payload(payload):
     rejected = flt(payload.get("rejected_weight"), 3)
     good     = flt(total - rejected, 3)
 
-    # Resolve P-item / P-batch / source warehouse from the Stock Cache — the
-    # T-item on the Work Plan Item is the moulding INPUT, but PDIR moves the
-    # post-deflash P-stock. Without this the SE goes out with mismatched
-    # item/batch and Ops rejects.
-    fg = _resolve_fg_batch_for_lot(payload.get("item") or payload.get("item_code"), lot) if lot else {}
+    # Resolve P-item / P-batch / source warehouse from the Stock Cache —
+    # direct P-batch lookup avoids landing on T-residuals.
+    fg = _resolve_p_batch_for_finishing(lot) if lot else {}
     item     = (fg.get("item_code") or payload.get("item") or payload.get("item_code") or "")
     p_batch  = (fg.get("batch_no") or payload.get("batch_no") or (("P" + str(lot)) if lot else ""))
     f_batch  = ("F" + str(lot)) if lot else ""
@@ -5052,9 +5080,9 @@ def get_pdir_context(scan):
         return {"ok": False, "error": f"Final Visual not completed for lot {sub_lot}."}
 
     # `item` from _all_pmd_ops_done is the moulding T-item (from Work Plan Item).
-    # PDIR moves the post-deflash P-stock; resolve the authoritative P-item /
-    # P-batch / warehouse / qty from the Stock Cache so the SE matches reality.
-    fg = _resolve_fg_batch_for_lot(item, sub_lot)
+    # PDIR moves the post-deflash P-stock; look it up directly by P-batch so we
+    # never land on leftover T-residuals.
+    fg = _resolve_p_batch_for_finishing(sub_lot)
     p_item       = fg.get("item_code") or item
     p_batch      = fg.get("batch_no") or ("P" + sub_lot)
     p_warehouse  = fg.get("warehouse")
