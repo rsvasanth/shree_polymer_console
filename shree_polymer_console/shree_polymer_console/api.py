@@ -1730,6 +1730,57 @@ def _assert_chain_order(process_code, context):
             frappe.throw(f"Incoming Inspection already recorded for lot {lot}.")
         return
 
+    # Finishing-chain duplicate guards. Without these the operator can re-click
+    # Submit and create N Stock Entries on Ops for the same logical step (seen
+    # live: 3 FINISHING_PICKUP SEs for lot 26F26Z01 within 1 hour, all depleting
+    # stock). Each guard checks the Console mirror for an already-Synced row
+    # under the same key, and throws if found.
+    if process_code in ("FINISHING_PICKUP", "FINISHING_PROCESS",
+                        "PDIR_ENTRY", "QUALITY_CONTROL"):
+        lot = (context.get("scan_lot_number") or context.get("lot_number")
+               or context.get("lot_no"))
+        operation = context.get("operation")
+        if process_code == "FINISHING_PICKUP" and lot and operation:
+            if frappe.db.exists(
+                "Console Finishing Pickup Entry",
+                {"lot_number": lot, "operation": operation,
+                 "ops_sync_status": ["in", ["Synced", "Success"]]},
+            ):
+                frappe.throw(
+                    f"Product Pickup already recorded for lot {lot} / "
+                    f"operation '{operation}'."
+                )
+        elif process_code == "FINISHING_PROCESS" and lot and operation:
+            if frappe.db.exists(
+                "Console Finishing Process Entry",
+                {"lot_number": lot, "operation": operation,
+                 "ops_sync_status": ["in", ["Synced", "Success"]]},
+            ):
+                frappe.throw(
+                    f"Material Processing already recorded for lot {lot} / "
+                    f"operation '{operation}'."
+                )
+        elif process_code == "PDIR_ENTRY" and lot:
+            if frappe.db.exists(
+                "Console PDIR Entry",
+                {"lot_number": lot,
+                 "ops_sync_status": ["in", ["Synced", "Success"]]},
+            ):
+                frappe.throw(f"PDIR already recorded for lot {lot}.")
+        elif process_code == "QUALITY_CONTROL" and lot and operation:
+            # Customer Inspection: a Pass already on file unlocks the operation;
+            # a Fail can be re-attempted. Block only if a Pass already exists.
+            if frappe.db.exists(
+                "Console Customer Inspection Entry",
+                {"lot_number": lot, "operation": operation, "result": "Pass",
+                 "ops_sync_status": ["in", ["Synced", "Success"]]},
+            ):
+                frappe.throw(
+                    f"Customer Inspection (Pass) already recorded for lot {lot} / "
+                    f"operation '{operation}'."
+                )
+        return
+
     if (process_code not in _INSPECTION_TYPE_BY_CODE
             and process_code != "MOULDING_PRODUCTION_ENTRY"
             and process_code not in _CHAIN_GUARDED_CODES):
@@ -1891,6 +1942,14 @@ def initialize_submission(payload: dict) -> dict:
             create_local_console_u1_receive_entry(prelim_payload, reference_id)
         elif process_code == "SUB_LOT_PROCESS":
             create_local_console_sub_lot_process(prelim_payload, reference_id)
+        elif process_code == "FINISHING_PICKUP":
+            create_local_finishing_pickup_entry(prelim_payload, reference_id)
+        elif process_code == "FINISHING_PROCESS":
+            create_local_finishing_process_entry(prelim_payload, reference_id)
+        elif process_code == "QUALITY_CONTROL":
+            create_local_customer_inspection_entry(prelim_payload, reference_id)
+        elif process_code == "PDIR_ENTRY":
+            create_local_pdir_entry(prelim_payload, reference_id)
 
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
         
@@ -7192,6 +7251,143 @@ def create_local_console_sub_lot_process(payload, reference_id):
         child_rows={"items": _normalize_items(items, _SUB_LOT_ITEM_KEYMAP)},
     )
     return local_doc
+
+
+def create_local_finishing_pickup_entry(payload, reference_id):
+    """Mirror Product Pickup payload locally — the canonical record the rest of
+    the finishing chain (Material Processing, PDIR, Customer-Inspection gate)
+    reads to decide what's been done. Without this mirror those screens all
+    fail "No submitted pickup found for lot X" even when Ops succeeded.
+    """
+    ctx = payload.get("context", payload)
+    posting_date, _ = _backdate_fields(ctx)
+    return _safe_local_create(
+        "Console Finishing Pickup Entry",
+        {
+            "entry_date": posting_date or nowdate(),
+            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "operator_name": _pick(ctx, "operator_name"),
+            "scan_lot_number": _pick(ctx, "scan_lot_number", "lot_number"),
+            "lot_number": _pick(ctx, "lot_number", "scan_lot_number"),
+            "batch_no": _pick(ctx, "batch_no"),
+            "spp_batch_no": _pick(ctx, "spp_batch_no", "spp_batch_number"),
+            "mould": _pick(ctx, "mould"),
+            "product_mould_definition": _pick(ctx, "product_mould_definition"),
+            "item": _pick(ctx, "item", "item_code"),
+            "operation": _pick(ctx, "operation"),
+            "previous_operation": _pick(ctx, "previous_operation") or "",
+            "is_first_pickup": cint(_pick(ctx, "is_first_pickup", default=1)),
+            "qty": flt(_pick(ctx, "qty")),
+            "product_weight": flt(_pick(ctx, "product_weight", "weight")),
+            "source_warehouse": _pick(ctx, "source_warehouse"),
+            "target_warehouse": _pick(ctx, "target_warehouse"),
+            "process_code": "FINISHING_PICKUP",
+            "payload_snapshot": json.dumps(payload, indent=1, default=str),
+        },
+        reference_id,
+        "create_local_finishing_pickup_entry",
+    )
+
+
+def create_local_finishing_process_entry(payload, reference_id):
+    """Mirror Material Processing payload locally. Links back to the originating
+    Pickup via pickup_reference so PDIR's _all_pmd_ops_done sees this operation
+    as complete."""
+    ctx = payload.get("context", payload)
+    posting_date, _ = _backdate_fields(ctx)
+    return _safe_local_create(
+        "Console Finishing Process Entry",
+        {
+            "entry_date": posting_date or nowdate(),
+            "pickup_reference": _pick(ctx, "pickup_reference"),
+            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "operator_name": _pick(ctx, "operator_name"),
+            "scan_lot_number": _pick(ctx, "scan_lot_number", "lot_number"),
+            "lot_number": _pick(ctx, "lot_number", "scan_lot_number"),
+            "batch_no": _pick(ctx, "batch_no"),
+            "spp_batch_no": _pick(ctx, "spp_batch_no", "spp_batch_number"),
+            "mould": _pick(ctx, "mould"),
+            "item": _pick(ctx, "item", "item_code"),
+            "operation": _pick(ctx, "operation"),
+            "previous_operation": _pick(ctx, "previous_operation") or "",
+            "issued_weight": flt(_pick(ctx, "issued_weight")),
+            "processed_weight": flt(_pick(ctx, "processed_weight")),
+            "rejected_weight": flt(_pick(ctx, "rejected_weight")),
+            "rejection_reason": _pick(ctx, "rejection_reason"),
+            "returned_weight": flt(_pick(ctx, "returned_weight")),
+            "return_sublot": _pick(payload, "return_sublot"),
+            "source_warehouse": _pick(ctx, "source_warehouse"),
+            "rejection_warehouse": _pick(ctx, "rejection_warehouse"),
+            "return_warehouse": _pick(ctx, "return_warehouse"),
+            "has_finishing_rejection": cint(payload.get("has_finishing_rejection")),
+            "has_finishing_return": cint(payload.get("has_finishing_return")),
+            "process_code": "FINISHING_PROCESS",
+            "payload_snapshot": json.dumps(payload, indent=1, default=str),
+        },
+        reference_id,
+        "create_local_finishing_process_entry",
+    )
+
+
+def create_local_customer_inspection_entry(payload, reference_id):
+    """Mirror Customer Inspection payload locally — the pickup gate reads this
+    (lot_number + operation + result=Pass) to decide which ops are unlocked."""
+    ctx = payload.get("context", payload)
+    posting_date, _ = _backdate_fields(ctx)
+    return _safe_local_create(
+        "Console Customer Inspection Entry",
+        {
+            "entry_date": posting_date or nowdate(),
+            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "operator_name": _pick(ctx, "operator_name"),
+            "scan_lot_number": _pick(ctx, "scan_lot_number", "lot_number"),
+            "lot_number": _pick(ctx, "lot_number", "scan_lot_number"),
+            "batch_no": _pick(ctx, "batch_no"),
+            "mould": _pick(ctx, "mould"),
+            "item": _pick(ctx, "item", "item_code"),
+            "operation": _pick(ctx, "operation"),
+            "qc_template": _pick(ctx, "qc_template"),
+            "result": _pick(ctx, "result"),
+            "notes": _pick(ctx, "notes"),
+            "process_code": "QUALITY_CONTROL",
+            "payload_snapshot": json.dumps(payload, indent=1, default=str),
+        },
+        reference_id,
+        "create_local_customer_inspection_entry",
+    )
+
+
+def create_local_pdir_entry(payload, reference_id):
+    """Mirror PDIR Entry payload locally — terminal record of the P->F manufacture."""
+    ctx = payload.get("context", payload)
+    posting_date, _ = _backdate_fields(ctx)
+    return _safe_local_create(
+        "Console PDIR Entry",
+        {
+            "entry_date": posting_date or nowdate(),
+            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "operator_name": _pick(ctx, "operator_name"),
+            "scan_lot_number": _pick(ctx, "scan_lot_number", "lot_number"),
+            "lot_number": _pick(ctx, "lot_number", "scan_lot_number"),
+            "batch_no": _pick(ctx, "batch_no"),
+            "fg_batch": _pick(payload, "fg_batch"),
+            "mould": _pick(ctx, "mould"),
+            "item": _pick(ctx, "item", "item_code"),
+            "inspected_weight": flt(_pick(ctx, "inspected_weight", "total_weight")),
+            "rejected_weight": flt(_pick(ctx, "rejected_weight")),
+            "rejection_reason": _pick(ctx, "rejection_reason"),
+            "good_weight": flt(_pick(ctx, "inspected_weight", "total_weight")) - flt(_pick(ctx, "rejected_weight")),
+            "source_warehouse": _pick(ctx, "source_warehouse"),
+            "fg_warehouse": _pick(ctx, "fg_warehouse"),
+            "rejection_warehouse": _pick(ctx, "rejection_warehouse"),
+            "has_pdir_reject": cint(payload.get("has_pdir_reject")),
+            "has_pdir_manufacture": cint(payload.get("has_pdir_manufacture")),
+            "process_code": "PDIR_ENTRY",
+            "payload_snapshot": json.dumps(payload, indent=1, default=str),
+        },
+        reference_id,
+        "create_local_pdir_entry",
+    )
 
 
 _SUB_LOT_ITEM_KEYMAP = {
