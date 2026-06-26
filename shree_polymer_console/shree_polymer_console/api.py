@@ -4462,18 +4462,38 @@ def _normalise_finishing_pickup_payload(payload):
 
     payload.setdefault("metadata", {})["process_code"] = "FINISHING_PICKUP"
 
-    item       = payload.get("item") or payload.get("item_code") or ""
     lot        = payload.get("lot_number") or payload.get("scan_lot_number") or ""
-    batch_no   = payload.get("batch_no") or (("P" + str(lot)) if lot else "")
-    spp_batch  = payload.get("spp_batch_no") or lot
     weight     = flt(payload.get("product_weight") or payload.get("weight"), 3)
     operation  = payload.get("operation") or ""
     prev_op    = payload.get("previous_operation") or ""
     is_first   = cint(payload.get("is_first_pickup", 1))
 
+    # Re-resolve the lot's authoritative FG context from the Stock Cache: after
+    # deflash the lot lives under the P-item / P-batch in its actual warehouse,
+    # NOT the moulding T-item on the Work Plan Item. Trusting payload.item here
+    # is what caused Ops to receive item=T4012 TI with batch=P26F24X04 (mismatch).
+    fg = _resolve_fg_batch_for_lot(payload.get("item") or payload.get("item_code"), lot) if lot else {}
+    item       = (fg.get("item_code")
+                  or payload.get("item") or payload.get("item_code") or "")
+    batch_no   = (fg.get("batch_no")
+                  or payload.get("batch_no") or (("P" + str(lot)) if lot else ""))
+    spp_batch  = (fg.get("spp_batch_no")
+                  or payload.get("spp_batch_no") or lot)
+    available  = flt(fg.get("available_qty"))
+
+    # Qty guard: if we know the available stock, refuse a pickup that exceeds it.
+    if available > 0 and weight > available + 0.001:
+        frappe.throw(
+            f"Pickup {weight} Kg exceeds available stock {available} Kg for "
+            f"{item} / {batch_no}."
+        )
+
     wip_wh = _template_warehouse("FINISHING_PICKUP", "Target", FINISHING_WIP_WAREHOUSE)
     if is_first:
-        source_wh = (payload.get("source_warehouse")
+        # Prefer the lot's ACTUAL warehouse from the cache; fall back to the
+        # template's source warehouse only when the cache row has no warehouse.
+        source_wh = (fg.get("warehouse")
+                     or payload.get("source_warehouse")
                      or _template_warehouse("FINISHING_PICKUP", "Source", FINISHING_SOURCE_WAREHOUSE))
         from_op = ""          # P-material in F1-Store carries no operation yet
     else:
@@ -4571,16 +4591,31 @@ def get_finishing_pickup_context(scan):
             "is_done": 1 if op in done else 0,
         })
 
+    # Resolve the lot's REAL post-deflash stock from the cache. wpi.item is the
+    # moulding INPUT (T-item); after deflash the lot lives under the P-item +
+    # P-batch with its actual warehouse + qty. Pickup screens / payloads must
+    # use the cache row — otherwise the SE goes out with item=T4012 TI /
+    # batch=P26F24X04 and Ops rejects on item/batch mismatch.
+    fg = _resolve_fg_batch_for_lot(wpi.item, lot)
+    fg_item       = fg.get("item_code") or wpi.item
+    fg_batch      = fg.get("batch_no") or ("P" + lot)
+    fg_warehouse  = fg.get("warehouse")
+    fg_available  = flt(fg.get("available_qty"))
+
     return {
         "ok": True,
         "lot_number": lot,
-        "batch_no": "P" + lot,
-        "item": wpi.item,
+        "batch_no": fg_batch,
+        "item": fg_item,                   # P-item from Stock Cache (not the T-item on WPI)
+        "moulding_item": wpi.item,         # kept for reference
+        "warehouse": fg_warehouse,         # the lot's actual location
+        "available_qty": fg_available,     # Kg available — display + qty guard
+        "stock_uom": fg.get("stock_uom") or "Kg",
         "mould": wpi.mould,
         "definition": pmd.get("definition"),
         "f_item": pmd.get("f_item"),
         "operations": ops,                 # backwards-compat: bare list of names
-        "operation_states": op_states,     # NEW: per-op gate + done states
+        "operation_states": op_states,     # per-op gate + done states
         "operations_done": done,
         "next_operations": next_ops,
         "is_first_pickup": 1 if is_first else 0,
