@@ -86,6 +86,9 @@ app_license = "mit"
 # after_install = "shree_polymer_console.install.after_install"
 
 after_migrate = [
+    # Ops -> Console master/transaction sync configuration (Device Settings)
+    "shree_polymer_console.shree_polymer_console.config_seeder.run",
+    # Process master (Console Process Templates + actions)
     "shree_polymer_console.shree_polymer_console.console_template_seeder.run",
     "shree_polymer_console.shree_polymer_console.console_mapping_seeder.run",
 ]
