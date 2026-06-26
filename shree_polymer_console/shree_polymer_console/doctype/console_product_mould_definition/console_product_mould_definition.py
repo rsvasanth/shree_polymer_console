@@ -29,6 +29,14 @@ class ConsoleProductMouldDefinition(Document):
     """
 
     def validate(self):
+        # This doctype is a passive MIRROR of the Ops Product Mould Definition
+        # (written by the Ops->Console master sync). Ops already enforced the
+        # business rules at the source, and Console's dependent data (the F-item
+        # BOM) may not be synced yet — so re-validating here would let one PMD's
+        # frappe.throw abort the ENTIRE master sync. Skip the business guards for
+        # synced writes; keep them for manual creation/edits on Console.
+        if self.flags.get("from_sync"):
+            return
         self._guard_unique_mould()
         self._guard_no_terminal_steps()
         self._guard_operations_against_f_bom()

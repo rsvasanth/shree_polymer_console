@@ -1168,6 +1168,9 @@ def _sync_product_mould_definitions(defs):
 			doc.append("allowed_workstations", {"workstation": row.get("workstation")})
 
 		doc.flags.ignore_links = True
+		# Trusted Ops mirror — skip Console-side business guards (F-BOM/terminal/
+		# unique) so a single PMD can never abort the whole master sync.
+		doc.flags.from_sync = True
 		doc.save(ignore_permissions=True)
 
 
