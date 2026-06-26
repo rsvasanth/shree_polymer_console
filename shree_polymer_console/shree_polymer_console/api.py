@@ -3811,6 +3811,19 @@ def _normalise_sub_lot_payload(payload):
     payload["sublot_batch"] = sub_batch
     payload["has_sub_lot"] = 1 if items else 0
     payload["sub_lot_se"] = {"items": items, "fg_completed_qty": qty}
+
+    # Attach print label + barcode image so the Dash can offer "Print" right
+    # after creation. The scannable label is the BARE sub-lot (leading T/P/F
+    # stripped) — matches the legacy smart_screens.strip_leading_alphabets rule
+    # and what operators scan in downstream finishing screens.
+    if sub_batch:
+        bare_label, _ = _lot_keys_from_scan(sub_batch)
+        payload["print_label"] = bare_label
+        try:
+            payload["barcode_image"] = generate_barcode_image(bare_label)
+        except Exception:
+            payload["barcode_image"] = ""
+
     return payload
 
 
