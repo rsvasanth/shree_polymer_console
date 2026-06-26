@@ -4843,18 +4843,24 @@ def get_finishing_process_context(scan):
             {"lot_number": lot, "operation": p.operation, "docstatus": ["!=", 2]},
         )
         if not processed:
+            # Cross-check the cache for current available qty in F1-Finishing
+            # (under the operation's dimension), so the Process screen can
+            # display "issued / available" to the operator.
+            fg = _resolve_fg_batch_for_lot(p.item, lot)
             return {
                 "ok": True,
                 "pickup_reference": p.name,
                 "lot_number": lot,
-                "batch_no": p.batch_no or ("P" + lot),
-                "item": p.item,
+                "batch_no": p.batch_no or fg.get("batch_no") or ("P" + lot),
+                "item": p.item or fg.get("item_code"),
                 "mould": p.mould,
                 "operation": p.operation,
                 "previous_operation": p.previous_operation,
                 "operator_id": p.operator_id,
                 "operator_name": p.operator_name,
                 "issued_weight": p.product_weight,
+                "available_qty": flt(fg.get("available_qty")),
+                "stock_uom": fg.get("stock_uom") or "Kg",
             }
 
     return {"ok": False, "error": f"All pickups for lot {lot} are already processed."}
@@ -4944,15 +4950,30 @@ def _normalise_pdir_payload(payload):
 
     payload.setdefault("metadata", {})["process_code"] = "PDIR_ENTRY"
 
-    item     = payload.get("item") or payload.get("item_code") or ""
     lot      = payload.get("lot_number") or payload.get("scan_lot_number") or ""
-    p_batch  = payload.get("batch_no") or (("P" + str(lot)) if lot else "")
-    f_batch  = ("F" + str(lot)) if lot else ""
     total    = flt(payload.get("inspected_weight") or payload.get("total_weight"), 3)
     rejected = flt(payload.get("rejected_weight"), 3)
     good     = flt(total - rejected, 3)
 
-    insp_wh = _template_warehouse("PDIR_ENTRY", "Source", FINISHING_INSPECTION_WAREHOUSE)
+    # Resolve P-item / P-batch / source warehouse from the Stock Cache — the
+    # T-item on the Work Plan Item is the moulding INPUT, but PDIR moves the
+    # post-deflash P-stock. Without this the SE goes out with mismatched
+    # item/batch and Ops rejects.
+    fg = _resolve_fg_batch_for_lot(payload.get("item") or payload.get("item_code"), lot) if lot else {}
+    item     = (fg.get("item_code") or payload.get("item") or payload.get("item_code") or "")
+    p_batch  = (fg.get("batch_no") or payload.get("batch_no") or (("P" + str(lot)) if lot else ""))
+    f_batch  = ("F" + str(lot)) if lot else ""
+    available = flt(fg.get("available_qty"))
+
+    if available > 0 and total > available + 0.001:
+        frappe.throw(
+            f"PDIR inspected weight {total} Kg exceeds available stock "
+            f"{available} Kg for {item} / {p_batch}."
+        )
+
+    # Prefer the cache's actual warehouse for the source; fall back to template.
+    insp_wh = (fg.get("warehouse")
+               or _template_warehouse("PDIR_ENTRY", "Source", FINISHING_INSPECTION_WAREHOUSE))
     fg_wh   = _template_warehouse("PDIR_ENTRY", "Target", FINISHING_FG_WAREHOUSE)
     rej_wh  = _template_warehouse("PDIR_ENTRY", "Scrap", FINISHING_REJECTION_WAREHOUSE)
 
@@ -5017,12 +5038,25 @@ def get_pdir_context(scan):
     if not fv:
         return {"ok": False, "error": f"Final Visual not completed for lot {sub_lot}."}
 
+    # `item` from _all_pmd_ops_done is the moulding T-item (from Work Plan Item).
+    # PDIR moves the post-deflash P-stock; resolve the authoritative P-item /
+    # P-batch / warehouse / qty from the Stock Cache so the SE matches reality.
+    fg = _resolve_fg_batch_for_lot(item, sub_lot)
+    p_item       = fg.get("item_code") or item
+    p_batch      = fg.get("batch_no") or ("P" + sub_lot)
+    p_warehouse  = fg.get("warehouse")
+    p_available  = flt(fg.get("available_qty"))
+
     return {
         "ok": True,
         "lot_number": sub_lot,
-        "batch_no": "P" + sub_lot,
+        "batch_no": p_batch,
         "fg_batch": "F" + sub_lot,
-        "item": item,
+        "item": p_item,                # P-item from Stock Cache (not the T-item on WPI)
+        "moulding_item": item,         # kept for reference
+        "warehouse": p_warehouse,      # current location (pre-PDIR)
+        "available_qty": p_available,  # surface for display + qty guard
+        "stock_uom": fg.get("stock_uom") or "Kg",
         "mould": mould,
     }
 
