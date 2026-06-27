@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useFrappePostCall, useFrappeGetCall } from 'frappe-react-sdk'
 import { format } from 'date-fns'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -90,6 +90,7 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
     const { call: validateOperatorCall } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_operator_role')
 
     const [step, setStep] = useState<'operator' | 'lot' | 'type' | 'defects' | 'review' | 'submitting' | 'done'>('operator')
+    const isSubmittingRef = useRef(false)
 
     // Operator state
     const [operatorId, setOperatorId] = useState('')
@@ -238,7 +239,9 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
 
     async function handleSubmit() {
         if (!operatorId || !lotContext || !inspectionType) return
+        if (isSubmittingRef.current) return
 
+        isSubmittingRef.current = true
         setIsSubmitting(true)
         setSubmitError('')
 
@@ -332,6 +335,7 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
         } catch (err: any) {
             setSubmitError(err?.message || 'Submission failed')
         } finally {
+            isSubmittingRef.current = false
             setIsSubmitting(false)
         }
     }
