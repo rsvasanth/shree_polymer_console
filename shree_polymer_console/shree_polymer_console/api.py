@@ -1889,25 +1889,41 @@ def _assert_chain_order(process_code, context):
             )
 
     elif process_code == "U1_DISPATCH":
-        if not frappe.db.exists(
-            "Console Deflash Receiving Entry",
-            {"lot_number": ["in", _lot_chain_candidates(lot)], "ops_sync_status": ["in", ["Synced", "Success"]]},
-        ):
-            frappe.throw(
-                f"No Deflash Receiving found for lot {lot}. "
-                f"Complete Deflash Receiving before U1 Dispatch."
-            )
+        u1_items = context.get("u1_dispatch_se", {}).get("items")
+        if not u1_items:
+            u1_items = context.get("items") or ([{"lot_no": lot}] if lot else [])
+            
+        for item in u1_items:
+            i_lot = item.get("lot_no") or item.get("scan_lot_number") or item.get("spp_batch_no") or item.get("spp_batch_number") or item.get("batch_no")
+            if not i_lot:
+                continue
+            if not frappe.db.exists(
+                "Console Deflash Receiving Entry",
+                {"lot_number": ["in", _lot_chain_candidates(i_lot)], "ops_sync_status": ["in", ["Synced", "Success"]]},
+            ):
+                frappe.throw(
+                    f"No Deflash Receiving found for lot {i_lot}. "
+                    f"Complete Deflash Receiving before U1 Dispatch."
+                )
 
     elif process_code == "U1_RECEIVE":
-        # Console U1 Dispatch Entry stores the scanned lot in `lot_no` (not `lot_number`).
-        if not frappe.db.exists(
-            "Console U1 Dispatch Entry",
-            {"lot_no": ["in", _lot_chain_candidates(lot)], "ops_sync_status": ["in", ["Synced", "Success"]]},
-        ):
-            frappe.throw(
-                f"No U1 Dispatch found for lot {lot}. "
-                f"Complete U1 Dispatch before U1 Receive."
-            )
+        u1_items = context.get("u1_receive_se", {}).get("items")
+        if not u1_items:
+            u1_items = context.get("items") or ([{"lot_no": lot}] if lot else [])
+            
+        for item in u1_items:
+            i_lot = item.get("lot_no") or item.get("scan_lot_number") or item.get("spp_batch_no") or item.get("spp_batch_number") or item.get("batch_no")
+            if not i_lot:
+                continue
+            # Console U1 Dispatch Entry stores the scanned lot in `lot_no` (not `lot_number`).
+            if not frappe.db.exists(
+                "Console U1 Dispatch Entry",
+                {"lot_no": ["in", _lot_chain_candidates(i_lot)], "ops_sync_status": ["in", ["Synced", "Success"]]},
+            ):
+                frappe.throw(
+                    f"No U1 Dispatch found for lot {i_lot}. "
+                    f"Complete U1 Dispatch before U1 Receive."
+                )
 
 
 @frappe.whitelist()
@@ -1928,7 +1944,7 @@ def initialize_submission(payload: dict) -> dict:
         process_code = context.get("metadata", {}).get("process_code")
 
         # Backend double-submit guard
-        scan_id = context.get("lot_no") or context.get("scan") or context.get("scan_production_lot") or context.get("barcode") or context.get("batch_no") or context.get("spp_batch_number")
+        scan_id = context.get("lot_no") or context.get("scan") or context.get("scan_production_lot") or context.get("barcode") or context.get("batch_no") or context.get("spp_batch_number") or reference_id
         if process_code and scan_id:
             lock_key = f"console_submit_lock:{process_code}:{scan_id}"
             if frappe.cache().get_value(lock_key):

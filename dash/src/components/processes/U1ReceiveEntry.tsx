@@ -5,61 +5,86 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { CheckCircle2, AlertCircle, Barcode, Loader2, PackageCheck, ArrowRight } from 'lucide-react'
+import { CheckCircle2, AlertCircle, Barcode, Loader2, PackageCheck, ArrowRight, X } from 'lucide-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
-// U1 Receive — completes the in-transit transfer (Unit-1 Transit Store ->
-// Unit-1 Store). Scan the in-transit lot -> receive N pieces at Unit-1.
 export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) {
     const today = format(new Date(), 'yyyy-MM-dd')
     const now = format(new Date(), 'HH:mm')
-    const [phase, setPhase] = useState<'scan' | 'entry'>('scan')
     const [scan, setScan] = useState('')
-    const [ctx, setCtx] = useState<any>(null)
-    const [qty, setQty] = useState('')
+    const [items, setItems] = useState<any[]>([])
     const [error, setError] = useState<string | null>(null)
     const [submitting, setSubmitting] = useState(false)
     const [done, setDone] = useState<any>(null)
     const scanRef = useRef<HTMLInputElement>(null)
+    const isSubmittingRef = useRef(false)
 
-    const { call: getCtx } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.get_lot_stock_context')
+    const { call: getCtx, loading: fetching } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.get_lot_stock_context')
     const { call: initSubmission } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
     const { call: execStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
 
-    useEffect(() => { if (phase === 'scan') setTimeout(() => scanRef.current?.focus(), 50) }, [phase])
+    useEffect(() => { setTimeout(() => scanRef.current?.focus(), 50) }, [])
 
     const handleScan = async (e?: React.FormEvent) => {
         e?.preventDefault()
-        if (!scan.trim()) return
+        if (!scan.trim() || fetching) return
         setError(null)
+
+        // Prevent duplicate scans
+        if (items.some(i => i.lot_no === scan.trim() || i.batch_no === scan.trim())) {
+            setError('Lot already scanned')
+            setScan('')
+            return
+        }
+
         try {
             const res = await getCtx({ scan: scan.trim(), process_code: 'U1_RECEIVE' }) as any
             const m = res?.message || res
             if (!m?.ok) { setError(m?.error || 'Lookup failed'); return }
-            setCtx(m)
-            setQty(String(m.available_qty || ''))
-            setPhase('entry')
+            
+            setItems(prev => [...prev, { ...m, receive_qty: String(m.available_qty || '') }])
+            setScan('')
+            setTimeout(() => scanRef.current?.focus(), 50)
         } catch (err: any) { setError(err?.message || 'Lookup failed') }
     }
 
+    const removeItem = (idx: number) => {
+        setItems(prev => prev.filter((_, i) => i !== idx))
+    }
+
+    const updateQty = (idx: number, qty: string) => {
+        setItems(prev => prev.map((item, i) => i === idx ? { ...item, receive_qty: qty } : item))
+    }
+
     const submit = async () => {
-        if (!ctx) return
-        const n = parseFloat(qty) || 0
-        if (n <= 0) { setError('Receive qty must be greater than zero'); return }
-        if (n > parseFloat(ctx.available_qty)) { setError('Receive qty exceeds in-transit stock'); return }
+        if (!items.length || isSubmittingRef.current) return
+        
+        for (const item of items) {
+            const n = parseFloat(item.receive_qty) || 0
+            if (n <= 0) { setError(`Receive qty must be greater than zero for ${item.item_code}`); return }
+            if (n > parseFloat(item.available_qty)) { setError(`Receive qty exceeds in-transit stock for ${item.item_code}`); return }
+        }
+
+        isSubmittingRef.current = true
         setSubmitting(true); setError(null)
         const ref = `U1R-${format(new Date(), 'yyyyMMddHHmmss')}`
+        
         const payload = {
             reference_id: ref,
             metadata: { process_code: 'U1_RECEIVE', process_type: 'U1 Receive', entry_role: 'U1 Supervisor' },
             config: { company: 'Shree Polymer Products' },
-            item_code: ctx.item_code, batch_no: ctx.batch_no,
-            spp_batch_no: ctx.spp_batch_no, lot_no: ctx.lot_no,
-            transit_warehouse: ctx.warehouse,
-            qty_nos: n,
+            items: items.map(ctx => ({
+                item_code: ctx.item_code, 
+                batch_no: ctx.batch_no,
+                spp_batch_no: ctx.spp_batch_no, 
+                lot_no: ctx.lot_no,
+                transit_warehouse: ctx.warehouse,
+                qty_nos: parseFloat(ctx.receive_qty) || 0
+            }))
         }
+        
         try {
             const initRes = await initSubmission({ payload }) as any
             const init = initRes?.message || initRes
@@ -70,46 +95,67 @@ export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) 
                     .catch((e: any) => ({ target: t.target, status: 'Failed', message: e?.message }))))
             setDone({ ref, results })
         } catch (err: any) { setError(err?.message || 'Submit failed') }
-        finally { setSubmitting(false) }
+        finally { setSubmitting(false); isSubmittingRef.current = false }
     }
 
-    const reset = () => { setPhase('scan'); setScan(''); setCtx(null); setQty(''); setDone(null); setError(null) }
+    const reset = () => { setScan(''); setItems([]); setDone(null); setError(null); setTimeout(() => scanRef.current?.focus(), 50) }
 
     return (
         <ProcessScreen icon={PackageCheck} title="U1 Receive" subtitle="Receive at Unit-1 (Complete Transit)" date={today} time={now} onCancel={onCancel}>
             <div className="p-4 space-y-4">
                 {error && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription dangerouslySetInnerHTML={{ __html: error }} /></Alert>}
 
-                {phase === 'scan' && (
-                    <form onSubmit={handleScan} className="space-y-3">
-                        <Label>Scan In-Transit Lot</Label>
-                        <div className="flex gap-2">
-                            <Input ref={scanRef} value={scan} onChange={e => setScan(e.target.value)} placeholder="Scan the lot to receive…" />
-                            <Button type="submit"><Barcode className="h-4 w-4 mr-1.5" /> Fetch</Button>
-                        </div>
-                    </form>
-                )}
-
-                {phase === 'entry' && ctx && !done && (
-                    <div className="space-y-4">
-                        <Card><CardContent className="p-3 text-sm grid grid-cols-2 gap-3">
-                            <div><span className="text-muted-foreground text-xs">Item</span><div className="font-semibold">{ctx.item_code}</div></div>
-                            <div><span className="text-muted-foreground text-xs">Batch</span><div className="font-semibold">{ctx.batch_no}</div></div>
-                            <div><span className="text-muted-foreground text-xs">In Transit At</span><div className="font-semibold">{ctx.warehouse}</div></div>
-                            <div>
-                                <span className="text-muted-foreground text-xs">Available</span>
-                                <div className="font-semibold">
-                                    {ctx.available_qty} Nos
-                                    {ctx.product_weight > 0 && <span className="ml-2 text-xs opacity-70">({ctx.product_weight} Kg)</span>}
-                                </div>
+                {!done && (
+                    <>
+                        <form onSubmit={handleScan} className="space-y-3">
+                            <Label>Scan In-Transit Lot</Label>
+                            <div className="flex gap-2">
+                                <Input ref={scanRef} value={scan} onChange={e => setScan(e.target.value)} placeholder="Scan the lot to receive…" disabled={fetching} />
+                                <Button type="submit" disabled={fetching}>
+                                    {fetching ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Barcode className="h-4 w-4 mr-1.5" />}
+                                    Fetch
+                                </Button>
                             </div>
-                        </CardContent></Card>
-                        <div><Label>Receive Qty (Nos)</Label><Input value={qty} onChange={e => setQty(e.target.value)} /></div>
-                        <Button className="w-full" disabled={submitting} onClick={submit}>
-                            {submitting ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <PackageCheck className="h-4 w-4 mr-1.5" />}
-                            Receive at Unit-1
-                        </Button>
-                    </div>
+                        </form>
+
+                        {items.length > 0 && (
+                            <div className="space-y-3 mt-6">
+                                <Label>Items to Receive ({items.length})</Label>
+                                <div className="space-y-3">
+                                    {items.map((ctx, idx) => (
+                                        <Card key={idx} className="relative overflow-hidden">
+                                            <div className="absolute top-2 right-2">
+                                                <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => removeItem(idx)}>
+                                                    <X className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+                                            <CardContent className="p-3 text-sm pt-5">
+                                                <div className="grid grid-cols-2 gap-3 mb-3">
+                                                    <div><span className="text-muted-foreground text-xs">Item</span><div className="font-semibold">{ctx.item_code}</div></div>
+                                                    <div><span className="text-muted-foreground text-xs">Batch</span><div className="font-semibold">{ctx.batch_no}</div></div>
+                                                    <div><span className="text-muted-foreground text-xs">In Transit At</span><div className="font-semibold">{ctx.warehouse}</div></div>
+                                                    <div>
+                                                        <span className="text-muted-foreground text-xs">Available</span>
+                                                        <div className="font-semibold">
+                                                            {ctx.available_qty} Nos
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <Label className="text-xs">Receive Qty (Nos)</Label>
+                                                    <Input className="h-8 text-sm" value={ctx.receive_qty} onChange={e => updateQty(idx, e.target.value)} />
+                                                </div>
+                                            </CardContent>
+                                        </Card>
+                                    ))}
+                                </div>
+                                <Button className="w-full mt-4" disabled={submitting} onClick={submit}>
+                                    {submitting ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <PackageCheck className="h-4 w-4 mr-1.5" />}
+                                    Receive {items.length} item(s)
+                                </Button>
+                            </div>
+                        )}
+                    </>
                 )}
 
                 {done && (
