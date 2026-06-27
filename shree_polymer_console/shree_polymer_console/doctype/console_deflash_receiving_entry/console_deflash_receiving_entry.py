@@ -130,6 +130,6 @@ class ConsoleDeflashReceivingEntry(Document):
             except Exception:
                 frappe.db.rollback()
                 frappe.log_error(
-                    "Deflash Receiving auto-submit failed",
-                    f"Console Deflash Receiving Entry {self.name}",
+                    title=f"Deflash Receiving auto-submit failed: {self.name}",
+                    message=frappe.get_traceback(),
                 )

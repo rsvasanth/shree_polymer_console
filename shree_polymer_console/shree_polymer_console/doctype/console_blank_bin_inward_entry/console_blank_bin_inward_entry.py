@@ -134,6 +134,6 @@ class ConsoleBlankBinInwardEntry(Document):
             except Exception:
                 frappe.db.rollback()
                 frappe.log_error(
-                    "BBIE auto-submit failed",
-                    f"Console Blank Bin Inward Entry {self.name}",
+                    title=f"BBIE auto-submit failed: {self.name}",
+                    message=frappe.get_traceback(),
                 )

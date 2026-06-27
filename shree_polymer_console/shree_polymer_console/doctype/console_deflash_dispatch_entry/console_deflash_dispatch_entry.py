@@ -139,6 +139,6 @@ class ConsoleDeflashDispatchEntry(Document):
             except Exception:
                 frappe.db.rollback()
                 frappe.log_error(
-                    "Deflash Dispatch auto-submit failed",
-                    f"Console Deflash Dispatch Entry {self.name}",
+                    title=f"Deflash Dispatch auto-submit failed: {self.name}",
+                    message=frappe.get_traceback(),
                 )

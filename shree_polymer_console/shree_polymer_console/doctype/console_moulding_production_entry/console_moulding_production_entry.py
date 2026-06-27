@@ -172,6 +172,6 @@ class ConsoleMouldingProductionEntry(Document):
             except Exception:
                 frappe.db.rollback()
                 frappe.log_error(
-                    "MPE auto-submit failed",
-                    f"Console Moulding Production Entry {self.name}",
+                    title=f"MPE auto-submit failed: {self.name}",
+                    message=frappe.get_traceback(),
                 )
