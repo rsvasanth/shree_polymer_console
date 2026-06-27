@@ -2488,8 +2488,7 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
                 import json
                 try:
                     payload = json.loads(log.request_payload) if log.request_payload else {}
-                    prelim_payload = build_transaction_payload(payload)
-                    create_local_process_doc(prelim_payload, log.reference_id, log.process_code)
+                    create_local_process_doc(payload, log.reference_id, log.process_code)
                 except Exception as e:
                     frappe.log_error(title="Console Local Doc Creation Error", message=frappe.get_traceback())
 
@@ -7082,7 +7081,16 @@ def create_local_bulk_clip_release(payload, reference_id):
     """Mirror Bulk Clip Release payload locally. Identity = reference_id."""
     ctx = payload.get("context", {})
     posting_date, posting_time = _backdate_fields(ctx)
-    clips = ctx.get("clips", []) or ctx.get("released_clips", []) or []
+    release_data = ctx.get("release_data", {})
+    clips = release_data.get("clips") or ctx.get("clips", []) or ctx.get("released_clips", []) or []
+
+    # The frontend sends a list of strings (barcodes)
+    released_clips = []
+    for c in clips:
+        if isinstance(c, str):
+            released_clips.append({"clip_barcode": c})
+        elif isinstance(c, dict):
+            released_clips.extend(_normalize_items([c], _BULK_CLIP_ITEM_KEYMAP))
 
     local_doc = _safe_local_create(
         "Console Bulk Clip Release",
@@ -7098,7 +7106,7 @@ def create_local_bulk_clip_release(payload, reference_id):
         },
         reference_id,
         "create_local_bulk_clip_release",
-        child_rows={"released_clips": _normalize_items(clips, _BULK_CLIP_ITEM_KEYMAP)},
+        child_rows={"released_clips": released_clips},
     )
     return local_doc
 
@@ -8660,6 +8668,9 @@ def validate_deflash_dispatch_lot(lot_no: str) -> dict:
     Reuses validate_lot_number for the core job-card context (item, batch,
     mould, etc.) and adds deflash-specific source warehouse (U2-Store).
     """
+    if frappe.db.get_value("Console Deflash Dispatch Entry", {"lot_number": lot_no, "docstatus": ["!=", 2]}):
+        return {"ok": False, "status": "Failed", "error": f"The Deflashing Dispatch Entry for the lot - {lot_no} already exists..!"}
+
     base = validate_lot_number(lot_no)
     if not base.get("ok"):
         return base
@@ -8697,6 +8708,9 @@ def validate_deflash_receiving_lot(lot_no: str) -> dict:
     Dispatch Entry by lot_number so the UI can auto-fill dispatch_reference
     and qty_despatched_nos — the values the variance section anchors on.
     """
+    if frappe.db.get_value("Console Deflash Receiving Entry", {"scan_lot_number": lot_no, "docstatus": ["!=", 2]}):
+        return {"ok": False, "status": "Failed", "error": f"The Deflashing Receipt Entry for the lot - {lot_no} already exists..!"}
+
     base = validate_lot_number(lot_no)
     if not base.get("ok"):
         return base
@@ -8856,7 +8870,7 @@ def _piece_weight_kgs(console_mould_spec_name):
 
 
 @frappe.whitelist()
-def validate_lot_number(lot_no: str) -> dict:
+def validate_lot_number(lot_no: str, process_code: str = None) -> dict:
     """Validate a Production lot number and resolve its Job Card context.
 
     For Production family inspections (Line/Patrol/Lot), the lot number is
@@ -8875,6 +8889,10 @@ def validate_lot_number(lot_no: str) -> dict:
     """
     if not lot_no:
         return {"ok": False, "error": "Lot number is empty"}
+
+    if process_code == "INCOMING_INSPECTION":
+        if frappe.db.get_value("Console SPP QC Inspection", {"scan_production_lot": lot_no, "docstatus": ["!=", 2]}):
+            return {"ok": False, "status": "Failed", "error": f"Already Incoming Lot Inspection Entry is created for this lot number {lot_no}."}
 
     work_plan_item = frappe.db.get_value(
         "Console Work Plan Item",

@@ -160,7 +160,7 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
         if (!lot) return
 
         setLotError('')
-        const apiRes = await validateLotCall({ lot_no: lot }) as any
+        const apiRes = await validateLotCall({ lot_no: lot, process_code: processCode }) as any
         const res = apiRes?.message || apiRes
         if (!res || res.status === 'Failed' || !res.ok) {
             setLotError(res?.error || `Lot ${lot} not found`)
