@@ -116,6 +116,7 @@ class ConsoleDeflashReceivingEntry(Document):
             },
             update_modified=False,
         )
+        frappe.db.commit()
 
         if (
             ops_st == "Success"

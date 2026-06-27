@@ -3171,7 +3171,7 @@ def _resolve_compound_batch_from_cache(spp_batch, item_code, warehouse):
     return None, 0.0
 
 
-def _resolve_fg_batch_for_lot(item_code, lot_no):
+def _resolve_fg_batch_for_lot(item_code, lot_no, exclude_warehouses=None):
     """Resolve a moulded FG's ERPNext batch from the Console Stock Cache for a lot.
 
     The deflash / finishing flows move the moulded FG OUTPUT (item, batch T<lot>),
@@ -3197,6 +3197,9 @@ def _resolve_fg_batch_for_lot(item_code, lot_no):
     keys = ["T" + lot, "P" + lot, lot]
     fields = ["batch_no", "spp_batch_no", "mix_barcode", "item_code",
               "warehouse", "available_qty", "stock_uom"]
+    filters = {"available_qty": [">", 0]}
+    if exclude_warehouses:
+        filters["warehouse"] = ["not in", list(exclude_warehouses)]
     key_filter = [
         ["Console Stock Cache", "batch_no", "in", keys],
         ["Console Stock Cache", "spp_batch_no", "in", keys],
@@ -3207,7 +3210,7 @@ def _resolve_fg_batch_for_lot(item_code, lot_no):
     if item_code:
         rows = frappe.get_all(
             "Console Stock Cache",
-            filters={"item_code": item_code, "available_qty": [">", 0]},
+            filters={**filters, "item_code": item_code},
             or_filters=key_filter,
             fields=fields,
             order_by="available_qty desc, modified desc",
@@ -3219,7 +3222,7 @@ def _resolve_fg_batch_for_lot(item_code, lot_no):
     # Pass 2: any item carrying the lot's batch (covers the T->P item rebatch).
     rows = frappe.get_all(
         "Console Stock Cache",
-        filters={"available_qty": [">", 0]},
+        filters=filters,
         or_filters=key_filter,
         fields=fields,
         order_by="available_qty desc, modified desc",
@@ -4393,7 +4396,7 @@ def _normalise_deflash_dispatch_payload(payload):
     # also can't bypass it.
     lot = (payload.get("scan_lot_number") or payload.get("lot_number")
            or payload.get("lot_no") or "")
-    fg = _resolve_fg_batch_for_lot(item, lot) if lot and item else {}
+    fg = _resolve_fg_batch_for_lot(item, lot, exclude_warehouses=[vendor_wh]) if lot and item else {}
     if fg:
         if not batch_no:
             batch_no = fg.get("batch_no")
@@ -4413,6 +4416,17 @@ def _normalise_deflash_dispatch_payload(payload):
                 f"Refresh the lot or reduce the qty."
             )
     else:
+        already_dispatched = (
+            _resolve_stock_cache_for_item(item, "T" + str(lot), warehouse=vendor_wh)
+            if lot and item else {}
+        )
+        if already_dispatched:
+            frappe.throw(
+                f"Lot {lot} is already in {vendor_wh} for deflashing. "
+                "Do not dispatch the same lot again; continue with Deflash Receiving."
+            )
+        if dispatch_weight <= 0:
+            dispatch_weight = qty_nos
         # Console Stock Cache miss: the frontend's batch_no is the compound INPUT
         # batch (C_...), not the FG OUTPUT batch. The FG batch is always "T" + lot_no
         # (legacy generate_batch_no convention). Pass it as spp_batch_number so Ops

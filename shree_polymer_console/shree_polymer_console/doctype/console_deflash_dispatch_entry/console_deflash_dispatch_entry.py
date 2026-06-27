@@ -121,6 +121,7 @@ class ConsoleDeflashDispatchEntry(Document):
             },
             update_modified=False,
         )
+        frappe.db.commit()
 
         # ── Step 5: Self-heal auto-submit on Ops leg Synced ──────────────────
         # Gate on Ops leg only — legacy failure must never block submission.
