@@ -1711,7 +1711,7 @@ def _assert_chain_order(process_code, context):
     Raises frappe.ValidationError; initialize_submission's try/except surfaces
     it to the Dash as a blocking error before any dispatch happens.
     """
-    _CHAIN_GUARDED_CODES = {"DEFLASH_DISPATCH", "U1_DISPATCH", "U1_RECEIVE"}
+    _CHAIN_GUARDED_CODES = {"DEFLASH_DISPATCH", "DEFLASH_RECEIVING", "U1_DISPATCH", "U1_RECEIVE"}
 
     # Incoming Inspection: one inspection per lot (it inspects the deflashed
     # P-item batch P<lot>). Self-contained duplicate guard — deliberately NOT
@@ -1722,16 +1722,19 @@ def _assert_chain_order(process_code, context):
     if process_code == "INCOMING_INSPECTION":
         lot = (context.get("lot_no") or context.get("scan_production_lot")
                or context.get("scan_lot_number"))
-        # Include "Pending" — a Pending row means an Ops call is already in
-        # flight for this lot. Live evidence: 2nd click came 2-5 seconds after
-        # the 1st, before the 1st reached Synced, so a Synced-only check let
-        # both through and created duplicate Stock Entries.
-        if lot and frappe.db.exists(
-            "Console SPP QC Inspection",
-            {"lot_no": lot, "inspection_type": "Incoming Inspection",
-             "ops_sync_status": ["in", ["Pending", "Synced", "Success"]]},
-        ):
-            frappe.throw(f"Incoming Inspection already recorded or in progress for lot {lot}.")
+        if lot:
+            if not frappe.db.exists(
+                "Console Deflash Receiving Entry",
+                {"lot_number": ["in", _lot_chain_candidates(lot)], "ops_sync_status": ["in", ["Synced", "Success"]]}
+            ):
+                frappe.throw(f"No Deflash Receiving found for lot {lot}. Complete Deflash Receiving before Incoming Inspection.")
+
+            if frappe.db.exists(
+                "Console SPP QC Inspection",
+                {"lot_no": ["in", _lot_chain_candidates(lot)], "inspection_type": "Incoming Inspection",
+                 "ops_sync_status": ["in", ["Pending", "Synced", "Success"]]},
+            ):
+                frappe.throw(f"Incoming Inspection already recorded or in progress for lot {lot}.")
         return
 
     # Finishing-chain duplicate guards. Without these the operator can re-click
@@ -1853,6 +1856,12 @@ def _assert_chain_order(process_code, context):
     # step scanned under one prefix must still find the prior step recorded under
     # the other (or bare). Match the lot against all prefix candidates.
     elif process_code == "DEFLASH_DISPATCH":
+        if frappe.db.exists(
+            "Console Deflash Dispatch Entry",
+            {"lot_number": ["in", _lot_chain_candidates(lot)], "ops_sync_status": ["in", ["Pending", "Synced", "Success"]]}
+        ):
+            frappe.throw(f"Deflash Dispatch already recorded or in progress for lot {lot}.")
+
         if not frappe.db.exists(
             "Console SPP QC Inspection",
             {"lot_no": ["in", _lot_chain_candidates(lot)],
@@ -1861,6 +1870,22 @@ def _assert_chain_order(process_code, context):
             frappe.throw(
                 f"No Lot Inspection found for lot {lot}. "
                 f"Complete Lot Inspection before Deflash Dispatch."
+            )
+
+    elif process_code == "DEFLASH_RECEIVING":
+        if frappe.db.exists(
+            "Console Deflash Receiving Entry",
+            {"lot_number": ["in", _lot_chain_candidates(lot)], "ops_sync_status": ["in", ["Pending", "Synced", "Success"]]}
+        ):
+            frappe.throw(f"Deflash Receiving already recorded or in progress for lot {lot}.")
+
+        if not frappe.db.exists(
+            "Console Deflash Dispatch Entry",
+            {"lot_number": ["in", _lot_chain_candidates(lot)], "ops_sync_status": ["in", ["Synced", "Success"]]}
+        ):
+            frappe.throw(
+                f"No Deflash Dispatch found for lot {lot}. "
+                f"Complete Deflash Dispatch before Deflash Receiving."
             )
 
     elif process_code == "U1_DISPATCH":
@@ -1927,55 +1952,7 @@ def initialize_submission(payload: dict) -> dict:
         payload["submitted_by"] = erp_user_identity
         payload["run_as"] = erp_user_identity
 
-        # Create local records for historical tracking.
-        # Explicit per-process routing — no unified doctype. Each process code
-        # maps directly to its own dedicated Console doctype.
-        if process_code == "COMPOUND_INSPECTION":
-            create_local_compound_inspection(prelim_payload, reference_id)
-        elif process_code == "COMPOUND_DEVIATION":
-            create_local_compound_deviation(prelim_payload, reference_id)
-        elif process_code in ("LINE_INSPECTION", "PATROL_INSPECTION", "LOT_INSPECTION", "INCOMING_INSPECTION", "QUALITY_CONTROL"):
-            create_local_spp_qc_inspection(prelim_payload, reference_id)
-            if process_code == "QUALITY_CONTROL":
-                _create_lot_resource_tags(prelim_payload, reference_id)
-        elif process_code == "MASTER_BATCH_MIXING":
-            create_local_master_batch_mixing(prelim_payload, reference_id)
-        elif process_code == "FINAL_BATCH_MIXING":
-            create_local_final_batch_mixing(prelim_payload, reference_id)
-        elif process_code == "SHEETING_PROCESS":
-            create_local_sheeting_process(prelim_payload, reference_id)
-        elif process_code == "CUT_BIT_TRANSFER":
-            create_local_cut_bit_transfer(prelim_payload, reference_id)
-        elif process_code == "BLANKING_DC_ENTRY":
-            create_local_blanking_dc_entry(prelim_payload, reference_id)
-        elif process_code == "BLANK_BIN_ISSUE":
-            create_local_blank_bin_issue(prelim_payload, reference_id)
-        elif process_code == "BULK_CLIP_RELEASE":
-            create_local_bulk_clip_release(prelim_payload, reference_id)
-        elif process_code == "BLANK_BIN_INWARD":
-            create_local_blank_bin_inward_entry(prelim_payload, reference_id)
-        elif process_code == "MOULDING_PRODUCTION_ENTRY":
-            create_local_moulding_production_entry(prelim_payload, reference_id)
-        elif process_code == "DEFLASH_DISPATCH":
-            create_local_deflash_dispatch_entry(prelim_payload, reference_id)
-        elif process_code == "DEFLASH_RECEIVING":
-            create_local_deflash_receiving_entry(prelim_payload, reference_id)
-        elif process_code == "PACKING":
-            create_local_console_packing_entry(prelim_payload, reference_id)
-        elif process_code == "U1_DISPATCH":
-            create_local_console_u1_dispatch_entry(prelim_payload, reference_id)
-        elif process_code == "U1_RECEIVE":
-            create_local_console_u1_receive_entry(prelim_payload, reference_id)
-        elif process_code == "SUB_LOT_PROCESS":
-            create_local_console_sub_lot_process(prelim_payload, reference_id)
-        elif process_code == "FINISHING_PICKUP":
-            create_local_finishing_pickup_entry(prelim_payload, reference_id)
-        elif process_code == "FINISHING_PROCESS":
-            create_local_finishing_process_entry(prelim_payload, reference_id)
-        elif process_code == "QUALITY_CONTROL":
-            create_local_customer_inspection_entry(prelim_payload, reference_id)
-        elif process_code == "PDIR_ENTRY":
-            create_local_pdir_entry(prelim_payload, reference_id)
+        # (Local records are now created in execute_submission_step upon Ops success)
 
         sync_strategy = frappe.db.get_value("Console Process Template", process_code, "sync_strategy") or "Legacy Bridge Only"
         
@@ -2260,6 +2237,64 @@ def reconcile_failed_ops_transactions(lookback_hours=24, limit=200):
     return {"scanned": len(logs), "healed": healed, "reasserted": reasserted}
 
 
+def create_local_process_doc(prelim_payload, reference_id, process_code):
+    """
+    Creates the local Console DocType based on the process code.
+    Invoked only when the primary sync target succeeds.
+    """
+    try:
+        # Create local records for historical tracking.
+        # Explicit per-process routing — no unified doctype.
+        if process_code == "COMPOUND_INSPECTION":
+            create_local_compound_inspection(prelim_payload, reference_id)
+        elif process_code == "COMPOUND_DEVIATION":
+            create_local_compound_deviation(prelim_payload, reference_id)
+        elif process_code in ("LINE_INSPECTION", "PATROL_INSPECTION", "LOT_INSPECTION", "INCOMING_INSPECTION", "QUALITY_CONTROL"):
+            create_local_spp_qc_inspection(prelim_payload, reference_id)
+            if process_code == "QUALITY_CONTROL":
+                _create_lot_resource_tags(prelim_payload, reference_id)
+        elif process_code == "MASTER_BATCH_MIXING":
+            create_local_master_batch_mixing(prelim_payload, reference_id)
+        elif process_code == "FINAL_BATCH_MIXING":
+            create_local_final_batch_mixing(prelim_payload, reference_id)
+        elif process_code == "SHEETING_PROCESS":
+            create_local_sheeting_process(prelim_payload, reference_id)
+        elif process_code == "CUT_BIT_TRANSFER":
+            create_local_cut_bit_transfer(prelim_payload, reference_id)
+        elif process_code == "BLANKING_DC_ENTRY":
+            create_local_blanking_dc_entry(prelim_payload, reference_id)
+        elif process_code == "BLANK_BIN_ISSUE":
+            create_local_blank_bin_issue(prelim_payload, reference_id)
+        elif process_code == "BULK_CLIP_RELEASE":
+            create_local_bulk_clip_release(prelim_payload, reference_id)
+        elif process_code == "BLANK_BIN_INWARD":
+            create_local_blank_bin_inward_entry(prelim_payload, reference_id)
+        elif process_code == "MOULDING_PRODUCTION_ENTRY":
+            create_local_moulding_production_entry(prelim_payload, reference_id)
+        elif process_code == "DEFLASH_DISPATCH":
+            create_local_deflash_dispatch_entry(prelim_payload, reference_id)
+        elif process_code == "DEFLASH_RECEIVING":
+            create_local_deflash_receiving_entry(prelim_payload, reference_id)
+        elif process_code == "PACKING":
+            create_local_console_packing_entry(prelim_payload, reference_id)
+        elif process_code == "U1_DISPATCH":
+            create_local_console_u1_dispatch_entry(prelim_payload, reference_id)
+        elif process_code == "U1_RECEIVE":
+            create_local_console_u1_receive_entry(prelim_payload, reference_id)
+        elif process_code == "SUB_LOT_PROCESS":
+            create_local_console_sub_lot_process(prelim_payload, reference_id)
+        elif process_code == "FINISHING_PICKUP":
+            create_local_finishing_pickup_entry(prelim_payload, reference_id)
+        elif process_code == "FINISHING_PROCESS":
+            create_local_finishing_process_entry(prelim_payload, reference_id)
+        elif process_code == "QUALITY_CONTROL":
+            create_local_customer_inspection_entry(prelim_payload, reference_id)
+        elif process_code == "PDIR_ENTRY":
+            create_local_pdir_entry(prelim_payload, reference_id)
+    except Exception as e:
+        frappe.log_error(title="Console Local Doc Creation Error", message=frappe.get_traceback())
+
+
 @frappe.whitelist()
 def execute_submission_step(log_name: str, target_info: dict) -> dict:
     """
@@ -2425,6 +2460,22 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
             "detailed_error": detailed_err_val,
             "error_message": error_msg_val
         })
+
+        # Create Local Domain Record if this is the primary target success
+        if status == "Success":
+            sync_strategy = frappe.db.get_value("Console Process Template", log.process_code, "sync_strategy") or "Legacy Bridge Only"
+            is_primary_target = (
+                (target_info["target"] == "Ops") or 
+                (target_info["target"] == "Legacy" and sync_strategy == "Legacy Bridge Only")
+            )
+            if is_primary_target:
+                import json
+                try:
+                    payload = json.loads(log.request_payload) if log.request_payload else {}
+                    prelim_payload = build_transaction_payload(payload)
+                    create_local_process_doc(prelim_payload, log.reference_id, log.process_code)
+                except Exception as e:
+                    frappe.log_error(title="Console Local Doc Creation Error", message=frappe.get_traceback())
 
         # Update Local Domain Record tracking
         # IMPORTANT: Use log.process_code (the correct DB field name)
