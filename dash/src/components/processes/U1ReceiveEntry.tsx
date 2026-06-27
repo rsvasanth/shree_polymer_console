@@ -10,14 +10,61 @@ import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
+interface U1ReceiveItem {
+    ok: boolean
+    error?: string
+    item_code: string
+    batch_no: string
+    spp_batch_no: string
+    lot_no: string
+    warehouse: string
+    available_qty: number | string
+    receive_qty: string
+}
+
+interface TargetLog {
+    target: string
+    log_name: string
+    [key: string]: unknown
+}
+
+interface InitResponse {
+    status?: string
+    message?: string
+    target_logs?: TargetLog[]
+}
+
+interface StepResult {
+    target: string
+    status?: string
+    message?: string
+    [key: string]: unknown
+}
+
+interface DoneState {
+    ref: string
+    results: StepResult[]
+}
+
+function unwrapMessage<T>(value: unknown): T {
+    if (value && typeof value === 'object' && 'message' in value) {
+        return (value as { message: T }).message
+    }
+    return value as T
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+    return error instanceof Error ? error.message : fallback
+}
+
 export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) {
     const today = format(new Date(), 'yyyy-MM-dd')
     const now = format(new Date(), 'HH:mm')
     const [scan, setScan] = useState('')
-    const [items, setItems] = useState<any[]>([])
+    const [items, setItems] = useState<U1ReceiveItem[]>([])
     const [error, setError] = useState<string | null>(null)
     const [submitting, setSubmitting] = useState(false)
-    const [done, setDone] = useState<any>(null)
+    const [done, setDone] = useState<DoneState | null>(null)
     const scanRef = useRef<HTMLInputElement>(null)
     const isSubmittingRef = useRef(false)
 
@@ -26,6 +73,8 @@ export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) 
     const { call: execStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
 
     useEffect(() => { setTimeout(() => scanRef.current?.focus(), 50) }, [])
+
+    const totalQty = items.reduce((sum, item) => sum + (parseFloat(item.receive_qty) || 0), 0)
 
     const handleScan = async (e?: React.FormEvent) => {
         e?.preventDefault()
@@ -40,14 +89,14 @@ export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) 
         }
 
         try {
-            const res = await getCtx({ scan: scan.trim(), process_code: 'U1_RECEIVE' }) as any
-            const m = res?.message || res
+            const res = await getCtx({ scan: scan.trim(), process_code: 'U1_RECEIVE' })
+            const m = unwrapMessage<Omit<U1ReceiveItem, 'receive_qty'>>(res)
             if (!m?.ok) { setError(m?.error || 'Lookup failed'); return }
             
             setItems(prev => [...prev, { ...m, receive_qty: String(m.available_qty || '') }])
             setScan('')
             setTimeout(() => scanRef.current?.focus(), 50)
-        } catch (err: any) { setError(err?.message || 'Lookup failed') }
+        } catch (err: unknown) { setError(getErrorMessage(err, 'Lookup failed')) }
     }
 
     const removeItem = (idx: number) => {
@@ -86,15 +135,15 @@ export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) 
         }
         
         try {
-            const initRes = await initSubmission({ payload }) as any
-            const init = initRes?.message || initRes
+            const initRes = await initSubmission({ payload })
+            const init = unwrapMessage<InitResponse>(initRes)
             if (init?.status !== 'Success') throw new Error(init?.message || 'Submission init failed')
-            const results = await Promise.all((init?.target_logs || []).map((t: any) =>
+            const results = await Promise.all((init?.target_logs || []).map((t: TargetLog) =>
                 execStep({ log_name: t.log_name, target_info: t })
-                    .then((r: any) => ({ target: t.target, ...(r?.message || r) }))
-                    .catch((e: any) => ({ target: t.target, status: 'Failed', message: e?.message }))))
+                    .then((r: unknown) => ({ target: t.target, ...unwrapMessage<Partial<StepResult>>(r) }))
+                    .catch((e: unknown) => ({ target: t.target, status: 'Failed', message: getErrorMessage(e, 'Step failed') }))))
             setDone({ ref, results })
-        } catch (err: any) { setError(err?.message || 'Submit failed') }
+        } catch (err: unknown) { setError(getErrorMessage(err, 'Submit failed')) }
         finally { setSubmitting(false); isSubmittingRef.current = false }
     }
 
@@ -113,19 +162,36 @@ export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) 
                                 <Input ref={scanRef} value={scan} onChange={e => setScan(e.target.value)} placeholder="Scan the lot to receive…" disabled={fetching} />
                                 <Button type="submit" disabled={fetching}>
                                     {fetching ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Barcode className="h-4 w-4 mr-1.5" />}
-                                    Fetch
+                                    Add
                                 </Button>
                             </div>
                         </form>
 
-                        {items.length > 0 && (
-                            <div className="space-y-3 mt-6">
+                        <div className="space-y-3 mt-6">
+                            <div className="flex items-center justify-between">
                                 <Label>Items to Receive ({items.length})</Label>
+                                <span className="text-xs text-muted-foreground">Scan lot, Add row, then receive all rows</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="rounded-sm border border-border bg-card p-3">
+                                    <span className="text-xs text-muted-foreground">Total Lots</span>
+                                    <div className="text-lg font-semibold tabular-nums">{items.length}</div>
+                                </div>
+                                <div className="rounded-sm border border-border bg-card p-3">
+                                    <span className="text-xs text-muted-foreground">Total Qty (Nos)</span>
+                                    <div className="text-lg font-semibold tabular-nums">{totalQty}</div>
+                                </div>
+                            </div>
+                            {items.length === 0 ? (
+                                <div className="rounded-sm border border-dashed border-border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
+                                    No items added yet. Scan an in-transit lot, then choose Add.
+                                </div>
+                            ) : (
                                 <div className="space-y-3">
                                     {items.map((ctx, idx) => (
                                         <Card key={idx} className="relative overflow-hidden">
                                             <div className="absolute top-2 right-2">
-                                                <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => removeItem(idx)}>
+                                                <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${ctx.lot_no || ctx.batch_no || 'item'}`} className="h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => removeItem(idx)}>
                                                     <X className="h-4 w-4" />
                                                 </Button>
                                             </div>
@@ -149,12 +215,12 @@ export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) 
                                         </Card>
                                     ))}
                                 </div>
-                                <Button className="w-full mt-4" disabled={submitting} onClick={submit}>
-                                    {submitting ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <PackageCheck className="h-4 w-4 mr-1.5" />}
-                                    Receive {items.length} item(s)
-                                </Button>
-                            </div>
-                        )}
+                            )}
+                            <Button type="button" className="w-full mt-4" disabled={submitting || items.length === 0} onClick={submit}>
+                                {submitting ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <PackageCheck className="h-4 w-4 mr-1.5" />}
+                                Receive All Items
+                            </Button>
+                        </div>
                     </>
                 )}
 
@@ -164,13 +230,13 @@ export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) 
                         <h3 className="text-xl font-semibold">Received at Unit-1</h3>
                         <div className="text-sm text-muted-foreground">{done.ref}</div>
                         <div className="text-left text-xs space-y-1 max-w-sm mx-auto">
-                            {done.results.map((r: any, i: number) => (
+                            {done.results.map((r, i: number) => (
                                 <div key={i}>{r.target}: <span className={r.status === 'Success' ? 'text-emerald-600' : 'text-red-600'}>{r.status}</span>{r.message && r.status !== 'Success' ? ` — ${String(r.message).slice(0, 80)}` : ''}</div>
                             ))}
                         </div>
                         <div className="flex gap-2 justify-center">
-                            <Button onClick={() => { reset(); onComplete?.() }}>Done <ArrowRight className="h-4 w-4 ml-1" /></Button>
-                            <Button variant="outline" onClick={reset}>Another</Button>
+                            <Button type="button" onClick={() => { reset(); onComplete?.() }}>Done <ArrowRight className="h-4 w-4 ml-1" /></Button>
+                            <Button type="button" variant="outline" onClick={reset}>Another</Button>
                         </div>
                     </div>
                 )}
