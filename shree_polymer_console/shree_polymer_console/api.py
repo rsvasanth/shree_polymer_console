@@ -1902,6 +1902,14 @@ def initialize_submission(payload: dict) -> dict:
         reference_id = context.get("reference_id") or context.get("metadata", {}).get("reference_id")
         process_code = context.get("metadata", {}).get("process_code")
 
+        # Backend double-submit guard
+        scan_id = context.get("lot_no") or context.get("scan") or context.get("scan_production_lot") or context.get("barcode") or context.get("batch_no") or context.get("spp_batch_number")
+        if process_code and scan_id:
+            lock_key = f"console_submit_lock:{process_code}:{scan_id}"
+            if frappe.cache().get_value(lock_key):
+                return {"status": "Failed", "message": "Duplicate submission detected. Please wait a moment before submitting again."}
+            frappe.cache().set_value(lock_key, True, expires_in_sec=10)
+
         # Console owns the workflow: hard-block out-of-order chain submissions
         # against Console's own records, before any local record/log/dispatch.
         _assert_chain_order(process_code, context)
