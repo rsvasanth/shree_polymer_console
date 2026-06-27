@@ -3815,31 +3815,63 @@ SUB_LOT_OPS_WAREHOUSE = "Unit-2 Store - SPP"
 def _next_sublot_batch(parent_batch, explicit=None):
     """Return the next available sub-lot batch for a parent batch.
 
-    Mirrors smart_screens.utils.generate_sublot.get_next_available_batch_number:
-    counts the prior Repack stock entries against parent_batch and uses
-    `<parent_batch>-<count+1>`, falling forward if that exact name is taken.
-    If the caller passes an explicit sub-lot batch, that wins (only used for
-    re-submission / amendment scenarios).
+    Legacy port (smart_screens.utils.generate_sublot.get_next_available_batch_number)
+    counted Repack Stock Entries against the parent batch. That works on the
+    LEGACY site where the SEs actually live — but on Console there are no
+    `tabStock Entry` rows (Console only stores mirrors + transaction logs), so
+    the count was always 0 and every sub-lot was named `<parent>-1`. Ops then
+    received the same batch name on each submission and ADDED to it instead
+    of creating a new batch (live bug: 500-Nos sub-lot then 100-Nos sub-lot
+    both merged into P26F27Y04-1, ending up at 600 Nos).
+
+    Source the existing -N suffixes from the doctypes Console DOES write:
+      1. `Console Sub Lot Process.sub_lot_batch_no` — the canonical record of
+         every sub-lot Console has minted (one per Ops Repack call).
+      2. `Console Stock Cache.batch_no` — fallback for batches that came back
+         via stock sync without a matching local Sub Lot Process (e.g. a
+         sub-lot created directly on Ops, or an older record).
+    Returns parent + "-<max_suffix + 1>", honouring an explicit override.
     """
     if explicit:
         return explicit
     if not parent_batch:
         return ""
+
+    used = set()
+    prefix = f"{parent_batch}-"
+
+    # 1) Already-minted sub-lots tracked by Console
     try:
-        repack_count = frappe.db.sql(
-            """SELECT COUNT(DISTINCT sed.parent)
-                 FROM `tabStock Entry Detail` sed
-                 JOIN `tabStock Entry` se ON sed.parent = se.name
-                WHERE sed.batch_no = %s
-                  AND sed.docstatus = 1
-                  AND se.purpose = 'Repack'""",
-            (parent_batch,),
-        )[0][0] or 0
+        for row in frappe.get_all(
+            "Console Sub Lot Process",
+            filters={"sub_lot_batch_no": ["like", prefix + "%"]},
+            pluck="sub_lot_batch_no",
+        ):
+            tail = (row or "")[len(prefix):]
+            if tail.isdigit():
+                used.add(int(tail))
     except Exception:
-        repack_count = 0
-    suffix = int(repack_count) + 1
+        pass
+
+    # 2) Stock Cache fallback — picks up sub-lots created outside the Console
+    #    Sub Lot Process flow (defensive; rare).
+    try:
+        for row in frappe.get_all(
+            "Console Stock Cache",
+            filters={"batch_no": ["like", prefix + "%"]},
+            pluck="batch_no",
+        ):
+            tail = (row or "")[len(prefix):]
+            if tail.isdigit():
+                used.add(int(tail))
+    except Exception:
+        pass
+
+    # 3) Local Batch table — covers the case where ERPNext Batch master is
+    #    actually present on Console (e.g. shared multi-tenant). Keeps the
+    #    original collision check.
+    suffix = (max(used) + 1) if used else 1
     candidate = f"{parent_batch}-{suffix}"
-    # Avoid collision if a prior Batch exists under the same name
     while frappe.db.exists("Batch", candidate):
         suffix += 1
         candidate = f"{parent_batch}-{suffix}"
