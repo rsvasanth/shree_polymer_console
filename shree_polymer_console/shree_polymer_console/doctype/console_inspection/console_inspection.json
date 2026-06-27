@@ -97,7 +97,7 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "For Deviation/Re-inspection chains — links back to the source inspection.",
+   "description": "For Deviation/Re-inspection chains \u2014 links back to the source inspection.",
    "fieldname": "source_inspection",
    "fieldtype": "Link",
    "label": "Source Inspection",
@@ -334,7 +334,7 @@
    "fieldname": "ops_sync_status",
    "fieldtype": "Select",
    "label": "Ops Sync Status",
-   "options": "Pending\nSynced\nFailed",
+   "options": "Pending\nSynced\nSuccess\nFailed",
    "read_only": 1
   },
   {
@@ -358,7 +358,7 @@
    "fieldname": "legacy_sync_status",
    "fieldtype": "Select",
    "label": "Legacy Sync Status",
-   "options": "Pending\nSynced\nFailed",
+   "options": "Pending\nSynced\nSuccess\nFailed",
    "read_only": 1
   },
   {

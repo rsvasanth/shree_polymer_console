@@ -98,7 +98,7 @@ class ConsoleBlankBinIssue(Document):
 
         # Unified status summary
         if self.ops_sync_status == 'Synced' and self.legacy_sync_status == 'Synced':
-            self.sync_status = 'Success'
+            self.sync_status = 'Synced'
         elif self.ops_sync_status == 'Failed' or self.legacy_sync_status == 'Failed':
             self.sync_status = 'Failed'
         elif self.ops_sync_status == 'Synced' or self.legacy_sync_status == 'Synced':

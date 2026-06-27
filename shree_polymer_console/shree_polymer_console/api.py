@@ -2228,7 +2228,7 @@ def reconcile_failed_ops_transactions(lookback_hours=24, limit=200):
         parent = frappe.db.get_value(
             doctype, {"reference_id": log.reference_id}, ["name", "ops_sync_status"], as_dict=True
         )
-        if not parent or parent.ops_sync_status == "Synced":
+        if not parent or parent.ops_sync_status in ("Synced", "Success"):
             continue  # no parent or already healthy — nothing to do
         try:
             update_local_domain_record(
