@@ -35,7 +35,7 @@ export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) 
         if (!scan.trim()) return
         setError(null)
         try {
-            const res = await getCtx({ scan: scan.trim() }) as any
+            const res = await getCtx({ scan: scan.trim(), process_code: 'U1_RECEIVE' }) as any
             const m = res?.message || res
             if (!m?.ok) { setError(m?.error || 'Lookup failed'); return }
             setCtx(m)

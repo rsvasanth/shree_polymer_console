@@ -4058,14 +4058,14 @@ def _normalise_u1_dispatch_payload(payload):
         # The barcode key is whichever identity the row carries (spp_batch_no
         # preferred, fallback to batch_no). Use the payload source as a hint.
         barcode_key = r.get("spp_batch_no") or r.get("spp_batch_number") or r.get("batch_no")
-        cache = _resolve_stock_cache_for_item(item, barcode_key) if barcode_key else {}
+        
+        # Enforce that we only resolve stock from the source warehouse template (e.g. Unit-2 Store)
+        expected_wh = _resolve_location_warehouse(payload.get("source_warehouse") or payload.get("warehouse"), template_source)
+        cache = _resolve_stock_cache_for_item(item, barcode_key, warehouse=expected_wh) if barcode_key else {}
+        
         batch_no = cache.get("batch_no") or r.get("batch_no")
-        # source_warehouse: prefer cache location, then payload override, then template.
-        source_wh = (
-            cache.get("warehouse")
-            or _resolve_location_warehouse(
-                payload.get("source_warehouse") or payload.get("warehouse"), template_source)
-        )
+        # source_warehouse: prefer cache location, then expected override
+        source_wh = cache.get("warehouse") or expected_wh
         transit_wh = _resolve_location_warehouse(
             payload.get("transit_warehouse"), template_transit)
 
@@ -4134,9 +4134,9 @@ def _normalise_u1_receive_payload(payload):
         if not item or qty <= 0:
             continue
 
-        # FIX (Trap A): Verify batch from Stock Cache.
+        # FIX (Trap A): Verify batch from Stock Cache. Ensure it is in Transit warehouse.
         barcode_key = r.get("spp_batch_no") or r.get("spp_batch_number") or r.get("batch_no")
-        cache = _resolve_stock_cache_for_item(item, barcode_key) if barcode_key else {}
+        cache = _resolve_stock_cache_for_item(item, barcode_key, warehouse=transit_wh) if barcode_key else {}
         batch_no = cache.get("batch_no") or r.get("batch_no")
 
         items.append({
@@ -8446,7 +8446,7 @@ def validate_production_inspection_business_rules(doc):
         )
 
 
-def _cache_row_for_scan(scan):
+def _cache_row_for_scan(scan, warehouse=None):
     """Resolve a scanned lot/batch to its Console Stock Cache row, trying all
     T/P/F prefix candidates (operators scan the bare lot, but stock is batched
     under a prefix — legacy strip_leading_alphabets). Prefers a row with
@@ -8462,14 +8462,23 @@ def _cache_row_for_scan(scan):
         ["Console Stock Cache", "spp_batch_no", "in", cands],
         ["Console Stock Cache", "mix_barcode", "in", cands],
     ]
+    
+    filters = {"available_qty": [">", 0]}
+    if warehouse:
+        filters["warehouse"] = warehouse
+        
     rows = frappe.get_all(
-        "Console Stock Cache", filters={"available_qty": [">", 0]},
+        "Console Stock Cache", filters=filters,
         or_filters=or_filters, fields=flds,
         order_by="available_qty desc, modified desc", limit=1,
     )
     if not rows:
+        fallback_filters = {}
+        if warehouse:
+            fallback_filters["warehouse"] = warehouse
         rows = frappe.get_all(
-            "Console Stock Cache", or_filters=or_filters, fields=flds,
+            "Console Stock Cache", filters=fallback_filters, 
+            or_filters=or_filters, fields=flds,
             order_by="available_qty desc, modified desc", limit=1,
         )
     return rows[0] if rows else {}
@@ -8500,7 +8509,7 @@ def get_final_visual_operations(scan=None, lot_no=None):
 
 
 @frappe.whitelist()
-def get_lot_stock_context(scan=None):
+def get_lot_stock_context(scan=None, process_code=None):
     """Resolve a scanned lot / batch / carton barcode to its current stock
     context (item, batch, warehouse, available qty) from the Console Stock Cache.
     Shared by the U1 Dispatch / U1 Receive / Packing operator screens — the
@@ -8508,7 +8517,16 @@ def get_lot_stock_context(scan=None):
     key = (scan or "").strip()
     if not key:
         return {"ok": False, "error": "Scan a lot / batch"}
-    row = _cache_row_for_scan(key)
+        
+    expected_warehouse = None
+    if process_code:
+        tw = frappe.get_value("Console Process Warehouse", 
+            {"parent": process_code, "purpose": "Source"}, 
+            "ops_warehouse")
+        if tw:
+            expected_warehouse = tw
+            
+    row = _cache_row_for_scan(key, warehouse=expected_warehouse)
     if not row:
         return {"ok": False, "error": f"No stock found for {key}"}
     piece_kgs = _piece_kgs_for_lot(row.spp_batch_no or row.batch_no or key)
