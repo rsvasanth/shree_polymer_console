@@ -1722,12 +1722,16 @@ def _assert_chain_order(process_code, context):
     if process_code == "INCOMING_INSPECTION":
         lot = (context.get("lot_no") or context.get("scan_production_lot")
                or context.get("scan_lot_number"))
+        # Include "Pending" — a Pending row means an Ops call is already in
+        # flight for this lot. Live evidence: 2nd click came 2-5 seconds after
+        # the 1st, before the 1st reached Synced, so a Synced-only check let
+        # both through and created duplicate Stock Entries.
         if lot and frappe.db.exists(
             "Console SPP QC Inspection",
             {"lot_no": lot, "inspection_type": "Incoming Inspection",
-             "ops_sync_status": ["in", ["Synced", "Success"]]},
+             "ops_sync_status": ["in", ["Pending", "Synced", "Success"]]},
         ):
-            frappe.throw(f"Incoming Inspection already recorded for lot {lot}.")
+            frappe.throw(f"Incoming Inspection already recorded or in progress for lot {lot}.")
         return
 
     # Finishing-chain duplicate guards. Without these the operator can re-click
@@ -1740,43 +1744,53 @@ def _assert_chain_order(process_code, context):
         lot = (context.get("scan_lot_number") or context.get("lot_number")
                or context.get("lot_no"))
         operation = context.get("operation")
+        # Include "Pending" — blocks the race window between Click 1 (status
+        # Pending while Ops call is in flight) and the Ops response (Synced).
+        # Failed rows are NOT in the set, so legitimate retries after a failure
+        # still work.
+        in_flight_or_done = ["in", ["Pending", "Synced", "Success"]]
         if process_code == "FINISHING_PICKUP" and lot and operation:
             if frappe.db.exists(
                 "Console Finishing Pickup Entry",
                 {"lot_number": lot, "operation": operation,
-                 "ops_sync_status": ["in", ["Synced", "Success"]]},
+                 "ops_sync_status": in_flight_or_done},
             ):
                 frappe.throw(
-                    f"Product Pickup already recorded for lot {lot} / "
+                    f"Product Pickup already recorded or in progress for lot {lot} / "
                     f"operation '{operation}'."
                 )
         elif process_code == "FINISHING_PROCESS" and lot and operation:
             if frappe.db.exists(
                 "Console Finishing Process Entry",
                 {"lot_number": lot, "operation": operation,
-                 "ops_sync_status": ["in", ["Synced", "Success"]]},
+                 "ops_sync_status": in_flight_or_done},
             ):
                 frappe.throw(
-                    f"Material Processing already recorded for lot {lot} / "
+                    f"Material Processing already recorded or in progress for lot {lot} / "
                     f"operation '{operation}'."
                 )
         elif process_code == "PDIR_ENTRY" and lot:
             if frappe.db.exists(
                 "Console PDIR Entry",
                 {"lot_number": lot,
-                 "ops_sync_status": ["in", ["Synced", "Success"]]},
+                 "ops_sync_status": in_flight_or_done},
             ):
-                frappe.throw(f"PDIR already recorded for lot {lot}.")
+                frappe.throw(f"PDIR already recorded or in progress for lot {lot}.")
         elif process_code == "QUALITY_CONTROL" and lot and operation:
             # Customer Inspection: a Pass already on file unlocks the operation;
-            # a Fail can be re-attempted. Block only if a Pass already exists.
+            # a Fail can be re-attempted. Block only if a Pass already exists
+            # OR an inspection is currently in flight for this (lot, operation).
             if frappe.db.exists(
+                "Console Customer Inspection Entry",
+                {"lot_number": lot, "operation": operation,
+                 "ops_sync_status": "Pending"},
+            ) or frappe.db.exists(
                 "Console Customer Inspection Entry",
                 {"lot_number": lot, "operation": operation, "result": "Pass",
                  "ops_sync_status": ["in", ["Synced", "Success"]]},
             ):
                 frappe.throw(
-                    f"Customer Inspection (Pass) already recorded for lot {lot} / "
+                    f"Customer Inspection already recorded or in progress for lot {lot} / "
                     f"operation '{operation}'."
                 )
         return
@@ -1812,9 +1826,13 @@ def _assert_chain_order(process_code, context):
     # false-blocks.
     if process_code in _INSPECTION_TYPE_BY_CODE:
         itype = _INSPECTION_TYPE_BY_CODE[process_code]
+        # Duplicate guard — include "Pending" to block the race between Click 1
+        # (Pending while Ops call in flight) and Click 2 (which would otherwise
+        # see no Synced row and proceed to create a duplicate Stock Entry).
         if frappe.db.exists("Console SPP QC Inspection",
-                            {"lot_no": lot, "inspection_type": itype, "ops_sync_status": ["in", ["Synced", "Success"]]}):
-            frappe.throw(f"{itype} already recorded for lot {lot}.")
+                            {"lot_no": lot, "inspection_type": itype,
+                             "ops_sync_status": ["in", ["Pending", "Synced", "Success"]]}):
+            frappe.throw(f"{itype} already recorded or in progress for lot {lot}.")
         if process_code == "LOT_INSPECTION":
             if not frappe.db.exists("Console Moulding Production Entry",
                                     {"scan_lot_number": lot, "ops_sync_status": ["in", ["Synced", "Success"]]}):
