@@ -2488,6 +2488,8 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
                 import json
                 try:
                     payload = json.loads(log.request_payload) if log.request_payload else {}
+                    if log.target_system == "Legacy" and "payload" in payload and isinstance(payload.get("payload"), str):
+                        payload = json.loads(payload["payload"])
                     create_local_process_doc(payload, log.reference_id, log.process_code)
                 except Exception as e:
                     frappe.log_error(title="Console Local Doc Creation Error", message=frappe.get_traceback())
