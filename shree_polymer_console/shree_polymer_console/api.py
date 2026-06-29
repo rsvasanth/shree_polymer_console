@@ -9094,7 +9094,13 @@ def validate_lot_number(lot_no: str, process_code: str = None, accept_mr=False) 
         return {"ok": False, "error": "Lot number is empty"}
 
     if process_code == "INCOMING_INSPECTION":
-        if frappe.db.get_value("Console SPP QC Inspection", {"scan_production_lot": lot_no, "docstatus": ["!=", 2]}):
+        # Block only a duplicate INCOMING inspection — NOT the moulding-stage
+        # Line/Patrol/Lot inspections that the same lot legitimately already has.
+        # (Mirror of the scoped guard in build_transaction_payload, which filters
+        # inspection_type == "Incoming Inspection".) Without this filter a
+        # deflash-received lot that was moulded+inspected wrongly throws
+        # "Already Incoming Lot Inspection Entry is created".
+        if frappe.db.get_value("Console SPP QC Inspection", {"scan_production_lot": lot_no, "inspection_type": "Incoming Inspection", "docstatus": ["!=", 2]}):
             return {"ok": False, "status": "Failed", "error": f"Already Incoming Lot Inspection Entry is created for this lot number {lot_no}."}
 
     work_plan_item = frappe.db.get_value(
