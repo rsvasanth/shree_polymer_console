@@ -22,6 +22,11 @@ class ConsoleBlankingDCEntry(Document):
                 self.submitted_by = user
 
     def validate(self):
+        # Ops-confirmed mirror / bridge audit-trail writes skip strict validation
+        # (Ops is the system of record; re-validating local state that is still
+        # syncing strands the mirror at docstatus=0).
+        if self.flags.get("from_local_cache"):
+            return
         if not self.items:
             frappe.throw("Please scan and add at least one clip-bin pair.")
         for row in self.items:
@@ -58,7 +63,7 @@ class ConsoleBlankingDCEntry(Document):
 
         if ops_st == 'Success' and legacy_st == 'Success':
             new_sync = 'Success'
-        elif ops_st == 'Failed' or legacy_st == 'Failed':
+        elif ops_st == 'Failed':
             new_sync = 'Failed'
         elif ops_st == 'Success' or legacy_st == 'Success':
             new_sync = 'Partial'
@@ -88,16 +93,8 @@ class ConsoleBlankingDCEntry(Document):
 
         # Step 5 — auto-submit as soon as the Ops leg succeeds; legacy
         # failures are recorded for manual review but must NOT block submission.
-        if final.get('ops_sync_status') == 'Success' and final.get('docstatus') == 0:
-            fresh = frappe.get_doc(self.doctype, self.name)
-            if fresh.docstatus == 0:
-                try:
-                    fresh.submit()
-                except Exception as e:
-                    frappe.log_error(
-                        f'Auto-submit failed for {fresh.name}: {e}',
-                        f'apply_bridge_result.{self.doctype}',
-                    )
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)
 
         frappe.db.commit()
 

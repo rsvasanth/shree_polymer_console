@@ -6590,7 +6590,12 @@ def _safe_local_create(doctype, fields, reference_id, log_label, child_rows=None
         if log_name:
             log = frappe.get_doc("Console Transaction Log", log_name)
             log.process_code = doc.process_code
-            log.status = "Pending"
+            # Do NOT downgrade a log that already reached a terminal state. This
+            # audit-trail write runs AFTER the Ops leg succeeds (status='Success'),
+            # so blindly resetting to 'Pending' here makes the pending-retry sweep
+            # re-attempt an already-committed Ops transaction.
+            if log.status not in ("Success", "Failed"):
+                log.status = "Pending"
             log.save(ignore_permissions=True)
 
         return doc.name

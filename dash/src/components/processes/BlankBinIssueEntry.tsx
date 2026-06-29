@@ -76,6 +76,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
 
     const lotInputRef = useRef<HTMLInputElement>(null)
     const binInputRef = useRef<HTMLInputElement>(null)
+    const referenceIdRef = useRef<string | null>(null)
 
     // API Hooks
     const { call: initializeSubmission } = useFrappePostCall(
@@ -191,10 +192,13 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
         setError('')
 
         try {
+            if (!referenceIdRef.current) referenceIdRef.current = `BBI-${Date.now()}`
+            const referenceId = referenceIdRef.current
+
             const payload = {
                 metadata: {
                     process_code: 'BLANK_BIN_ISSUE',
-                    reference_id: `BBI-${Date.now()}`,
+                    reference_id: referenceId,
                     // run_as is stamped server-side with the logged-in user.
                 },
                 context: {
@@ -270,6 +274,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
         setShowSuccessModal(false)
         setDraftItems([])
         setSubmissionResult(null)
+        referenceIdRef.current = null
         if (onComplete) onComplete(submissionResult)
     }
 

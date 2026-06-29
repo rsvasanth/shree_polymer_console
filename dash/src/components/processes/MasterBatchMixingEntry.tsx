@@ -409,13 +409,15 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
         setSubmissionResult(null)
         setIsScanning(false)
         setCurrentReferenceID('')
+        referenceIdRef.current = null
         setMixBarcode('')
     }
 
     const generatePayload = (overrideMixBarcode?: string) => {
         if (!bomInfo || !operator || !producedItem || !producedQty) return null
         const activeMixBarcode = overrideMixBarcode ?? mixBarcode
-        const referenceID = currentReferenceID || Date.now().toString()
+        if (!referenceIdRef.current) referenceIdRef.current = currentReferenceID || Date.now().toString()
+        const referenceID = referenceIdRef.current
 
         const primaryStep = template?.steps?.find(s => s.is_primary_input);
         let primaryItem = null;
@@ -509,6 +511,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
         }
     }
 
+    const referenceIdRef = useRef<string | null>(null)
     const labelRef = useRef<HTMLDivElement>(null)
 
     const triggerActualPrint = (printWindow: Window, imageUrl?: string) => {

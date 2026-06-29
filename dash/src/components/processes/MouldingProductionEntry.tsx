@@ -94,6 +94,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
 
     const lotInputRef = useRef<HTMLInputElement>(null)
     const binInputRef = useRef<HTMLInputElement>(null)
+    const referenceIdRef = useRef<string | null>(null)
 
     useEffect(() => {
         if (formPhase === 'lot_scan' && lotInputRef.current) {
@@ -246,11 +247,14 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
         setError(null)
 
         try {
+            if (!referenceIdRef.current) referenceIdRef.current = `MPE-${scanLotNumber}-${Date.now()}`
+            const referenceId = referenceIdRef.current
+
             const payload = {
                 // Server reads payload.reference_id (it does not generate one);
                 // every sibling component sends one. Without it initialize_submission
                 // returns Success but no reference_id and the submit aborts.
-                reference_id: `MPE-${scanLotNumber}-${Date.now()}`,
+                reference_id: referenceId,
                 scan_lot_number: scanLotNumber,
                 job_card: jobCard,
                 moulding_date: mouldingDate,
@@ -290,13 +294,13 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
             ) as any
 
             const initData = initRes?.message || initRes
-            const referenceId = initData?.context?.reference_id || initData?.reference_id
+            const serverReferenceId = initData?.context?.reference_id || initData?.reference_id
 
             if (initData?.status !== 'Success') {
                 throw new Error(initData?.message || 'Submission initialization failed')
             }
 
-            if (!referenceId) {
+            if (!serverReferenceId) {
                 throw new Error('No reference_id returned from initialize_submission')
             }
 
@@ -319,7 +323,7 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                     return {
                         target: target.type || target.url,
                         status: stepData?.status === 'Success' ? 'Success' : 'Failed',
-                        remote_name: stepData?.remote_name || referenceId,
+                        remote_name: stepData?.remote_name || serverReferenceId,
                         error: stepData?.status === 'Success' ? undefined : stepData?.message,
                     }
                 } catch (err: any) {
@@ -354,7 +358,8 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
     }
 
     const handleStartNext = () => {
-        // Reset all state
+        // Reset all state — including the idempotency key so the next entry mints fresh
+        referenceIdRef.current = null
         setFormPhase('lot_scan')
         setScanLotNumber('')
         setJobCard('')

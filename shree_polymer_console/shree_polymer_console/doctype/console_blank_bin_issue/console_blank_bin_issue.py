@@ -21,6 +21,10 @@ class ConsoleBlankBinIssue(Document):
 
     def validate(self):
         """Validate scan state and data integrity before save."""
+        # Ops-confirmed mirror / bridge audit-trail writes skip strict validation
+        # (Ops is the system of record).
+        if self.flags.get("from_local_cache"):
+            return
         self._validate_scan_fields()
         self._sync_header_to_items()
 
@@ -99,7 +103,7 @@ class ConsoleBlankBinIssue(Document):
         # Unified status summary
         if self.ops_sync_status == 'Synced' and self.legacy_sync_status == 'Synced':
             self.sync_status = 'Synced'
-        elif self.ops_sync_status == 'Failed' or self.legacy_sync_status == 'Failed':
+        elif self.ops_sync_status == 'Failed':
             self.sync_status = 'Failed'
         elif self.ops_sync_status == 'Synced' or self.legacy_sync_status == 'Synced':
             self.sync_status = 'Partial'
@@ -116,8 +120,5 @@ class ConsoleBlankBinIssue(Document):
 
         # AUTO-SUBMIT: Ops leg is the system of record; submit as soon as Ops succeeds,
         # regardless of legacy leg outcome (legacy failures are manual-review signals only).
-        if self.ops_sync_status == 'Synced' and self.docstatus == 0:
-            try:
-                self.submit()
-            except Exception as e:
-                frappe.log_error(f'Auto-submit failed for {self.name}: {str(e)}', 'apply_bridge_result')
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)

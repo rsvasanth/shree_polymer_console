@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useFrappePostCall, useFrappeAuth } from 'frappe-react-sdk'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import { useUserInfo } from '@/hooks/useUserInfo'
@@ -110,6 +110,9 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     const [attachments, setAttachments] = useState<string[]>([])
 
     const [retestReason, setRetestReason] = useState('')
+
+    // Idempotency — minted once per logical entry; cleared on reset so a new entry gets a fresh key
+    const referenceIdRef = useRef<string | null>(null)
 
     // UI state
     const [error, setError] = useState('')
@@ -279,7 +282,8 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
     const buildPayload = () => {
         if (!compoundInfo || !operatorName) return null
-        const referenceId = Date.now().toString()
+        if (!referenceIdRef.current) referenceIdRef.current = Date.now().toString()
+        const referenceId = referenceIdRef.current
         const readingsMap: Record<string, any> = {}
         readings.forEach(r => {
             const val = r.numeric === 1 ? (parseFloat(r.observed) || 0) : r.observed
@@ -564,6 +568,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     // ── Reset ─────────────────────────────────────────────────────────────────
 
     const handleReset = () => {
+        referenceIdRef.current = null
         setOperatorId(''); setOperatorName('')
         setBarcodeInput(''); setCompoundInfo(null)
         setSampleWeight(''); setCavityNo('')

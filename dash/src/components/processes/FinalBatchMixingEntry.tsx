@@ -120,7 +120,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
     const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
     const [submissionResult, setSubmissionResult] = useState<SubmissionResult | null>(null)
     const [isScanning, setIsScanning] = useState<boolean>(false)
-    const [currentReferenceID, setCurrentReferenceID] = useState<string>('')
+    const referenceIdRef = useRef<string | null>(null)
     // Console-generated compound mix barcode (e.g. C_26C03X1)
     // Generated just before submission and sent to both Ops and Legacy
     const [mixBarcode, setMixBarcode] = useState<string>('')
@@ -232,7 +232,6 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                 setOperation(finalOperation)
 
                 setCurrentStep('scanning')
-                setCurrentReferenceID(Date.now().toString())
                 setError('')
             } else {
                 setError(result?.message || 'Failed to fetch BOM')
@@ -408,14 +407,15 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         setShowSuccessModal(false)
         setSubmissionResult(null)
         setIsScanning(false)
-        setCurrentReferenceID('')
+        referenceIdRef.current = null
         setMixBarcode('')
     }
 
     const generatePayload = (overrideMixBarcode?: string) => {
         if (!bomInfo || !operator || !producedItem || !producedQty) return null
         const activeMixBarcode = overrideMixBarcode ?? mixBarcode
-        const referenceID = currentReferenceID || Date.now().toString()
+        if (!referenceIdRef.current) referenceIdRef.current = `${Date.now()}`
+        const referenceID = referenceIdRef.current
 
         const primaryStep = template?.steps?.find(s => s.is_primary_input);
         let primaryItem = null;
@@ -615,7 +615,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
 
         const labelData = {
             reference_id: submissionResult.reference_id,
-            batch_no: nativeFgBatch || primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
+            batch_no: nativeFgBatch || primaryItem?.mix_barcode || referenceIdRef.current || Date.now().toString(),
             mix_barcode: finalMixBarcode,
             fg_item_batch_no: nativeFgBatch,
             item_code: producedItem,
@@ -1110,7 +1110,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             <div style={{ display: 'none' }}>
                 <div ref={labelRef}>
                     <PrintableLabel data={{
-                        batch_no: primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
+                        batch_no: primaryItem?.mix_barcode || referenceIdRef.current || Date.now().toString(),
                         mix_barcode: mixBarcode,
                         fg_item_batch_no: targetBalanceForBatch?.batch_no || "",
                         item_code: producedItem,

@@ -69,6 +69,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
     }, [])
 
     const inputRef = useRef<HTMLInputElement>(null)
+    const referenceIdRef = useRef<string | null>(null)
 
     // API Hooks
     // fallback_to_active=1: keep the dropdown populated when role-data drift
@@ -176,9 +177,12 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
         setError('')
 
         try {
+            if (!referenceIdRef.current) referenceIdRef.current = `CBT-${Date.now()}`
+            const referenceId = referenceIdRef.current
+
             const payload = {
                 metadata: {
-                    reference_id: `CBT-${Date.now()}`,
+                    reference_id: referenceId,
                     run_as: operator
                 },
                 items: scannedAssets.map(a => ({
@@ -217,6 +221,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
     const handleCloseSuccessModal = () => {
         setShowSuccessModal(false)
         setScannedAssets([])
+        referenceIdRef.current = null
         onComplete?.(submissionResult)
     }
 
@@ -225,6 +230,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
         setScannedAssets([])
         setBarcodeInput('')
         setSubmissionResult(null)
+        referenceIdRef.current = null
         setTimeout(() => inputRef.current?.focus(), 100)
     }
 

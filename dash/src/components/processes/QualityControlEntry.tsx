@@ -29,6 +29,7 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
     const [submitting, setSubmitting] = useState(false)
     const [done, setDone] = useState<any>(null)
     const scanRef = useRef<HTMLInputElement>(null)
+    const referenceIdRef = useRef<string | null>(null)
 
     const { call: getOps } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.get_final_visual_operations')
     const { call: getDefects } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.get_inspection_defects')
@@ -78,7 +79,8 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
         const defectItems = defects.filter(d => d.defect_type && (parseFloat(d.rejected_nos) || 0) > 0)
         if (rejectedTotal > 0 && !defectItems.length) { setError('Pick a defect type for each rejected quantity'); return }
         setSubmitting(true); setError(null)
-        const ref = `FV-${format(new Date(), 'yyyyMMddHHmmss')}`
+        if (!referenceIdRef.current) referenceIdRef.current = `FV-${format(new Date(), 'yyyyMMddHHmmss')}`
+        const ref = referenceIdRef.current
         const payload = {
             reference_id: ref,
             metadata: { process_code: 'QUALITY_CONTROL', process_type: 'Final Visual Inspection', entry_role: 'Quality Inspector' },
@@ -110,7 +112,7 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
         finally { setSubmitting(false) }
     }
 
-    const reset = () => { setPhase('scan'); setScan(''); setCtx(null); setOps([]); setInspectedQty(''); setDefects([]); setDefectCatalog([]); setDone(null); setError(null) }
+    const reset = () => { referenceIdRef.current = null; setPhase('scan'); setScan(''); setCtx(null); setOps([]); setInspectedQty(''); setDefects([]); setDefectCatalog([]); setDone(null); setError(null) }
 
     return (
         <ProcessScreen icon={ShieldCheck} title="Final Visual Inspection" subtitle="QC + Finishing Operations" date={today} time={now} onCancel={onCancel}>

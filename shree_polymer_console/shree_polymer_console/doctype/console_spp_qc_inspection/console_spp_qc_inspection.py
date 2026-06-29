@@ -345,22 +345,13 @@ class ConsoleSPPQCInspection(Document):
 
         frappe.db.set_value(self.doctype, self.name, payload, update_modified=False)
 
-        # Auto-submit when the Ops leg succeeds and doc is still Draft.
-        # Legacy failures are recorded for manual review but must NOT block submission;
-        # Ops is the system of record.
-        snapshot = frappe.db.get_value(
-            self.doctype, self.name,
-            ["ops_sync_status", "legacy_sync_status", "docstatus"],
-            as_dict=True,
-        ) or {}
-        if snapshot.get("ops_sync_status") == "Success" and snapshot.get("docstatus") == 0:
-            try:
-                fresh = frappe.get_doc(self.doctype, self.name)
-                fresh.submit()
-            except Exception as e:
-                frappe.log_error(
-                    f"Auto-submit failed for {self.name}: {e}",
-                    f"apply_bridge_result.{self.doctype}",
-                )
+        # Auto-submit once the Ops leg succeeds (Ops is the system of record).
+        # Shared helper skips Console-side re-validation + link checks that Ops
+        # already owns, and surfaces any residual failure on `submit_error`
+        # instead of swallowing it. Legacy is parallel capture and never gates this.
+        from shree_polymer_console.shree_polymer_console.bridge_utils import (
+            submit_ops_confirmed_mirror,
+        )
+        submit_ops_confirmed_mirror(self.doctype, self.name)
 
         frappe.db.commit()

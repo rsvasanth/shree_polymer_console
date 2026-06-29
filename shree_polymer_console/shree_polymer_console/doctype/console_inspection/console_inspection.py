@@ -241,16 +241,11 @@ class ConsoleInspection(Document):
             final["sync_status"] = "Success"
 
         # 5. Auto-submit when sync_status is Success and doc is still Draft —
-        # fetch FRESH doc, never use self (which has stale memory state).
+        # delegate to shared helper which reads fresh from DB, gates on
+        # ops_sync_status=="Success" & docstatus==0, surfaces failures on
+        # submit_error field, and never propagates.
         if final.get("sync_status") == "Success" and final.get("docstatus") == 0:
-            fresh = frappe.get_doc(self.doctype, self.name)
-            if fresh.docstatus == 0:
-                try:
-                    fresh.submit()
-                except Exception as e:
-                    frappe.log_error(
-                        f"Auto-submit failed for {fresh.name}: {e}",
-                        f"apply_bridge_result.{self.doctype}",
-                    )
+            from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+            submit_ops_confirmed_mirror(self.doctype, self.name)
 
         frappe.db.commit()

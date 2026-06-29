@@ -84,7 +84,7 @@ class ConsoleMasterBatchMixing(Document):
         # 3. Aggregate
         if ops_st == 'Synced' and legacy_st == 'Synced':
             new_sync = 'Success'
-        elif ops_st == 'Failed' or legacy_st == 'Failed':
+        elif ops_st == 'Failed':
             new_sync = 'Failed'
         elif ops_st == 'Synced' or legacy_st == 'Synced':
             new_sync = 'Partial'
@@ -118,16 +118,7 @@ class ConsoleMasterBatchMixing(Document):
         # 5. Auto-submit when Ops leg is Synced and doc is still Draft —
         # gate on ops_sync_status alone (Ops is the system of record); legacy
         # failures are recorded for manual review but must NOT block submission.
-        # fetch FRESH doc, never use self (which has stale memory state).
-        if final.get('ops_sync_status') == 'Synced' and final.get('docstatus') == 0:
-            fresh = frappe.get_doc(self.doctype, self.name)
-            if fresh.docstatus == 0:
-                try:
-                    fresh.submit()
-                except Exception as e:
-                    frappe.log_error(
-                        f'Auto-submit failed for {fresh.name}: {e}',
-                        f'apply_bridge_result.{self.doctype}'
-                    )
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)
 
         frappe.db.commit()

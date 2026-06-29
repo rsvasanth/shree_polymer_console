@@ -7,6 +7,10 @@ from frappe.utils import flt
 
 class ConsoleCompoundInspection(Document):
     def validate(self):
+        # Ops-confirmed mirror / bridge audit-trail writes skip strict validation
+        # (Ops is the system of record).
+        if self.flags.get("from_local_cache"):
+            return
         if not self.item_code:
             frappe.throw("Item Code is mandatory")
         if flt(self.qty) <= 0:
@@ -62,7 +66,7 @@ class ConsoleCompoundInspection(Document):
         # Unified status summary
         if self.ops_sync_status == 'Synced' and self.legacy_sync_status == 'Synced':
             self.sync_status = 'Success'
-        elif self.ops_sync_status == 'Failed' or self.legacy_sync_status == 'Failed':
+        elif self.ops_sync_status == 'Failed':
             self.sync_status = 'Failed'
         elif self.ops_sync_status == 'Synced' or self.legacy_sync_status == 'Synced':
             self.sync_status = 'Partial'
@@ -77,8 +81,5 @@ class ConsoleCompoundInspection(Document):
         self.save(ignore_permissions=True)
 
         # AUTO-SUBMIT: Ops leg alone gates submission; legacy failure is a manual-review signal only
-        if self.ops_sync_status == 'Synced' and self.docstatus == 0:
-            try:
-                self.submit()
-            except Exception as e:
-                frappe.log_error(f'Auto-submit failed for {self.name}: {str(e)}', 'apply_bridge_result')
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)

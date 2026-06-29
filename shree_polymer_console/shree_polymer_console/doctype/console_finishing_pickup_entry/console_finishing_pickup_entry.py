@@ -33,7 +33,7 @@ class ConsoleFinishingPickupEntry(Document):
 
         if self.ops_sync_status == "Success" and self.legacy_sync_status == "Success":
             self.sync_status = "Synced"
-        elif self.ops_sync_status == "Failed" or self.legacy_sync_status == "Failed":
+        elif self.ops_sync_status == "Failed":
             self.sync_status = "Failed"
         elif self.ops_sync_status == "Success" or self.legacy_sync_status == "Success":
             self.sync_status = "Partial"
@@ -48,8 +48,5 @@ class ConsoleFinishingPickupEntry(Document):
         self.save(ignore_permissions=True)
 
         # Ops is the system of record: submit as soon as Ops succeeds.
-        if self.ops_sync_status == "Success" and self.docstatus == 0:
-            try:
-                self.submit()
-            except Exception as e:
-                frappe.log_error(f"Auto-submit failed for {self.name}: {e}", "apply_bridge_result")
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)

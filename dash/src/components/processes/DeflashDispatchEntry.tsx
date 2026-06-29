@@ -65,7 +65,6 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
     const [showResultModal, setShowResultModal] = useState<boolean>(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
-    const [currentReferenceID, setCurrentReferenceID] = useState<string>('')
 
     const [now, setNow] = useState<Date>(new Date())
     useEffect(() => {
@@ -75,6 +74,7 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
 
     const vendorInputRef = useRef<HTMLInputElement>(null)
     const lotInputRef = useRef<HTMLInputElement>(null)
+    const referenceIdRef = useRef<string | null>(null)
 
     const { call: initializeSubmission } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
     const { call: executeSubmissionStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
@@ -170,7 +170,8 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
 
     const generatePayload = () => {
         if (!lot || !vendor) return null
-        const referenceID = currentReferenceID || Date.now().toString()
+        if (!referenceIdRef.current) referenceIdRef.current = Date.now().toString()
+        const referenceID = referenceIdRef.current
         const qty = parseFloat(qtyOverride) || lot.qty
         const weight = parseFloat(productWeight) || 0
 
@@ -239,7 +240,6 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                 throw new Error(initMsg?.message || 'Failed to initialize submission')
             }
             const { target_logs, reference_id } = initMsg
-            if (!currentReferenceID) setCurrentReferenceID(reference_id)
             setSubmissionResult({
                 status: 'Processing',
                 reference_id,
@@ -283,7 +283,7 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                 await createWeightMismatch({
                     process_code: 'DEFLASH_DISPATCH',
                     source_doctype: 'Console Deflash Dispatch Entry',
-                    source_docname: currentReferenceID || 'pending',
+                    source_docname: referenceIdRef.current || 'pending',
                     lot_number: lot.lot_no,
                     item_code: lot.item_code,
                     system_weight: mismatchInfo.systemWeight,
@@ -305,6 +305,7 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
     }
 
     const reset = () => {
+        referenceIdRef.current = null
         setVendorScan('')
         setVendor(null)
         setLotScan('')
