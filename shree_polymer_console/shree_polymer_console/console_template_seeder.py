@@ -130,16 +130,6 @@ def run():
             }),
             "depends_on": "update_job_card",
             "error_handling": "Halt"
-          },
-          {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-               "process_type": "MASTER_BATCH_MIXING",
-               "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "steps": [
@@ -276,16 +266,6 @@ def run():
             }),
             "depends_on": "update_job_card",
             "error_handling": "Halt"
-          },
-          {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-               "process_type": "FINAL_BATCH_MIXING",
-               "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "steps": [
@@ -397,16 +377,6 @@ def run():
               ]
             }),
             "error_handling": "Halt"
-          },
-          {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-               "process_type": "COMPOUND_INSPECTION",
-               "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "steps": [
@@ -586,16 +556,6 @@ def run():
         ],
         "actions": [
           {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "INSPECTION_ENTRY",
-              "reference_id": "{{reference_id}}"
-            })
-          },
-          {
             # In-process rejection: create the rejection Stock Entry as a DRAFT
             # (legacy make_stock_entry). No batch yet — T<lot> is created by the
             # MPE and stamped onto this draft at Lot inspection. step_id matches
@@ -664,16 +624,6 @@ def run():
         ],
         "actions": [
           {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "INSPECTION_ENTRY",
-              "reference_id": "{{reference_id}}"
-            })
-          },
-          {
             # In-process rejection DRAFT (legacy make_stock_entry) — no batch yet;
             # the Lot inspection backfills T<lot> and submits it.
             "action_id": "ops_rejection_stock_entry",
@@ -738,16 +688,6 @@ def run():
           }
         ],
         "actions": [
-          {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "INSPECTION_ENTRY",
-              "reference_id": "{{reference_id}}"
-            })
-          },
           {
             # Backfill T<lot> onto the waiting LINE draft rejection SE and submit
             # it (legacy submit_inspection_stock_entry_immediately). The draft's
@@ -841,16 +781,6 @@ def run():
         ],
         "actions": [
           {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "INSPECTION_ENTRY",
-              "reference_id": "{{reference_id}}"
-            })
-          },
-          {
             "action_id": "ops_rejection_stock_entry",
             "action_type": "create_doc",
             "target_doctype": "Stock Entry",
@@ -930,25 +860,6 @@ def run():
               "__submit": True
             }),
             "error_handling": "Halt"
-          },
-          {
-            "action_id": "legacy_material_transfer",
-            "action_type": "call_method",
-            "target_doctype": "Stock Entry",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "method": "shree_polymer_legacy_bridge.sync_api.sync_process_transaction",
-              "kwargs": {
-                "process_type": "SHEETING_PROCESS",
-                "reference_id": "{{metadata.reference_id}}",
-                "payload": {
-                    "operator": "{{legacy_payload.operator}}",
-                    "items": "{{legacy_payload.items}}",
-                    "sheeting_clip": "{{tagged_clips}}"
-                }
-              }
-            }),
-            "error_handling": "Halt"
           }
         ],
         "steps": [
@@ -972,7 +883,7 @@ def run():
         "company": "Shree Polymer Products",
         "component_name": "BulkClipReleaseEntry",
         "entry_role": "Mill Operator",
-        "sync_strategy": "Both (Parallel)",
+        "sync_strategy": "Both (Parallel)",  # legacy needs clip release; routes via BULK_CLIP_RELEASE bridge handler
         "actions": [
           {
             "action_id": "bulk_release_clips",
@@ -1013,16 +924,6 @@ def run():
               "posting_time": "{{stock_entry_data.posting_time}}",
               "items": "{{stock_entry_data.items}}",
               "__submit": True
-            })
-          },
-          {
-            "action_id": "legacy_cutbit_transfer",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-               "process_type": "CUT_BIT_TRANSFER",
-               "reference_id": "{{reference_id}}"
             })
           }
         ],
@@ -1082,16 +983,6 @@ def run():
               "assets": "{{asset_movement_data.assets}}",
               "__submit": True
             })
-          },
-          {
-            "action_id": "legacy_blanking_dc",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-               "process_type": "BLANKING_DC_ENTRY",
-               "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "warehouses": [
@@ -1126,18 +1017,7 @@ def run():
         "entry_role": "Blanker",
         "output_doctypes": "Console Blank Bin Issue",
         "sync_strategy": "Both (Parallel)",
-        "actions": [
-          {
-            "action_id": "legacy_blank_bin_issue",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "BLANK_BIN_ISSUE",
-              "reference_id": "{{reference_id}}"
-            })
-          }
-        ],
+        "actions": [],
         "warehouses": [
           {
             "purpose": "Source",
@@ -1208,16 +1088,6 @@ def run():
               "__submit": True
             })
           },
-          {
-            "action_id": "legacy_blank_bin_inward",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "BLANK_BIN_INWARD",
-              "reference_id": "{{reference_id}}"
-            })
-          }
         ],
         "warehouses": [
           {
@@ -1266,16 +1136,6 @@ def run():
           {"purpose": "Scrap", "ops_warehouse": "F1 - Scrap - SPP", "legacy_warehouse": "U3-Scrap - SPP INDIA"}
         ],
         "actions": [
-          {
-            "action_id": "mpe_legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "MOULDING_PRODUCTION_ENTRY",
-              "reference_id": "{{reference_id}}"
-            })
-          },
           {
             "action_id": "ops_moulding_stock_entry",
             "action_type": "create_doc",
@@ -1440,16 +1300,6 @@ def run():
               "items": "{{deflash_dispatch_se.items}}",
               "__submit": True
             })
-          },
-          {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "DEFLASH_DISPATCH",
-              "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "steps": [
@@ -1506,16 +1356,6 @@ def run():
               "items": "{{deflash_receipt_se.items}}",
               "__submit": True
             })
-          },
-          {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "DEFLASH_RECEIVING",
-              "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "steps": [
@@ -1559,16 +1399,6 @@ def run():
           }
         ],
         "actions": [
-          {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "INSPECTION_ENTRY",
-              "reference_id": "{{reference_id}}"
-            })
-          },
           {
             "action_id": "ops_acceptance_stock_entry",
             "action_type": "create_doc",
@@ -1644,16 +1474,6 @@ def run():
               "__submit": True
             }),
             "error_handling": "Halt"
-          },
-          {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "PACKING",
-              "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "steps": [
@@ -1706,16 +1526,6 @@ def run():
               "__submit": True
             }),
             "error_handling": "Halt"
-          },
-          {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "U1_DISPATCH",
-              "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "steps": [
@@ -1760,16 +1570,6 @@ def run():
               "__submit": True
             }),
             "error_handling": "Halt"
-          },
-          {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "U1_RECEIVE",
-              "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "steps": [
@@ -1853,16 +1653,6 @@ def run():
             }),
             "depends_on": "fetch_job_card",
             "error_handling": "Halt"
-          },
-          {
-            "action_id": "legacy_sync",
-            "action_type": "call_method",
-            "target_doctype": "Legacy Sync Mapping",
-            "condition": "target_system == 'Legacy'",
-            "payload_template": json.dumps({
-              "process_type": "WORK_PLANNING",
-              "reference_id": "{{reference_id}}"
-            })
           }
         ],
         "steps": [
