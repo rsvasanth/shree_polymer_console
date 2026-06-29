@@ -55,6 +55,7 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
     const [submissionResult, setSubmissionResult] = useState<any>(null)
 
     const inputRef = useRef<HTMLInputElement>(null)
+    const referenceIdRef = useRef<string | null>(null)
 
     // API Hooks
     const { data: availableEmployees } = useFrappeGetCall<any[]>(
@@ -121,10 +122,13 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
         setError('')
 
         try {
+            if (!referenceIdRef.current) referenceIdRef.current = `BCR-${Date.now()}`
+            const referenceId = referenceIdRef.current
+
             const payload = {
                 metadata: {
                     process_code: 'BULK_CLIP_RELEASE',
-                    reference_id: `BCR-${Date.now()}`,
+                    reference_id: referenceId,
                     run_as: operator
                 },
                 release_data: {
@@ -328,6 +332,7 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
                 if (!open) {
                     setShowSuccessModal(false)
                     setScannedClips([])
+                    referenceIdRef.current = null
                     onComplete?.(submissionResult)
                 }
             }}>
@@ -391,6 +396,7 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
                         onClick={() => {
                             setShowSuccessModal(false)
                             setScannedClips([])
+                            referenceIdRef.current = null
                             inputRef.current?.focus()
                         }}
                     >

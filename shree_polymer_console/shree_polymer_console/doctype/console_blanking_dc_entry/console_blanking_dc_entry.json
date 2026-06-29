@@ -31,6 +31,7 @@
   "section_break_audit",
   "error_log_summary",
   "payload_snapshot",
+  "submit_error",
   "amended_from"
  ],
  "fields": [
@@ -175,6 +176,13 @@
    "fieldtype": "Code",
    "label": "Payload Snapshot",
    "read_only": 1
+  },
+  {
+   "fieldname": "submit_error",
+   "fieldtype": "Small Text",
+   "label": "Auto-Submit Error",
+   "read_only": 1,
+   "description": "Set when the Ops leg succeeded but the local mirror could not auto-submit. Visible so a stuck draft (ops_sync_status=Success, docstatus=0) is never silent."
   },
   {
    "fieldname": "amended_from",

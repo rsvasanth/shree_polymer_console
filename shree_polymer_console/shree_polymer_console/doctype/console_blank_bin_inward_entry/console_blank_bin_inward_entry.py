@@ -4,6 +4,7 @@
 import frappe
 from frappe.model.document import Document
 from frappe.utils import flt, cint
+from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
 
 
 class ConsoleBlankBinInwardEntry(Document):
@@ -121,19 +122,4 @@ class ConsoleBlankBinInwardEntry(Document):
         # Gate on the Ops leg only; a legacy failure must never block
         # submission — it is recorded above as legacy_sync_status='Failed'
         # and surfaces in error_log_summary for manual review.
-        if (
-            ops_st == "Success"
-            and self.docstatus == 0
-            and not self.get("amended_from")
-        ):
-            try:
-                self.reload()
-                if self.docstatus == 0:
-                    self.submit()
-                    frappe.db.commit()
-            except Exception:
-                frappe.db.rollback()
-                frappe.log_error(
-                    title=f"BBIE auto-submit failed: {self.name}",
-                    message=frappe.get_traceback(),
-                )
+        submit_ops_confirmed_mirror(self.doctype, self.name)

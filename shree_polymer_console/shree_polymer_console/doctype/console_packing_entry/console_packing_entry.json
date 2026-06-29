@@ -35,6 +35,7 @@
   "legacy_reference",
   "legacy_error_message",
   "error_log_summary",
+  "submit_error",
   "payload_snapshot"
  ],
  "fields": [
@@ -212,6 +213,13 @@
    "fieldname": "error_log_summary",
    "fieldtype": "Small Text",
    "label": "Error Log Summary",
+   "read_only": 1
+  },
+  {
+   "description": "Set when the Ops leg succeeded but the local mirror could not auto-submit. Visible so a stuck draft (ops_sync_status=Success, docstatus=0) is never silent.",
+   "fieldname": "submit_error",
+   "fieldtype": "Small Text",
+   "label": "Auto-Submit Error",
    "read_only": 1
   },
   {

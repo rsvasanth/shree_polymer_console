@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useFrappePostCall, useFrappeAuth } from 'frappe-react-sdk'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -132,6 +132,9 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     const [submittedStatus, setSubmittedStatus] = useState<DeviationStatus | null>(null)
     const [attachments, setAttachments] = useState<string[]>([])
 
+    // ── Idempotency ref — minted once per logical entry, cleared on reset ─────
+    const referenceIdRef = useRef<string | null>(null)
+
     // ── API hooks ─────────────────────────────────────────────────────────────
     const { call: validateOperator } = useFrappePostCall(
         'shree_polymer_console.shree_polymer_console.api.validate_operator_role'
@@ -188,7 +191,8 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
     const buildPayload = (status: DeviationStatus) => {
         if (!compoundInfo || !reason || !approverName) return null
-        const referenceId = Date.now().toString()
+        if (!referenceIdRef.current) referenceIdRef.current = Date.now().toString()
+        const referenceId = referenceIdRef.current
 
         // ProcessTemplate type definition is incomplete — cast for legacy fallback fields
         const tpl = template as any
@@ -404,6 +408,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     }
 
     const handleReset = () => {
+        referenceIdRef.current = null
         setCompoundInfo(null)
         setReason('')
         setAttachments([])

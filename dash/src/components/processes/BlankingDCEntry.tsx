@@ -118,6 +118,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
     const clipInputRef = useRef<HTMLInputElement>(null)
     const binInputRef = useRef<HTMLInputElement>(null)
     const weightInputRef = useRef<HTMLInputElement>(null)
+    const referenceIdRef = useRef<string | null>(null)
 
     // API Hooks
     const { data: availableEmployees } = useFrappeGetCall<any[]>(
@@ -275,10 +276,13 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
         setError('')
 
         try {
+            if (!referenceIdRef.current) referenceIdRef.current = `BDC-${Date.now()}`
+            const referenceId = referenceIdRef.current
+
             const payload = {
                 metadata: {
                     process_code: 'BLANKING_DC_ENTRY',
-                    reference_id: `BDC-${Date.now()}`,
+                    reference_id: referenceId,
                     run_as: operator,
                     produced_item: itemToProduce,
                 },
@@ -353,6 +357,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
     }
 
     const handleSuccessClose = () => {
+        referenceIdRef.current = null
         setShowSuccessModal(false)
         onComplete?.()
     }

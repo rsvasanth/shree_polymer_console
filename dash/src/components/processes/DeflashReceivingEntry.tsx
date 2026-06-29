@@ -60,7 +60,8 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
     const [showResultModal, setShowResultModal] = useState<boolean>(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
-    const [currentReferenceID, setCurrentReferenceID] = useState<string>('')
+
+    const referenceIdRef = useRef<string | null>(null)
 
     const [now, setNow] = useState<Date>(new Date())
     useEffect(() => {
@@ -166,7 +167,8 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
 
     const generatePayload = () => {
         if (!lot || !vendor) return null
-        const referenceID = currentReferenceID || Date.now().toString()
+        if (!referenceIdRef.current) referenceIdRef.current = `DR-${lot.lot_no}-${Date.now()}`
+        const referenceID = referenceIdRef.current
         const product = parseFloat(productWeight) || 0
         const scrap = parseFloat(scrapWeight) || 0
         const receivedNos = parseFloat(qtyReceivedNos) || 0
@@ -223,7 +225,6 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
                 throw new Error(initMsg?.message || 'Failed to initialize submission')
             }
             const { target_logs, reference_id } = initMsg
-            if (!currentReferenceID) setCurrentReferenceID(reference_id)
             setSubmissionResult({
                 status: 'Processing',
                 reference_id,
@@ -261,6 +262,7 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
     }
 
     const reset = () => {
+        referenceIdRef.current = null
         setVendorScan('')
         setVendor(null)
         setLotScan('')

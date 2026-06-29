@@ -240,16 +240,8 @@ class ConsoleBulkClipRelease(Document):
         # 6. Auto-submit as soon as the Ops leg succeeds — regardless of the
         #    legacy leg (Ops is the system of record; legacy failures are
         #    captured for manual review but must NOT block submission).
-        if final.get("ops_sync_status") == "Synced" and final.get("docstatus") == 0:
-            fresh = frappe.get_doc(self.doctype, self.name)
-            if fresh.docstatus == 0:
-                try:
-                    fresh.submit()
-                except Exception as e:
-                    frappe.log_error(
-                        f"Auto-submit failed for {fresh.name}: {e}",
-                        f"apply_bridge_result.{self.doctype}",
-                    )
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)
 
         frappe.db.commit()
 

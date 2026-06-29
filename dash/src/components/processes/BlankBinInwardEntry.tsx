@@ -64,7 +64,7 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
     const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
-    const [currentReferenceID, setCurrentReferenceID] = useState<string>('')
+    const referenceIdRef = useRef<string | null>(null)
     const [employeesList, setEmployeesList] = useState<any[]>([])
     const [operatorListEmpty, setOperatorListEmpty] = useState<boolean>(false)
 
@@ -179,7 +179,8 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
     const generatePayload = () => {
         if (!scannedBin || !operator) return null
 
-        const referenceID = currentReferenceID || Date.now().toString()
+        if (!referenceIdRef.current) referenceIdRef.current = Date.now().toString()
+        const referenceID = referenceIdRef.current
         const netWeight = parseFloat(reConfirmedNetWeight) || scannedBin.net_weight_from_bde
         const grossWeight = netWeight // BBIE doesn't have separate gross
 
@@ -235,7 +236,6 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
             }
 
             const { target_logs, reference_id } = initMsg
-            if (!currentReferenceID) setCurrentReferenceID(reference_id)
 
             setSubmissionResult({
                 status: 'Processing',
@@ -310,6 +310,7 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
         setReConfirmedNetWeight('')
         setWeightDriftWarning(false)
         setError('')
+        referenceIdRef.current = null
         binInputRef.current?.focus()
     }
 

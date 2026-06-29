@@ -30,6 +30,7 @@
   "compound",
   "spp_batch_number",
   "qty",
+  "submit_error",
   "amended_from",
   "items_section",
   "items",
@@ -216,6 +217,13 @@
    "label": "Qty",
    "non_negative": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "submit_error",
+   "fieldtype": "Small Text",
+   "label": "Auto-Submit Error",
+   "read_only": 1,
+   "description": "Set when the Ops leg succeeded but the local mirror could not auto-submit. Visible so a stuck draft (ops_sync_status=Success, docstatus=0) is never silent."
   },
   {
    "fieldname": "amended_from",

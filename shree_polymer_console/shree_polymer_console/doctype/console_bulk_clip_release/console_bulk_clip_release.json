@@ -36,6 +36,7 @@
   "error_log_summary",
   "payload_snapshot",
   "remarks",
+  "submit_error",
   "amended_from"
  ],
  "fields": [
@@ -212,6 +213,13 @@
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Remarks"
+  },
+  {
+   "description": "Set when the Ops leg succeeded but the local mirror could not auto-submit. Visible so a stuck draft (ops_sync_status=Success, docstatus=0) is never silent.",
+   "fieldname": "submit_error",
+   "fieldtype": "Small Text",
+   "label": "Auto-Submit Error",
+   "read_only": 1
   },
   {
    "fieldname": "amended_from",

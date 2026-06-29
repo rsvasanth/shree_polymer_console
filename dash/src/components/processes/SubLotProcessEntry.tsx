@@ -62,6 +62,7 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
     const [printedLabel, setPrintedLabel] = useState<any>(null)
     const [barcodeImageUrl, setBarcodeImageUrl] = useState<string>('')
     const labelRef = useRef<HTMLDivElement>(null)
+    const referenceIdRef = useRef<string | null>(null)
 
     const { call: validateLot } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_sub_lot_source_lot')
     const { call: getOperations } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.get_finishing_operations')
@@ -143,7 +144,8 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
         if (!sourceLot) return null
         const now = new Date()
         const barcode = sourceLot.mix_barcode || sourceLot.spp_batch_no || sourceLot.batch_no || sourceBarcode.trim()
-        const referenceId = `SLP-${barcode}-${Date.now()}`
+        if (!referenceIdRef.current) referenceIdRef.current = `SLP-${barcode}-${Date.now()}`
+        const referenceId = referenceIdRef.current
 
         return {
             reference_id: referenceId,
@@ -231,6 +233,7 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                 date: payload.posting_date,
             })
 
+            referenceIdRef.current = null
             onComplete?.({ reference_id: init.reference_id, results })
         } catch (err: any) {
             setError(err?.message || 'Sub Lot Process submission failed.')

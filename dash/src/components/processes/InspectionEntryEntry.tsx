@@ -91,6 +91,7 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
 
     const [step, setStep] = useState<'operator' | 'lot' | 'type' | 'defects' | 'review' | 'submitting' | 'done'>('operator')
     const isSubmittingRef = useRef(false)
+    const referenceIdRef = useRef<string | null>(null)
 
     // Operator state
     const [operatorId, setOperatorId] = useState('')
@@ -245,7 +246,8 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
         setIsSubmitting(true)
         setSubmitError('')
 
-        const referenceId = `IE-${lotContext.lot_no}-${Date.now()}`
+        if (!referenceIdRef.current) referenceIdRef.current = `IE-${lotContext.lot_no}-${Date.now()}`
+        const referenceId = referenceIdRef.current
         const now = new Date()
         const postingDate = format(now, 'yyyy-MM-dd')
         const postingTime = format(now, 'HH:mm:ss')
@@ -356,6 +358,7 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                 </div>
                 <div className="flex gap-3">
                     <Button onClick={() => {
+                        referenceIdRef.current = null
                         setStep('operator')
                         setOperatorId('')
                         setOperatorName('')

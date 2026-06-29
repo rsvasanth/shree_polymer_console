@@ -75,7 +75,7 @@ class ConsoleSubLotProcess(Document):
         # 3. Aggregate
         if ops_st == "Synced" and legacy_st == "Synced":
             new_sync = "Success"
-        elif ops_st == "Failed" or legacy_st == "Failed":
+        elif ops_st == "Failed":
             new_sync = "Failed"
         elif ops_st == "Synced" or legacy_st == "Synced":
             new_sync = "Partial"
@@ -107,18 +107,10 @@ class ConsoleSubLotProcess(Document):
             )
             final["sync_status"] = "Success"
 
-        # 5. Auto-submit when Ops leg has Synced and doc is still Draft.
-        # Fetch FRESH doc, never use self (stale memory state).
-        # Legacy failures are intentionally non-blocking.
-        if final.get("ops_sync_status") == "Synced" and final.get("docstatus") == 0:
-            fresh = frappe.get_doc(self.doctype, self.name)
-            if fresh.docstatus == 0:
-                try:
-                    fresh.submit()
-                except Exception as e:
-                    frappe.log_error(
-                        f"Auto-submit failed for {fresh.name}: {e}",
-                        f"apply_bridge_result.{self.doctype}",
-                    )
+        # 5. Auto-submit when Ops leg has confirmed and doc is still Draft.
+        # Delegated to shared helper: gates on ops_sync_status only, sets
+        # submit_error field on failure, never swallows silently.
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)
 
         frappe.db.commit()

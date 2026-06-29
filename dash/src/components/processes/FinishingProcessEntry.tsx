@@ -47,6 +47,7 @@ export function FinishingProcessEntry({ onComplete, onCancel }: ProcessComponent
     const [showResultModal, setShowResultModal] = useState<boolean>(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
     const [currentReferenceID, setCurrentReferenceID] = useState<string>('')
+    const referenceIdRef = useRef<string | null>(null)
 
     const [now, setNow] = useState<Date>(new Date())
     useEffect(() => {
@@ -86,13 +87,14 @@ export function FinishingProcessEntry({ onComplete, onCancel }: ProcessComponent
     const reset = () => {
         setLotScan(''); setCtx(null); setEmployee(''); setProcessedWeight('')
         setRejectedWeight(''); setRejectionReason(''); setReturnedWeight('')
-        setError(''); setCurrentReferenceID('')
+        setError(''); setCurrentReferenceID(''); referenceIdRef.current = null
         setTimeout(() => lotInputRef.current?.focus(), 50)
     }
 
     const generatePayload = () => {
         if (!ctx) return null
-        const referenceID = currentReferenceID || `FPR-${ctx.lot_number}-${Date.now()}`
+        if (!referenceIdRef.current) referenceIdRef.current = `FPR-${ctx.lot_number}-${Date.now()}`
+        const referenceID = referenceIdRef.current
         return {
             reference_id: referenceID,
             metadata: { process_code: 'FINISHING_PROCESS', entry_role: 'Finishing Operator' },

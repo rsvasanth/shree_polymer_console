@@ -63,7 +63,7 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
     const [showResultModal, setShowResultModal] = useState<boolean>(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
-    const [currentReferenceID, setCurrentReferenceID] = useState<string>('')
+    const referenceIdRef = useRef<string | null>(null)
 
     const [now, setNow] = useState<Date>(new Date())
     useEffect(() => {
@@ -116,13 +116,14 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
         setEmployee('')
         setWeight('')
         setError('')
-        setCurrentReferenceID('')
+        referenceIdRef.current = null
         setTimeout(() => lotInputRef.current?.focus(), 50)
     }
 
     const generatePayload = () => {
         if (!ctx || !operation) return null
-        const referenceID = currentReferenceID || `FPE-${ctx.lot_number}-${Date.now()}`
+        if (!referenceIdRef.current) referenceIdRef.current = `FPE-${ctx.lot_number}-${Date.now()}`
+        const referenceID = referenceIdRef.current
         return {
             reference_id: referenceID,
             metadata: { process_code: 'FINISHING_PICKUP', entry_role: 'Finishing Operator' },
@@ -171,7 +172,6 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
                 throw new Error(initMsg?.message || 'Failed to initialize submission')
             }
             const { target_logs, reference_id } = initMsg
-            if (!currentReferenceID) setCurrentReferenceID(reference_id)
             setSubmissionResult({
                 status: 'Processing',
                 reference_id,

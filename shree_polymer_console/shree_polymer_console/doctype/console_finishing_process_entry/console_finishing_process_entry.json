@@ -49,6 +49,7 @@
         "error_log_summary",
         "submitted_by",
         "payload_snapshot",
+        "submit_error",
         "amended_from"
     ],
     "fields": [
@@ -95,6 +96,7 @@
         {"fieldname": "error_log_summary", "fieldtype": "Small Text", "label": "Error Log Summary"},
         {"fieldname": "submitted_by", "fieldtype": "Link", "label": "Submitted By", "options": "Console User"},
         {"fieldname": "payload_snapshot", "fieldtype": "Code", "label": "Payload Snapshot", "options": "JSON"},
+        {"fieldname": "submit_error", "fieldtype": "Small Text", "label": "Auto-Submit Error", "read_only": 1, "description": "Set when the Ops leg succeeded but the local mirror could not auto-submit. Visible so a stuck draft (ops_sync_status=Success, docstatus=0) is never silent."},
         {"fieldname": "amended_from", "fieldtype": "Link", "label": "Amended From", "options": "Console Finishing Process Entry", "read_only": 1, "no_copy": 1, "print_hide": 1}
     ],
     "index_web_pages_for_search": 1,

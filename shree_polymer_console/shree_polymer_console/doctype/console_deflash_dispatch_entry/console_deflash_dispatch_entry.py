@@ -127,19 +127,5 @@ class ConsoleDeflashDispatchEntry(Document):
         # Gate on Ops leg only — legacy failure must never block submission.
         # Legacy failures are captured in legacy_sync_status + legacy_error_message
         # for manual review; sync_status aggregate is kept for display only.
-        if (
-            self.ops_sync_status == "Success"
-            and self.docstatus == 0
-            and not self.get("amended_from")
-        ):
-            try:
-                self.reload()
-                if self.docstatus == 0:
-                    self.submit()
-                    frappe.db.commit()
-            except Exception:
-                frappe.db.rollback()
-                frappe.log_error(
-                    title=f"Deflash Dispatch auto-submit failed: {self.name}",
-                    message=frappe.get_traceback(),
-                )
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)

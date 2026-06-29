@@ -118,19 +118,5 @@ class ConsoleDeflashReceivingEntry(Document):
         )
         frappe.db.commit()
 
-        if (
-            ops_st == "Success"
-            and self.docstatus == 0
-            and not self.get("amended_from")
-        ):
-            try:
-                self.reload()
-                if self.docstatus == 0:
-                    self.submit()
-                    frappe.db.commit()
-            except Exception:
-                frappe.db.rollback()
-                frappe.log_error(
-                    title=f"Deflash Receiving auto-submit failed: {self.name}",
-                    message=frappe.get_traceback(),
-                )
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)

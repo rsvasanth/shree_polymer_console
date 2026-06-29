@@ -31,7 +31,7 @@ export function PDIREntry({ onComplete, onCancel }: ProcessComponentProps) {
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
     const [showResultModal, setShowResultModal] = useState<boolean>(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
-    const [currentReferenceID, setCurrentReferenceID] = useState<string>('')
+    const referenceIdRef = useRef<string | null>(null)
 
     const [now, setNow] = useState<Date>(new Date())
     useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t) }, [])
@@ -60,15 +60,15 @@ export function PDIREntry({ onComplete, onCancel }: ProcessComponentProps) {
 
     const reset = () => {
         setLotScan(''); setCtx(null); setInspectedWeight(''); setRejectedWeight('')
-        setRejectionReason(''); setError(''); setCurrentReferenceID('')
+        setRejectionReason(''); setError(''); referenceIdRef.current = null
         setTimeout(() => lotInputRef.current?.focus(), 50)
     }
 
     const generatePayload = () => {
         if (!ctx) return null
-        const referenceID = currentReferenceID || `PDIR-${ctx.lot_number}-${Date.now()}`
+        if (!referenceIdRef.current) referenceIdRef.current = `PDIR-${ctx.lot_number}-${Date.now()}`
         return {
-            reference_id: referenceID,
+            reference_id: referenceIdRef.current,
             metadata: { process_code: 'PDIR_ENTRY', entry_role: 'Quality Inspector' },
             config: { company: 'Shree Polymer Products' },
             entry_date: format(now, 'yyyy-MM-dd'),
@@ -99,7 +99,6 @@ export function PDIREntry({ onComplete, onCancel }: ProcessComponentProps) {
             const initMsg = initResult?.message || initResult
             if (initMsg?.status !== 'Success') throw new Error(initMsg?.message || 'Failed to initialize submission')
             const { target_logs, reference_id } = initMsg
-            if (!currentReferenceID) setCurrentReferenceID(reference_id)
             setSubmissionResult({ status: 'Processing', reference_id, results: target_logs.map((tl: any) => ({ target: tl.target, status: 'Pending' })) })
             setShowResultModal(true)
             const promises = target_logs.map(async (logInfo: any) => {

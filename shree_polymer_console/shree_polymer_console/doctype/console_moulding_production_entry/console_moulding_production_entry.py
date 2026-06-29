@@ -156,22 +156,5 @@ class ConsoleMouldingProductionEntry(Document):
         # ── Step 5: Self-heal auto-submit once Ops leg succeeds ──────────
         # Gate on Ops leg only — legacy failures are manual-review signals,
         # never submission blockers (project architecture: Ops is system of record).
-        ops_sync_status_fresh = frappe.db.get_value(
-            self.doctype, self.name, "ops_sync_status"
-        )
-        if (
-            ops_sync_status_fresh == "Success"
-            and self.docstatus == 0
-            and not self.get("amended_from")
-        ):
-            try:
-                self.reload()
-                if self.docstatus == 0:
-                    self.submit()
-                    frappe.db.commit()
-            except Exception:
-                frappe.db.rollback()
-                frappe.log_error(
-                    title=f"MPE auto-submit failed: {self.name}",
-                    message=frappe.get_traceback(),
-                )
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)
