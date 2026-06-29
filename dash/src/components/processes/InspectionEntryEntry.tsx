@@ -162,7 +162,14 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
 
         setLotError('')
         const apiRes = await validateLotCall({ lot_no: lot, process_code: processCode }) as any
-        const res = apiRes?.message || apiRes
+        let res = apiRes?.message || apiRes
+        if (res && !res.ok && res.status === 'NeedsConfirmation' && res.is_mr_stock) {
+            if (!window.confirm(res.message || 'This lot came from Material Receipt with no Work Plan. Accept it?')) {
+                return
+            }
+            const cres = await validateLotCall({ lot_no: lot, process_code: processCode, accept_mr: true }) as any
+            res = cres?.message || cres
+        }
         if (!res || res.status === 'Failed' || !res.ok) {
             setLotError(res?.error || `Lot ${lot} not found`)
             return

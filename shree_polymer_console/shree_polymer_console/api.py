@@ -386,6 +386,91 @@ def _lot_barcode_candidates(barcode):
     return list(cands)
 
 
+def _resolve_mould_for_mr(pmd_or_mould, item_code):
+    """Resolve a mould asset id (ACC-ASS-*) for MR-received FG.
+
+    `pmd_or_mould` is the SPP Material Receipt item's product_mould_definition
+    (a free Data string — may be a Console Product Mould Definition name or the
+    mould_ref itself). Falls back to the item -> Product Mould Definition mapping.
+    Returns the mould_ref or None.
+    """
+    if pmd_or_mould:
+        ref = frappe.db.get_value("Console Product Mould Definition", pmd_or_mould, "mould_ref")
+        if ref:
+            return ref
+        if frappe.db.exists("Console Product Mould Definition", {"mould_ref": pmd_or_mould}):
+            return pmd_or_mould
+    if item_code:
+        pmd = frappe.db.get_value(
+            "Console Product Mould Production Item", {"item": item_code}, "parent"
+        )
+        if pmd:
+            return frappe.db.get_value("Console Product Mould Definition", pmd, "mould_ref")
+    return None
+
+
+def _resolve_mr_fg_context(lot_no):
+    """Second-lookup for SPP Material Receipt finished-goods stock.
+
+    Used when a scanned lot has NO Console Work Plan Item (the strict gate). FG
+    *received* via SPP Material Receipt (urgent production / stock adjustment) is
+    never work-planned, so the moulding-side guards reject it even though it sits
+    in the Stock Cache. This resolves a synthetic context (item / mould / batch /
+    warehouse / piece-weight) from the cache + the originating MR item.
+
+    SAFETY BOUNDARY: only stock that genuinely traces to a Console SPP Material
+    Receipt item is eligible — arbitrary unplanned stock returns None.
+    """
+    cands = _lot_barcode_candidates(lot_no)
+    if not cands:
+        return None
+
+    # 1. The FG must be physically present in the Stock Cache for this lot.
+    cache = frappe.db.sql(
+        """SELECT item_code, batch_no, spp_batch_no, mix_barcode, warehouse,
+                  available_qty, product_mould_definition
+           FROM `tabConsole Stock Cache`
+           WHERE (batch_no IN %(c)s OR spp_batch_no IN %(c)s OR mix_barcode IN %(c)s)
+             AND available_qty > 0
+           ORDER BY available_qty DESC, modified DESC
+           LIMIT 1""",
+        {"c": tuple(cands)},
+        as_dict=True,
+    )
+    if not cache:
+        return None
+    row = cache[0]
+
+    # 2. MR-ORIGIN GATE — the batch must trace to a received SPP Material Receipt.
+    mr = frappe.db.get_value(
+        "Console SPP Material Receipt Item", {"batch_no": row.batch_no},
+        ["item_code", "product_mould_definition", "one_no_qty_equal_kgs", "parent"],
+        as_dict=True,
+    ) or frappe.db.get_value(
+        "Console SPP Material Receipt Item", {"spp_batch_no": row.spp_batch_no},
+        ["item_code", "product_mould_definition", "one_no_qty_equal_kgs", "parent"],
+        as_dict=True,
+    )
+    if not mr:
+        return None
+
+    mould = _resolve_mould_for_mr(
+        mr.get("product_mould_definition") or row.product_mould_definition, row.item_code
+    )
+
+    return {
+        "item": row.item_code,
+        "mould": mould,
+        "batch_no": row.batch_no,
+        "spp_batch_no": row.spp_batch_no,
+        "warehouse": row.warehouse,
+        "qty": flt(row.available_qty),
+        "one_no_qty_equal_kgs": flt(mr.get("one_no_qty_equal_kgs")) or None,
+        "mr_receipt": mr.get("parent"),
+        "is_mr_origin": True,
+    }
+
+
 def validate_u1_dispatch_lot(barcode: str, warehouse: str = None) -> dict:
     """Validate a lot for U1 Dispatch from Console Stock Cache.
 
@@ -4818,7 +4903,7 @@ def _normalise_finishing_pickup_payload(payload):
 
 
 @frappe.whitelist()
-def get_finishing_pickup_context(scan):
+def get_finishing_pickup_context(scan, accept_mr=False):
     """Resolve a scanned finishing lot/batch into its pickup context.
 
     Scan the P-lot -> find the mould it was produced from (via Console Work Plan
@@ -4839,7 +4924,21 @@ def get_finishing_pickup_context(scan):
         ["item", "mould", "lot_number"], as_dict=True,
     )
     if not wpi:
-        return {"ok": False, "error": f"Lot {main_lot} not found in Work Planning."}
+        # SECOND LOOKUP — SPP Material Receipt FG (received, never work-planned).
+        mr = _resolve_mr_fg_context(main_lot)
+        if mr and mr.get("mould"):
+            if str(accept_mr).strip().lower() not in ("1", "true", "yes", "on"):
+                return {
+                    "ok": False, "status": "NeedsConfirmation", "is_mr_stock": True,
+                    "mr_context": mr,
+                    "message": (
+                        f"Lot {main_lot} ({mr['item']}) came in via Material Receipt and has no "
+                        f"Work Plan. Accept this received stock?"
+                    ),
+                }
+            wpi = frappe._dict({"item": mr["item"], "mould": mr["mould"], "lot_number": main_lot})
+        else:
+            return {"ok": False, "error": f"Lot {main_lot} not found in Work Planning."}
     if not wpi.mould:
         return {"ok": False, "error": f"Lot {main_lot} has no mould assigned."}
 
@@ -8766,7 +8865,7 @@ def validate_deflashing_vendor_code(vendor_code: str) -> dict:
 
 
 @frappe.whitelist()
-def validate_deflash_dispatch_lot(lot_no: str) -> dict:
+def validate_deflash_dispatch_lot(lot_no: str, accept_mr=False) -> dict:
     """Resolve a lot for Deflash Dispatch (U2-Store -> vendor).
 
     Reuses validate_lot_number for the core job-card context (item, batch,
@@ -8775,7 +8874,7 @@ def validate_deflash_dispatch_lot(lot_no: str) -> dict:
     if frappe.db.get_value("Console Deflash Dispatch Entry", {"lot_number": lot_no, "docstatus": ["!=", 2]}):
         return {"ok": False, "status": "Failed", "error": f"The Deflashing Dispatch Entry for the lot - {lot_no} already exists..!"}
 
-    base = validate_lot_number(lot_no)
+    base = validate_lot_number(lot_no, accept_mr=accept_mr)
     if not base.get("ok"):
         return base
 
@@ -8805,7 +8904,7 @@ def validate_deflash_dispatch_lot(lot_no: str) -> dict:
 
 
 @frappe.whitelist()
-def validate_deflash_receiving_lot(lot_no: str) -> dict:
+def validate_deflash_receiving_lot(lot_no: str, accept_mr=False) -> dict:
     """Resolve a lot for Deflash Receiving (vendor -> U2-Store).
 
     On top of the base lot context, looks up the originating Console Deflash
@@ -8815,7 +8914,7 @@ def validate_deflash_receiving_lot(lot_no: str) -> dict:
     if frappe.db.get_value("Console Deflash Receiving Entry", {"scan_lot_number": lot_no, "docstatus": ["!=", 2]}):
         return {"ok": False, "status": "Failed", "error": f"The Deflashing Receipt Entry for the lot - {lot_no} already exists..!"}
 
-    base = validate_lot_number(lot_no)
+    base = validate_lot_number(lot_no, accept_mr=accept_mr)
     if not base.get("ok"):
         return base
 
@@ -8974,7 +9073,7 @@ def _piece_weight_kgs(console_mould_spec_name):
 
 
 @frappe.whitelist()
-def validate_lot_number(lot_no: str, process_code: str = None) -> dict:
+def validate_lot_number(lot_no: str, process_code: str = None, accept_mr=False) -> dict:
     """Validate a Production lot number and resolve its Job Card context.
 
     For Production family inspections (Line/Patrol/Lot), the lot number is
@@ -9005,6 +9104,46 @@ def validate_lot_number(lot_no: str, process_code: str = None) -> dict:
         as_dict=True,
     )
     if not work_plan_item:
+        # SECOND LOOKUP — SPP Material Receipt FG (received, never work-planned).
+        # Accept only after the operator explicitly confirms (accept_mr); otherwise
+        # ask the dash to confirm. Non-MR stock still gets the strict error.
+        accept_mr = str(accept_mr).strip().lower() in ("1", "true", "yes", "on")
+        mr = _resolve_mr_fg_context(lot_no)
+        if mr and not accept_mr:
+            return {
+                "ok": False,
+                "status": "NeedsConfirmation",
+                "is_mr_stock": True,
+                "mr_context": mr,
+                "message": (
+                    f"Lot {lot_no} ({mr['item']}) came in via Material Receipt and has no "
+                    f"Work Plan. Accept this received stock?"
+                ),
+            }
+        if mr and accept_mr:
+            return {
+                "ok": True,
+                "status": "Success",
+                "lot_no": lot_no,
+                "job_card": None,
+                "work_order": None,
+                "production_item": mr["item"],
+                "item_code": mr["item"],
+                "operation": "Moulding",
+                "workstation": None,
+                "mould": mr["mould"],
+                "mould_reference": mr["mould"],
+                "compound": None,
+                "spp_batch_number": mr["spp_batch_no"],
+                "available_qty": flt(mr["qty"]),
+                "batch_details": [],
+                "bin_objects": [],
+                "is_injection_moulding": 0,
+                "one_no_qty_equal_kgs": mr["one_no_qty_equal_kgs"],
+                "is_mr_origin": True,
+                "mr_receipt": mr["mr_receipt"],
+                "warehouse": mr["warehouse"],
+            }
         return {"ok": False, "status": "Failed", "error": f"Lot number {lot_no} not found in Console Work Planning"}
 
     if not work_plan_item.job_card:
