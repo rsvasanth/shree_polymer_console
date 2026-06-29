@@ -48,15 +48,20 @@ def submit_ops_confirmed_mirror(doctype, name, error_field="submit_error"):
     Returns True if the doc is at ``docstatus=1`` after the call, else False.
     """
     snapshot = frappe.db.get_value(
-        doctype, name, ["ops_sync_status", "docstatus", "amended_from"], as_dict=True
+        doctype, name, ["ops_sync_status", "docstatus"], as_dict=True
     ) or {}
 
     if snapshot.get("docstatus") == 1:
         return True
     # Never bridge-auto-submit an amendment: amended docs are manual corrections
-    # and must be submitted by a human after review. Several doctypes guarded
-    # this explicitly; applied uniformly here.
-    if snapshot.get("amended_from"):
+    # and must be submitted by a human after review. Only SOME submittable
+    # doctypes carry an `amended_from` column — read it ONLY when the field
+    # exists. Selecting it unconditionally errors with "Unknown column
+    # 'amended_from'" for doctypes that lack it (e.g. Master Batch Mixing,
+    # Sheeting, Compound Inspection), which strands the mirror at docstatus=0.
+    if frappe.get_meta(doctype).has_field("amended_from") and frappe.db.get_value(
+        doctype, name, "amended_from"
+    ):
         return False
     # Ops-success sentinel differs across doctypes: some write "Success", others
     # "Synced" at the leg level. Both mean the Ops leg committed — accept either.
