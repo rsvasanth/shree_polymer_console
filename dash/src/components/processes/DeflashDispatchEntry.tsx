@@ -137,7 +137,17 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
         setError('')
         try {
             const result = await validateLot({ lot_no: lotScan.trim() }) as any
-            const msg = result?.message || result
+            let msg = result?.message || result
+            // Received via Material Receipt (no Work Plan) — confirm with the operator,
+            // then re-validate with accept_mr so the received stock is accepted.
+            if (!msg?.ok && msg?.status === 'NeedsConfirmation' && msg?.is_mr_stock) {
+                if (!window.confirm(msg.message || 'This lot came from Material Receipt with no Work Plan. Accept it?')) {
+                    setLotScan('')
+                    return
+                }
+                const cres = await validateLot({ lot_no: lotScan.trim(), accept_mr: true }) as any
+                msg = cres?.message || cres
+            }
             if (!msg?.ok) {
                 setError(msg?.error || 'Lot not found')
                 return
