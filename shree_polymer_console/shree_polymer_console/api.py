@@ -1314,8 +1314,12 @@ def _get_console_target_urls():
     }
 
 
-def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
-    """Helper to build the full sequence-based payload from raw context."""
+def build_ops_sequence(payload: dict) -> dict:
+    """Build the Ops-only sequence payload from raw context.
+
+    The actions table is pure-Ops; target_system is hardcoded to "Ops" so
+    that condition evaluation in the action loop never routes Legacy steps.
+    """
     import json
     
     if isinstance(payload, str):
@@ -1419,9 +1423,10 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     if not template.is_active:
         raise ValueError(f"Process template {process_code} is inactive")
 
-    # Update evaluation context with target_system if provided
+    # Actions table is pure-Ops; hardcode target_system so conditions like
+    # "target_system == 'Ops'" evaluate correctly and Legacy steps are skipped.
     eval_context = dict(payload)
-    eval_context["target_system"] = target_system or "Console"
+    eval_context["target_system"] = "Ops"
         
     # Determine item group first for dynamic warehouse logic
     item_group = metadata.get("item_group", "")
@@ -1501,6 +1506,11 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     # Build sequence from actions
     sequence = []
     for action in template.actions:
+        # Belt-and-suspenders: skip any Legacy Sync Mapping steps that remain in
+        # the seeder template during the transition before bench migrate re-seeds.
+        if getattr(action, "target_doctype", None) == "Legacy Sync Mapping":
+            continue
+
         # Check if condition is met
         if action.condition:
             try:
@@ -1654,15 +1664,76 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     return {
         "metadata": {
             "process_name": f"{template.template_name} - {reference_id}",
-            "reference_doctype": metadata.get("reference_doctype"), 
+            "reference_doctype": metadata.get("reference_doctype"),
             "reference_name": metadata.get("reference_name") or reference_id
         },
         "context": {
             **payload,
             "config": config,  # Include config in context for Ops-side resolution fallback
-            "target_system": target_system or payload.get("target_system")
+            "target_system": "Ops",
         },
         "sequence": sequence
+    }
+
+
+def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
+    """Back-compat shim: the actions table is now pure-Ops; target_system is ignored.
+
+    All four non-routing callers (get_final_payload, preview_transaction_payload,
+    prelim in initialize_submission, get_inspection_payload) route through here and
+    get the Ops sequence unchanged.  The routing caller (initialize_submission's
+    per-leg loop) calls build_ops_sequence / build_legacy_payload directly.
+    """
+    return build_ops_sequence(payload)
+
+
+def build_legacy_payload(payload: dict, process_code: str) -> dict:
+    """Build the legacy bridge context dict without depending on the Ops actions sequence.
+
+    Uses build_ops_sequence solely to reuse warehouse resolution (the Ops envelope's
+    context already carries all resolved config/warehouse keys).  The returned dict
+    is shaped for sync_process_transaction:
+        {payload: <context dict with flat keys>, process_type: str, reference_id: str}
+
+    The caller is responsible for json.dumps(result["payload"]) before POSTing.
+    """
+    # Reuse warehouse + normaliser logic by running the Ops builder; take its context.
+    ops_envelope = build_ops_sequence(payload)
+    ctx = dict(ops_envelope.get("context", {}))
+
+    # Ensure the bridge receives LEGACY warehouse keys as flat top-level scalars
+    # (the bridge mapping engine reads source_warehouse / target_warehouse directly).
+    cfg = ctx.get("config", {})
+    ctx["source_warehouse"] = cfg.get("legacy_source_warehouse") or cfg.get("source_warehouse")
+    ctx["target_warehouse"] = cfg.get("legacy_target_warehouse") or cfg.get("target_warehouse")
+    ctx["wip_warehouse"] = cfg.get("legacy_wip_warehouse") or cfg.get("wip_warehouse")
+    ctx["scrap_warehouse"] = cfg.get("legacy_scrap_warehouse") or cfg.get("scrap_warehouse")
+    ctx["target_system"] = "Legacy"
+
+    # Per-process item hoisting so the bridge's Path1 (payload.get("items")) works.
+    if process_code == "SHEETING_PROCESS":
+        # Prefer items that were already normalised at the top level by the Ops builder;
+        # fall back to legacy_payload sub-key if present.
+        ctx["items"] = (
+            ctx.get("items")
+            or ctx.get("legacy_payload", {}).get("items", [])
+        )
+        ctx["sheeting_clip"] = (
+            ctx.get("tagged_clips", [])
+            or ctx.get("sheeting_clip", [])
+            or ctx.get("legacy_payload", {}).get("sheeting_clip", [])
+        )
+
+    elif process_code == "CUT_BIT_TRANSFER":
+        ctx["items"] = (
+            ctx.get("items")
+            or ctx.get("legacy_payload", {}).get("items", [])
+        )
+
+    return {
+        "payload": ctx,
+        "process_type": _get_legacy_bridge_process_type(process_code),
+        "reference_id": payload.get("reference_id"),
     }
 
 
@@ -1690,6 +1761,11 @@ def _get_legacy_bridge_process_type(process_code):
     """Return the process code expected by the Legacy Bridge mapping table."""
     if process_code in _INSPECTION_TYPE_BY_CODE:
         return "INSPECTION_ENTRY"
+    # Clip release: the bridge only implements the BULK_CLIP_RELEASE handler
+    # (populate_bulk_clip_release_fields). The vestigial CLIPPING_RELEASE template
+    # maps to the same legacy operation, so route it to the real handler.
+    if process_code == "CLIPPING_RELEASE":
+        return "BULK_CLIP_RELEASE"
     return process_code or ""
 
 
@@ -2060,19 +2136,24 @@ def initialize_submission(payload: dict) -> dict:
             )
 
         target_logs = []
+        # Track the last Ops payload so the return value always carries one.
+        ops_payload = None
+
         for target in targets:
-            # Build specific payload for this target to correctly evaluate target_system conditions
-            transaction_payload = build_transaction_payload(payload, target_system=target['type'])
-            
-            req_params = {}
             if target['type'] == "Legacy":
+                # ── Legacy leg: build its own context dict; does NOT use the Ops sequence ──
+                legacy_rp = build_legacy_payload(payload, process_code)
                 req_params = {
-                    "payload": json.dumps(transaction_payload, default=str),
-                    "process_type": _get_legacy_bridge_process_type(process_code),
-                    "reference_id": reference_id
+                    "payload": json.dumps(legacy_rp["payload"], default=str),
+                    "process_type": legacy_rp["process_type"],
+                    "reference_id": legacy_rp["reference_id"],
                 }
+                stored = req_params  # log the wire-ready dict for Legacy
             else:
-                req_params = {"payload": json.dumps(transaction_payload, default=str)}
+                # ── Ops leg: pure Ops sequence ──
+                ops_payload = build_ops_sequence(payload)
+                req_params = {"payload": json.dumps(ops_payload, default=str)}
+                stored = ops_payload  # log the structured payload for Ops
 
             log_name = log_transaction(
                 process_type=process_code,
@@ -2081,11 +2162,11 @@ def initialize_submission(payload: dict) -> dict:
                 status="Pending",
                 site_url=target['url'],
                 remote_method=target['method'],
-                request_payload=req_params if target['type'] == "Legacy" else transaction_payload,
+                request_payload=stored,
                 submission_mode="Direct",
                 auth_method=legacy_auth_method if target['type'] == "Legacy" else ops_auth_method
             )
-            
+
             if log_name:
                 target_logs.append({
                     "target": target['type'],
@@ -2100,9 +2181,11 @@ def initialize_submission(payload: dict) -> dict:
         if not target_logs:
             return {"status": "Error", "message": "Failed to initialize any system for submission. Check Console Error Logs."}
 
+        # Return an Ops envelope as transaction_payload (prelim_payload if no Ops leg ran).
+        return_payload = ops_payload if ops_payload is not None else prelim_payload
         return {
             "status": "Success",
-            "transaction_payload": transaction_payload,
+            "transaction_payload": return_payload,
             "reference_id": reference_id,
             "process_code": process_code,
             "target_logs": target_logs
