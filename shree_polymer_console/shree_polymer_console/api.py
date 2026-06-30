@@ -8399,6 +8399,13 @@ def _normalize_production_inspection_type(value: str = None) -> str:
         "LINE_INSPECTION": "Line Inspection",
         "PATROL_INSPECTION": "Patrol Inspection",
         "LOT_INSPECTION": "Lot Inspection",
+        # Without this, an incoming inspection falls back to the raw process
+        # code "INCOMING_INSPECTION", which is NOT a valid Console SPP QC
+        # Inspection `inspection_type` Select option — so the local mirror
+        # insert throws, no mirror is created, and the duplicate guard in
+        # _assert_chain_order (which queries inspection_type="Incoming
+        # Inspection") never matches, letting the same lot be re-scanned.
+        "INCOMING_INSPECTION": "Incoming Inspection",
     }
     return mapping.get(value, value)
 
