@@ -4464,10 +4464,13 @@ def _normalise_packing_payload(payload):
             continue
         total_qty = flt(total_qty + qty, 3)
 
-        # FIX (Trap A): Verify component batch from Stock Cache.
+        # FIX (Trap A): Packing consumes the FINISHED (F<lot>) batch — resolve it
+        # from the Stock Cache, bridging a P/bare-lot identity to its F form.
+        # Legacy Packing keys on 'F'+lot; the most-available lookup would grab the
+        # depleted/upstream P-batch and post negative stock.
         barcode_key = r.get("spp_batch_no") or r.get("spp_batch_number") or r.get("batch_no")
-        cache = _resolve_stock_cache_for_item(item, barcode_key) if barcode_key else {}
-        batch_no = cache.get("batch_no") or r.get("batch_no")
+        fin = _finished_batch_row_for_scan(barcode_key, warehouse=warehouse) if barcode_key else {}
+        batch_no = fin.get("batch_no") or r.get("batch_no")
 
         consume.append({
             "item_code": item,
@@ -8789,6 +8792,36 @@ def _cache_row_for_scan(scan, warehouse=None):
     return rows[0] if rows else {}
 
 
+def _finished_batch_row_for_scan(scan, warehouse=None):
+    """Resolve the FINISHED (F-prefix) batch row for a scanned lot from the
+    Stock Cache. Packing consumes finished goods only — legacy Packing keys on
+    'F'+lot — never the upstream P/T batch. Bridges a P/bare-lot scan to its
+    F<lot> form via _lot_barcode_candidates. Prefers the given warehouse, then
+    any warehouse. Returns {} when no F-batch stock exists."""
+    cands = [c for c in _lot_barcode_candidates(scan)
+             if str(c).upper().startswith("F")]
+    if not cands:
+        return {}
+    flds = ["item_code", "batch_no", "spp_batch_no", "mix_barcode",
+            "warehouse", "available_qty"]
+    or_filters = [
+        ["Console Stock Cache", "batch_no", "in", cands],
+        ["Console Stock Cache", "spp_batch_no", "in", cands],
+        ["Console Stock Cache", "mix_barcode", "in", cands],
+    ]
+    for wh in ([warehouse] if warehouse else []) + [None]:
+        filters = {"available_qty": [">", 0]}
+        if wh:
+            filters["warehouse"] = wh
+        rows = frappe.get_all(
+            "Console Stock Cache", filters=filters, or_filters=or_filters,
+            fields=flds, order_by="available_qty desc, modified desc", limit=1,
+        )
+        if rows:
+            return rows[0]
+    return {}
+
+
 @frappe.whitelist()
 def get_final_visual_operations(scan=None, lot_no=None):
     """Resolve a scanned final batch + serve the SPP finishing operations the
@@ -8831,9 +8864,18 @@ def get_lot_stock_context(scan=None, process_code=None):
         if tw:
             expected_warehouse = tw
             
-    row = _cache_row_for_scan(key, warehouse=expected_warehouse)
-    if not row:
-        return {"ok": False, "error": f"No stock found for {key}"}
+    if process_code == "PACKING":
+        # Packing consumes FINISHED goods (F<lot>), never the upstream P/T batch
+        # — mirrors legacy Packing.validate_lot_barcode ('F'+batch). The generic
+        # most-available lookup would grab the P-batch before PDIR converts it,
+        # then post negative stock against the depleted P-batch.
+        row = _finished_batch_row_for_scan(key, warehouse=expected_warehouse)
+        if not row:
+            return {"ok": False, "error": f"Finished goods (F-batch) not available for {key}. Complete PDIR / finishing before packing."}
+    else:
+        row = _cache_row_for_scan(key, warehouse=expected_warehouse)
+        if not row:
+            return {"ok": False, "error": f"No stock found for {key}"}
     piece_kgs = _piece_kgs_for_lot(row.spp_batch_no or row.batch_no or key)
     product_weight = flt(flt(row.available_qty) * piece_kgs, 3) if piece_kgs > 0 else 0
     return {
