@@ -7311,6 +7311,18 @@ def create_local_bulk_clip_release(payload, reference_id):
         "create_local_bulk_clip_release",
         child_rows={"released_clips": released_clips},
     )
+
+    # CONSOLE-LAYER business logic: releasing clips frees their Console Item Clip
+    # Mappings. Done here at record creation (Ops-confirmed) — never in the Bridge
+    # callback, never gated on Legacy. Idempotent; failures don't block the record.
+    if local_doc:
+        try:
+            frappe.get_doc("Console Bulk Clip Release", local_doc)._retire_clip_mappings()
+        except Exception:
+            frappe.log_error(
+                "create_local_bulk_clip_release: clip retire failed",
+                frappe.get_traceback(),
+            )
     return local_doc
 
 
