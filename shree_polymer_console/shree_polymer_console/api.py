@@ -8819,7 +8819,119 @@ def _finished_batch_row_for_scan(scan, warehouse=None):
         )
         if rows:
             return rows[0]
+
+    # Cache miss — the Console Stock Cache can lag Ops by a few seconds after a
+    # PDIR completes (Ops mints the F-batch and produces stock instantly; the
+    # Console mirror catches up on the next sync tick or via impacted_balances,
+    # but not always in time for the operator's next scan). Ask Ops directly;
+    # if the F-batch has stock, seed the cache and return the row so the operator
+    # can pack without waiting for the next sync.
+    for f_batch in cands:
+        live = _finished_batch_live_check_ops(f_batch, expected_warehouse=warehouse)
+        if live:
+            return live
     return {}
+
+
+def _finished_batch_live_check_ops(f_batch, expected_warehouse=None):
+    """Ask Ops (newspp) directly whether the finished batch has stock. Used
+    as a safety net when the Console Stock Cache hasn't yet synced a just-
+    produced F-batch. Returns a cache-shaped dict on success (and seeds the
+    Console cache so subsequent scans hit locally); returns None if Ops is
+    unreachable or shows no stock.
+
+    Two Ops calls: (1) batch existence + item + total qty (fast reject);
+    (2) per-warehouse breakdown via ERPNext's canonical get_batch_qty.
+    Short timeouts so an operator screen never hangs on Ops latency.
+    """
+    import requests
+    import json as _json
+    try:
+        from shree_polymer_console.shree_polymer_console.oauth_client import build_erp_headers_for_user
+        headers, _auth = build_erp_headers_for_user()
+        base_url = frappe.db.get_single_value("Console Device Settings", "ops_site_url")
+        if not (headers and base_url):
+            return None
+
+        # 1) Batch exists on Ops with stock? Fast reject if not.
+        r = requests.get(
+            f"{base_url}/api/method/frappe.client.get_value",
+            headers=headers, timeout=6,
+            params={"doctype": "Batch",
+                    "filters": _json.dumps({"name": f_batch}),
+                    "fieldname": _json.dumps(["item", "batch_qty"])},
+        )
+        if r.status_code != 200:
+            return None
+        b = (r.json() or {}).get("message") or {}
+        item = b.get("item")
+        total_qty = flt(b.get("batch_qty") or 0)
+        if not item or total_qty <= 0:
+            return None
+
+        # 2) Per-warehouse breakdown so we return the ACTUAL warehouse the stock
+        # is in (needed for the Repack consume row's s_warehouse).
+        r2 = requests.get(
+            f"{base_url}/api/method/erpnext.stock.doctype.batch.batch.get_batch_qty",
+            headers=headers, timeout=6,
+            params={"batch_no": f_batch, "item_code": item},
+        )
+        if r2.status_code != 200:
+            return None
+        per_wh = (r2.json() or {}).get("message") or []
+        if not isinstance(per_wh, list):
+            return None
+
+        picked = None
+        if expected_warehouse:
+            for row in per_wh:
+                if row.get("warehouse") == expected_warehouse and flt(row.get("qty")) > 0:
+                    picked = row
+                    break
+        if not picked:
+            # Fall back to any warehouse with positive stock — highest qty first.
+            positives = sorted(
+                [row for row in per_wh if flt(row.get("qty")) > 0],
+                key=lambda x: flt(x.get("qty")), reverse=True,
+            )
+            picked = positives[0] if positives else None
+        if not picked:
+            return None
+
+        found_qty = flt(picked.get("qty"))
+        found_wh = picked.get("warehouse")
+
+        # 3) Seed the Console Stock Cache so the next scan hits locally instead
+        # of paying the round-trip. Best-effort; never let a seed failure block
+        # the caller — the return value is the source of truth for this scan.
+        try:
+            from shree_polymer_console.shree_polymer_console.stock_sync import update_cache_from_balances
+            update_cache_from_balances(
+                [{
+                    "item_code": item, "warehouse": found_wh, "batch_no": f_batch,
+                    "spp_batch_no": f_batch, "mix_barcode": f_batch,
+                    "actual_qty": found_qty, "available_qty": found_qty,
+                }],
+                trigger_type="Real-time",
+            )
+        except Exception:
+            frappe.log_error(
+                title="Packing live Ops fallback: seed cache failed",
+                message=frappe.get_traceback(),
+            )
+
+        return {
+            "item_code": item, "batch_no": f_batch,
+            "spp_batch_no": f_batch, "mix_barcode": f_batch,
+            "warehouse": found_wh, "available_qty": found_qty,
+            "stock_uom": None,
+        }
+    except Exception:
+        frappe.log_error(
+            title="Packing live Ops fallback failed",
+            message=frappe.get_traceback(),
+        )
+        return None
 
 
 @frappe.whitelist()
