@@ -8934,6 +8934,44 @@ def _finished_batch_live_check_ops(f_batch, expected_warehouse=None):
         return None
 
 
+def _resolve_packing_customer_item(lot_item_code):
+    """Resolve the customer/finished item for a Packing scan via BOM walk.
+
+    Console-native mirror of legacy Packing.check_customer_item: given the
+    scanned lot's item (e.g. P4012), find the active Console BOM whose child
+    = lot item AND whose parent Console Item's default_bom equals that BOM
+    (canonical uniqueness — avoids ambiguity when an item appears as a BOM
+    Item under multiple BOMs). Returns the parent (customer) item, e.g. F4012.
+
+    Uses the Console-native Console BOM / Console BOM Item / Console Item
+    tables (mirrored from Ops). Console does not host tabBOM directly.
+
+    Returns '' when no unambiguous match exists — the frontend then falls back
+    to the lot item and the operator can type.
+    """
+    if not lot_item_code:
+        return ""
+    try:
+        rows = frappe.db.sql(
+            """SELECT B.item AS customer_item
+               FROM `tabConsole BOM Item` BI
+               INNER JOIN `tabConsole BOM` B ON BI.parent = B.name
+               INNER JOIN `tabConsole Item` I ON I.name = B.item
+               WHERE BI.item_code = %s
+                 AND B.is_active = 1
+                 AND I.default_bom = B.name
+               LIMIT 2""",
+            (lot_item_code,), as_dict=True)
+        # Only auto-fill when EXACTLY ONE canonical match exists.
+        if len(rows) == 1:
+            return rows[0].get("customer_item") or ""
+    except Exception:
+        frappe.log_error(
+            title="_resolve_packing_customer_item failed",
+            message=frappe.get_traceback())
+    return ""
+
+
 @frappe.whitelist()
 def get_final_visual_operations(scan=None, lot_no=None):
     """Resolve a scanned final batch + serve the SPP finishing operations the
@@ -8990,6 +9028,11 @@ def get_lot_stock_context(scan=None, process_code=None):
             return {"ok": False, "error": f"No stock found for {key}"}
     piece_kgs = _piece_kgs_for_lot(row.spp_batch_no or row.batch_no or key)
     product_weight = flt(flt(row.available_qty) * piece_kgs, 3) if piece_kgs > 0 else 0
+    # Packing produces the CUSTOMER item (e.g. F4012) — resolve it via BOM walk
+    # from the scanned lot's item (e.g. P4012). Mirrors legacy Packing
+    # check_customer_item: the active default BOM whose child = lot item, whose
+    # parent Item's default_bom equals that BOM (canonical uniqueness).
+    customer_item = _resolve_packing_customer_item(row.item_code) if process_code == "PACKING" else ""
     return {
         "ok": True,
         "item_code": row.item_code,
@@ -9000,6 +9043,7 @@ def get_lot_stock_context(scan=None, process_code=None):
         "available_qty": flt(row.available_qty),
         "one_no_qty_equal_kgs": piece_kgs,
         "product_weight": product_weight,
+        "customer_item": customer_item,
     }
 
 

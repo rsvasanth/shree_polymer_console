@@ -40,7 +40,10 @@ export function PackingEntry({ onComplete, onCancel }: ProcessComponentProps) {
             const m = res?.message || res
             if (!m?.ok) { setError(m?.error || 'Lookup failed'); return }
             setCtx(m)
-            setPackedItem(m.item_code || '')
+            // Default to the resolved customer/finished item (e.g. F4012 for
+            // a P4012 lot); falls back to the lot item when the BOM walk is
+            // ambiguous so the operator can type it.
+            setPackedItem(m.customer_item || m.item_code || '')
             setQty(String(m.available_qty || ''))
             setPhase('entry')
         } catch (err: any) { setError(err?.message || 'Lookup failed') }
