@@ -1434,6 +1434,9 @@ def build_ops_sequence(payload: dict) -> dict:
         metadata = payload.get("metadata", {})
         reference_id = payload.get("reference_id")
 
+    if process_code == "BLANK_BIN_INWARD" and not payload.get("ops_bin_asset"):
+        payload = _normalise_blank_bin_inward_payload(payload)
+
     if process_code == "MOULDING_PRODUCTION_ENTRY" and not payload.get("manufacture_se"):
         payload = _normalise_moulding_production_payload(payload)
 
@@ -3088,6 +3091,42 @@ def _normalise_blanking_dc_asset_movement_payload(payload):
         "assets": asset_rows,
     }
     payload["items"] = raw_items
+    return payload
+
+
+def _normalise_blank_bin_inward_payload(payload):
+    """Resolve the Ops-side Asset name for the scanned bin.
+
+    The BBI Dash sends `context.bin_code` in the plain shopfloor format
+    (e.g. 'BLB 200'). On Ops, that bin's Asset is named `BLB -00200`
+    (space + dash + zero-padded). ERPNext's Asset Movement.validate_asset
+    does `frappe.db.get_value("Asset", d.asset, ...)` — if the payload
+    sends 'BLB 200' verbatim, the lookup returns None and the transaction
+    fails with `TypeError: cannot unpack non-iterable NoneType object`.
+
+    Sister process Blanking DC already resolves this via
+    _resolve_blanking_bin_asset (Console Blanking Bin.ops_name mirror).
+    Use the same resolver, but write the resolved value to a NEW field
+    `ops_bin_asset` — leaving `bin_code` untouched so the Legacy leg
+    (which expects the plain 'BLB 200' format) still works.
+
+    Falls back to the raw bin_code when no mirror row is found, so a
+    missing master row degrades gracefully to the current behavior.
+    """
+    import json as _json
+    if isinstance(payload, str):
+        payload = _json.loads(payload)
+
+    ctx = payload.get("context") if isinstance(payload.get("context"), dict) else payload
+    bin_code = ctx.get("bin_code") or ctx.get("blanking_bin") or ctx.get("blanking__bin")
+    if not bin_code:
+        return payload
+
+    resolved = _resolve_blanking_bin_asset(bin_code) or bin_code
+    ctx["ops_bin_asset"] = resolved
+    # Mirror at top level too, so the seeder template Jinja context can
+    # find it whether the engine walks context.* or top-level scalars.
+    payload["ops_bin_asset"] = resolved
     return payload
 
 
