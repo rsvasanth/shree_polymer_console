@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { CheckCircle2, AlertCircle, Barcode, Loader2, Truck, ArrowRight, X } from 'lucide-react'
+import { CheckCircle2, AlertCircle, Barcode, Loader2, Truck, ArrowRight, X, Printer } from 'lucide-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
+import { printLabel } from '@/lib/printLabel'
 
 interface U1DispatchItem {
     ok: boolean
@@ -238,7 +239,22 @@ export function U1DispatchEntry({ onComplete, onCancel }: ProcessComponentProps)
                                 <div key={i}>{r.target}: <span className={r.status === 'Success' ? 'text-emerald-600' : 'text-red-600'}>{r.status}</span>{r.message && r.status !== 'Success' ? ` — ${String(r.message).slice(0, 80)}` : ''}</div>
                             ))}
                         </div>
-                        <div className="flex gap-2 justify-center">
+                        <div className="flex gap-2 justify-center flex-wrap">
+                            <Button type="button" variant="secondary" onClick={() => printLabel({
+                                title: 'DESPATCH TO U1',
+                                barcode: done.ref,
+                                lines: [
+                                    { label: 'Total Lots', value: items.length },
+                                    { label: 'Total Qty (Nos)', value: totalQty },
+                                    ...items.map(it => ({
+                                        label: it.lot_no || it.batch_no,
+                                        value: `${it.dispatch_qty} Nos`,
+                                    })),
+                                ],
+                                footer: done.ref,
+                            })}>
+                                <Printer className="h-4 w-4 mr-1.5" /> Print Slip
+                            </Button>
                             <Button type="button" onClick={() => { reset(); onComplete?.() }}>Done <ArrowRight className="h-4 w-4 ml-1" /></Button>
                             <Button type="button" variant="outline" onClick={reset}>Another</Button>
                         </div>

@@ -15,7 +15,9 @@ import {
     ArrowRight,
     Hash,
     AlertTriangle,
+    Printer,
 } from 'lucide-react'
+import { printLabel } from '@/lib/printLabel'
 import { format } from 'date-fns'
 import {
     Dialog,
@@ -515,6 +517,26 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                                 }>{r.status}</span>
                             </div>
                         ))}
+                        {(submissionResult?.status === 'Success' || submissionResult?.status === 'Partial Success') && (
+                            <Button
+                                variant="secondary"
+                                className="w-full mt-2"
+                                onClick={() => printLabel({
+                                    title: 'DEFLASH DESPATCH',
+                                    barcode: lot?.lot_no || submissionResult?.reference_id || '',
+                                    lines: [
+                                        { label: 'Item', value: lot?.item_code },
+                                        { label: 'Batch', value: lot?.spp_batch_number },
+                                        { label: 'Vendor', value: vendor?.vendor_warehouse_id },
+                                        { label: 'Qty (Nos)', value: qtyOverride },
+                                        { label: 'Weight (Kg)', value: productWeight },
+                                    ],
+                                    footer: submissionResult?.reference_id,
+                                })}
+                            >
+                                <Printer className="h-4 w-4 mr-1.5" /> Print Despatch Slip
+                            </Button>
+                        )}
                         <Button
                             onClick={() => {
                                 setShowResultModal(false)

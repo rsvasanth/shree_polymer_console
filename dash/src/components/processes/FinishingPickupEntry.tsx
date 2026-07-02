@@ -48,6 +48,11 @@ interface PickupContext {
     is_first_pickup: number
     previous_operation: string
     has_pending_customer_inspection: number
+    // Post-deflash P-stock available in the lot's current warehouse (returned
+    // by get_finishing_pickup_context). Displayed as "N Kg available" so the
+    // operator sees how much they can pick up before scanning the weight.
+    available_qty?: number
+    stock_uom?: string
 }
 
 export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentProps) {
@@ -248,7 +253,8 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
                                 <div><span className="opacity-60">Item</span><p className="font-mono font-semibold">{ctx.item}</p></div>
                                 <div><span className="opacity-60">Mould</span><p className="font-mono font-semibold">{ctx.mould}</p></div>
                                 <div><span className="opacity-60">Batch</span><p className="font-mono font-semibold">{ctx.batch_no}</p></div>
-                                <div><span className="opacity-60">Stage</span><p className="font-semibold">{ctx.is_first_pickup ? 'First pickup (F1-Store → F1-Finishing)' : `Re-tag (after ${ctx.previous_operation})`}</p></div>
+                                <div><span className="opacity-60">Available</span><p className="font-mono font-semibold">{Number(ctx.available_qty ?? 0).toFixed(3)} {ctx.stock_uom || 'Kg'}</p></div>
+                                <div className="col-span-2"><span className="opacity-60">Stage</span><p className="font-semibold">{ctx.is_first_pickup ? 'First pickup (F1-Store → F1-Finishing)' : `Re-tag (after ${ctx.previous_operation})`}</p></div>
                             </div>
 
                             {/* Operation route progress */}
