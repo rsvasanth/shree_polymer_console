@@ -22,6 +22,10 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
     const [scan, setScan] = useState('')
     const [ctx, setCtx] = useState<any>(null)
     const [ops, setOps] = useState<OpRow[]>([])
+    // Factory feedback (2026-07-02, QA matrix #25): don't scan an operator per
+    // op (ID Trim / OD Trim / OVEN…) — one single "Final Visual Operator" scan
+    // applies to all operations. The ops list is kept for display + traceability.
+    const [finalVisualOperator, setFinalVisualOperator] = useState('')
     const [inspectedQty, setInspectedQty] = useState('')
     const [defects, setDefects] = useState<DefectRow[]>([])
     const [defectCatalog, setDefectCatalog] = useState<DefectCatalogRow[]>([])
@@ -60,9 +64,6 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
         } catch (err: any) { setError(err?.message || 'Lookup failed') }
     }
 
-    const setOp = (i: number, k: keyof OpRow, v: string) =>
-        setOps(prev => prev.map((o, idx) => idx === i ? { ...o, [k]: v } : o))
-
     const addDefect = () => setDefects(prev => [...prev, { id: Math.random().toString(36).slice(2) + Date.now().toString(36), defect_type: '', rejected_nos: '', rejected_kg: '' }])
     const removeDefect = (id: string) => setDefects(prev => prev.filter(r => r.id !== id))
     const updateDefect = (id: string, k: keyof DefectRow, v: string) => setDefects(prev => prev.map(r => r.id === id ? { ...r, [k]: v } : r))
@@ -74,8 +75,10 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
         const inspected = parseFloat(inspectedQty) || 0
         if (inspected <= 0) { setError('Inspected qty must be greater than zero'); return }
         if (rejectedTotal > inspected) { setError('Total rejected cannot exceed inspected'); return }
-        const tagged = ops.filter(o => o.operator_id.trim())
-        if (!tagged.length) { setError('Scan an operator for at least one operation'); return }
+        const operator = finalVisualOperator.trim()
+        if (!operator) { setError('Scan the Final Visual Operator'); return }
+        // Apply the single operator to every operation row.
+        const tagged = ops.map(o => ({ ...o, operator_id: operator }))
         const defectItems = defects.filter(d => d.defect_type && (parseFloat(d.rejected_nos) || 0) > 0)
         if (rejectedTotal > 0 && !defectItems.length) { setError('Pick a defect type for each rejected quantity'); return }
         setSubmitting(true); setError(null)
@@ -112,7 +115,7 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
         finally { setSubmitting(false) }
     }
 
-    const reset = () => { referenceIdRef.current = null; setPhase('scan'); setScan(''); setCtx(null); setOps([]); setInspectedQty(''); setDefects([]); setDefectCatalog([]); setDone(null); setError(null) }
+    const reset = () => { referenceIdRef.current = null; setPhase('scan'); setScan(''); setCtx(null); setOps([]); setFinalVisualOperator(''); setInspectedQty(''); setDefects([]); setDefectCatalog([]); setDone(null); setError(null) }
 
     return (
         <ProcessScreen icon={ShieldCheck} title="Final Visual Inspection" subtitle="QC + Finishing Operations" date={today} time={now} onCancel={onCancel}>
@@ -139,14 +142,22 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
                         </CardContent></Card>
 
                         <div className="space-y-2">
-                            <Label>Finishing Operations — scan operator per op</Label>
-                            {ops.map((o, i) => (
-                                <div key={o.operation_type} className="flex items-center gap-2">
-                                    <div className="w-44 text-sm font-medium">{o.operation_type}</div>
-                                    <Input className="flex-1" value={o.operator_id} onChange={e => setOp(i, 'operator_id', e.target.value)} placeholder="Scan operator badge…" />
-                                    <Input className="w-24" value={o.qty} onChange={e => setOp(i, 'qty', e.target.value)} placeholder="Qty" />
+                            <Label>Final Visual Operator</Label>
+                            <Input
+                                value={finalVisualOperator}
+                                onChange={e => setFinalVisualOperator(e.target.value)}
+                                placeholder="Scan the Final Visual operator badge…"
+                            />
+                            {ops.length > 0 && (
+                                <div className="rounded border border-muted-foreground/20 bg-muted/40 p-2 text-xs">
+                                    <div className="opacity-70 mb-1">Applies to {ops.length} finishing {ops.length === 1 ? 'operation' : 'operations'}:</div>
+                                    <div className="flex flex-wrap gap-1">
+                                        {ops.map(o => (
+                                            <span key={o.operation_type} className="rounded bg-background px-2 py-0.5 font-medium">{o.operation_type}</span>
+                                        ))}
+                                    </div>
                                 </div>
-                            ))}
+                            )}
                         </div>
 
                         <div className="space-y-2">

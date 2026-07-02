@@ -13,6 +13,7 @@ import {
     Loader2,
     Scissors,
     RotateCcw,
+    Printer,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
@@ -265,6 +266,44 @@ export function FinishingProcessEntry({ onComplete, onCancel }: ProcessComponent
                                     <span className={r.status === 'Success' ? 'text-green-600' : r.status === 'Failed' ? 'text-red-600' : 'opacity-60'}>{r.status}</span>
                                 </div>
                             ))}
+                            {/* Return sub-lot label — factory needs to print this to tag the
+                                physical container being sent back. The barcode is
+                                deterministic: batch_no + '-R1' (matches backend
+                                _normalise_finishing_process_payload). */}
+                            {submissionResult.status === 'Success' && parseFloat(returnedWeight) > 0 && ctx && (
+                                <div className="mt-3 rounded border border-emerald-300 bg-emerald-50 p-3">
+                                    <div className="text-xs uppercase tracking-wide text-emerald-700 mb-1">Return Sub-Lot Created</div>
+                                    <div className="font-mono text-lg font-bold">{ctx.batch_no}-R1</div>
+                                    <div className="text-xs text-emerald-700 mt-0.5">
+                                        {parseFloat(returnedWeight).toFixed(3)} Kg → {ctx.previous_operation || 'F1-Store'}
+                                    </div>
+                                    <Button
+                                        variant="outline" size="sm" className="mt-2 w-full"
+                                        onClick={() => {
+                                            // Simple print: open a minimal label window and print it.
+                                            const barcode = `${ctx.batch_no}-R1`
+                                            const target = ctx.previous_operation || 'F1-Store'
+                                            const w = window.open('', '_blank', 'width=380,height=260')
+                                            if (!w) return
+                                            w.document.write(`<html><head><title>${barcode}</title>
+                                                <style>body{font-family:monospace;padding:12px;text-align:center}
+                                                .b{font-size:26px;font-weight:700;letter-spacing:1px;margin:8px 0}
+                                                .m{font-size:12px;color:#444;margin:4px 0}</style>
+                                                </head><body>
+                                                <div class="m">RETURN SUB-LOT</div>
+                                                <div class="b">${barcode}</div>
+                                                <div class="m">${parseFloat(returnedWeight).toFixed(3)} Kg</div>
+                                                <div class="m">→ ${target}</div>
+                                                <div class="m">${format(new Date(), 'yyyy-MM-dd HH:mm')}</div>
+                                                <script>window.onload=()=>{window.print();setTimeout(()=>window.close(),300)}</script>
+                                                </body></html>`)
+                                            w.document.close()
+                                        }}
+                                    >
+                                        <Printer className="h-4 w-4 mr-1.5" /> Print Return Label
+                                    </Button>
+                                </div>
+                            )}
                             {submissionResult.status === 'Success' && (
                                 <Button className="mt-3 w-full" onClick={() => { setShowResultModal(false); reset(); onComplete?.() }}>Next</Button>
                             )}
