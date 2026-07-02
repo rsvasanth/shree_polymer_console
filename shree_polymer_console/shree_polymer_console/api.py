@@ -10945,9 +10945,12 @@ def get_rejected_compound_inspections():
 	Targeted to dedicated doctypes (Console Compound Inspection and Console Compound Deviation)
 	rather than the unified Console Inspection.
 
-	If a deviation exists but its sync to legacy/ops failed, the record remains in
-	the queue but is decorated with deviation details so that the frontend can display
-	integration error states. Fully synced deviations are excluded.
+	Ops-authority: once the deviation's Ops leg has succeeded (Synced/Success),
+	the batch is production-complete and is excluded from the queue — even if
+	the Legacy mirror leg later failed (Partial). Legacy failures are audit
+	noise for the mirror, not unresolved deviations, and are surfaced elsewhere.
+	Only deviations whose Ops leg has NOT succeeded (or where no deviation has
+	been raised yet) remain in the queue.
 
 	Cross-references local Console Stock Cache to ensure the batch is still
 	physically in the Compound Inspection warehouse.
@@ -10990,9 +10993,13 @@ def get_rejected_compound_inspections():
 
 		valid_qis = []
 		for qi in qis:
-			# If deviation is already fully successful, exclude it completely!
+			# Ops-authority: once the deviation's Ops leg has succeeded, the
+			# batch is production-complete and must NOT re-appear in the pending
+			# queue — a failed Legacy mirror is a parallel/fallback sync issue,
+			# not an unresolved deviation. Mirrors the same gate used by
+			# submit_ops_confirmed_mirror (bridge_utils.py).
 			dev = deviations_by_batch.get(qi.batch_no)
-			if dev and dev.sync_status == "Success":
+			if dev and dev.ops_sync_status in ("Synced", "Success"):
 				continue
 
 			# 3. Cross-reference with local Stock Cache for warehouse residency.
