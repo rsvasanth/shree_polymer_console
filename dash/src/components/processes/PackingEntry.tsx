@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { CheckCircle2, AlertCircle, Barcode, Loader2, Package, ArrowRight } from 'lucide-react'
+import { CheckCircle2, AlertCircle, Barcode, Loader2, Package, ArrowRight, Printer } from 'lucide-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
+import { printLabel } from '@/lib/printLabel'
 
 // Packing — Repack the scanned finished lot into a packed carton (customer
 // item) with a generated carton barcode. Ops moves stock; Console owns the label.
@@ -125,7 +126,20 @@ export function PackingEntry({ onComplete, onCancel }: ProcessComponentProps) {
                                 <div key={i}>{r.target}: <span className={r.status === 'Success' ? 'text-emerald-600' : 'text-red-600'}>{r.status}</span>{r.message && r.status !== 'Success' ? ` — ${String(r.message).slice(0, 80)}` : ''}</div>
                             ))}
                         </div>
-                        <div className="flex gap-2 justify-center">
+                        <div className="flex gap-2 justify-center flex-wrap">
+                            <Button variant="secondary" onClick={() => printLabel({
+                                title: 'PACKING CARTON',
+                                barcode: done.barcode,
+                                lines: [
+                                    { label: 'Lot Item', value: ctx?.item_code },
+                                    { label: 'Batch', value: ctx?.batch_no },
+                                    { label: 'Packed Item', value: packedItem },
+                                    { label: 'Qty (Nos)', value: qty },
+                                ],
+                                footer: done.ref,
+                            })}>
+                                <Printer className="h-4 w-4 mr-1.5" /> Print Label
+                            </Button>
                             <Button onClick={() => { reset(); onComplete?.() }}>Done <ArrowRight className="h-4 w-4 ml-1" /></Button>
                             <Button variant="outline" onClick={reset}>Another</Button>
                         </div>

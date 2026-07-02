@@ -6,10 +6,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { CheckCircle2, AlertCircle, Barcode, Loader2, ShieldCheck, ArrowRight, Plus, Trash2 } from 'lucide-react'
+import { CheckCircle2, AlertCircle, Barcode, Loader2, ShieldCheck, ArrowRight, Plus, Trash2, Printer } from 'lucide-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
+import { printLabel } from '@/lib/printLabel'
 
 interface OpRow { operation_type: string; operator_id: string; qty: string }
 interface DefectRow { id: string; defect_type: string; rejected_nos: string; rejected_kg: string }
@@ -198,7 +199,22 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
                                 <div key={i}>{r.target}: <span className={r.status === 'Success' ? 'text-emerald-600' : 'text-red-600'}>{r.status}</span>{r.message && r.status !== 'Success' ? ` — ${String(r.message).slice(0, 80)}` : ''}</div>
                             ))}
                         </div>
-                        <div className="flex gap-2 justify-center">
+                        <div className="flex gap-2 justify-center flex-wrap">
+                            <Button variant="secondary" onClick={() => printLabel({
+                                title: 'FINAL VISUAL',
+                                barcode: ctx?.batch_no || ctx?.lot_no || done.ref,
+                                lines: [
+                                    { label: 'Item', value: ctx?.item_code },
+                                    { label: 'Lot', value: ctx?.lot_no },
+                                    { label: 'Operator', value: finalVisualOperator },
+                                    { label: 'Inspected (Nos)', value: inspectedQty },
+                                    { label: 'Rejected (Nos)', value: String(rejectedTotal) },
+                                    { label: 'Result', value: rejectedTotal > 0 ? 'Rejected' : 'Accepted' },
+                                ],
+                                footer: done.ref,
+                            })}>
+                                <Printer className="h-4 w-4 mr-1.5" /> Print Label
+                            </Button>
                             <Button onClick={() => { reset(); onComplete?.() }}>Done <ArrowRight className="h-4 w-4 ml-1" /></Button>
                             <Button variant="outline" onClick={reset}>Another</Button>
                         </div>
