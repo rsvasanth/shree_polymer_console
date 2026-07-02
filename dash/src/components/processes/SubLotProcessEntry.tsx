@@ -33,6 +33,10 @@ interface SourceLot {
     mix_barcode?: string
     available_qty: number
     uom?: string
+    // Per-piece weight in Kg (Mould Spec one_no_qty_equal_kgs, via
+    // _piece_kgs_for_lot on the backend). Used by the printed Sub Lot label to
+    // show a Kg equivalent alongside a Nos qty (QA #22). 0 when unknown.
+    piece_kgs?: number
 }
 
 interface OperationOption {
@@ -228,6 +232,9 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                 item_name: payload.item_name,
                 qty: payload.sublot_qty,
                 uom: sourceLot?.uom || '',
+                // Piece weight forwarded so the printed label can render a Kg
+                // equivalent when the qty uom is Nos (QA #22).
+                piece_kgs: sourceLot?.piece_kgs || 0,
                 warehouse: payload.target_warehouse,
                 reference_id: init.reference_id,
                 date: payload.posting_date,
@@ -501,6 +508,9 @@ interface SubLotLabelData {
     item_name?: string
     qty?: number
     uom?: string
+    /** Per-piece weight in Kg (0 when unknown). Drives the Kg equivalent shown
+     *  alongside a Nos qty on the printed label (QA #22). */
+    piece_kgs?: number
     warehouse?: string
     reference_id?: string
     date?: string
@@ -508,6 +518,20 @@ interface SubLotLabelData {
 }
 
 const SubLotLabel = ({ data }: { data: SubLotLabelData }) => {
+    // Kg equivalent for the printed Qty line. QA matrix #22: legacy operators
+    // want the Kg weight on the label. Compute the Kg total from qty × the
+    // mould's per-piece weight when:
+    //  - the qty UOM is anything OTHER than Kg (Nos, blank, or unset — the
+    //    Console Stock Cache often has stock_uom = None), AND
+    //  - the mould's per-piece weight is known (>0), AND
+    //  - a qty is present.
+    // For Kg qtys or missing piece weight, render the Qty line unchanged.
+    const uom = (data.uom || '').trim()
+    const isKg = /^kgs?$/i.test(uom)
+    const pieceKg = Number(data.piece_kgs || 0)
+    const totalKg = !isKg && pieceKg > 0 && data.qty != null
+        ? Number((Number(data.qty) * pieceKg).toFixed(3))
+        : null
     return (
         <div className="w-[75mm] h-[75mm] bg-white text-black p-4 border-2 border-black flex flex-col justify-between overflow-hidden">
             <div className="border-b-2 border-black pb-1 flex justify-between items-center text-mini font-semibold tracking-tighter">
@@ -528,7 +552,15 @@ const SubLotLabel = ({ data }: { data: SubLotLabelData }) => {
             </div>
             <div className="space-y-1 py-2 border-t-2 border-black">
                 <div className="flex items-baseline leading-none"><span className="w-16 font-semibold text-tiny uppercase tracking-tight">Item</span><span className="text-[11px] font-bold">: {data.item_code} {data.item_name || ''}</span></div>
-                <div className="flex items-baseline leading-none"><span className="w-16 font-semibold text-tiny uppercase tracking-tight">Qty</span><span className="text-[11px] font-bold">: {data.qty ?? ''} {data.uom || ''}</span></div>
+                <div className="flex items-baseline leading-none">
+                    <span className="w-16 font-semibold text-tiny uppercase tracking-tight">Qty</span>
+                    <span className="text-[11px] font-bold">
+                        : {data.qty ?? ''} {uom}
+                        {totalKg !== null && (
+                            <span className="ml-1 font-mono opacity-80">({totalKg} Kg)</span>
+                        )}
+                    </span>
+                </div>
                 <div className="flex items-baseline leading-none"><span className="w-16 font-semibold text-tiny uppercase tracking-tight">Store</span><span className="text-[11px] font-bold">: {data.warehouse || ''}</span></div>
                 <div className="flex items-baseline leading-none"><span className="w-16 font-semibold text-tiny uppercase tracking-tight">Ref</span><span className="text-[10px] font-mono">: {data.reference_id || ''}</span></div>
             </div>
