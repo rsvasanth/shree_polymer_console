@@ -1056,7 +1056,7 @@ def run():
               "purpose": "Transfer",
               "reference_doctype": "Console Blank Bin Inward Entry",
               "reference_name": "{{reference_id}}",
-              "assets": [{"asset": "{{bin_code}}", "source_location": "Blanking", "target_location": "Moulding"}],
+              "assets": [{"asset": "{{ops_bin_asset or bin_code}}", "source_location": "Blanking", "target_location": "Moulding"}],
               "__submit": True
             })
           },
