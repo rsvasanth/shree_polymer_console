@@ -740,6 +740,13 @@ def validate_sub_lot_source_lot(barcode: str, stage: str = None, warehouse: str 
             }
 
         row = rows[0]
+        # Per-piece weight in Kg — resolved via Console Work Plan Item -> mould ->
+        # Mould Specification.one_no_qty_equal_kgs. Best-effort: 0 when the lot has
+        # no work plan (e.g. Material-Receipt origin). Used by the printed Sub Lot
+        # label to show a Kg equivalent alongside a Nos qty (QA matrix #22).
+        piece_kgs = flt(_piece_kgs_for_lot(
+            row.spp_batch_no or row.mix_barcode or row.batch_no or barcode
+        ), 6)
         return {
             "status": "Success",
             "lot": {
@@ -752,6 +759,7 @@ def validate_sub_lot_source_lot(barcode: str, stage: str = None, warehouse: str 
                 "mix_barcode": row.mix_barcode,
                 "available_qty": flt(row.available_qty),
                 "uom": row.stock_uom,
+                "piece_kgs": piece_kgs,
             },
             "matches": rows,
         }
