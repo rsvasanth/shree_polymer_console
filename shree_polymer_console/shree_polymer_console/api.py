@@ -3,6 +3,7 @@
 
 import frappe
 import json
+import re
 from frappe import _
 from frappe.utils import flt, cint, cstr, now
 
@@ -5336,15 +5337,22 @@ def _resolve_p_batch_for_finishing(lot):
     return rows[0] if rows else {}
 
 
+_SUBLOT_SUFFIX_RE = re.compile(r"-(?:R\d+|\d+)$")
+
+
 def _lot_keys_from_scan(scan):
     """From a scanned lot/batch derive (sub_lot, main_lot).
 
     Operators scan the bare sub-lot ('26F24X04-1') or sometimes a prefixed
     batch ('P26F24X04-1'). Finishing is tracked PER SUB-LOT, but the mould/PMD
-    definition lives on the MAIN lot's Work Plan Item (no '-N' suffix). So:
-      • sub_lot  — leading T/P/F prefix stripped, '-N' suffix kept  -> '26F24X04-1'
-      • main_lot — sub_lot with a trailing numeric '-N' suffix dropped -> '26F24X04'
-    Non-numeric suffixes (e.g. '-R1' return sub-lots) are left intact.
+    definition lives on the MAIN lot's Work Plan Item (no suffix). So:
+      • sub_lot  — leading T/P/F prefix stripped, suffix kept -> '26F24X04-1',
+        '26F24X04-2-R1'
+      • main_lot — all trailing sub-lot suffixes stripped iteratively:
+                 '-N' (numeric sub-lot) AND '-R<N>' (return-repack sub-lot).
+                 '26F24X04-2-R1' -> '26F24X04' (two strips), because a return
+                 sub-lot of a sub-lot must still resolve to the ORIGINAL main
+                 lot for Work Plan Item / PMD / mould lookup.
     """
     s = (str(scan) if scan is not None else "").strip()
     i = 0
@@ -5352,10 +5360,11 @@ def _lot_keys_from_scan(scan):
         i += 1
     sub_lot = s[i:] or s
     main_lot = sub_lot
-    if "-" in sub_lot:
-        head, _, tail = sub_lot.rpartition("-")
-        if head and tail.isdigit():
-            main_lot = head
+    while True:
+        stripped = _SUBLOT_SUFFIX_RE.sub("", main_lot)
+        if stripped == main_lot or not stripped:
+            break
+        main_lot = stripped
     return sub_lot, main_lot
 
 
