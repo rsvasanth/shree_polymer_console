@@ -3136,7 +3136,70 @@ def _normalise_blank_bin_inward_payload(payload):
     # Mirror at top level too, so the seeder template Jinja context can
     # find it whether the engine walks context.* or top-level scalars.
     payload["ops_bin_asset"] = resolved
+
+    # Also resolve the SPP short batch code -> Ops long batch name for the
+    # cut-bit Repack path. Console/Legacy scans use the SPP short code
+    # (e.g. `C_26G01X2`), but Ops's Batch document name is the ERPNext long
+    # form (`C_7040/26/07/02/001`). ERPNext's Stock Entry link-validation on
+    # `batch_no` looks up Batch by document `name`, so the short code 404s
+    # even though the batch exists under its long name. Resolve via the
+    # Console Stock Cache mirror (spp_batch_no -> batch_no).
+    item = ctx.get("item") or ctx.get("item_code")
+    spp_code = ctx.get("spp_batch_number") or ctx.get("spp_batch_no")
+    if item and spp_code:
+        ops_batch = _resolve_ops_batch_from_spp_code(item, spp_code) or spp_code
+        ctx["ops_source_batch"] = ops_batch
+        payload["ops_source_batch"] = ops_batch
     return payload
+
+
+def _resolve_ops_batch_from_spp_code(item_code, spp_batch_code):
+    """Translate an SPP short batch code to the Ops Batch document name.
+
+    Console/Legacy processes reference batches by the SPP short code
+    (e.g. ``C_26G01X2``), while Ops stores them under an ERPNext long name
+    (e.g. ``C_7040/26/07/02/001``). ERPNext's Link validation on
+    ``Stock Entry Detail.batch_no`` looks up Batch by document ``name`` and
+    404s on the short code.
+
+    Console Stock Cache mirrors both fields (``batch_no`` = Ops long name,
+    ``spp_batch_no`` = short code), so it's the natural translation table.
+    Prefer a row with stock > 0 for the given item; fall back to any row
+    matching the code so a zero-stock batch still resolves (the caller can
+    still surface a real stock error instead of a bogus link error).
+
+    Returns the Ops long name or ``""`` when no mapping exists.
+    """
+    if not item_code or not spp_batch_code:
+        return ""
+    if str(spp_batch_code) == str(spp_batch_code) and "/" in str(spp_batch_code):
+        # Already an Ops long name (contains a `/`); passthrough.
+        return str(spp_batch_code)
+    try:
+        # Prefer a row that has stock and matches the item exactly.
+        rows = frappe.db.sql(
+            """SELECT batch_no
+               FROM `tabConsole Stock Cache`
+               WHERE spp_batch_no = %s AND item_code = %s
+               ORDER BY (available_qty > 0) DESC, modified DESC
+               LIMIT 1""",
+            (spp_batch_code, item_code), as_dict=True)
+        if rows and rows[0].get("batch_no"):
+            return rows[0]["batch_no"]
+        # Fall back to spp_batch_no match on any item (stock cache row for a
+        # non-primary item may still carry the right batch_no mapping).
+        rows = frappe.db.sql(
+            """SELECT batch_no FROM `tabConsole Stock Cache`
+               WHERE spp_batch_no = %s
+               ORDER BY (available_qty > 0) DESC, modified DESC LIMIT 1""",
+            (spp_batch_code,), as_dict=True)
+        if rows and rows[0].get("batch_no"):
+            return rows[0]["batch_no"]
+    except Exception:
+        frappe.log_error(
+            title="_resolve_ops_batch_from_spp_code failed",
+            message=frappe.get_traceback())
+    return ""
 
 
 # Phase 2b: Ops Moulding Production Manufacture SE warehouses.
