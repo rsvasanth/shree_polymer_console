@@ -1075,7 +1075,7 @@ def run():
                    "item_code": "{{item}}",
                    "qty": "{{net_weight_kgs}}",
                    "s_warehouse": "{{config.ops_source_warehouse}}",
-                   "batch_no": "{{spp_batch_number}}"
+                   "batch_no": "{{ops_source_batch or spp_batch_number}}"
                  },
                  {
                    "item_code": "{{item}}",
