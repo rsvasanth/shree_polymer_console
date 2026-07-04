@@ -67,64 +67,365 @@
         "amended_from"
     ],
     "fields": [
-        {"fieldname": "process_code", "fieldtype": "Data", "label": "Process Code", "read_only": 1},
-        {"fieldname": "reference_id", "fieldtype": "Data", "label": "Reference ID", "read_only": 1},
-        {"fieldname": "naming_series", "fieldtype": "Select", "label": "Naming Series", "options": "CDRE-.YYYY.-"},
-        {"fieldname": "section_break_meta", "fieldtype": "Section Break"},
-        {"fieldname": "entry_date", "fieldtype": "Date", "label": "Entry Date", "reqd": 1, "in_list_view": 1},
-        {"fieldname": "operator_id", "fieldtype": "Link", "label": "Operator", "options": "Console Employee", "reqd": 1},
-        {"fieldname": "operator_name", "fieldtype": "Data", "label": "Operator Name", "read_only": 1},
-        {"fieldname": "column_break_meta", "fieldtype": "Column Break"},
-        {"fieldname": "scan_deflashing_vendor", "fieldtype": "Data", "label": "Scan Deflashing Vendor", "description": "Vendor barcode scan"},
-        {"fieldname": "scan_lot_number", "fieldtype": "Data", "label": "Scan Lot Number", "description": "Lot barcode scan"},
-        {"fieldname": "dispatch_reference", "fieldtype": "Data", "label": "Dispatch Reference", "read_only": 1, "description": "Console Deflash Dispatch Entry / legacy DDE name this receipt closes"},
-        {"fieldname": "section_break_lot", "fieldtype": "Section Break", "label": "Lot Details"},
-        {"fieldname": "lot_number", "fieldtype": "Data", "label": "Lot Number", "in_list_view": 1, "in_standard_filter": 1, "reqd": 1},
-        {"fieldname": "batch_no", "fieldtype": "Data", "label": "Batch No", "read_only": 1},
-        {"fieldname": "spp_batch_no", "fieldtype": "Data", "label": "SPP Batch No", "in_list_view": 1, "read_only": 1},
-        {"fieldname": "column_break_lot", "fieldtype": "Column Break"},
-        {"fieldname": "item", "fieldtype": "Link", "label": "Item", "options": "Console Item", "in_list_view": 1, "in_standard_filter": 1},
-        {"fieldname": "product_weight", "fieldtype": "Float", "label": "Product Weight (Kg)", "precision": 3, "reqd": 1, "description": "Received product weight in Kg"},
-        {"fieldname": "scrap_weight", "fieldtype": "Float", "label": "Scrap Weight (Kg)", "precision": 3, "reqd": 1},
-        {"fieldname": "qty", "fieldtype": "Float", "label": "Qty (Nos)", "precision": 0, "description": "Received quantity in Nos"},
-        {"fieldname": "qty_in_nos", "fieldtype": "Float", "label": "Qty in Nos (Calculated)", "precision": 0, "read_only": 1},
-        {"fieldname": "qty_without_scrap_weight", "fieldtype": "Float", "label": "Qty Without Scrap Weight", "precision": 3, "read_only": 1},
-        {"fieldname": "section_break_warehouse", "fieldtype": "Section Break", "label": "Warehouse"},
-        {"fieldname": "vendor_warehouse", "fieldtype": "Data", "label": "Vendor Warehouse", "read_only": 1},
-        {"fieldname": "vendor_warehouse_id", "fieldtype": "Data", "label": "Vendor Warehouse ID", "read_only": 1},
-        {"fieldname": "target_warehouse", "fieldtype": "Data", "label": "Target Warehouse", "read_only": 1, "description": "U2-Store on legacy / Ops side"},
-        {"fieldname": "column_break_warehouse", "fieldtype": "Column Break"},
-        {"fieldname": "stock_entry_reference", "fieldtype": "Data", "label": "Stock Entry Reference (Ops)", "read_only": 1},
-        {"fieldname": "scrap_stock_entry_ref", "fieldtype": "Data", "label": "Scrap Stock Entry Reference", "read_only": 1},
-        {"fieldname": "work_order_ref", "fieldtype": "Data", "label": "Work Order Reference", "read_only": 1},
-        {"fieldname": "submitted_by", "fieldtype": "Link", "label": "Submitted By", "options": "Console User", "read_only": 1},
-        {"fieldname": "section_break_variance_qty", "fieldtype": "Section Break", "label": "Quantity Variance (Nos)"},
-        {"fieldname": "qty_despatched_nos", "fieldtype": "Float", "label": "Qty Despatched (Nos)", "precision": 0, "read_only": 1, "description": "Populated by bridge from the originating CDDE / legacy DDE"},
-        {"fieldname": "qty_received_nos", "fieldtype": "Float", "label": "Qty Received (Nos)", "precision": 0, "read_only": 1},
-        {"fieldname": "column_break_variance_qty", "fieldtype": "Column Break"},
-        {"fieldname": "difference_nos", "fieldtype": "Float", "label": "Difference (Nos)", "precision": 0, "read_only": 1},
-        {"fieldname": "difference_nos_percentage", "fieldtype": "Float", "label": "Difference %", "precision": 3, "read_only": 1},
-        {"fieldname": "section_break_variance_scrap", "fieldtype": "Section Break", "label": "Scrap Variance (Kg)"},
-        {"fieldname": "scrap_expected_per_piece_gms", "fieldtype": "Float", "label": "Expected Scrap per Piece (g)", "precision": 3, "read_only": 1},
-        {"fieldname": "total_scrap_expected_kg", "fieldtype": "Float", "label": "Total Expected Scrap (Kg)", "precision": 3, "read_only": 1},
-        {"fieldname": "column_break_variance_scrap", "fieldtype": "Column Break"},
-        {"fieldname": "actual_scrap_kg", "fieldtype": "Float", "label": "Actual Scrap (Kg)", "precision": 3, "read_only": 1},
-        {"fieldname": "scrap_difference_kg", "fieldtype": "Float", "label": "Scrap Difference (Kg)", "precision": 3, "read_only": 1},
-        {"fieldname": "difference_kg_percentage", "fieldtype": "Float", "label": "Kg Difference %", "precision": 3, "read_only": 1},
-        {"fieldname": "section_break_sync", "fieldtype": "Section Break", "label": "Sync Status"},
-        {"fieldname": "ops_sync_status", "fieldtype": "Select", "label": "Ops Sync Status", "options": "\nPending\nSuccess\nFailed", "read_only": 1},
-        {"fieldname": "ops_reference", "fieldtype": "Data", "label": "Ops Reference", "read_only": 1},
-        {"fieldname": "ops_error_message", "fieldtype": "Small Text", "label": "Ops Error Message", "read_only": 1},
-        {"fieldname": "column_break_sync", "fieldtype": "Column Break"},
-        {"fieldname": "legacy_sync_status", "fieldtype": "Select", "label": "Legacy Sync Status", "options": "\nPending\nSuccess\nFailed", "read_only": 1},
-        {"fieldname": "legacy_reference", "fieldtype": "Data", "label": "Legacy Reference", "read_only": 1, "description": "Resolves to the DRE-NNNNN name on the legacy site"},
-        {"fieldname": "legacy_error_message", "fieldtype": "Small Text", "label": "Legacy Error Message", "read_only": 1},
-        {"fieldname": "section_break_audit", "fieldtype": "Section Break"},
-        {"fieldname": "sync_status", "fieldtype": "Select", "label": "Sync Status", "options": "\nPending\nSynced\nFailed\nPartial", "read_only": 1},
-        {"fieldname": "error_log_summary", "fieldtype": "Small Text", "label": "Error Log Summary", "read_only": 1},
-        {"fieldname": "payload_snapshot", "fieldtype": "Code", "label": "Payload Snapshot", "read_only": 1},
-        {"fieldname": "submit_error", "fieldtype": "Small Text", "label": "Auto-Submit Error", "read_only": 1, "description": "Set when the Ops leg succeeded but the local mirror could not auto-submit. Visible so a stuck draft (ops_sync_status=Success, docstatus=0) is never silent."},
-        {"fieldname": "amended_from", "fieldtype": "Link", "label": "Amended From", "options": "Console Deflash Receiving Entry", "read_only": 1}
+        {
+            "fieldname": "process_code",
+            "fieldtype": "Data",
+            "label": "Process Code",
+            "read_only": 1
+        },
+        {
+            "fieldname": "reference_id",
+            "fieldtype": "Data",
+            "label": "Reference ID",
+            "read_only": 1
+        },
+        {
+            "fieldname": "naming_series",
+            "fieldtype": "Select",
+            "label": "Naming Series",
+            "options": "CDRE-.YYYY.-"
+        },
+        {
+            "fieldname": "section_break_meta",
+            "fieldtype": "Section Break"
+        },
+        {
+            "fieldname": "entry_date",
+            "fieldtype": "Date",
+            "label": "Entry Date",
+            "reqd": 1,
+            "in_list_view": 1
+        },
+        {
+            "fieldname": "operator_id",
+            "fieldtype": "Link",
+            "label": "Operator",
+            "options": "Console Employee",
+            "reqd": 1
+        },
+        {
+            "fieldname": "operator_name",
+            "fieldtype": "Data",
+            "label": "Operator Name",
+            "read_only": 1
+        },
+        {
+            "fieldname": "column_break_meta",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "scan_deflashing_vendor",
+            "fieldtype": "Data",
+            "label": "Scan Deflashing Vendor",
+            "description": "Vendor barcode scan"
+        },
+        {
+            "fieldname": "scan_lot_number",
+            "fieldtype": "Data",
+            "label": "Scan Lot Number",
+            "description": "Lot barcode scan"
+        },
+        {
+            "fieldname": "dispatch_reference",
+            "fieldtype": "Data",
+            "label": "Dispatch Reference",
+            "read_only": 1,
+            "description": "Console Deflash Dispatch Entry / legacy DDE name this receipt closes"
+        },
+        {
+            "fieldname": "section_break_lot",
+            "fieldtype": "Section Break",
+            "label": "Lot Details"
+        },
+        {
+            "fieldname": "lot_number",
+            "fieldtype": "Data",
+            "label": "Lot Number",
+            "in_list_view": 1,
+            "in_standard_filter": 1,
+            "reqd": 1
+        },
+        {
+            "fieldname": "batch_no",
+            "fieldtype": "Data",
+            "label": "Batch No",
+            "read_only": 1
+        },
+        {
+            "fieldname": "spp_batch_no",
+            "fieldtype": "Data",
+            "label": "SPP Batch No",
+            "in_list_view": 1,
+            "read_only": 1
+        },
+        {
+            "fieldname": "column_break_lot",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "item",
+            "fieldtype": "Link",
+            "label": "Item",
+            "options": "Console Item",
+            "in_list_view": 1,
+            "in_standard_filter": 1
+        },
+        {
+            "fieldname": "product_weight",
+            "fieldtype": "Float",
+            "label": "Product Weight (Kg)",
+            "precision": 3,
+            "reqd": 1,
+            "description": "Received product weight in Kg"
+        },
+        {
+            "fieldname": "scrap_weight",
+            "fieldtype": "Float",
+            "label": "Scrap Weight (Kg)",
+            "precision": 3,
+            "reqd": 1
+        },
+        {
+            "fieldname": "qty",
+            "fieldtype": "Float",
+            "label": "Qty (Nos)",
+            "precision": 0,
+            "description": "Received quantity in Nos"
+        },
+        {
+            "fieldname": "qty_in_nos",
+            "fieldtype": "Float",
+            "label": "Qty in Nos (Calculated)",
+            "precision": 0,
+            "read_only": 1
+        },
+        {
+            "fieldname": "qty_without_scrap_weight",
+            "fieldtype": "Float",
+            "label": "Qty Without Scrap Weight",
+            "precision": 3,
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_break_warehouse",
+            "fieldtype": "Section Break",
+            "label": "Warehouse"
+        },
+        {
+            "fieldname": "vendor_warehouse",
+            "fieldtype": "Data",
+            "label": "Vendor Warehouse",
+            "read_only": 1
+        },
+        {
+            "fieldname": "vendor_warehouse_id",
+            "fieldtype": "Data",
+            "label": "Vendor Warehouse ID",
+            "read_only": 1
+        },
+        {
+            "fieldname": "target_warehouse",
+            "fieldtype": "Data",
+            "label": "Target Warehouse",
+            "read_only": 1,
+            "description": "U2-Store on legacy / Ops side"
+        },
+        {
+            "fieldname": "column_break_warehouse",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "stock_entry_reference",
+            "fieldtype": "Data",
+            "label": "Stock Entry Reference (Ops)",
+            "read_only": 1
+        },
+        {
+            "fieldname": "scrap_stock_entry_ref",
+            "fieldtype": "Data",
+            "label": "Scrap Stock Entry Reference",
+            "read_only": 1
+        },
+        {
+            "fieldname": "work_order_ref",
+            "fieldtype": "Data",
+            "label": "Work Order Reference",
+            "read_only": 1
+        },
+        {
+            "fieldname": "submitted_by",
+            "fieldtype": "Link",
+            "label": "Submitted By",
+            "options": "Console User",
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_break_variance_qty",
+            "fieldtype": "Section Break",
+            "label": "Quantity Variance (Nos)"
+        },
+        {
+            "fieldname": "qty_despatched_nos",
+            "fieldtype": "Float",
+            "label": "Qty Despatched (Nos)",
+            "precision": 0,
+            "read_only": 1,
+            "description": "Populated by bridge from the originating CDDE / legacy DDE"
+        },
+        {
+            "fieldname": "qty_received_nos",
+            "fieldtype": "Float",
+            "label": "Qty Received (Nos)",
+            "precision": 0,
+            "read_only": 1
+        },
+        {
+            "fieldname": "column_break_variance_qty",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "difference_nos",
+            "fieldtype": "Float",
+            "label": "Difference (Nos)",
+            "precision": 0,
+            "read_only": 1
+        },
+        {
+            "fieldname": "difference_nos_percentage",
+            "fieldtype": "Float",
+            "label": "Difference %",
+            "precision": 3,
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_break_variance_scrap",
+            "fieldtype": "Section Break",
+            "label": "Scrap Variance (Kg)"
+        },
+        {
+            "fieldname": "scrap_expected_per_piece_gms",
+            "fieldtype": "Float",
+            "label": "Expected Scrap per Piece (g)",
+            "precision": 3,
+            "read_only": 1
+        },
+        {
+            "fieldname": "total_scrap_expected_kg",
+            "fieldtype": "Float",
+            "label": "Total Expected Scrap (Kg)",
+            "precision": 3,
+            "read_only": 1
+        },
+        {
+            "fieldname": "column_break_variance_scrap",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "actual_scrap_kg",
+            "fieldtype": "Float",
+            "label": "Actual Scrap (Kg)",
+            "precision": 3,
+            "read_only": 1
+        },
+        {
+            "fieldname": "scrap_difference_kg",
+            "fieldtype": "Float",
+            "label": "Scrap Difference (Kg)",
+            "precision": 3,
+            "read_only": 1
+        },
+        {
+            "fieldname": "difference_kg_percentage",
+            "fieldtype": "Float",
+            "label": "Kg Difference %",
+            "precision": 3,
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_break_sync",
+            "fieldtype": "Section Break",
+            "label": "Sync Status"
+        },
+        {
+            "fieldname": "ops_sync_status",
+            "fieldtype": "Select",
+            "label": "Ops Sync Status",
+            "options": "\nPending\nSuccess\nFailed",
+            "read_only": 1
+        },
+        {
+            "fieldname": "ops_reference",
+            "fieldtype": "Data",
+            "label": "Ops Reference",
+            "read_only": 1
+        },
+        {
+            "fieldname": "ops_error_message",
+            "fieldtype": "Small Text",
+            "label": "Ops Error Message",
+            "read_only": 1
+        },
+        {
+            "fieldname": "column_break_sync",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "legacy_sync_status",
+            "fieldtype": "Select",
+            "label": "Legacy Sync Status",
+            "options": "\nPending\nSuccess\nFailed",
+            "read_only": 1
+        },
+        {
+            "fieldname": "legacy_reference",
+            "fieldtype": "Data",
+            "label": "Legacy Reference",
+            "read_only": 1,
+            "description": "Resolves to the DRE-NNNNN name on the legacy site"
+        },
+        {
+            "fieldname": "legacy_error_message",
+            "fieldtype": "Small Text",
+            "label": "Legacy Error Message",
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_break_audit",
+            "fieldtype": "Section Break"
+        },
+        {
+            "fieldname": "sync_status",
+            "fieldtype": "Select",
+            "label": "Sync Status",
+            "options": "\nPending\nSynced\nFailed\nPartial",
+            "read_only": 1
+        },
+        {
+            "fieldname": "error_log_summary",
+            "fieldtype": "Small Text",
+            "label": "Error Log Summary",
+            "read_only": 1
+        },
+        {
+            "fieldname": "payload_snapshot",
+            "fieldtype": "Code",
+            "label": "Payload Snapshot",
+            "read_only": 1
+        },
+        {
+            "fieldname": "submit_error",
+            "fieldtype": "Small Text",
+            "label": "Auto-Submit Error",
+            "read_only": 1,
+            "description": "Set when the Ops leg succeeded but the local mirror could not auto-submit. Visible so a stuck draft (ops_sync_status=Success, docstatus=0) is never silent."
+        },
+        {
+            "fieldname": "amended_from",
+            "fieldtype": "Link",
+            "label": "Amended From",
+            "options": "Console Deflash Receiving Entry",
+            "read_only": 1
+        }
     ],
     "is_submittable": 1,
     "links": [],
@@ -144,6 +445,21 @@
             "report": 1,
             "role": "System Manager",
             "share": 1,
+            "submit": 1,
+            "write": 1
+        },
+        {
+            "amend": 1,
+            "cancel": 0,
+            "create": 1,
+            "delete": 0,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "Console Operator",
+            "share": 0,
             "submit": 1,
             "write": 1
         }
