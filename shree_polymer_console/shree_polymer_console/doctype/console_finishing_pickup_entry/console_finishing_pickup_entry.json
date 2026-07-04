@@ -47,45 +47,219 @@
         "amended_from"
     ],
     "fields": [
-        {"fieldname": "process_code", "fieldtype": "Data", "label": "Process Code", "read_only": 1, "default": "FINISHING_PICKUP"},
-        {"fieldname": "reference_id", "fieldtype": "Data", "label": "Reference ID", "read_only": 1},
-        {"fieldname": "naming_series", "fieldtype": "Select", "label": "Naming Series", "options": "CFPE-.YYYY.-", "reqd": 1},
-        {"fieldname": "entry_date", "fieldtype": "Date", "label": "Entry Date", "default": "Today"},
-        {"fieldname": "operator_id", "fieldtype": "Link", "label": "Issued To (Operator)", "options": "Console Employee"},
-        {"fieldname": "operator_name", "fieldtype": "Data", "label": "Operator Name"},
-        {"fieldname": "column_break_head", "fieldtype": "Column Break"},
-        {"fieldname": "scan_lot_number", "fieldtype": "Data", "label": "Scan Lot", "options": "Barcode", "in_list_view": 1},
-        {"fieldname": "lot_number", "fieldtype": "Data", "label": "Lot Number"},
-        {"fieldname": "batch_no", "fieldtype": "Data", "label": "Batch No"},
-        {"fieldname": "spp_batch_no", "fieldtype": "Data", "label": "SPP Batch No"},
-
-        {"fieldname": "operation_section", "fieldtype": "Section Break", "label": "Operation"},
-        {"fieldname": "mould", "fieldtype": "Data", "label": "Mould", "read_only": 1},
-        {"fieldname": "product_mould_definition", "fieldtype": "Data", "label": "Product Mould Definition", "read_only": 1},
-        {"fieldname": "item", "fieldtype": "Link", "label": "Item", "options": "Console Item"},
-        {"fieldname": "operation", "fieldtype": "Link", "label": "Operation", "options": "Console Operation", "in_list_view": 1},
-        {"fieldname": "column_break_op", "fieldtype": "Column Break"},
-        {"fieldname": "is_first_pickup", "fieldtype": "Check", "label": "Is First Pickup", "description": "First pickup moves stock F1-Store -> F1-Finishing. Later pickups only re-tag the operation (no warehouse move).", "default": "1"},
-        {"fieldname": "previous_operation", "fieldtype": "Data", "label": "Previous Operation", "description": "On a re-tag (not first pickup), the operation the stock was previously tagged to."},
-        {"fieldname": "qty", "fieldtype": "Float", "label": "Qty (Nos)"},
-        {"fieldname": "product_weight", "fieldtype": "Float", "label": "Issued Weight (Kg)"},
-        {"fieldname": "source_warehouse", "fieldtype": "Data", "label": "Source Warehouse"},
-        {"fieldname": "target_warehouse", "fieldtype": "Data", "label": "Target Warehouse"},
-
-        {"fieldname": "sync_section", "fieldtype": "Section Break", "label": "Sync"},
-        {"fieldname": "ops_sync_status", "fieldtype": "Select", "label": "Ops Sync Status", "options": "\nPending\nSuccess\nFailed", "default": "Pending"},
-        {"fieldname": "ops_reference", "fieldtype": "Data", "label": "Ops Reference"},
-        {"fieldname": "ops_error_message", "fieldtype": "Small Text", "label": "Ops Error Message"},
-        {"fieldname": "column_break_sync", "fieldtype": "Column Break"},
-        {"fieldname": "legacy_sync_status", "fieldtype": "Select", "label": "Legacy Sync Status", "options": "\nPending\nSuccess\nFailed", "default": "Pending"},
-        {"fieldname": "legacy_reference", "fieldtype": "Data", "label": "Legacy Reference"},
-        {"fieldname": "legacy_error_message", "fieldtype": "Small Text", "label": "Legacy Error Message"},
-        {"fieldname": "sync_status", "fieldtype": "Select", "label": "Sync Status", "options": "\nPending\nSynced\nFailed\nPartial", "default": "Pending"},
-        {"fieldname": "error_log_summary", "fieldtype": "Small Text", "label": "Error Log Summary"},
-        {"fieldname": "submitted_by", "fieldtype": "Link", "label": "Submitted By", "options": "Console User"},
-        {"fieldname": "payload_snapshot", "fieldtype": "Code", "label": "Payload Snapshot", "options": "JSON"},
-        {"fieldname": "submit_error", "fieldtype": "Small Text", "label": "Auto-Submit Error", "read_only": 1, "description": "Set when the Ops leg succeeded but the local mirror could not auto-submit. Visible so a stuck draft (ops_sync_status=Success, docstatus=0) is never silent."},
-        {"fieldname": "amended_from", "fieldtype": "Link", "label": "Amended From", "options": "Console Finishing Pickup Entry", "read_only": 1, "no_copy": 1, "print_hide": 1}
+        {
+            "fieldname": "process_code",
+            "fieldtype": "Data",
+            "label": "Process Code",
+            "read_only": 1,
+            "default": "FINISHING_PICKUP"
+        },
+        {
+            "fieldname": "reference_id",
+            "fieldtype": "Data",
+            "label": "Reference ID",
+            "read_only": 1
+        },
+        {
+            "fieldname": "naming_series",
+            "fieldtype": "Select",
+            "label": "Naming Series",
+            "options": "CFPE-.YYYY.-",
+            "reqd": 1
+        },
+        {
+            "fieldname": "entry_date",
+            "fieldtype": "Date",
+            "label": "Entry Date",
+            "default": "Today"
+        },
+        {
+            "fieldname": "operator_id",
+            "fieldtype": "Link",
+            "label": "Issued To (Operator)",
+            "options": "Console Employee"
+        },
+        {
+            "fieldname": "operator_name",
+            "fieldtype": "Data",
+            "label": "Operator Name"
+        },
+        {
+            "fieldname": "column_break_head",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "scan_lot_number",
+            "fieldtype": "Data",
+            "label": "Scan Lot",
+            "options": "Barcode",
+            "in_list_view": 1
+        },
+        {
+            "fieldname": "lot_number",
+            "fieldtype": "Data",
+            "label": "Lot Number"
+        },
+        {
+            "fieldname": "batch_no",
+            "fieldtype": "Data",
+            "label": "Batch No"
+        },
+        {
+            "fieldname": "spp_batch_no",
+            "fieldtype": "Data",
+            "label": "SPP Batch No"
+        },
+        {
+            "fieldname": "operation_section",
+            "fieldtype": "Section Break",
+            "label": "Operation"
+        },
+        {
+            "fieldname": "mould",
+            "fieldtype": "Data",
+            "label": "Mould",
+            "read_only": 1
+        },
+        {
+            "fieldname": "product_mould_definition",
+            "fieldtype": "Data",
+            "label": "Product Mould Definition",
+            "read_only": 1
+        },
+        {
+            "fieldname": "item",
+            "fieldtype": "Link",
+            "label": "Item",
+            "options": "Console Item"
+        },
+        {
+            "fieldname": "operation",
+            "fieldtype": "Link",
+            "label": "Operation",
+            "options": "Console Operation",
+            "in_list_view": 1
+        },
+        {
+            "fieldname": "column_break_op",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "is_first_pickup",
+            "fieldtype": "Check",
+            "label": "Is First Pickup",
+            "description": "First pickup moves stock F1-Store -> F1-Finishing. Later pickups only re-tag the operation (no warehouse move).",
+            "default": "1"
+        },
+        {
+            "fieldname": "previous_operation",
+            "fieldtype": "Data",
+            "label": "Previous Operation",
+            "description": "On a re-tag (not first pickup), the operation the stock was previously tagged to."
+        },
+        {
+            "fieldname": "qty",
+            "fieldtype": "Float",
+            "label": "Qty (Nos)"
+        },
+        {
+            "fieldname": "product_weight",
+            "fieldtype": "Float",
+            "label": "Issued Weight (Kg)"
+        },
+        {
+            "fieldname": "source_warehouse",
+            "fieldtype": "Data",
+            "label": "Source Warehouse"
+        },
+        {
+            "fieldname": "target_warehouse",
+            "fieldtype": "Data",
+            "label": "Target Warehouse"
+        },
+        {
+            "fieldname": "sync_section",
+            "fieldtype": "Section Break",
+            "label": "Sync"
+        },
+        {
+            "fieldname": "ops_sync_status",
+            "fieldtype": "Select",
+            "label": "Ops Sync Status",
+            "options": "\nPending\nSuccess\nFailed",
+            "default": "Pending"
+        },
+        {
+            "fieldname": "ops_reference",
+            "fieldtype": "Data",
+            "label": "Ops Reference"
+        },
+        {
+            "fieldname": "ops_error_message",
+            "fieldtype": "Small Text",
+            "label": "Ops Error Message"
+        },
+        {
+            "fieldname": "column_break_sync",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "legacy_sync_status",
+            "fieldtype": "Select",
+            "label": "Legacy Sync Status",
+            "options": "\nPending\nSuccess\nFailed",
+            "default": "Pending"
+        },
+        {
+            "fieldname": "legacy_reference",
+            "fieldtype": "Data",
+            "label": "Legacy Reference"
+        },
+        {
+            "fieldname": "legacy_error_message",
+            "fieldtype": "Small Text",
+            "label": "Legacy Error Message"
+        },
+        {
+            "fieldname": "sync_status",
+            "fieldtype": "Select",
+            "label": "Sync Status",
+            "options": "\nPending\nSynced\nFailed\nPartial",
+            "default": "Pending"
+        },
+        {
+            "fieldname": "error_log_summary",
+            "fieldtype": "Small Text",
+            "label": "Error Log Summary"
+        },
+        {
+            "fieldname": "submitted_by",
+            "fieldtype": "Link",
+            "label": "Submitted By",
+            "options": "Console User"
+        },
+        {
+            "fieldname": "payload_snapshot",
+            "fieldtype": "Code",
+            "label": "Payload Snapshot",
+            "options": "JSON"
+        },
+        {
+            "fieldname": "submit_error",
+            "fieldtype": "Small Text",
+            "label": "Auto-Submit Error",
+            "read_only": 1,
+            "description": "Set when the Ops leg succeeded but the local mirror could not auto-submit. Visible so a stuck draft (ops_sync_status=Success, docstatus=0) is never silent."
+        },
+        {
+            "fieldname": "amended_from",
+            "fieldtype": "Link",
+            "label": "Amended From",
+            "options": "Console Finishing Pickup Entry",
+            "read_only": 1,
+            "no_copy": 1,
+            "print_hide": 1
+        }
     ],
     "index_web_pages_for_search": 1,
     "is_submittable": 1,
@@ -97,7 +271,35 @@
     "naming_rule": "By \"Naming Series\" field",
     "owner": "Administrator",
     "permissions": [
-        {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "share": 1, "submit": 1, "write": 1, "cancel": 1}
+        {
+            "cancel": 1,
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "System Manager",
+            "share": 1,
+            "submit": 1,
+            "write": 1
+        },
+        {
+            "amend": 1,
+            "cancel": 0,
+            "create": 1,
+            "delete": 0,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "Console Operator",
+            "share": 0,
+            "submit": 1,
+            "write": 1
+        }
     ],
     "sort_field": "modified",
     "sort_order": "DESC",
