@@ -1216,7 +1216,7 @@ def run():
         "component_name": "SubLotProcessEntry",
         "entry_role": "Finishing Operator",
         "output_doctypes": "Sub Lot Process, Sub Lot Entry, Work Order, Job Card",
-        "sync_strategy": "New ERP Only",
+        "sync_strategy": "Both (Parallel)",
         "warehouses": [
           {
             "purpose": "Source",
@@ -1244,6 +1244,16 @@ def run():
               "__submit": True
             }),
             "error_handling": "Halt"
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "SUB_LOT_PROCESS",
+              "reference_id": "{{reference_id}}"
+            })
           }
         ],
         "steps": [
@@ -1355,6 +1365,16 @@ def run():
               "fg_completed_qty": "{{deflash_receipt_se.fg_completed_qty}}",
               "items": "{{deflash_receipt_se.items}}",
               "__submit": True
+            })
+          },
+          {
+            "action_id": "legacy_sync",
+            "action_type": "call_method",
+            "target_doctype": "Legacy Sync Mapping",
+            "condition": "target_system == 'Legacy'",
+            "payload_template": json.dumps({
+              "process_type": "DEFLASH_RECEIVING",
+              "reference_id": "{{reference_id}}"
             })
           }
         ],
