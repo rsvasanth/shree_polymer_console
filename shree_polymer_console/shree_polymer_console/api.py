@@ -4807,6 +4807,41 @@ def _deflash_produced_item(received_item, payload_production_item=None):
     return candidates[-1] if candidates else (payload_production_item or received_item)
 
 
+def _deflash_piece_weight_kgs(received_item, lot=None, mould=None):
+    """Per-piece weight (Kg) for a deflash-receiving lot, weight->Nos conversion.
+
+    Used when the receiving frontend sends qty_received_nos = 0: recover the piece
+    count from product_weight. Resolution order:
+      1. `_resolve_inspection_piece_kg(mould, item, lot)` when a mould is known
+         (moulded-chain lots carry the mould through the payload).
+      2. The active Console Mould Specification for the received item that actually
+         has a non-zero weight. An item can have >1 active spec (a blank duplicate
+         alongside the real one — e.g. T4012 TI has both an empty
+         ACC-ASS-...-T4012 TI and a populated TI-4012-A-T4012 TI), so filter on a
+         populated one_no_qty_equal_kgs and take it directly rather than requiring
+         a single match. This is the MR-origin path (no work plan, no mould in the
+         payload).
+    Returns Kg per piece, or None.
+    """
+    if mould:
+        pk = _resolve_inspection_piece_kg(mould, received_item, lot)
+        if pk and pk > 0:
+            return flt(pk, 6)
+
+    if received_item:
+        spec = frappe.db.get_value(
+            "Console Mould Specification",
+            {"spp_ref": received_item, "is_active": 1, "one_no_qty_equal_kgs": [">", 0]},
+            "name",
+            order_by="modified desc",
+        )
+        if spec:
+            pk = _piece_weight_kgs(spec)
+            if pk and pk > 0:
+                return flt(pk, 6)
+    return None
+
+
 def _normalise_deflash_receiving_payload(payload):
     """Legacy Deflashing Receipt Entry.make_stock_entry, ported declaratively.
 
@@ -4851,10 +4886,9 @@ def _normalise_deflash_receiving_payload(payload):
     # weight. This guards against the dispatch frontend sending the wrong nos
     # value (it was previously pre-filling qtyOverride with kg stock qty).
     if qty_in_nos <= 0 and product_weight > 0:
-        mould_spec = (payload.get("mould_reference")
-                      or payload.get("mould_spec")
-                      or (received_item and received_item.replace("T", "M")))
-        piece_wt = _piece_weight_kgs(mould_spec) if mould_spec else None
+        piece_wt = _deflash_piece_weight_kgs(
+            received_item, lot,
+            payload.get("mould_reference") or payload.get("mould_spec"))
         if piece_wt and piece_wt > 0:
             qty_in_nos = round(product_weight / piece_wt)
 

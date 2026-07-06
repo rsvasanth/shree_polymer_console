@@ -41,6 +41,7 @@ interface LotInfo {
     batch_no: string
     dispatch_reference: string
     qty_despatched_nos: number
+    piece_kgs: number
 }
 
 
@@ -145,11 +146,20 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
                 batch_no: msg.batch_no || '',
                 dispatch_reference: msg.dispatch_reference || '',
                 qty_despatched_nos: parseFloat(msg.qty_despatched_nos) || 0,
+                piece_kgs: parseFloat(msg.one_no_qty_equal_kgs) || 0,
             })
             // Pre-fill the expected product weight (Kg) from the scan so the
             // operator isn't left with a blank box (factory feedback item 6).
             const sysWeight = parseFloat(msg.product_weight) || 0
             if (sysWeight > 0) setProductWeight(sysWeight.toFixed(3))
+            // Pre-fill Qty Received (Nos) from product weight ÷ piece weight so
+            // the operator isn't left with a blank Nos box. Leaving it blank sent
+            // qty_received_nos = 0, which skipped the Ops Stock Entry entirely
+            // (MES-LOG-2026-05259). Operator can still override.
+            const pieceKg = parseFloat(msg.one_no_qty_equal_kgs) || 0
+            if (sysWeight > 0 && pieceKg > 0) {
+                setQtyReceivedNos(String(Math.round(sysWeight / pieceKg)))
+            }
             // Vendor returned by lot lookup wins (the originating dispatch's vendor)
             if (msg.vendor_warehouse_id) {
                 setVendor({
@@ -405,7 +415,17 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
                                         min="0"
                                         step="0.001"
                                         value={productWeight}
-                                        onChange={(e) => setProductWeight(e.target.value)}
+                                        onChange={(e) => {
+                                            const v = e.target.value
+                                            setProductWeight(v)
+                                            // Keep Qty Received (Nos) in step with the
+                                            // weighed product weight when piece weight is known.
+                                            const w = parseFloat(v) || 0
+                                            const pk = lot?.piece_kgs || 0
+                                            if (w > 0 && pk > 0) {
+                                                setQtyReceivedNos(String(Math.round(w / pk)))
+                                            }
+                                        }}
                                         className="font-mono text-lg h-12"
                                         placeholder="0.000"
                                     />
