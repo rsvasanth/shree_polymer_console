@@ -2035,7 +2035,8 @@ def _assert_chain_order(process_code, context):
         ):
             frappe.throw(f"Deflash Dispatch already recorded or in progress for lot {lot}.")
 
-        if not frappe.db.exists(
+        is_mr = context.get("is_mr_origin") or _resolve_mr_fg_context(lot)
+        if not is_mr and not frappe.db.exists(
             "Console SPP QC Inspection",
             {"lot_no": ["in", _lot_chain_candidates(lot)],
              "inspection_type": "Lot Inspection", "ops_sync_status": ["in", ["Synced", "Success"]]},
