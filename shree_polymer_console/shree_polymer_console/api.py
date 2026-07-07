@@ -443,12 +443,18 @@ def _resolve_mr_fg_context(lot_no):
     row = cache[0]
 
     # 2. MR-ORIGIN GATE — the batch must trace to a received SPP Material Receipt.
+    # Match against the FULL lot-chain candidate set (T/P/F/bare), not just the
+    # resolved cache row's exact batch. A moulded MR item (T<lot>) is REBATCHED to
+    # P<lot> by Deflash Receiving's Manufacture SE, so at Incoming Inspection the
+    # cache row is the P-batch while the MR receipt item still carries the T-batch.
+    # Exact-batch matching lost the MR trace across that boundary and wrongly threw
+    # "not found in Console Work Planning".
     mr = frappe.db.get_value(
-        "Console SPP Material Receipt Item", {"batch_no": row.batch_no},
+        "Console SPP Material Receipt Item", {"batch_no": ["in", cands]},
         ["item_code", "product_mould_definition", "one_no_qty_equal_kgs", "parent"],
         as_dict=True,
     ) or frappe.db.get_value(
-        "Console SPP Material Receipt Item", {"spp_batch_no": row.spp_batch_no},
+        "Console SPP Material Receipt Item", {"spp_batch_no": ["in", cands]},
         ["item_code", "product_mould_definition", "one_no_qty_equal_kgs", "parent"],
         as_dict=True,
     )
