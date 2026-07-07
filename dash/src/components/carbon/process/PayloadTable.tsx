@@ -54,7 +54,7 @@ export function PayloadTable({
     return (
         <TableContainer
             title={
-                <span className="flex items-center gap-2">
+                <span className="spp-row">
                     {title}
                     <Tag type="blue" size="sm">
                         {rows.length}
@@ -62,11 +62,11 @@ export function PayloadTable({
                 </span>
             }
             description={meta}
-            className="flex-1 min-h-0 flex flex-col"
+            className="spp-fill-column"
         >
-            <div className="flex-1 min-h-0 overflow-auto">
+            <div className="spp-scroll">
                 {rows.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center gap-2 p-8 text-center">
+                    <div className="spp-empty-state">
                         <h4 className="spp-section-title">{emptyTitle}</h4>
                         {emptyDescription && (
                             <p className="spp-text-secondary">{emptyDescription}</p>

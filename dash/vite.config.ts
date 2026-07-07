@@ -17,9 +17,12 @@ export default defineConfig({
     }
   },
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, 'src')
-    }
+    alias: [
+      { find: '@', replacement: path.resolve(__dirname, 'src') },
+      // Carbon's @font-face src urls default to '~@ibm/plex/...'; resolve the
+      // webpack-style '~' prefix so Vite bundles the self-hosted Plex fonts.
+      { find: /^~@ibm\/plex/, replacement: path.resolve(__dirname, 'node_modules/@ibm/plex') },
+    ]
   },
   build: {
     outDir: '../shree_polymer_console/public/dash',

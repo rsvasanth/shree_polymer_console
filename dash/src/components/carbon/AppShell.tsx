@@ -95,7 +95,7 @@ export function AppShell({ onNavigate, children }: AppShellProps) {
           MES Console
         </HeaderName>
         <HeaderGlobalBar>
-          <div className="flex items-center gap-3 pr-3">
+          <div className="spp-row">
             <ConnectivityStatus />
             <UserBadge />
           </div>
@@ -161,7 +161,7 @@ export function AppShell({ onNavigate, children }: AppShellProps) {
         </SideNavItems>
       </SideNav>
 
-      <Content className="h-[calc(100vh-3rem)] overflow-hidden p-0">{children}</Content>
+      <Content className="spp-app-content">{children}</Content>
     </>
   )
 }

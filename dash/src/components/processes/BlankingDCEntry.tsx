@@ -363,7 +363,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
             onCancel={onCancel}
         >
             <Tile>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="spp-field-row">
                     <ComboBox
                         id="bdc-operator"
                         titleText="Operator"
@@ -401,9 +401,9 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                 />
             )}
 
-            <div className="flex-1 flex flex-col md:flex-row gap-4 min-h-0">
+            <div className="spp-columns">
                 {/* Scan sequence */}
-                <Tile className="w-full md:w-96 shrink-0 overflow-y-auto">
+                <Tile className="spp-side-panel">
                     <Stack gap={6}>
                         <h3 className="spp-section-title">Scan sequence</h3>
 
@@ -464,7 +464,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                                         onChange={e => setBinBarcode(e.target.value)}
                                         disabled={isValidating}
                                     />
-                                    <div className="flex flex-wrap gap-2">
+                                    <div className="spp-row">
                                         <Button
                                             type="submit"
                                             kind="primary"
@@ -499,7 +499,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                                             : `Tare weight ${activeBinData.bin_weight} kg`
                                     }
                                 />
-                                <div className="flex flex-wrap gap-2">
+                                <div className="spp-row">
                                     <Button
                                         kind="primary"
                                         size="md"
@@ -524,7 +524,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                 </Tile>
 
                 {/* Draft payload */}
-                <div className="flex-1 flex flex-col min-h-0 gap-4">
+                <div className="spp-fill-column">
                     <PayloadTable
                         title="Draft payload"
                         meta={`Total net weight ${totalNetWeight.toFixed(2)} kg`}
@@ -556,7 +556,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                         emptyTitle="No bins mapped"
                         emptyDescription="Complete the scan sequence on the left to build the transfer manifest."
                     />
-                    <div className="flex justify-end gap-3 shrink-0">
+                    <div className="spp-actions-end">
                         <Button kind="secondary" onClick={onCancel} disabled={isSubmitting}>
                             Abort process
                         </Button>
@@ -591,7 +591,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                     {submissionResult?.results && (
                         <Stack gap={3}>
                             {submissionResult.results.map((r: any) => (
-                                <div key={r.target} className="flex items-center justify-between gap-4">
+                                <div key={r.target} className="spp-row spp-row--between">
                                     <span>{r.target}</span>
                                     {r.status === 'Pending' || r.status === 'Processing' ? (
                                         <InlineLoading description={r.status} />
