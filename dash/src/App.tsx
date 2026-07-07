@@ -1,6 +1,5 @@
 import { FrappeProvider, useFrappeAuth } from 'frappe-react-sdk'
-import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
-import { AppSidebar } from "@/components/app-sidebar"
+import { AppShell } from "@/components/carbon/AppShell"
 import { LoginPage } from "@/pages/LoginPage"
 import SettingsPage from "@/pages/SettingsPage"
 import HistoryPage from "@/pages/HistoryPage"
@@ -180,9 +179,7 @@ function App() {
 
   // Authenticated - show main app
   return (
-    <SidebarProvider>
-      <AppSidebar onNavigate={handleNavigate} />
-      <SidebarInset>
+    <AppShell onNavigate={handleNavigate}>
         {appState.activePage === 'dashboard' && (
           <PageShell breadcrumb={[{ label: 'Command Center' }]}>
             <DashboardContent onNavigate={handleNavigate} />
@@ -228,8 +225,7 @@ function App() {
             />
           </PageShell>
         )}
-      </SidebarInset>
-    </SidebarProvider>
+    </AppShell>
   )
 }
 
