@@ -258,7 +258,7 @@
    "fieldtype": "Float",
    "label": "1 No = ? Kgs",
    "precision": "6",
-   "description": "Snapshotted from Console Mould Specification at validate time."
+   "description": "Snapshotted from Console Product Mould Definition at validate time."
   },
   {
    "fieldname": "one_kg_equal_nos",

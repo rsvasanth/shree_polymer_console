@@ -85,10 +85,11 @@ class TestConsoleSPPQCInspection(FrappeTestCase):
             "asset_name": TEST_MOULD,
             "item_code": TEST_ITEM,
         })
-        _ensure_master("Console Mould Specification", TEST_MOULD, {
+        _ensure_master("Console Product Mould Definition", TEST_MOULD, {
             "naming_id": TEST_MOULD,
             "mould_ref": TEST_MOULD,
             "one_no_qty_equal_kgs": 0.050,
+            "is_active": 1,
         })
 
         # Per-item template override (Lot Inspection) — used by override-priority test
