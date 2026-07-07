@@ -1136,7 +1136,8 @@ def get_available_moulds(item_code=None) -> list:
                 SELECT DISTINCT
                     ca.name,
                     ca.asset_name,
-                    pmd.name         AS spec_name,
+                    COALESCE(NULLIF(pmd.mould_item_name, ''), NULLIF(pmd.naming_id, ''), ca.asset_name)
+                                     AS spec_name,
                     pmd.spp_ref      AS item_code,
                     ca.item_name,
                     pmd.mould_status
@@ -1147,7 +1148,7 @@ def get_available_moulds(item_code=None) -> list:
                   AND pmd.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
                 ORDER BY
                     FIELD(pmd.mould_status, 'ACTIVE', 'SPARE', 'DEV'),
-                    pmd.name
+                    spec_name
             """, {"item_code": item_code}, as_dict=True)
 
         # No item filter — full list of ACTIVE/SPARE/DEV moulds.
@@ -1155,7 +1156,8 @@ def get_available_moulds(item_code=None) -> list:
             SELECT DISTINCT
                 ca.name,
                 ca.asset_name,
-                pmd.name         AS spec_name,
+                COALESCE(NULLIF(pmd.mould_item_name, ''), NULLIF(pmd.naming_id, ''), ca.asset_name)
+                                 AS spec_name,
                 ca.item_code,
                 ca.item_name,
                 pmd.mould_status
@@ -1163,7 +1165,7 @@ def get_available_moulds(item_code=None) -> list:
             INNER JOIN `tabConsole Product Mould Definition` pmd
                 ON pmd.mould_ref = ca.name
             WHERE pmd.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
-            ORDER BY pmd.name
+            ORDER BY spec_name
         """, as_dict=True)
     except Exception:
         frappe.log_error(title="get_available_moulds", message=frappe.get_traceback())
@@ -11623,8 +11625,14 @@ def orchestrate_work_planning_sync(doc):
             # PMD.naming_id is the legacy Mould-Specification-style id
             # ("MLD-5003-I-T5003") that Legacy Work Planning validates against.
             # (PMD.name is an integer and PMD.ops_name is a concatenated form —
-            # neither is the legacy identifier, so use naming_id.)
-            legacy_mould_id = mould_spec.naming_id or item.mould
+            # neither is the legacy identifier.) naming_id can be blank on a
+            # not-yet-resynced mirror row, so reconstruct it from
+            # "<mould_item_name>-<spp_ref>" (the same legacy naming convention)
+            # before falling back to the asset id.
+            legacy_mould_id = mould_spec.naming_id
+            if not legacy_mould_id and mould_spec.mould_item_name and mould_spec.spp_ref:
+                legacy_mould_id = f"{mould_spec.mould_item_name}-{mould_spec.spp_ref}"
+            legacy_mould_id = legacy_mould_id or item.mould
 
         items.append({
             "item": item.item,
