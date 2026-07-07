@@ -6,8 +6,8 @@ import {
     Tag,
     InlineNotification,
     Modal,
+    ComboBox,
 } from '@carbon/react'
-import { LayoutGrid } from 'lucide-react'
 import {
     CheckmarkFilled,
     ErrorFilled,
@@ -18,10 +18,10 @@ import {
     ArrowRight,
     Search,
     User,
+    Grid,
 } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { IconButton } from '@/components/shared/IconButton'
-import { SearchableSelect } from '@/components/ui/searchable-select'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
@@ -213,7 +213,7 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
 
     return (
         <ProcessScreen
-            icon={LayoutGrid}
+            icon={Grid}
             title="Cut Bit Transfer"
             subtitle="Material Consolidation — Maturation Flow"
             date={format(now, 'yyyy-MM-dd')}
@@ -225,14 +225,17 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                         <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1">
                             <User size={12} /> Process Operator
                         </label>
-                        <SearchableSelect
+                        <ComboBox
+                            id="operator-select"
+                            titleText=""
                             placeholder="SELECT OPERATOR..."
-                            options={employeesList.map((emp: any) => ({
+                            items={employeesList.map((emp: any) => ({
                                 value: emp.employee_id,
                                 label: `${emp.employee_name} (${emp.employee_id})`
                             }))}
-                            value={operator}
-                            onChange={handleOperatorSelect}
+                            itemToString={(item) => item?.label ?? ''}
+                            selectedItem={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` })).find((o: any) => o.value === operator) ?? null}
+                            onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.value ?? '')}
                             className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-sm shadow-none placeholder:text-slate-500"
                         />
                         {operatorListEmpty ? (

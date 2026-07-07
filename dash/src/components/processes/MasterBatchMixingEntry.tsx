@@ -12,7 +12,7 @@ import { Time, User, Package, Scale, CheckmarkFilled, WarningFilled, Warning, Se
 import { format } from 'date-fns'
 import { StockCacheTable } from '../shared/StockCacheTable'
 
-import { SearchableSelect } from '@/components/ui/searchable-select'
+import { ComboBox } from '@carbon/react'
 import { PayloadPreview } from '../shared/PayloadPreview'
 
 import type { MasterBatchMixingEntryProps } from './types'
@@ -926,11 +926,14 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                         <div className="text-xs uppercase tracking-widest text-gray-500 font-bold flex items-center gap-1">
                             <User size={12} /> Operator
                         </div>
-                        <SearchableSelect
+                        <ComboBox
+                            id="operator-select"
+                            titleText=""
                             placeholder="Select operator..."
-                            options={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` }))}
-                            value={operator}
-                            onChange={handleOperatorSelect}
+                            items={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` }))}
+                            itemToString={(item) => item?.label ?? ''}
+                            selectedItem={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` })).find((o: any) => o.value === operator) ?? null}
+                            onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.value ?? '')}
                             disabled={currentStep !== 'initial'}
                             className="h-10"
                         />
@@ -939,12 +942,14 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                         <div className="text-xs uppercase tracking-widest text-gray-500 font-bold flex items-center gap-1">
                             <Package size={12} /> Produced Item
                         </div>
-                        <SearchableSelect
+                        <ComboBox
                             id="produced-item-select"
+                            titleText=""
                             placeholder="Select produced item..."
-                            options={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))}
-                            value={producedItem}
-                            onChange={handleProducedItemSelect}
+                            items={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))}
+                            itemToString={(item) => item?.label ?? ''}
+                            selectedItem={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` })).find((o: any) => o.value === producedItem) ?? null}
+                            onChange={({ selectedItem }) => handleProducedItemSelect(selectedItem?.value ?? '')}
                             disabled={currentStep !== 'initial'}
                             className="h-10"
                         />

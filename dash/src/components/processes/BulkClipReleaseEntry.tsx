@@ -1,39 +1,29 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
+import {
+    Button,
+    TextInput,
+    InlineNotification,
+    Modal,
+    Tile,
+    InlineLoading,
+    ComboBox,
+    Tag,
+} from '@carbon/react'
 import { IconButton } from '@/components/shared/IconButton'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Separator } from '@/components/ui/separator'
-import { 
-    CheckCircle2, 
-    AlertCircle, 
-    Barcode, 
-    Trash2, 
-    RotateCcw,
-    Database,
+import {
+    CheckmarkFilled,
+    WarningFilled,
+    Barcode,
+    TrashCan,
+    Renew,
+    DataBase,
     Package,
     ArrowRight,
     Search,
-    Loader2,
-    LayoutGrid,
-    Clock,
-    Calendar,
     User,
-    SearchCheck
-} from 'lucide-react'
+} from '@carbon/icons-react'
 import { format } from 'date-fns'
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription,
-} from "@/components/ui/dialog"
-import { SearchableSelect } from '@/components/ui/searchable-select'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
@@ -84,9 +74,9 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
 
         try {
             // Pass the current scanned barcodes to avoid duplicates in the same batch
-            const res = await validateClip({ 
-                barcode, 
-                draft_barcodes: JSON.stringify(scannedClips.map(c => c.clip_name)) 
+            const res = await validateClip({
+                barcode,
+                draft_barcodes: JSON.stringify(scannedClips.map(c => c.clip_name))
             })
             const result = res?.message || res
 
@@ -179,7 +169,7 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
             // 3. Finalize Status
             const finalStatus = allResults.every(r => r.status === 'Success') ? 'Success'
                 : allResults.some(r => r.status === 'Success') ? 'Partial Success' : 'Failed'
-            
+
             setSubmissionResult(prev => ({ ...prev, status: finalStatus, released_count: scannedClips.length }))
 
         } catch (err: any) {
@@ -189,9 +179,14 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
         }
     }
 
+    const employeeItems = employeesList.map((emp: any) => ({
+        id: emp.employee_id,
+        label: `${emp.employee_name} (${emp.employee_id})`
+    }))
+
     return (
         <ProcessScreen
-            icon={RotateCcw}
+            icon={Renew}
             title="Bulk Clip Release"
             subtitle="Inventory Recovery — Resource Cycle"
             date={format(new Date(), 'yyyy-MM-dd')}
@@ -200,37 +195,41 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
         >
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1">
-                            <User className="h-3 w-3" /> Process Operator
-                        </Label>
-                        <SearchableSelect
+                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1">
+                            <User size={12} className="h-3 w-3" /> Process Operator
+                        </label>
+                        <ComboBox
+                            id="bcr-operator"
+                            items={employeeItems}
+                            itemToString={(item: any) => item?.label ?? ''}
+                            selectedItem={operator ? employeeItems.find((i: any) => i.id === operator) ?? null : null}
+                            onChange={({ selectedItem }: any) => {
+                                if (selectedItem) setOperator(selectedItem.id)
+                            }}
                             placeholder="SELECT OPERATOR..."
-                            options={employeesList.map((emp: any) => ({
-                                value: emp.employee_id,
-                                label: `${emp.employee_name} (${emp.employee_id})`
-                            }))}
-                            value={operator}
-                            onChange={(val) => setOperator(val)}
+                            titleText=""
                             className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-sm shadow-none placeholder:text-slate-500"
                         />
                     </div>
                     <div className="space-y-2">
-                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1">
-                            <Barcode className="h-3 w-3" /> Scan Asset Barcode
-                        </Label>
+                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1">
+                            <Barcode size={12} className="h-3 w-3" /> Scan Asset Barcode
+                        </label>
                         <form onSubmit={handleScan} className="flex gap-2">
                             <div className="relative flex-1">
-                                <Input
+                                <TextInput
+                                    id="bcr-barcode"
                                     ref={inputRef}
                                     placeholder={!operator ? 'SELECT OPERATOR FIRST...' : 'SCAN CLIP TO RELEASE...'}
                                     value={barcodeInput}
                                     onChange={(e) => setBarcodeInput(e.target.value)}
+                                    labelText=""
                                     disabled={!operator || isvalidating}
                                     className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-sm shadow-none placeholder:text-slate-500 px-4"
                                     autoFocus
                                 />
                             </div>
-                            <Button type="submit" size="lg" disabled={isvalidating || !operator} className="bg-blue-600 hover:bg-blue-700 font-semibold px-6/20">
+                            <Button kind="primary" type="submit" size="lg" disabled={isvalidating || !operator} className="bg-blue-600 hover:bg-blue-700 font-semibold px-6/20">
                                 {isvalidating ? 'CHECKING...' : 'TAG ASSET'}
                             </Button>
                         </form>
@@ -238,22 +237,23 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
                 </div>
 
             {error && (
-                <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 font-semibold animate-in zoom-in-95 duration-200">
-                    <AlertCircle className="h-5 w-5 text-white" />
-                    <AlertDescription className="text-sm text-white ml-2 uppercase tracking-wide">
-                        {error}
-                    </AlertDescription>
-                </Alert>
+                <InlineNotification
+                    kind="error"
+                    lowContrast
+                    hideCloseButton
+                    subtitle={error}
+                    className="animate-in zoom-in-95 duration-200"
+                />
             )}
 
             <div className="flex-1 overflow-hidden flex flex-col gap-4">
                  <div className="flex justify-between items-center px-2">
-                    <Label className="text-mini font-semibold text-slate-400 uppercase tracking-[0.2em]">
+                    <label className="text-mini font-semibold text-slate-400 uppercase tracking-[0.2em]">
                         Assets Queued for Release ({scannedClips.length})
-                    </Label>
+                    </label>
                     {scannedClips.length > 0 && (
-                        <button 
-                            onClick={() => setScannedClips([])} 
+                        <button
+                            onClick={() => setScannedClips([])}
                             className="text-mini text-destructive hover:underline font-semibold uppercase tracking-tighter"
                         >
                             Reset Entire Queue
@@ -277,7 +277,7 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
                                     <tr>
                                         <td colSpan={4} className="p-24 text-center">
                                             <div className="flex flex-col items-center opacity-30">
-                                                <SearchCheck className="h-16 w-16 mb-4 text-slate-400" />
+                                                <Search size={64} className="h-16 w-16 mb-4 text-slate-400" />
                                                 <p className="font-semibold uppercase tracking-widest text-xs text-slate-400">Queue Empty</p>
                                             </div>
                                         </td>
@@ -301,7 +301,7 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
                                                     onClick={() => removeClip(clip.clip_name)}
                                                     className="text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all font-semibold px-2 shadow-none"
                                                 >
-                                                    <Trash2 className="h-4 w-4" />
+                                                    <TrashCan size={16} className="h-4 w-4" />
                                                 </IconButton>
                                             </td>
                                         </tr>
@@ -313,14 +313,16 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
                 </div>
 
                 <div className="pt-2 flex gap-4">
-                    <Button variant="outline" size="lg" className="flex-1 h-16 text-lg font-semibold uppercase tracking-widest border-2" onClick={() => onCancel?.()}>
+                    <Button kind="secondary" size="lg" className="flex-1 h-16 text-lg font-semibold uppercase tracking-widest border-2" onClick={() => onCancel?.()}>
                         Back to Dashboard
                     </Button>
-                    <Button 
-                        size="lg" 
-                        className="flex-[2] h-16 text-xl font-semibold bg-primary hover:bg-primary/90/20 uppercase tracking-[0.2em]" 
+                    <Button
+                        kind="primary"
+                        size="lg"
+                        className="flex-[2] h-16 text-xl font-semibold bg-primary hover:bg-primary/90/20 uppercase tracking-[0.2em]"
                         disabled={scannedClips.length === 0 || isSubmitting}
                         onClick={handleRelease}
+                        renderIcon={isSubmitting ? InlineLoading : undefined}
                     >
                         {isSubmitting ? 'ORCHESTRATING...' : 'Unlock & Return to Inventory'}
                     </Button>
@@ -328,82 +330,78 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
             </div>
 
             {/* Orchestration Status Modal */}
-            <Dialog open={showSuccessModal} onOpenChange={(open) => {
-                if (!open) {
+            <Modal
+                open={showSuccessModal}
+                onRequestClose={() => {
                     setShowSuccessModal(false)
                     setScannedClips([])
                     referenceIdRef.current = null
                     onComplete?.(submissionResult)
+                }}
+                primaryButtonText="Start Next Release Batch"
+                onRequestSubmit={() => {
+                    setShowSuccessModal(false)
+                    setScannedClips([])
+                    referenceIdRef.current = null
+                    inputRef.current?.focus()
+                }}
+                modalHeading={
+                    submissionResult?.status === 'Success' ? 'Batch Released' :
+                    submissionResult?.status === 'Processing' ? 'Synchronizing...' : 'Sync Finished'
                 }
-            }}>
-                <DialogContent className="max-w-md bg-background border-2 border-green-500/20">
-                    <DialogHeader>
-                        <div className="flex justify-center mb-4">
-                            <div className={`h-20 w-20 rounded-full flex items-center justify-center border-4 ${submissionResult?.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' : 'bg-orange-500/10 border-orange-500/20 text-orange-600'}`}>
-                                {submissionResult?.status === 'Processing' ? <Loader2 className="h-10 w-10 animate-spin" /> : <CheckCircle2 className="h-10 w-10" />}
-                            </div>
-                        </div>
-                        <DialogTitle className="text-center text-3xl font-semibold uppercase tracking-tighter">
-                            {submissionResult?.status === 'Success' ? 'Batch Released' :
-                             submissionResult?.status === 'Processing' ? 'Synchronizing...' : 'Sync Finished'}
-                        </DialogTitle>
-                        <DialogDescription className="text-center text-lg font-bold text-slate-500 mt-2">
-                            {submissionResult?.status === 'Processing' ? 'Propagating asset updates...' : 'Assets are now marked "Available" in the grid.'}
-                        </DialogDescription>
-                    </DialogHeader>
+                modalLabel="Orchestration Status"
+            >
+                <div className="flex justify-center mb-4">
+                    <div className={`h-20 w-20 rounded-full flex items-center justify-center border-4 ${submissionResult?.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' : 'bg-orange-500/10 border-orange-500/20 text-orange-600'}`}>
+                        {submissionResult?.status === 'Processing' ? <InlineLoading /> : <CheckmarkFilled size={40} className="h-10 w-10" />}
+                    </div>
+                </div>
 
-                    <div className="space-y-4 py-4 px-2">
-                        {/* Process Metrics */}
-                        <div className="bg-table-header p-6 rounded-sm border border-slate-100 flex items-center justify-between">
-                            <div className="space-y-1">
-                                <Label className="text-mini font-semibold uppercase tracking-widest text-slate-400 block mb-1">Assets Recovered</Label>
-                                <p className="font-semibold text-2xl text-blue-600 leading-none">{scannedClips.length} <span className="text-xs text-slate-400 uppercase tracking-tighter ml-1 font-semibold">Clips</span></p>
-                            </div>
-                            <div className="h-12 w-12 bg-blue-500/10 rounded-sm flex items-center justify-center text-blue-600 border border-blue-500/20">
-                                <RotateCcw className="h-6 w-6" />
-                            </div>
-                        </div>
+                <p className="text-center text-lg font-bold text-slate-500 mt-2 mb-4">
+                    {submissionResult?.status === 'Processing' ? 'Propagating asset updates...' : 'Assets are now marked "Available" in the grid.'}
+                </p>
 
-                         {/* Status Breakdown */}
-                         <div className="space-y-3 pt-2">
-                            <Label className="text-mini font-semibold uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2 font-semibold">
-                                <Search className="h-3 w-3" />
-                                Orchestration Status
-                            </Label>
-                            <div className="space-y-1.5 font-semibold">
-                                {(submissionResult?.results || []).map((res: any, idx: number) => (
-                                    <div key={idx} className={`flex items-center justify-between p-4 rounded-sm border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' : res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' : 'bg-muted border-border'}`}>
-                                        <div className="flex items-center gap-4">
-                                            <div className={`h-10 w-10 rounded-sm flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' : 'bg-slate-500/10 border-slate-500/20 text-slate-400'}`}>
-                                                {res.target === 'Legacy' ? <Database className="h-5 w-5" /> : <Package className="h-5 w-5" />}
-                                            </div>
-                                            <div>
-                                                <div className="text-xs font-semibold uppercase tracking-tight">{res.target} System</div>
-                                                <div className="text-mini text-muted-foreground font-semibold uppercase tracking-tighter opacity-60">
-                                                    {res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <Badge variant="secondary" className={`font-semibold uppercase tracking-tighter text-tiny h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' : 'bg-slate-500 text-white'}`}>{res.status}</Badge>
-                                    </div>
-                                ))}
-                            </div>
+                <div className="space-y-4 py-4 px-2">
+                    {/* Process Metrics */}
+                    <div className="bg-table-header p-6 rounded-sm border border-slate-100 flex items-center justify-between">
+                        <div className="space-y-1">
+                            <label className="text-mini font-semibold uppercase tracking-widest text-slate-400 block mb-1">Assets Recovered</label>
+                            <p className="font-semibold text-2xl text-blue-600 leading-none">{scannedClips.length} <span className="text-xs text-slate-400 uppercase tracking-tighter ml-1 font-semibold">Clips</span></p>
+                        </div>
+                        <div className="h-12 w-12 bg-blue-500/10 rounded-sm flex items-center justify-center text-blue-600 border border-blue-500/20">
+                            <Renew size={24} className="h-6 w-6" />
                         </div>
                     </div>
-                    
-                    <Button 
-                        className="w-full h-14 text-lg font-semibold uppercase tracking-widest bg-slate-900 hover:bg-slate-800" 
-                        onClick={() => {
-                            setShowSuccessModal(false)
-                            setScannedClips([])
-                            referenceIdRef.current = null
-                            inputRef.current?.focus()
-                        }}
-                    >
-                        Start Next Release Batch
-                    </Button>
-                </DialogContent>
-            </Dialog>
+
+                     {/* Status Breakdown */}
+                     <div className="space-y-3 pt-2">
+                        <label className="text-mini font-semibold uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
+                            <Search size={12} className="h-3 w-3" />
+                            Orchestration Status
+                        </label>
+                        <div className="space-y-1.5 font-semibold">
+                            {(submissionResult?.results || []).map((res: any, idx: number) => (
+                                <div key={idx} className={`flex items-center justify-between p-4 rounded-sm border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' : res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' : 'bg-muted border-border'}`}>
+                                    <div className="flex items-center gap-4">
+                                        <div className={`h-10 w-10 rounded-sm flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' : 'bg-slate-500/10 border-slate-500/20 text-slate-400'}`}>
+                                            {res.target === 'Legacy' ? <DataBase size={20} className="h-5 w-5" /> : <Package size={20} className="h-5 w-5" />}
+                                        </div>
+                                        <div>
+                                            <div className="text-xs font-semibold uppercase tracking-tight">{res.target} System</div>
+                                            <div className="text-mini text-muted-foreground font-semibold uppercase tracking-tighter opacity-60">
+                                                {res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <Tag type={res.status === 'Success' ? 'green' : 'gray'} size="sm" className="font-semibold uppercase">
+                                        {res.status}
+                                    </Tag>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </Modal>
         </ProcessScreen>
     )
 }

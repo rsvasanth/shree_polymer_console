@@ -1,43 +1,34 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { IconButton } from '@/components/shared/IconButton'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Separator } from '@/components/ui/separator'
 import {
-    CheckCircle2,
-    AlertCircle,
+    Button,
+    TextInput,
+    InlineNotification,
+    Modal,
+    Tile,
+    InlineLoading,
+    ComboBox,
+    Tag,
+} from '@carbon/react'
+import { IconButton } from '@/components/shared/IconButton'
+import {
+    CheckmarkFilled,
+    WarningFilled,
     Barcode,
-    Trash2,
-    Database,
+    TrashCan,
+    DataBase,
     Package,
     ArrowRight,
     Search,
-    Loader2,
     Box,
     User,
-    Calendar,
-    Clock,
-    PlusCircle,
-    SearchCheck,
-    LayoutGrid,
-    Backpack,
-    Scale,
-    Layers
-} from 'lucide-react'
+    AddFilled,
+    Grid,
+    Scales,
+    Layers,
+} from '@carbon/icons-react'
 import { format } from 'date-fns'
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog"
-import { SearchableSelect } from '@/components/ui/searchable-select'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 import { flt } from '@/lib/utils'
@@ -92,16 +83,16 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
     const [draftItems, setDraftItems] = useState<BlankingDraftItem[]>([])
     const [operator, setOperator] = useState<string>('')
     const [itemToProduce, setItemToProduce] = useState<string>('')
-    
+
     // Scan states
     const [clipBarcode, setClipBarcode] = useState<string>('')
     const [binBarcode, setBinBarcode] = useState<string>('')
     const [grossWeight, setGrossWeight] = useState<string>('')
-    
+
     // Active scan resolution
     const [activeClipData, setActiveClipData] = useState<any>(null)
     const [activeBinData, setActiveBinData] = useState<any>(null)
-    
+
     const [isValidating, setIsValidating] = useState<boolean>(false)
     const [error, setError] = useState<string>('')
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
@@ -126,7 +117,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
         { required_role: 'Blanker', fallback_to_active: 1 }
     )
     const employeesList = Array.isArray(availableEmployees) ? availableEmployees : (availableEmployees as any)?.message || []
-    
+
     const { data: availableItems } = useFrappeGetCall<any[]>(
         'shree_polymer_console.shree_polymer_console.api.get_available_items',
         { item_groups: JSON.stringify(itemGroups) },
@@ -149,7 +140,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
             setError('Please select operator and item before scanning.')
             return
         }
-        
+
         if (draftItems.find(d => d.sheeting_clip === barcode)) {
             setError(`Clip ${barcode} has already been scanned.`)
             setClipBarcode('')
@@ -219,19 +210,19 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
             setError('Please enter a valid Gross Weight')
             return
         }
-        
+
         if (gw <= activeBinData.bin_weight) {
             setError(`Gross Weight must be greater than Bin Tare Weight (${activeBinData.bin_weight} Kgs)`)
             return
         }
-        
+
         const nw = gw - activeBinData.bin_weight
-        
+
         if (nw > activeClipData.qty) {
             setError(`Net weight (${nw.toFixed(2)} Kgs) exceeds available clip quantity (${activeClipData.qty} Kgs)`)
             return
         }
-        
+
         const draft: BlankingDraftItem = {
             id: Math.random().toString(36).substring(2, 15) + Date.now().toString(36),
             sheeting_clip: activeClipData.sheeting_clip,
@@ -243,16 +234,16 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
             net_weight: nw,
             item_to_produce: itemToProduce
         }
-        
+
         setDraftItems(prev => [draft, ...prev])
-        
+
         setActiveClipData(null)
         setActiveBinData(null)
         setClipBarcode('')
         setBinBarcode('')
         setGrossWeight('')
         setError('')
-        
+
         setTimeout(() => clipInputRef.current?.focus(), 100)
     }
 
@@ -364,6 +355,9 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
 
     const totalNetWeight = draftItems.reduce((acc, curr) => acc + curr.net_weight, 0)
 
+    const employeeItems = employeesList.map((e: any) => ({ id: e.name, label: e.employee_name || e.name }))
+    const itemItems = itemsList.map((e: any) => ({ id: e.name, label: e.item_code || e.name }))
+
     return (
         <ProcessScreen
             icon={Layers}
@@ -375,37 +369,44 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
         >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                            <User className="w-3.5 h-3.5" /> Operator
-                        </Label>
-                        <SearchableSelect
-                            options={employeesList.map((e: any) => ({ value: e.name, label: e.employee_name || e.name }))}
-                            value={operator}
-                            onChange={setOperator}
+                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
+                            <User size={14} className="w-3.5 h-3.5" /> Operator
+                        </label>
+                        <ComboBox
+                            id="bdc-operator"
+                            items={employeeItems}
+                            itemToString={(item: any) => item?.label ?? ''}
+                            selectedItem={operator ? employeeItems.find((i: any) => i.id === operator) ?? null : null}
+                            onChange={({ selectedItem }: any) => {
+                                if (selectedItem) setOperator(selectedItem.id)
+                            }}
                             placeholder="Select operator..."
+                            titleText=""
                             className="bg-slate-900 border-slate-700 text-white"
                         />
                     </div>
                     <div className="space-y-1.5">
-                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                            <Package className="w-3.5 h-3.5" /> Item To Produce
+                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
+                            <Package size={14} className="w-3.5 h-3.5" /> Item To Produce
                             {/* FIX: Show lock indicator when rows are in draft */}
                             {draftItems.length > 0 && (
                                 <span className="ml-auto text-[9px] font-semibold uppercase tracking-widest text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-sm border border-amber-500/20">
                                     Locked
                                 </span>
                             )}
-                        </Label>
-                        <SearchableSelect
-                            options={itemsList.map((e: any) => ({
-                                value: e.name,
-                                label: e.item_code || e.name,
-                            }))}
-                            value={itemToProduce}
-                            onChange={setItemToProduce}
+                        </label>
+                        <ComboBox
+                            id="bdc-item"
+                            items={itemItems}
+                            itemToString={(item: any) => item?.label ?? ''}
+                            selectedItem={itemToProduce ? itemItems.find((i: any) => i.id === itemToProduce) ?? null : null}
+                            onChange={({ selectedItem }: any) => {
+                                if (selectedItem) setItemToProduce(selectedItem.id)
+                            }}
                             placeholder="Select item..."
-                            className="bg-slate-900 border-slate-700 text-white"
+                            titleText=""
                             disabled={draftItems.length > 0}
+                            className="bg-slate-900 border-slate-700 text-white"
                         />
                     </div>
                 </div>
@@ -413,38 +414,40 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
             <div className="flex-1 flex flex-col md:flex-row gap-4 overflow-hidden">
                 {/* Left Side: Scan & Entry */}
                 <div className="w-full md:w-[400px] flex flex-col gap-4 overflow-auto shrink-0">
-                    <Card className="border-slate-200 shadow-sm">
+                    <Tile className="border-slate-200 shadow-sm">
                         <div className="p-4 bg-slate-900 text-white rounded-t-xl flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <SearchCheck className="w-4 h-4 text-blue-400" />
+                                <Search size={16} className="w-4 h-4 text-blue-400" />
                                 <span className="font-semibold uppercase tracking-tighter text-sm">Scan Sequence</span>
                             </div>
                             <div className="text-[10px] font-semibold uppercase text-slate-400 tracking-widest">
                                 Step {activeBinData ? '3' : activeClipData ? '2' : '1'}/3
                             </div>
                         </div>
-                        <CardContent className="p-4 space-y-5 bg-white">
+                        <div className="p-4 space-y-5 bg-white">
                             {/* Step 1: Clip */}
                             <div className={`space-y-2 p-3 rounded-sm border-2 transition-all ${!activeClipData ? 'border-blue-500/30 bg-blue-50/20' : 'border-emerald-500/20 bg-emerald-50/20'}`}>
-                                <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500 flex justify-between items-center">
+                                <label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500 flex justify-between items-center">
                                     <span>01. Sheeting Clip</span>
-                                    {activeClipData && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
-                                </Label>
+                                    {activeClipData && <CheckmarkFilled size={14} className="w-3.5 h-3.5 text-emerald-600" />}
+                                </label>
                                 {!activeClipData ? (
                                     <form onSubmit={handleClipScan} className="flex gap-2">
                                         <div className="relative flex-1">
-                                            <Barcode className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-                                            <Input
+                                            <Barcode size={16} className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                                            <TextInput
+                                                id="bdc-clip-barcode"
                                                 ref={clipInputRef}
                                                 value={clipBarcode}
                                                 onChange={e => setClipBarcode(e.target.value)}
                                                 placeholder="Scan clip barcode..."
+                                                labelText=""
                                                 className="pl-9 h-10 font-bold border-slate-200 focus:border-blue-500"
                                                 disabled={isValidating || !operator || !itemToProduce}
                                             />
                                         </div>
-                                        <Button type="submit" disabled={!clipBarcode || isValidating} size="sm" className="h-10 bg-slate-900">
-                                            {isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                                        <Button kind="primary" type="submit" disabled={!clipBarcode || isValidating} size="sm" className="h-10 bg-slate-900">
+                                            {isValidating ? <InlineLoading /> : <Search size={16} className="h-4 w-4" />}
                                         </Button>
                                     </form>
                                 ) : (
@@ -456,7 +459,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                                             </div>
                                         </div>
                                         <IconButton aria-label="Clear active scan" variant="ghost" size="icon-sm" onClick={clearActiveScan} className="text-slate-300 hover:text-danger">
-                                            <Trash2 className="w-3.5 h-3.5" />
+                                            <TrashCan size={14} className="w-3.5 h-3.5" />
                                         </IconButton>
                                     </div>
                                 )}
@@ -464,25 +467,27 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
 
                             {/* Step 2: Bin */}
                             <div className={`space-y-2 p-3 rounded-sm border-2 transition-all ${activeClipData && !activeBinData ? 'border-blue-500/30 bg-blue-50/20' : activeBinData ? 'border-emerald-500/20 bg-emerald-50/20' : 'border-slate-100 opacity-40'}`}>
-                                <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500 flex justify-between items-center">
+                                <label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500 flex justify-between items-center">
                                     <span>02. Blanking Bin</span>
-                                    {activeBinData && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
-                                </Label>
+                                    {activeBinData && <CheckmarkFilled size={14} className="w-3.5 h-3.5 text-emerald-600" />}
+                                </label>
                                 {!activeBinData ? (
                                     <form onSubmit={handleBinScan} className="flex gap-2">
                                         <div className="relative flex-1">
-                                            <Backpack className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-                                            <Input
+                                            <Box size={16} className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                                            <TextInput
+                                                id="bdc-bin-barcode"
                                                 ref={binInputRef}
                                                 value={binBarcode}
                                                 onChange={e => setBinBarcode(e.target.value)}
                                                 placeholder="Scan bin barcode..."
+                                                labelText=""
                                                 className="pl-9 h-10 font-bold border-slate-200 focus:border-blue-500"
                                                 disabled={isValidating || !activeClipData}
                                             />
                                         </div>
-                                        <Button type="submit" disabled={!binBarcode || isValidating || !activeClipData} size="sm" className="h-10 bg-slate-900">
-                                            {isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                                        <Button kind="primary" type="submit" disabled={!binBarcode || isValidating || !activeClipData} size="sm" className="h-10 bg-slate-900">
+                                            {isValidating ? <InlineLoading /> : <Search size={16} className="h-4 w-4" />}
                                         </Button>
                                     </form>
                                 ) : (
@@ -501,7 +506,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                                             onClick={() => { setActiveBinData(null); setTimeout(() => binInputRef.current?.focus(), 100); }}
                                             className="text-slate-300 hover:text-danger"
                                         >
-                                            <Trash2 className="w-3.5 h-3.5" />
+                                            <TrashCan size={14} className="w-3.5 h-3.5" />
                                         </IconButton>
                                     </div>
                                 )}
@@ -509,26 +514,29 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
 
                             {/* Step 3: Weight */}
                             <div className={`space-y-2 p-3 rounded-sm border-2 transition-all ${activeBinData ? 'border-blue-500/30 bg-blue-50/20' : 'border-slate-100 opacity-40'}`}>
-                                <Label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
+                                <label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
                                     03. Gross Weight (Kgs)
-                                </Label>
+                                </label>
                                 <div className="flex gap-2">
                                     <div className="relative flex-1">
-                                        <Scale className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-                                        <Input
+                                        <Scales size={16} className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+                                        <TextInput
+                                            id="bdc-gross-weight"
                                             ref={weightInputRef}
                                             type="number"
                                             value={grossWeight}
                                             onChange={e => setGrossWeight(e.target.value)}
                                             placeholder="0.00"
+                                            labelText=""
                                             className="pl-9 h-10 font-semibold text-lg text-blue-600 border-slate-200 focus:border-blue-500"
                                             disabled={!activeBinData}
                                             onKeyDown={e => { if (e.key === 'Enter') handleAddDraft(); }}
                                         />
                                     </div>
-                                    <Button 
-                                        onClick={handleAddDraft} 
-                                        disabled={!activeBinData || !grossWeight} 
+                                    <Button
+                                        kind="primary"
+                                        onClick={handleAddDraft}
+                                        disabled={!activeBinData || !grossWeight}
                                         className="h-10 px-6 bg-blue-600 hover:bg-blue-700 font-semibold uppercase tracking-widest text-[10px]"
                                     >
                                         Add
@@ -543,26 +551,27 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                                     </div>
                                 )}
                             </div>
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
 
                     {error && (
-                        <Alert variant="destructive" className="bg-red-50 border-red-200 rounded-sm">
-                            <AlertCircle className="h-4 w-4 text-red-600" />
-                            <AlertDescription className="text-xs font-bold text-red-700 uppercase tracking-tight leading-none pl-2">
-                                {error}
-                            </AlertDescription>
-                        </Alert>
+                        <InlineNotification
+                            kind="error"
+                            lowContrast
+                            hideCloseButton
+                            subtitle={error}
+                            className="rounded-sm"
+                        />
                     )}
                 </div>
 
                 {/* Right Side: Draft Table */}
-                <Card className="flex-1 border-slate-200 shadow-sm flex flex-col overflow-hidden bg-white">
+                <Tile className="flex-1 border-slate-200 shadow-sm flex flex-col overflow-hidden bg-white">
                     <div className="p-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
                         <div className="flex items-center gap-2">
-                            <LayoutGrid className="w-4 h-4 text-blue-400" />
+                            <Grid size={16} className="w-4 h-4 text-blue-400" />
                             <span className="font-semibold uppercase tracking-tighter text-sm">Draft Payload</span>
-                            <Badge className="bg-blue-600 text-[10px] font-semibold ml-2 rounded-md">{draftItems.length}</Badge>
+                            <Tag type="blue" size="sm" className="font-semibold ml-2">{draftItems.length}</Tag>
                         </div>
                         <div className="flex items-center gap-3">
                             <span className="text-[10px] font-semibold uppercase text-slate-400 tracking-widest">Total Batch Weight</span>
@@ -578,7 +587,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                                 <div className="relative">
                                     <div className="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full scale-150 animate-pulse" />
                                     <div className="relative h-24 w-24 rounded-sm bg-white border border-slate-100 flex items-center justify-center transform -rotate-6">
-                                        <Box className="h-10 w-10 text-slate-200" />
+                                        <Box size={40} className="h-10 w-10 text-slate-200" />
                                     </div>
                                 </div>
                                 <div className="space-y-2 max-w-xs">
@@ -599,12 +608,12 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                                             <div className="space-y-1">
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-semibold text-slate-900 uppercase tracking-tighter text-lg">{asset.bin_code}</span>
-                                                    <Badge variant="outline" className="text-[9px] font-semibold uppercase bg-white border-slate-200 text-slate-500 rounded-sm">
+                                                    <Tag type="outline" size="sm" className="font-semibold uppercase text-slate-500">
                                                         {asset.compound}
-                                                    </Badge>
+                                                    </Tag>
                                                 </div>
                                                 <div className="flex items-center gap-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                                                    <span className="flex items-center gap-1"><Barcode className="w-3 h-3" /> {asset.sheeting_clip}</span>
+                                                    <span className="flex items-center gap-1"><Barcode size={12} className="w-3 h-3" /> {asset.sheeting_clip}</span>
                                                     <span>Batch: {asset.spp_batch_number}</span>
                                                 </div>
                                             </div>
@@ -629,7 +638,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                                                 onClick={() => handleRemoveAsset(asset.id)}
                                                 className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all rounded-sm bg-danger-soft text-danger border-0 hover:bg-danger hover:text-danger-foreground"
                                             >
-                                                <Trash2 className="w-4 h-4" />
+                                                <TrashCan size={16} className="w-4 h-4" />
                                             </IconButton>
                                         </div>
                                     </div>
@@ -637,67 +646,55 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                             </div>
                         )}
                     </div>
-                    
+
                     <div className="p-4 bg-white border-t border-slate-100 flex items-center justify-between gap-4 shrink-0">
                         <Button
-                            variant="ghost"
+                            kind="ghost"
                             onClick={onCancel}
                             disabled={isSubmitting}
                             className="font-semibold uppercase tracking-widest text-[10px] text-slate-400 hover:text-slate-600 h-12 px-6"
                         >
                             Abort Process
                         </Button>
-                        
+
                         <div className="flex gap-3">
                             <Button
+                                kind="primary"
                                 className="h-12 px-8 bg-slate-900 hover:bg-slate-800 text-white font-semibold uppercase tracking-widest text-[11px] rounded-sm/10 flex items-center gap-3 transition-all active:scale-95"
                                 onClick={handleSubmit}
                                 disabled={draftItems.length === 0 || isSubmitting}
+                                renderIcon={isSubmitting ? InlineLoading : ArrowRight}
                             >
-                                {isSubmitting ? (
-                                    <>
-                                        <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
-                                        Processing...
-                                    </>
-                                ) : (
-                                    <>
-                                        Commit Transaction
-                                        <div className="p-1.5 bg-blue-600 rounded-lg">
-                                            <ArrowRight className="w-3 h-3 text-white" />
-                                        </div>
-                                    </>
-                                )}
+                                {isSubmitting ? 'Processing...' : 'Commit Transaction'}
                             </Button>
                         </div>
                     </div>
-                </Card>
+                </Tile>
             </div>
 
             {/* Success Modal */}
-            <Dialog open={showSuccessModal} onOpenChange={handleSuccessClose}>
-                <DialogContent className="sm:max-w-md bg-slate-900 border-slate-800 text-white">
-                    <div className="flex flex-col items-center justify-center p-8 text-center space-y-6">
-                        <div className="relative">
-                            <div className="absolute inset-0 bg-emerald-500/20 blur-3xl rounded-full scale-150 animate-pulse" />
-                            <div className="relative h-20 w-20 rounded-full bg-emerald-500 flex items-center justify-center/20">
-                                <CheckCircle2 className="w-10 h-10 text-white" />
-                            </div>
+            <Modal
+                open={showSuccessModal}
+                onRequestClose={handleSuccessClose}
+                primaryButtonText="Return to Desk"
+                onRequestSubmit={handleSuccessClose}
+                modalHeading="Manifest Committed"
+            >
+                <div className="flex flex-col items-center justify-center p-8 text-center space-y-6">
+                    <div className="relative">
+                        <div className="absolute inset-0 bg-emerald-500/20 blur-3xl rounded-full scale-150 animate-pulse" />
+                        <div className="relative h-20 w-20 rounded-full bg-emerald-500 flex items-center justify-center/20">
+                            <CheckmarkFilled size={40} className="w-10 h-10 text-white" />
                         </div>
-                        <div className="space-y-2">
-                            <h3 className="text-2xl font-semibold uppercase tracking-tighter leading-none">Manifest Committed</h3>
-                            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest opacity-70 leading-relaxed max-w-[200px]">
-                                Material transfer successfully queued for Ops App synchronization.
-                            </p>
-                        </div>
-                        <Button 
-                            onClick={handleSuccessClose}
-                            className="w-full h-12 bg-white text-slate-900 hover:bg-slate-100 font-semibold uppercase tracking-widest rounded-sm"
-                        >
-                            Return to Desk
-                        </Button>
                     </div>
-                </DialogContent>
-            </Dialog>
+                    <div className="space-y-2">
+                        <h3 className="text-2xl font-semibold uppercase tracking-tighter leading-none">Manifest Committed</h3>
+                        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest opacity-70 leading-relaxed max-w-[200px]">
+                            Material transfer successfully queued for Ops App synchronization.
+                        </p>
+                    </div>
+                </div>
+            </Modal>
         </ProcessScreen>
     )
 }

@@ -134,7 +134,10 @@ async function scanBarcode(barcode = 'BC-001') {
     const input = screen.getByPlaceholderText('Scan barcode...')
     await userEvent.type(input, barcode)
     fireEvent.keyDown(input, { key: 'Enter' })
-    await waitFor(() => screen.getByText('CM-RUBBER-01'))
+    // Carbon Modal renders children in the DOM even when closed, so item_code
+    // can appear in multiple nodes. getAllByText + length check is the correct
+    // assertion — the visible compound-details card is always one of them.
+    await waitFor(() => expect(screen.getAllByText('CM-RUBBER-01').length).toBeGreaterThan(0))
 }
 
 // ─── Setup ────────────────────────────────────────────────────────────────────
@@ -197,7 +200,9 @@ describe('CompoundInspectionEntry', () => {
         render(<CompoundInspectionEntry {...defaultProps} />)
         await scanOperator()
         await scanBarcode()
-        expect(screen.getByText('CM-RUBBER-01')).toBeInTheDocument()
+        // Carbon Modal renders children in DOM even when closed, so item_code
+        // appears in multiple nodes. getAllByText is the correct assertion.
+        expect(screen.getAllByText('CM-RUBBER-01').length).toBeGreaterThan(0)
         // Batch ref renders in multiple cards (header + detail panel) — just
         // assert at least one rather than tying to exact placement.
         expect(screen.getAllByText('B-2025-001').length).toBeGreaterThan(0)

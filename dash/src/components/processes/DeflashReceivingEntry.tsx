@@ -8,7 +8,6 @@ import {
     Tile,
     InlineLoading,
 } from '@carbon/react'
-import { PackageCheck } from 'lucide-react'
 import {
     CheckmarkFilled,
     ErrorFilled,
@@ -16,6 +15,7 @@ import {
     DeliveryTruck,
     ArrowRight,
     Scale,
+    Package,
 } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
@@ -286,7 +286,7 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
 
     return (
         <ProcessScreen
-            icon={PackageCheck}
+            icon={Package}
             title="Deflash Receiving Entry"
             subtitle="Receive deflashed lots from vendor — Vendor → U2-Store"
             date={format(now, 'yyyy-MM-dd')}

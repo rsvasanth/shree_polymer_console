@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
 import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
-import { Clock } from 'lucide-react'
 import {
     Button,
     TextInput,
@@ -8,6 +7,7 @@ import {
     InlineNotification,
     Modal,
     Tile,
+    ComboBox,
 } from '@carbon/react'
 import {
     CheckmarkFilled,
@@ -19,13 +19,13 @@ import {
     Package,
     Printer,
     User,
+    Time,
 } from '@carbon/icons-react'
 import { BOMPanel } from '@/components/shared/BOMPanel'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import { format } from 'date-fns'
 import { StockCacheTable } from '../shared/StockCacheTable'
 
-import { SearchableSelect } from '@/components/ui/searchable-select'
 import { PayloadPreview } from '../shared/PayloadPreview'
 
 import type { FinalBatchMixingEntryProps } from './types'
@@ -814,7 +814,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
 
     return (
         <ProcessScreen
-            icon={Clock}
+            icon={Time}
             title="Final Batch Mixing"
             subtitle="Compound Prep — Factory Floor"
             date={startDate}
@@ -941,11 +941,14 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                         <label className="text-mini uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-1">
                             <User size={12} /> Operator
                         </label>
-                        <SearchableSelect
+                        <ComboBox
+                            id="operator-select"
+                            titleText=""
                             placeholder="Select operator..."
-                            options={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` }))}
-                            value={operator}
-                            onChange={handleOperatorSelect}
+                            items={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` }))}
+                            itemToString={(item) => item?.label ?? ''}
+                            selectedItem={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` })).find((o: any) => o.value === operator) ?? null}
+                            onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.value ?? '')}
                             disabled={currentStep !== 'initial'}
                             className="h-10"
                         />
@@ -954,12 +957,14 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                         <label className="text-mini uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-1">
                             <Package size={12} /> Produced Item
                         </label>
-                        <SearchableSelect
+                        <ComboBox
                             id="produced-item-select"
+                            titleText=""
                             placeholder="Select produced item..."
-                            options={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))}
-                            value={producedItem}
-                            onChange={handleProducedItemSelect}
+                            items={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))}
+                            itemToString={(item) => item?.label ?? ''}
+                            selectedItem={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` })).find((o: any) => o.value === producedItem) ?? null}
+                            onChange={({ selectedItem }) => handleProducedItemSelect(selectedItem?.value ?? '')}
                             disabled={currentStep !== 'initial'}
                             className="h-10"
                         />
@@ -1094,7 +1099,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                     )}
                 </div>
                 <div className="lg:col-span-4 flex flex-col gap-4 overflow-hidden">
-                    {currentStep === 'complete' && <div className="p-4 rounded-lg bg-completion text-white flex items-center justify-between"><div className="flex items-center gap-2"><Clock className="h-5 w-5 text-completion-accent" /><span className="text-sm font-bold uppercase tracking-wide">Total Duration</span></div><span className="text-2xl font-semibold text-completion-accent">{duration} min</span></div>}
+                    {currentStep === 'complete' && <div className="p-4 rounded-lg bg-completion text-white flex items-center justify-between"><div className="flex items-center gap-2"><Time className="h-5 w-5 text-completion-accent" /><span className="text-sm font-bold uppercase tracking-wide">Total Duration</span></div><span className="text-2xl font-semibold text-completion-accent">{duration} min</span></div>}
                     <BOMPanel bomInfo={bomInfo} scannedItems={scannedItems} />
                 </div>
                 </div>

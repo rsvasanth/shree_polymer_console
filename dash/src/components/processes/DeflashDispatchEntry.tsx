@@ -8,7 +8,6 @@ import {
     Tile,
     InlineLoading,
 } from '@carbon/react'
-import { PackageX } from 'lucide-react'
 import {
     CheckmarkFilled,
     ErrorFilled,
@@ -18,6 +17,7 @@ import {
     Hashtag,
     WarningAltFilled,
     Printer,
+    Box,
 } from '@carbon/icons-react'
 import { printLabel } from '@/lib/printLabel'
 import { format } from 'date-fns'
@@ -314,7 +314,7 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
 
     return (
         <ProcessScreen
-            icon={PackageX}
+            icon={Box}
             title="Deflash Dispatch Entry"
             subtitle="Send lots to deflashing vendor — U2-Store → Vendor"
             date={format(now, 'yyyy-MM-dd')}

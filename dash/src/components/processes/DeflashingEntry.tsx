@@ -1,6 +1,5 @@
-import { Scissors } from 'lucide-react'
 import { Tag } from '@carbon/react'
-import { Scale, Timer, Checkmark, Construction } from '@carbon/icons-react'
+import { Scale, Timer, Checkmark, Construction, CutOut } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
@@ -14,7 +13,7 @@ export function DeflashingEntry({ onCancel }: ProcessComponentProps) {
 
     return (
         <ProcessScreen
-            icon={Scissors}
+            icon={CutOut}
             title="Deflashing Workflow"
             subtitle="Flash Removal — Finishing Stage"
             date={today}

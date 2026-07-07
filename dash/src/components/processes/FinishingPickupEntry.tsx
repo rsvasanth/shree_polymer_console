@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { PackageOpen } from 'lucide-react'
 import {
     Button,
     TextInput,
@@ -16,6 +15,7 @@ import {
     Barcode,
     ArrowRight,
     ShieldAlert,
+    Box,
 } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
@@ -209,7 +209,7 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
     const timeStr = format(now, 'HH:mm')
 
     return (
-        <ProcessScreen icon={PackageOpen} title="Product Pickup" subtitle="Issue P-material into Finishing" date={today} time={timeStr} onCancel={onCancel}>
+        <ProcessScreen icon={Box} title="Product Pickup" subtitle="Issue P-material into Finishing" date={today} time={timeStr} onCancel={onCancel}>
             <div className="flex flex-col gap-4 max-w-2xl">
                 {error && (
                     <InlineNotification

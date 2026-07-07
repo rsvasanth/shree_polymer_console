@@ -6,7 +6,7 @@ import { Button } from '@carbon/react'
 import { TextInput } from '@carbon/react'
 import { InlineNotification } from '@carbon/react'
 import { Modal } from '@carbon/react'
-import { SearchableSelect } from '@/components/ui/searchable-select'
+import { ComboBox } from '@carbon/react'
 import { IconButton } from '@/components/shared/IconButton'
 import {
     Package,
@@ -601,14 +601,17 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                             className="font-mono"
                                         />
                                     ) : (
-                                        <SearchableSelect
-                                            value={operator}
-                                            onChange={handleOperatorSelect}
-                                            options={employeesList.map((emp: any) => ({
+                                        <ComboBox
+                                            id="operator-select"
+                                            titleText=""
+                                            placeholder="Select operator..."
+                                            items={employeesList.map((emp: any) => ({
                                                 value: emp.name,
                                                 label: `${emp.employee_name || emp.name} (${emp.designation || 'Employee'})`,
                                             }))}
-                                            placeholder="Select operator..."
+                                            itemToString={(item) => item?.label ?? ''}
+                                            selectedItem={employeesList.map((emp: any) => ({ value: emp.name, label: `${emp.employee_name || emp.name} (${emp.designation || 'Employee'})` })).find((o: any) => o.value === operator) ?? null}
+                                            onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.value ?? '')}
                                         />
                                     )}
                                     {operatorName && (
@@ -618,14 +621,17 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
 
                                 <div className="space-y-1.5">
                                     <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">Supervisor (Optional)</div>
-                                    <SearchableSelect
-                                        value={supervisor}
-                                        onChange={handleSupervisorSelect}
-                                        options={employeesList.map((emp: any) => ({
+                                    <ComboBox
+                                        id="supervisor-select"
+                                        titleText=""
+                                        placeholder="Select supervisor..."
+                                        items={employeesList.map((emp: any) => ({
                                             value: emp.name,
                                             label: `${emp.employee_name || emp.name} (${emp.designation || 'Employee'})`,
                                         }))}
-                                        placeholder="Select supervisor..."
+                                        itemToString={(item) => item?.label ?? ''}
+                                        selectedItem={employeesList.map((emp: any) => ({ value: emp.name, label: `${emp.employee_name || emp.name} (${emp.designation || 'Employee'})` })).find((o: any) => o.value === supervisor) ?? null}
+                                        onChange={({ selectedItem }) => handleSupervisorSelect(selectedItem?.value ?? '')}
                                     />
                                     {supervisorName && (
                                         <p className="text-xs text-emerald-600 font-medium">{supervisorName}</p>

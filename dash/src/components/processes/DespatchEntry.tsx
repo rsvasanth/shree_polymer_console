@@ -1,4 +1,3 @@
-import { Truck } from 'lucide-react'
 import { Tag } from '@carbon/react'
 import { DeliveryTruck, Construction, ListChecked, Time } from '@carbon/icons-react'
 import { format } from 'date-fns'
@@ -11,7 +10,7 @@ export function DespatchEntry({ onCancel }: ProcessComponentProps) {
 
     return (
         <ProcessScreen
-            icon={Truck}
+            icon={DeliveryTruck}
             title="Dispatch Core"
             subtitle="Logistics Gate — Unit 1 Transfer"
             date={today}
