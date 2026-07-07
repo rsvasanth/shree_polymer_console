@@ -35,4 +35,19 @@
     @include theme.theme(themes.$g100);
     color-scheme: dark;
   }
+
+  /*
+   * Desktop-collapsible side nav. Carbon's persistent SideNav is always
+   * 16rem wide at >=lg — `expanded` only drives the mobile overlay — so
+   * toggling it off shrinks the content margin (3rem) while the nav stays
+   * full width, overlapping the page. Make the collapsed state real:
+   * zero the nav and the content offset together.
+   */
+  .cds--side-nav--ux:not(.cds--side-nav--expanded) {
+    inline-size: 0;
+  }
+
+  .cds--side-nav--ux:not(.cds--side-nav--expanded) ~ .cds--content {
+    margin-inline-start: 0;
+  }
 }
