@@ -13,8 +13,8 @@ export interface PageShellProps {
 
 export function PageShell({ breadcrumb, children }: PageShellProps) {
   return (
-    <div className="flex flex-1 flex-col h-full">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-4">
+    <div className="spp-process-screen">
+      <header className="spp-process-header">
         <Breadcrumb noTrailingSlash>
           {breadcrumb.map((item, index) => {
             const isLast = index === breadcrumb.length - 1
@@ -36,7 +36,7 @@ export function PageShell({ breadcrumb, children }: PageShellProps) {
           })}
         </Breadcrumb>
       </header>
-      <div className="flex-1 overflow-hidden bg-muted">{children}</div>
+      <div className="spp-process-body spp-process-body--scrollable">{children}</div>
     </div>
   )
 }

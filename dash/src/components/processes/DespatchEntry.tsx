@@ -1,4 +1,4 @@
-import { Tag } from '@carbon/react'
+import { Tag, Tile, Stack } from '@carbon/react'
 import { DeliveryTruck, Construction, ListChecked, Time } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
@@ -17,56 +17,59 @@ export function DespatchEntry({ onCancel }: ProcessComponentProps) {
             time={now}
             onCancel={onCancel}
         >
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-6">
-                <div className="relative">
-                    <div className="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full scale-150 animate-pulse" />
-                    <div className="relative h-40 w-40 rounded-sm bg-card border flex items-center justify-center">
-                        <Construction size={80} className="text-muted-foreground/30" />
-                        <Tag type="blue" className="absolute -bottom-3 -left-3 font-semibold uppercase tracking-widest">
-                            Logic Standby
-                        </Tag>
-                    </div>
-                </div>
+            <div className="spp-empty-state">
+                <Tile>
+                    <Stack gap={5}>
+                        <Construction size={48} />
+                        <Tag type="blue">Logic Standby</Tag>
+                    </Stack>
+                </Tile>
 
-                <div className="max-w-md space-y-4">
-                    <h3 className="text-3xl font-semibold uppercase tracking-tighter text-foreground leading-none">
-                        Dispatch Gate <span className="text-blue-600">Pending</span>
-                    </h3>
-                    <p className="text-sm font-medium text-muted-foreground leading-relaxed">
-                        This module will manage the final transfer of goods to Unit 1. Design is mapped to legacy <span className="text-blue-600 font-bold">despatch_to_u1_entry</span>.
+                <Stack gap={5}>
+                    <h3 className="spp-section-title">Dispatch Gate Pending</h3>
+                    <p className="spp-text-secondary">
+                        This module will manage the final transfer of goods to Unit 1. Design is mapped to legacy despatch_to_u1_entry.
                     </p>
 
-                    <div className="grid grid-cols-2 gap-2 text-mini font-bold uppercase text-left mt-6">
-                        <div className="p-3 bg-muted/40 border rounded-md flex flex-col gap-1">
-                            <span className="text-muted-foreground">Transport</span>
-                            <span className="text-blue-600">Vehicle No / Driver Scan</span>
-                        </div>
-                        <div className="p-3 bg-muted/40 border rounded-md flex flex-col gap-1">
-                            <span className="text-muted-foreground">Inventory Handover</span>
-                            <span className="text-blue-600">Multi-Lot Manifest Scan</span>
-                        </div>
-                        <div className="p-3 bg-muted/40 border rounded-md flex flex-col gap-1">
-                            <span className="text-muted-foreground">Verification</span>
-                            <span className="text-blue-600">Weight vs Count Check</span>
-                        </div>
-                        <div className="p-3 bg-muted/40 border rounded-md flex flex-col gap-1">
-                            <span className="text-muted-foreground">System Sync</span>
-                            <span className="text-blue-600">U1 Receipt Bridge Link</span>
-                        </div>
+                    <div className="spp-field-row">
+                        <Tile>
+                            <Stack gap={2}>
+                                <span className="spp-text-secondary">Transport</span>
+                                <span className="spp-kv__value">Vehicle No / Driver Scan</span>
+                            </Stack>
+                        </Tile>
+                        <Tile>
+                            <Stack gap={2}>
+                                <span className="spp-text-secondary">Inventory Handover</span>
+                                <span className="spp-kv__value">Multi-Lot Manifest Scan</span>
+                            </Stack>
+                        </Tile>
+                        <Tile>
+                            <Stack gap={2}>
+                                <span className="spp-text-secondary">Verification</span>
+                                <span className="spp-kv__value">Weight vs Count Check</span>
+                            </Stack>
+                        </Tile>
+                        <Tile>
+                            <Stack gap={2}>
+                                <span className="spp-text-secondary">System Sync</span>
+                                <span className="spp-kv__value">U1 Receipt Bridge Link</span>
+                            </Stack>
+                        </Tile>
                     </div>
 
-                    <div className="pt-6 flex flex-wrap justify-center gap-2">
-                        <Tag type="gray" className="font-bold px-3 py-1 uppercase tracking-widest">
-                            <DeliveryTruck size={12} className="mr-1.5" /> Route Tracking
+                    <div className="spp-row">
+                        <Tag type="gray">
+                            <DeliveryTruck size={12} /> Route Tracking
                         </Tag>
-                        <Tag type="gray" className="font-bold px-3 py-1 uppercase tracking-widest">
-                            <ListChecked size={12} className="mr-1.5" /> Manifest Print
+                        <Tag type="gray">
+                            <ListChecked size={12} /> Manifest Print
                         </Tag>
-                        <Tag type="gray" className="font-bold px-3 py-1 uppercase tracking-widest">
-                            <Time size={12} className="mr-1.5" /> Transfer Audit
+                        <Tag type="gray">
+                            <Time size={12} /> Transfer Audit
                         </Tag>
                     </div>
-                </div>
+                </Stack>
             </div>
         </ProcessScreen>
     )

@@ -1,13 +1,9 @@
-import { cn } from "@/lib/utils"
-import { Button, TextInput, PasswordInput, InlineNotification, Form } from "@carbon/react"
+import { Button, TextInput, PasswordInput, InlineNotification, Form, Stack } from "@carbon/react"
 import { Security } from "@carbon/icons-react"
 import { useState } from "react"
 import { useFrappeAuth } from "frappe-react-sdk"
 
-export function LoginForm({
-  className,
-  ...props
-}: React.ComponentProps<"form">) {
+export function LoginForm(props: React.ComponentProps<"form">) {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
@@ -31,14 +27,14 @@ export function LoginForm({
   }
 
   return (
-    <Form className={cn("flex flex-col gap-6", className)} onSubmit={handleSubmit} {...props}>
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col items-center gap-1 text-center">
-          <h1 className="text-2xl font-bold">Shree Polymer Console</h1>
-          <p className="text-muted-foreground text-sm text-balance">
+    <Form {...props} onSubmit={handleSubmit}>
+      <Stack gap={5}>
+        <Stack gap={2}>
+          <h1 className="spp-section-title">Shree Polymer Console</h1>
+          <p className="spp-text-secondary">
             Enter your credentials to access the MES Console
           </p>
-        </div>
+        </Stack>
 
         {error && (
           <InlineNotification
@@ -46,6 +42,7 @@ export function LoginForm({
             title="Login failed"
             subtitle={error}
             hideCloseButton
+            lowContrast
           />
         )}
 
@@ -71,23 +68,14 @@ export function LoginForm({
           hidePasswordLabel="Hide password"
         />
 
-        <Button type="submit" disabled={loading} kind="primary" className="w-full">
+        <Button className="spp-button-fluid" type="submit" disabled={loading} kind="primary">
           {loading ? "Signing in..." : "Sign In"}
         </Button>
 
-        <div className="relative my-2">
-          <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t" />
-          </div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-background px-2 text-muted-foreground">Or continue with</span>
-          </div>
-        </div>
-
         <Button
+          className="spp-button-fluid"
           kind="tertiary"
           type="button"
-          className="w-full gap-2 font-bold"
           renderIcon={Security}
           onClick={() => {
             // Use our custom initiation endpoint to get the correct OAuth authorize URL
@@ -96,7 +84,7 @@ export function LoginForm({
         >
           Login with Frappe
         </Button>
-      </div>
+      </Stack>
     </Form>
   )
 }

@@ -4,16 +4,15 @@ import { StatusBadge, type TransactionStatus } from '../components/shared/Status
 
 describe('StatusBadge', () => {
     it.each<[TransactionStatus, string]>([
-        ['Success', 'success'],
-        ['Pending', 'warning'],
-        ['Failed', 'danger'],
-    ])('renders %s using the %s semantic token', (status, token) => {
+        ['Success', 'green'],
+        ['Pending', 'teal'],
+        ['Failed', 'red'],
+    ])('renders %s as a Carbon %s Tag', (status, type) => {
         render(<StatusBadge status={status} />)
         const node = screen.getByText(status)
         expect(node).toBeInTheDocument()
-        // Soft surface + strong text via semantic token
-        expect(node.className).toMatch(new RegExp(`bg-${token}-soft`))
-        expect(node.className).toMatch(new RegExp(`text-${token}`))
+        // Carbon Tag: semantic type class is applied to the tag element
+        expect(node.className).toContain(`cds--tag--${type}`)
     })
 
     it('shows a pulse indicator for Pending status', () => {
@@ -25,7 +24,7 @@ describe('StatusBadge', () => {
     it('does not animate for terminal statuses', () => {
         render(<StatusBadge status="Success" />)
         const dot = screen.getByTestId('status-dot')
-        expect(dot.className).not.toContain('animate-pulse')
+        expect(dot.className ?? '').not.toContain('animate-pulse')
     })
 
     it('renders the label in sentence case (no uppercase or font-black)', () => {
@@ -35,16 +34,16 @@ describe('StatusBadge', () => {
         expect(node.className).not.toContain('font-black')
     })
 
-    it('falls back to neutral styling for unknown statuses', () => {
+    it('falls back to gray Tag for unknown statuses', () => {
         // @ts-expect-error — intentionally testing runtime defensive behaviour
         render(<StatusBadge status="Weird" />)
         const node = screen.getByText('Weird')
-        expect(node.className).toContain('bg-muted')
+        expect(node.className).toContain('cds--tag--gray')
     })
 
     it('supports a compact size', () => {
         render(<StatusBadge status="Success" size="sm" />)
         const node = screen.getByText('Success')
-        expect(node.className).toMatch(/text-tiny|text-xs/)
+        expect(node.className).toContain('cds--tag--sm')
     })
 })

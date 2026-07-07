@@ -1,5 +1,6 @@
 import { useFrappeGetCall } from "frappe-react-sdk"
 import { Package, Layers, Activity } from "@carbon/icons-react"
+import { Grid, Column, Tile, Stack } from "@carbon/react"
 
 export function DashboardStats() {
     const today = new Date().toISOString().split('T')[0]
@@ -52,44 +53,34 @@ export function DashboardStats() {
             label: "Today's Mixing",
             value: mixingData?.message || 0,
             Icon: Activity,
-            color: "text-emerald-500",
-            borderColor: "border-emerald-900/30",
-            bgColor: "bg-emerald-900/10"
         },
         {
             label: "Batches in Cache",
             value: batchData?.message || 0,
             Icon: Layers,
-            color: "text-blue-500",
-            borderColor: "border-blue-900/30",
-            bgColor: "bg-blue-900/10"
         },
         {
             label: "Active Items",
             value: Array.isArray(itemData?.message) ? itemData.message.length : 0,
             Icon: Package,
-            color: "text-purple-500",
-            borderColor: "border-purple-900/30",
-            bgColor: "bg-purple-900/10"
         },
     ]
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Grid>
             {stats.map((stat) => (
-                <div
-                    key={stat.label}
-                    className={`${stat.bgColor} border-4 ${stat.borderColor} p-4 transition-all hover:bg-opacity-20 flex flex-col justify-center relative overflow-hidden`}
-                >
-                    <stat.Icon className={`absolute -right-2 -bottom-2 opacity-10 ${stat.color} rotate-12`} size={64} />
-                    <div className={`text-3xl font-semibold tabular-nums ${stat.color}`}>
-                        {stat.value}
-                    </div>
-                    <div className="text-mini uppercase font-semibold tracking-tighter opacity-70 mt-1">
-                        {stat.label}
-                    </div>
-                </div>
+                <Column key={stat.label} sm={4} md={3} lg={5}>
+                    <Tile>
+                        <Stack gap={3}>
+                            <span className="spp-section-title">{stat.value}</span>
+                            <div className="spp-kv">
+                                <stat.Icon size={16} />
+                                <span className="spp-kv__label">{stat.label}</span>
+                            </div>
+                        </Stack>
+                    </Tile>
+                </Column>
             ))}
-        </div>
+        </Grid>
     )
 }

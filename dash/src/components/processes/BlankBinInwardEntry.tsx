@@ -9,20 +9,17 @@ import {
     InlineLoading,
     ComboBox,
     Toggle,
+    Stack,
+    Tag,
 } from '@carbon/react'
 import {
-    CheckmarkFilled,
-    WarningFilled,
-    Barcode,
-    Box,
-    User,
     ArrowRight,
-    Package,
-    Scales,
     Layers,
+    Package,
 } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
+import { ScanSequence } from '@/components/carbon/process/ScanSequence'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 interface BinInfo {
@@ -307,6 +304,14 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
         binInputRef.current?.focus()
     }
 
+    const employeeItems = employeesList.map((e: any) => ({
+        id: e.employee_id || e.name,
+        label: `${e.employee_name || e.name} (${e.employee_id || e.name})`,
+    }))
+
+    // Scan step: 0 = scan bin, 1 = configure path + weight
+    const step = scannedBin ? 1 : 0
+
     return (
         <ProcessScreen
             icon={Layers}
@@ -316,241 +321,217 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
             time={format(now, 'HH:mm')}
             onCancel={onCancel}
         >
-                {/* Operator Selection */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                            <User size={14} className="w-3.5 h-3.5" /> Material Handler
-                        </label>
-                        <ComboBox
-                            id="bbia-operator"
-                            items={employeesList.map((e: any) => ({
-                                id: e.employee_id || e.name,
-                                label: `${e.employee_name || e.name} (${e.employee_id || e.name})`
-                            }))}
-                            itemToString={(item: any) => item?.label ?? ''}
-                            selectedItem={operator
-                                ? employeesList.map((e: any) => ({ id: e.employee_id || e.name, label: `${e.employee_name || e.name} (${e.employee_id || e.name})` })).find((i: any) => i.id === operator) ?? null
-                                : null}
-                            onChange={({ selectedItem }: any) => {
-                                if (selectedItem) handleOperatorSelect(selectedItem.id)
-                            }}
-                            placeholder="Scan or select badge..."
-                            titleText=""
-                            className="bg-slate-900 border-slate-700 text-white"
-                        />
-                        {operatorListEmpty && (
-                            <p className="text-xs text-amber-600 font-medium">
-                                No Material Handlers found. Please assign the role to employees.
-                            </p>
-                        )}
-                    </div>
+            <Tile>
+                <div className="spp-field-row">
+                    <ComboBox
+                        id="bbia-operator"
+                        titleText="Material Handler"
+                        items={employeeItems}
+                        itemToString={(item: any) => item?.label ?? ''}
+                        selectedItem={operator ? employeeItems.find((i: any) => i.id === operator) ?? null : null}
+                        onChange={({ selectedItem }: any) => {
+                            if (selectedItem) handleOperatorSelect(selectedItem.id)
+                        }}
+                        placeholder="Scan or select badge"
+                        helperText={operatorListEmpty ? 'No Material Handlers found. Please assign the role to employees.' : undefined}
+                    />
                 </div>
+            </Tile>
 
-            {/* Error banner */}
             {error && (
                 <InlineNotification
                     kind="error"
                     lowContrast
                     hideCloseButton
+                    title="Cannot continue"
                     subtitle={error}
-                    className="mx-4 mt-4"
                 />
             )}
 
-            <div className="flex-1 overflow-auto p-4 space-y-4">
-                {/* Bin Scan */}
-                <Tile className="border-slate-200 shadow-sm">
-                    <div className="p-4 space-y-3">
-                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                            <Barcode size={14} className="w-3.5 h-3.5" /> Scan Filled Bin
-                        </label>
-                        <form onSubmit={handleBinScan} className="flex gap-2">
-                            <div className="relative flex-1">
-                                <TextInput
-                                    id="bbia-bin-barcode"
-                                    ref={binInputRef}
-                                    value={binBarcode}
-                                    onChange={(e) => setBinBarcode(e.target.value)}
-                                    placeholder="Scan bin barcode..."
-                                    labelText=""
-                                    disabled={!operator || isValidating}
-                                    className="pl-10 font-mono text-lg h-12"
-                                />
-                                <Barcode size={20} className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                            </div>
-                            <Button
-                                type="submit"
-                                kind="primary"
-                                disabled={!operator || isValidating || !binBarcode.trim()}
-                                className="h-12 px-6"
-                                renderIcon={isValidating ? InlineLoading : Box}
-                            >
-                                {isValidating ? '' : 'Lookup'}
-                            </Button>
-                        </form>
-                    </div>
-                </Tile>
+            <div className="spp-columns">
+                {/* Scan sequence panel */}
+                <Tile className="spp-side-panel">
+                    <Stack gap={6}>
+                        <h3 className="spp-section-title">Scan sequence</h3>
 
-                {/* Scanned Bin Info */}
-                {scannedBin && (
-                    <Tile className="border-emerald-300 bg-emerald-50/30">
-                        <div className="p-4 space-y-3">
-                            <div className="flex items-center justify-between">
-                                <label className="text-mini uppercase font-semibold text-emerald-700 tracking-widest flex items-center gap-1.5">
-                                    <CheckmarkFilled size={14} className="w-3.5 h-3.5" /> Bin Verified
-                                </label>
-                                <Button kind="ghost" size="sm" onClick={reset} className="text-xs">
-                                    Clear & Rescan
-                                </Button>
-                            </div>
+                        <ScanSequence
+                            currentIndex={step}
+                            steps={[
+                                {
+                                    label: 'Filled bin',
+                                    secondaryLabel: scannedBin
+                                        ? `${scannedBin.bin_code} · ${scannedBin.spp_batch_number} · ${scannedBin.net_weight_from_bde.toFixed(3)} kg`
+                                        : undefined,
+                                },
+                                { label: 'Movement path + weight confirmation' },
+                            ]}
+                        />
 
-                            <div className="grid grid-cols-2 gap-3 text-sm">
-                                <div>
-                                    <span className="text-muted-foreground text-xs">Bin Code</span>
-                                    <p className="font-mono font-bold text-base">{scannedBin.bin_code}</p>
-                                </div>
-                                <div>
-                                    <span className="text-muted-foreground text-xs">Item</span>
-                                    <p className="font-semibold">{scannedBin.item_name || scannedBin.item_code}</p>
-                                </div>
-                                <div>
-                                    <span className="text-muted-foreground text-xs">SPP Batch</span>
-                                    <p className="font-mono font-bold">{scannedBin.spp_batch_number}</p>
-                                </div>
-                                <div>
-                                    <span className="text-muted-foreground text-xs">Compound</span>
-                                    <p className="font-semibold text-xs">{scannedBin.compound_item || 'N/A'}</p>
-                                </div>
-                                <div>
-                                    <span className="text-muted-foreground text-xs">Source</span>
-                                    <p className="font-semibold text-xs">{scannedBin.source_warehouse}</p>
-                                </div>
-                                <div>
-                                    <span className="text-muted-foreground text-xs">Net Weight (from BDE)</span>
-                                    <p className="font-bold text-lg flex items-center gap-1">
-                                        <Scales size={12} className="h-3 w-3" />
-                                        {scannedBin.net_weight_from_bde.toFixed(3)} kg
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    </Tile>
-                )}
+                        {step === 0 && (
+                            <form onSubmit={handleBinScan}>
+                                <Stack gap={4}>
+                                    <TextInput
+                                        id="bbia-bin-barcode"
+                                        ref={binInputRef}
+                                        labelText="Bin barcode"
+                                        placeholder="Scan bin barcode"
+                                        value={binBarcode}
+                                        onChange={(e) => setBinBarcode(e.target.value)}
+                                        disabled={!operator || isValidating}
+                                        helperText={!operator ? 'Select Material Handler first' : undefined}
+                                    />
+                                    <Button
+                                        type="submit"
+                                        kind="primary"
+                                        size="md"
+                                        disabled={!operator || isValidating || !binBarcode.trim()}
+                                    >
+                                        {isValidating ? 'Validating…' : 'Lookup bin'}
+                                    </Button>
+                                </Stack>
+                            </form>
+                        )}
 
-                {/* Path Toggle */}
-                {scannedBin && (
-                    <Tile className={`border-2 transition-colors ${moveToCutBit
-                        ? 'border-amber-400 bg-amber-50/30'
-                        : 'border-emerald-300 bg-emerald-50/20'
-                        }`}>
-                        <div className="p-4 space-y-4">
-                            <div className="flex items-center justify-between">
-                                <label className="text-mini uppercase font-semibold text-slate-600 tracking-widest flex items-center gap-1.5">
-                                    <Layers size={14} className="w-3.5 h-3.5" /> Movement Path
-                                </label>
+                        {step === 1 && scannedBin && (
+                            <Stack gap={5}>
+                                <Stack gap={3}>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Bin</span>
+                                        <span className="spp-kv__value">{scannedBin.bin_code}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Item</span>
+                                        <span className="spp-kv__value">{scannedBin.item_name || scannedBin.item_code}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">SPP Batch</span>
+                                        <span className="spp-kv__value">{scannedBin.spp_batch_number}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Compound</span>
+                                        <span className="spp-kv__value">{scannedBin.compound_item || 'N/A'}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Source</span>
+                                        <span className="spp-kv__value">{scannedBin.source_warehouse}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Net Weight (BDE)</span>
+                                        <span className="spp-kv__value">{scannedBin.net_weight_from_bde.toFixed(3)} kg</span>
+                                    </div>
+                                </Stack>
+
                                 <Toggle
                                     id="bbia-path-toggle"
+                                    labelText="Movement path"
                                     labelA="Bin Movement"
                                     labelB="Cut-Bit Repack"
                                     toggled={moveToCutBit}
                                     onToggle={handleTogglePath}
                                 />
-                            </div>
 
-                            {!moveToCutBit ? (
-                                <div className="bg-emerald-100 border border-emerald-300 rounded-lg p-3">
-                                    <p className="text-emerald-800 font-semibold text-sm flex items-center gap-2">
-                                        <ArrowRight size={16} className="h-4 w-4" />
-                                        This bin will arrive at Moulding Unit warehouse
-                                    </p>
-                                    <p className="text-emerald-600 text-xs mt-1">Bin remains Filled status.</p>
-                                </div>
-                            ) : (
-                                <div className="bg-amber-100 border border-amber-300 rounded-lg p-3 space-y-2">
-                                    <p className="text-amber-800 font-semibold text-sm flex items-center gap-2">
-                                        <ArrowRight size={16} className="h-4 w-4" />
-                                        This bin will be REPACKED
-                                    </p>
-                                    <p className="text-amber-700 text-xs">
-                                        Compound moves to Cut-Bit Warehouse with batch: <span className="font-mono font-bold">{cutBitBatch || `Cutbit_${scannedBin.item_code}`}</span>
-                                    </p>
-                                    <p className="text-amber-600 text-xs">Bin will return to Available status.</p>
+                                {moveToCutBit && (
+                                    <TextInput
+                                        id="bbia-cutbit-batch"
+                                        labelText="Cut-bit batch"
+                                        value={cutBitBatch || `Cutbit_${scannedBin.item_code}`}
+                                        onChange={(e) => setCutBitBatch(e.target.value)}
+                                        placeholder="Enter cut-bit batch"
+                                        helperText="Compound moves to Cut-Bit Warehouse"
+                                    />
+                                )}
 
-                                    <div className="pt-2">
-                                        <TextInput
-                                            id="bbia-cutbit-batch"
-                                            value={cutBitBatch || `Cutbit_${scannedBin.item_code}`}
-                                            onChange={(e) => setCutBitBatch(e.target.value)}
-                                            placeholder="Enter cut-bit batch..."
-                                            labelText=""
-                                            className="font-mono text-sm h-9"
-                                        />
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    </Tile>
-                )}
+                                {!moveToCutBit && (
+                                    <InlineNotification
+                                        kind="info"
+                                        lowContrast
+                                        hideCloseButton
+                                        title="Moulding Unit"
+                                        subtitle="This bin will arrive at Moulding Unit warehouse. Bin remains Filled status."
+                                    />
+                                )}
 
-                {/* Weight Re-confirmation */}
-                {scannedBin && (
-                    <Tile className="border-slate-200 shadow-sm">
-                        <div className="p-4 space-y-3">
-                            <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                                <Scales size={14} className="w-3.5 h-3.5" /> Net Weight Confirmation
-                            </label>
-                            <TextInput
-                                id="bbia-net-weight"
-                                type="number"
-                                value={reConfirmedNetWeight}
-                                onChange={(e) => handleWeightChange(e.target.value)}
-                                placeholder={scannedBin.net_weight_from_bde.toFixed(3)}
-                                labelText=""
-                                className="font-mono text-lg h-12"
-                            />
-                            {weightDriftWarning && (
-                                <InlineNotification
-                                    kind="warning"
-                                    lowContrast
-                                    hideCloseButton
-                                    subtitle="Weight drift >5% from BDE record. Please verify."
+                                <TextInput
+                                    id="bbia-net-weight"
+                                    type="number"
+                                    labelText="Net weight (kg)"
+                                    value={reConfirmedNetWeight}
+                                    onChange={(e) => handleWeightChange(e.target.value)}
+                                    placeholder={scannedBin.net_weight_from_bde.toFixed(3)}
+                                    helperText={
+                                        reConfirmedNetWeight
+                                            ? undefined
+                                            : `Using BDE weight: ${scannedBin.net_weight_from_bde.toFixed(3)} kg`
+                                    }
                                 />
-                            )}
-                            {!reConfirmedNetWeight && (
-                                <p className="text-xs text-muted-foreground">
-                                    Using BDE weight: {scannedBin.net_weight_from_bde.toFixed(3)} kg
-                                </p>
-                            )}
-                        </div>
-                    </Tile>
-                )}
-            </div>
 
-            {/* Submit Footer */}
-            {scannedBin && (
-                <div className="p-4 bg-white border-t border-slate-200 flex items-center justify-between gap-4 shrink-0">
-                    <div className="text-sm text-muted-foreground">
-                        <span className="font-semibold">{operatorName || operator}</span>
-                        {' · '}
-                        <span className="font-mono">{scannedBin.bin_code}</span>
-                    </div>
-                    <div className="flex gap-3">
-                        <Button kind="secondary" onClick={reset}>
+                                {weightDriftWarning && (
+                                    <InlineNotification
+                                        kind="warning"
+                                        lowContrast
+                                        hideCloseButton
+                                        title="Weight drift"
+                                        subtitle="Weight drift >5% from BDE record. Please verify."
+                                    />
+                                )}
+
+                                <div className="spp-row">
+                                    <Button kind="ghost" size="md" onClick={reset}>
+                                        Clear &amp; Rescan
+                                    </Button>
+                                </div>
+                            </Stack>
+                        )}
+                    </Stack>
+                </Tile>
+
+                {/* Summary + actions */}
+                <div className="spp-fill-column">
+                    {scannedBin && (
+                        <Tile>
+                            <Stack gap={4}>
+                                <h3 className="spp-section-title">Inward summary</h3>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Operator</span>
+                                    <span className="spp-kv__value">{operatorName || operator}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Bin</span>
+                                    <span className="spp-kv__value">{scannedBin.bin_code}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Destination</span>
+                                    <Tag type={moveToCutBit ? 'magenta' : 'green'}>
+                                        {moveToCutBit ? 'Cut-Bit Warehouse' : 'Moulding Unit Warehouse'}
+                                    </Tag>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Net weight</span>
+                                    <span className="spp-kv__value">
+                                        {reConfirmedNetWeight
+                                            ? `${parseFloat(reConfirmedNetWeight).toFixed(3)} kg`
+                                            : `${scannedBin.net_weight_from_bde.toFixed(3)} kg (BDE)`}
+                                    </span>
+                                </div>
+                            </Stack>
+                        </Tile>
+                    )}
+
+                    <div className="spp-actions-end">
+                        <Button kind="secondary" onClick={reset} disabled={isSubmitting || !scannedBin}>
                             Reset
                         </Button>
                         <Button
                             kind="primary"
+                            renderIcon={isSubmitting ? undefined : Package}
                             onClick={handleSubmit}
-                            disabled={isSubmitting}
-                            renderIcon={isSubmitting ? InlineLoading : Package}
-                            className="bg-slate-900 hover:bg-slate-800 font-semibold uppercase tracking-wider"
+                            disabled={!scannedBin || !operator || isSubmitting}
                         >
-                            {isSubmitting ? 'Processing...' : 'Submit Inward'}
+                            {isSubmitting ? 'Processing…' : 'Submit Inward'}
                         </Button>
                     </div>
                 </div>
-            )}
+            </div>
 
             {/* Success Modal */}
             <Modal
@@ -567,51 +548,32 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                     reset()
                     onComplete?.({ reference_id: submissionResult?.reference_id })
                 }}
-                modalHeading={`Blank Bin Inward - ${submissionResult?.status || 'Processing'}`}
+                modalHeading={`Blank Bin Inward — ${submissionResult?.status || 'Processing'}`}
                 primaryButtonDisabled={submissionResult?.status === 'Processing'}
             >
-                <div className="flex flex-col items-center justify-center p-8 text-center space-y-6">
-                    {submissionResult?.status === 'Processing' ? (
-                        <div className="space-y-4 w-full">
-                            <InlineLoading description="Processing submission..." className="mx-auto" />
-                            <div className="space-y-2">
-                                {(submissionResult?.results || []).map((res: any, idx: number) => (
-                                    <div key={idx} className="flex items-center justify-between bg-slate-800 rounded-lg px-4 py-2">
-                                        <span className="font-semibold text-white">{res.target}</span>
-                                        <span className={`font-bold uppercase text-sm ${res.status === 'Success' ? 'text-green-400' :
-                                            res.status === 'Processing' ? 'text-yellow-400' : 'text-red-400'
-                                            }`}>
-                                            {res.status}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="space-y-4 w-full">
-                            <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${submissionResult?.status === 'Success' ? 'bg-green-500/20' : 'bg-amber-500/20'
-                                }`}>
-                                {submissionResult?.status === 'Success' ? (
-                                    <CheckmarkFilled size={32} className="h-8 w-8 text-green-400" />
-                                ) : (
-                                    <WarningFilled size={32} className="h-8 w-8 text-amber-400" />
-                                )}
-                            </div>
-
-                            <div className="space-y-2">
-                                {(submissionResult?.results || []).map((res: any, idx: number) => (
-                                    <div key={idx} className="flex items-center justify-between bg-slate-800 rounded-lg px-4 py-2">
-                                        <span className="font-semibold text-white">{res.target}</span>
-                                        <span className={`font-bold uppercase text-sm ${res.status === 'Success' ? 'text-green-400' : 'text-red-400'
-                                            }`}>
-                                            {res.status}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
+                <Stack gap={5}>
+                    <InlineNotification
+                        kind="success"
+                        lowContrast
+                        hideCloseButton
+                        title="Inward submitted"
+                        subtitle={`Reference ${submissionResult?.reference_id ?? ''} — queued for synchronization.`}
+                    />
+                    {submissionResult?.results && (
+                        <Stack gap={3}>
+                            {submissionResult.results.map((r: any) => (
+                                <div key={r.target} className="spp-row spp-row--between">
+                                    <span>{r.target}</span>
+                                    {r.status === 'Pending' || r.status === 'Processing' ? (
+                                        <InlineLoading description={r.status} />
+                                    ) : (
+                                        <Tag type={r.status === 'Success' ? 'green' : 'red'}>{r.status}</Tag>
+                                    )}
+                                </div>
+                            ))}
+                        </Stack>
                     )}
-                </div>
+                </Stack>
             </Modal>
         </ProcessScreen>
     )

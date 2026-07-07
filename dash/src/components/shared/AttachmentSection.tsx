@@ -1,6 +1,5 @@
 import React, { useState, useRef } from 'react'
-import { Button, Tag, InlineLoading } from '@carbon/react'
-import { IconButton } from '@/components/shared/IconButton'
+import { Button, Tag, InlineLoading, ProgressBar, Stack } from '@carbon/react'
 import { Attachment, Document, CloudUpload } from '@carbon/icons-react'
 
 interface AttachmentSectionProps {
@@ -85,34 +84,30 @@ export function AttachmentSection({
         }
     }
 
-    const getFileIcon = (url: string) => {
-        const ext = url.split('.').pop()?.toLowerCase()
-        if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext || '')) return <Document size={16} />
-        return <Document size={16} />
-    }
-
     const getFileName = (url: string) => {
         return url.split('/').pop() || 'File'
     }
 
     return (
-        <div className="space-y-3">
-            <div className="flex items-center justify-between">
-                <label className="text-mini uppercase tracking-widest text-muted-foreground font-semibold flex items-center gap-2">
-                    <Attachment size={12} />
-                    {title}
-                </label>
+        <Stack gap={4}>
+            <div className="spp-row spp-row--between">
+                <p className="spp-kv__label">
+                    <Attachment size={12} aria-hidden="true" />
+                    {' '}{title}
+                </p>
+                {/* Hidden file input — cds--visually-hidden clips to 1×1 px */}
                 <input
                     type="file"
                     ref={fileInputRef}
                     onChange={handleFileSelect}
-                    className="hidden"
+                    className="cds--visually-hidden"
+                    tabIndex={-1}
                     disabled={disabled || isUploading}
+                    aria-hidden="true"
                 />
                 <Button
                     kind="ghost"
                     size="sm"
-                    className="h-7 text-mini font-bold uppercase tracking-tight bg-primary/5 hover:bg-primary/10 text-primary border border-primary/20"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={disabled || isUploading}
                     renderIcon={isUploading ? undefined : CloudUpload}
@@ -122,22 +117,19 @@ export function AttachmentSection({
             </div>
 
             {isUploading && (
-                <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-tiny font-bold text-primary">
-                        <span>Uploading to Ops ERP...</span>
-                        <span>{uploadProgress}%</span>
-                    </div>
-                    <div className="w-full bg-muted rounded-full h-1 overflow-hidden">
-                        <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${uploadProgress}%` }} />
-                    </div>
-                </div>
+                <ProgressBar
+                    label="Uploading to Ops ERP..."
+                    value={uploadProgress}
+                    max={100}
+                    size="sm"
+                />
             )}
 
-            <div className="flex flex-wrap gap-2">
+            <div className="spp-row">
                 {urls.length === 0 && !isUploading && (
-                    <div className="w-full py-4 border-2 border-dashed border-muted/50 rounded-sm flex flex-col items-center justify-center gap-1 opacity-50">
-                        <Attachment size={20} className="text-muted-foreground" />
-                        <span className="text-tiny uppercase tracking-tighter font-bold">No documents attached</span>
+                    <div className="spp-empty-state">
+                        <Attachment size={20} aria-hidden="true" />
+                        <p className="spp-text-secondary">No documents attached</p>
                     </div>
                 )}
                 {urls.map((url, idx) => (
@@ -146,17 +138,12 @@ export function AttachmentSection({
                         type="gray"
                         filter
                         onClose={() => !disabled && onRemove(url)}
-                        className="pl-2 pr-1 py-1 h-8 rounded-lg flex items-center gap-2 bg-white border shadow-sm"
                     >
-                        <div className="p-1 bg-primary/5 rounded">
-                            {getFileIcon(url)}
-                        </div>
-                        <span className="text-mini font-bold truncate max-w-[120px] text-slate-700">
-                            {getFileName(url)}
-                        </span>
+                        <Document size={16} aria-hidden="true" />
+                        {' '}{getFileName(url)}
                     </Tag>
                 ))}
             </div>
-        </div>
+        </Stack>
     )
 }

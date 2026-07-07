@@ -4,14 +4,14 @@ import { ModeBadge, type SubmissionMode } from '../components/shared/ModeBadge'
 
 describe('ModeBadge', () => {
     it.each<[SubmissionMode, string]>([
-        ['Direct', 'info'],
-        ['Queued', 'warning'],
-    ])('renders %s using the %s semantic token', (mode, token) => {
+        ['Direct', 'blue'],
+        ['Queued', 'teal'],
+    ])('renders %s as a Carbon %s Tag', (mode, type) => {
         render(<ModeBadge mode={mode} />)
         const node = screen.getByText(mode)
         expect(node).toBeInTheDocument()
-        expect(node.className).toMatch(new RegExp(`bg-${token}-soft`))
-        expect(node.className).toMatch(new RegExp(`text-${token}`))
+        // Carbon Tag: semantic type class is applied to the tag element
+        expect(node.className).toContain(`cds--tag--${type}`)
     })
 
     it('defaults to Direct when mode is null/undefined', () => {

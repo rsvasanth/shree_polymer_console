@@ -1,18 +1,37 @@
 import { useState, useRef } from 'react'
 import { useFrappePostCall, useFrappeGetCall } from 'frappe-react-sdk'
 import { format } from 'date-fns'
-import { Tile } from '@carbon/react'
-import { Button } from '@carbon/react'
-import { TextInput } from '@carbon/react'
-import { Select, SelectItem } from '@carbon/react'
-import { Tag } from '@carbon/react'
-import { InlineNotification } from '@carbon/react'
 import {
-    Activity, User, Package, CheckmarkFilled, WarningFilled,
-    Search, Barcode, Add, TrashCan, Time, Security
+    Button,
+    TextInput,
+    Select,
+    SelectItem,
+    Tag,
+    InlineNotification,
+    Tile,
+    Stack,
+    Modal,
+    InlineLoading,
+    StructuredListWrapper,
+    StructuredListHead,
+    StructuredListRow,
+    StructuredListCell,
+    StructuredListBody,
+} from '@carbon/react'
+import {
+    Activity,
+    CheckmarkFilled,
+    Search,
+    Add,
+    TrashCan,
+    Time,
+    Security,
+    ArrowRight,
+    Renew,
 } from '@carbon/icons-react'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
+import { ScanSequence } from '@/components/carbon/process/ScanSequence'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -66,6 +85,13 @@ interface InspectionSubmitPayload {
     }>
     status: string
     remarks: string
+}
+
+const INSPECTION_TYPE_LABELS: Record<string, string> = {
+    LINE_INSPECTION: 'Line Inspection',
+    PATROL_INSPECTION: 'Patrol Inspection',
+    LOT_INSPECTION: 'Lot Inspection',
+    INCOMING_INSPECTION: 'Incoming Inspection',
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -326,49 +352,69 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
         }
     }
 
-    // ─── Render ───────────────────────────────────────────────────────────────
+    // ─── Derived values ───────────────────────────────────────────────────────
+
+    // Map wizard step name → numeric index for ScanSequence
+    const stepIndex = { operator: 0, lot: 1, type: 2, defects: 3, review: 4, submitting: 4, done: 4 }[step] ?? 0
+
+    const typeOptions = ([
+        { value: 'LINE_INSPECTION', label: 'Line Inspection', icon: Activity, desc: 'During production run' },
+        { value: 'PATROL_INSPECTION', label: 'Patrol Inspection', icon: Time, desc: 'Periodic sampling' },
+        { value: 'LOT_INSPECTION', label: 'Lot Inspection', icon: Search, desc: 'Final lot acceptance' },
+        { value: 'INCOMING_INSPECTION', label: 'Incoming Inspection', icon: Security, desc: 'Returned deflashed material' },
+    ] as const)
+        .filter(opt => !processCode || !['LINE_INSPECTION', 'PATROL_INSPECTION', 'LOT_INSPECTION', 'INCOMING_INSPECTION'].includes(processCode) || opt.value === processCode)
+
+    // ─── Done screen ──────────────────────────────────────────────────────────
 
     if (step === 'done') {
         return (
-            <div className="flex flex-col items-center justify-center h-full gap-6 p-8">
-                <div className="flex flex-col items-center gap-3 text-center">
-                    <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center">
-                        <CheckmarkFilled size={32} className="text-green-600" />
-                    </div>
-                    <h2 className="text-2xl font-bold text-green-700">Inspection Submitted</h2>
-                    <p className="text-gray-500">
-                        Reference ID: <span className="font-mono text-sm">{successData?.reference_id}</span>
-                    </p>
+            <ProcessScreen
+                icon={Activity}
+                title="Production Inspection Entry"
+                subtitle={inspectionType ? INSPECTION_TYPE_LABELS[inspectionType] : 'Line, patrol, lot, and incoming inspection'}
+                onCancel={onCancel}
+                bodyScrollable
+            >
+                <div className="spp-empty-state">
+                    <Stack gap={5}>
+                        <InlineNotification
+                            kind="success"
+                            lowContrast
+                            hideCloseButton
+                            title="Inspection submitted"
+                            subtitle={`Reference ID: ${successData?.reference_id}`}
+                        />
+                        <div className="spp-actions-end">
+                            <Button kind="secondary" onClick={onCancel}>Close</Button>
+                            <Button
+                                kind="primary"
+                                renderIcon={Renew}
+                                onClick={() => {
+                                    referenceIdRef.current = null
+                                    setStep('operator')
+                                    setOperatorId('')
+                                    setOperatorName('')
+                                    setLotInput('')
+                                    setLotContext(null)
+                                    setInspectionType('')
+                                    setDefects([])
+                                    setInspectedQtyNos('')
+                                    setStatus('Accepted')
+                                    setRemarks('')
+                                    setSuccessData(null)
+                                }}
+                            >
+                                New Inspection
+                            </Button>
+                        </div>
+                    </Stack>
                 </div>
-                <div className="flex gap-3">
-                    <Button kind="primary" onClick={() => {
-                        referenceIdRef.current = null
-                        setStep('operator')
-                        setOperatorId('')
-                        setOperatorName('')
-                        setLotInput('')
-                        setLotContext(null)
-                        setInspectionType('')
-                        setDefects([])
-                        setInspectedQtyNos('')
-                        setStatus('Accepted')
-                        setRemarks('')
-                        setSuccessData(null)
-                    }}>New Inspection</Button>
-                    <Button kind="secondary" onClick={onCancel}>Close</Button>
-                </div>
-            </div>
+            </ProcessScreen>
         )
     }
 
-    if (step === 'submitting') {
-        return (
-            <div className="flex flex-col items-center justify-center h-full gap-4">
-                <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-                <p className="text-gray-500">Syncing to Legacy & Ops...</p>
-            </div>
-        )
-    }
+    // ─── Main render ──────────────────────────────────────────────────────────
 
     return (
         <ProcessScreen
@@ -376,366 +422,385 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             title="Production Inspection Entry"
             subtitle={
                 inspectionType
-                    ? { LINE_INSPECTION: 'Line Inspection', PATROL_INSPECTION: 'Patrol Inspection', LOT_INSPECTION: 'Lot Inspection', INCOMING_INSPECTION: 'Incoming Inspection' }[inspectionType]
+                    ? INSPECTION_TYPE_LABELS[inspectionType]
                     : 'Line, patrol, lot, and incoming inspection'
             }
             onCancel={onCancel}
             bodyScrollable
         >
-            <div className="grid grid-cols-1 xl:grid-cols-[360px_minmax(0,1fr)] gap-4 min-h-full">
-                <Tile className="border-slate-200 shadow-sm overflow-hidden h-fit p-0">
-                    <div className="bg-slate-900 text-white py-4 px-4">
-                        <div className="text-sm flex items-center justify-between">
-                            <span className="flex items-center gap-2">
-                                <Search size={16} className="text-blue-300" />
-                                Scan Sequence
-                            </span>
-                            <span className="text-[10px] font-semibold text-slate-400 tracking-[0.18em]">
-                                STEP {step === 'operator' ? '1' : step === 'lot' ? '2' : step === 'type' ? '3' : step === 'defects' ? '4' : '5'} / 5
-                            </span>
-                        </div>
-                    </div>
-                    <div className="p-4 space-y-3">
-                        {[
-                            { label: 'Operator', value: operatorName || operatorId, done: Boolean(operatorName), active: step === 'operator' },
-                            { label: 'Production Lot', value: lotContext?.lot_no || lotInput, done: Boolean(lotContext), active: step === 'lot' },
-                            {
-                                label: 'Inspection Type',
-                                value: inspectionType ? { LINE_INSPECTION: 'Line Inspection', PATROL_INSPECTION: 'Patrol Inspection', LOT_INSPECTION: 'Lot Inspection', INCOMING_INSPECTION: 'Incoming Inspection' }[inspectionType] : '',
-                                done: Boolean(inspectionType),
-                                active: step === 'type',
-                            },
-                            { label: 'Defect Entry', value: defects.length ? `${defects.length} row(s)` : '', done: defects.length > 0, active: step === 'defects' },
-                            { label: 'Review & Submit', value: status, done: step === 'review', active: step === 'review' },
-                        ].map((item, index) => (
-                            <div
-                                key={item.label}
-                                className={`border rounded-sm p-3 ${item.active ? 'border-blue-300 bg-blue-50' : item.done ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'}`}
-                            >
-                                <div className="flex items-center justify-between gap-3">
-                                    <div>
-                                        <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                                            {String(index + 1).padStart(2, '0')}. {item.label}
-                                        </div>
-                                        <div className="mt-1 min-h-5 text-sm font-semibold text-slate-900 truncate">
-                                            {item.value || 'Pending'}
-                                        </div>
-                                    </div>
-                                    {item.done && <CheckmarkFilled size={16} className="shrink-0 text-emerald-600" />}
+            <div className="spp-columns">
+                {/* ── Left: scan sequence wizard ── */}
+                <Tile className="spp-side-panel">
+                    <Stack gap={6}>
+                        <h3 className="spp-section-title">Scan sequence</h3>
+
+                        <ScanSequence
+                            currentIndex={stepIndex}
+                            steps={[
+                                {
+                                    label: 'Operator',
+                                    secondaryLabel: operatorName || undefined,
+                                },
+                                {
+                                    label: 'Production lot',
+                                    secondaryLabel: lotContext?.lot_no || undefined,
+                                },
+                                {
+                                    label: 'Inspection type',
+                                    secondaryLabel: inspectionType ? INSPECTION_TYPE_LABELS[inspectionType] : undefined,
+                                },
+                                {
+                                    label: 'Defect entry',
+                                    secondaryLabel: defects.length > 0 ? `${defects.length} row(s)` : undefined,
+                                },
+                                {
+                                    label: 'Review & submit',
+                                    secondaryLabel: step === 'review' ? status : undefined,
+                                },
+                            ]}
+                        />
+
+                        {lotContext && (
+                            <Stack gap={2}>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Lot</span>
+                                    <Tag type="blue" size="sm">{lotContext.lot_no}</Tag>
                                 </div>
-                            </div>
-                        ))}
-                    </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Item</span>
+                                    <span className="spp-kv__value">{lotContext.production_item || lotContext.item_code || '—'}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Workstation</span>
+                                    <span className="spp-kv__value">{lotContext.workstation || lotContext.operation || '—'}</span>
+                                </div>
+                            </Stack>
+                        )}
+                    </Stack>
                 </Tile>
 
-                <div className="min-w-0 flex flex-col gap-4">
-                    {lotContext && (
-                        <div className="flex items-center gap-2 text-sm text-gray-500 flex-wrap">
-                            <Tag type="outline" className="font-mono">{lotContext.lot_no}</Tag>
-                            <span>{lotContext.production_item || lotContext.item_code || 'Item pending'}</span>
-                            <span>•</span>
-                            <span>{lotContext.workstation || lotContext.operation || 'Moulding'}</span>
-                        </div>
-                    )}
+                {/* ── Right: active step content ── */}
+                <div className="spp-fill-column">
 
-            {/* Step: Operator Scan */}
-            {step === 'operator' && (
-                <div className="flex flex-col gap-4 flex-1">
-                    <Tile>
-                        <div className="pb-3 font-medium text-base flex items-center gap-2">
-                            <User size={16} /> Scan Employee ID
-                        </div>
-                        <div className="space-y-4">
-                            <div className="flex gap-2">
+                    {/* Step: Operator */}
+                    {step === 'operator' && (
+                        <Tile>
+                            <Stack gap={5}>
+                                <h4 className="spp-section-title">Scan employee ID</h4>
                                 <TextInput
                                     id="operator-scan"
-                                    placeholder="Scan or enter employee ID..."
+                                    labelText="Employee ID"
+                                    placeholder="Scan or enter employee ID…"
                                     value={operatorId}
                                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOperatorId(e.target.value)}
                                     onKeyDown={handleOperatorScan}
-                                    labelText=""
-                                    className="flex-1"
                                     autoFocus
+                                    helperText="Press Enter after scanning your employee ID card."
                                 />
-                            </div>
-                            {operatorError && (
-                                <InlineNotification kind="error" title="" subtitle={operatorError} lowContrast hideCloseButton />
-                            )}
-                            <p className="text-xs text-gray-500">
-                                Press Enter after scanning your employee ID card.
-                            </p>
-                        </div>
-                    </Tile>
-                </div>
-            )}
-
-            {/* Step: Lot Scan */}
-            {step === 'lot' && (
-                <div className="flex flex-col gap-4 flex-1">
-                    <div className="flex items-center gap-2 text-sm text-gray-500">
-                        <CheckmarkFilled size={16} className="text-green-500" />
-                        <span>Operator: <strong>{operatorName}</strong></span>
-                        <Button kind="ghost" size="sm" onClick={() => setStep('operator')}>Change</Button>
-                    </div>
-                    <Tile>
-                        <div className="pb-3 font-medium text-base flex items-center gap-2">
-                            <Barcode size={16} /> Scan Lot Number
-                        </div>
-                        <div className="space-y-4">
-                            <TextInput
-                                id="lot-input"
-                                placeholder="Scan or enter lot number..."
-                                value={lotInput}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotInput(e.target.value)}
-                                onKeyDown={handleLotScan}
-                                labelText=""
-                                className="flex-1"
-                                autoFocus
-                            />
-                            {lotError && (
-                                <InlineNotification kind="error" title="" subtitle={lotError} lowContrast hideCloseButton />
-                            )}
-                            <p className="text-xs text-gray-500">
-                                Lot number is printed on the job card or moulding label.
-                            </p>
-                        </div>
-                    </Tile>
-                </div>
-            )}
-
-            {/* Step: Inspection Type */}
-            {step === 'type' && (
-                <div className="flex flex-col gap-4 flex-1">
-                    <div className="flex items-center gap-2 text-sm text-gray-500">
-                        <CheckmarkFilled size={16} className="text-green-500" />
-                        <span>Lot: <strong>{lotContext?.lot_no}</strong></span>
-                        <Button kind="ghost" size="sm" onClick={() => setStep('lot')}>Change</Button>
-                    </div>
-                    <div className="grid grid-cols-3 gap-3">
-                        {([
-                            { value: 'LINE_INSPECTION', label: 'Line\nInspection', icon: Activity, desc: 'During production run' },
-                            { value: 'PATROL_INSPECTION', label: 'Patrol\nInspection', icon: Time, desc: 'Periodic sampling' },
-                            { value: 'LOT_INSPECTION', label: 'Lot\nInspection', icon: Package, desc: 'Final lot acceptance' },
-                            { value: 'INCOMING_INSPECTION', label: 'Incoming\nInspection', icon: Security, desc: 'Returned deflashed material' },
-                        ] as const)
-                            .filter(opt => !processCode || !['LINE_INSPECTION','PATROL_INSPECTION','LOT_INSPECTION','INCOMING_INSPECTION'].includes(processCode) || opt.value === processCode)
-                            .map(({ value, label, icon: Icon, desc }) => (
-                            <Tile
-                                key={value}
-                                className="cursor-pointer hover:border-primary transition-colors"
-                                onClick={() => handleTypeSelect(value)}
-                            >
-                                <div className="pt-4 flex flex-col items-center gap-2 text-center">
-                                    <Icon size={32} className="text-primary" />
-                                    <span className="text-sm font-medium whitespace-pre-line">{label}</span>
-                                    <span className="text-xs text-gray-500">{desc}</span>
-                                </div>
-                            </Tile>
-                        ))}
-                    </div>
-                </div>
-            )}
-
-            {/* Step: Defect Entry */}
-            {step === 'defects' && (
-                <div className="flex flex-col gap-4 flex-1">
-                    <div className="flex items-center gap-2 text-sm text-gray-500 flex-wrap">
-                        <CheckmarkFilled size={16} className="text-green-500" />
-                        <span>{operatorName}</span>
-                        <span>•</span>
-                        <span>Lot <strong>{lotContext?.lot_no}</strong></span>
-                        <span>•</span>
-                        <Tag type="outline" className="text-xs">
-                            {inspectionType === 'LINE_INSPECTION' ? 'Line' : inspectionType === 'PATROL_INSPECTION' ? 'Patrol' : inspectionType === 'INCOMING_INSPECTION' ? 'Incoming' : 'Lot'}
-                        </Tag>
-                        {lotContext?.one_no_qty_equal_kgs && (
-                            <>
-                                <span>•</span>
-                                <span className="text-xs">1 pc = {lotContext.one_no_qty_equal_kgs} kg</span>
-                            </>
-                        )}
-                    </div>
-
-                    <Tile>
-                        <TextInput
-                            id="inspected-qty-nos"
-                            type="number"
-                            min="0"
-                            placeholder="e.g. 250"
-                            value={inspectedQtyNos}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInspectedQtyNos(e.target.value)}
-                            labelText="Total Inspected Qty (Nos)"
-                        />
-                    </Tile>
-
-                    <Tile>
-                        <div className="pb-3 font-medium text-base flex items-center justify-between">
-                            <span>Defect Entries</span>
-                            <Button kind="secondary" size="sm" onClick={addDefectRow} renderIcon={Add}>Add</Button>
-                        </div>
-                        <div className="space-y-3">
-                            {defects.length === 0 && (
-                                <p className="text-sm text-gray-500 text-center py-4">
-                                    No defects added yet. Click "Add" to enter defect rows.
-                                </p>
-                            )}
-                            {defects.map((row, idx) => (
-                                <div key={row.id} className="flex gap-2 items-end">
-                                    <div className="flex-1">
-                                        <div className="text-xs mb-1">Defect Type</div>
-                                        {defectCatalog.length > 0 ? (
-                                            <Select
-                                                id={`defect-type-${row.id}`}
-                                                labelText=""
-                                                value={row.defect_type}
-                                                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => updateDefectRow(row.id, 'defect_type', e.target.value)}
-                                            >
-                                                <SelectItem value="" text="Select defect type..." />
-                                                {defectCatalog.map(d => (
-                                                    <SelectItem key={d.defect_type} value={d.defect_type} text={d.defect_label || d.defect_type} />
-                                                ))}
-                                            </Select>
-                                        ) : (
-                                            <TextInput
-                                                id={`defect-type-input-${row.id}`}
-                                                placeholder="No defect template configured — type to enter"
-                                                value={row.defect_type}
-                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'defect_type', e.target.value)}
-                                                labelText=""
-                                            />
-                                        )}
-                                    </div>
-                                    <div className="w-24">
-                                        <TextInput
-                                            id={`rejected-nos-${row.id}`}
-                                            type="number"
-                                            min="0"
-                                            placeholder="0"
-                                            value={row.rejected_nos}
-                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'rejected_nos', e.target.value)}
-                                            labelText="Nos"
-                                        />
-                                    </div>
-                                    <div className="w-24">
-                                        <TextInput
-                                            id={`rejected-kg-${row.id}`}
-                                            type="number"
-                                            min="0"
-                                            placeholder="0.000"
-                                            value={row.rejected_kg}
-                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'rejected_kg', e.target.value)}
-                                            labelText="Kg"
-                                        />
-                                    </div>
-                                    <Button
-                                        kind="ghost"
-                                        size="sm"
-                                        hasIconOnly
-                                        iconDescription="Remove"
-                                        onClick={() => removeDefectRow(row.id)}
-                                        renderIcon={TrashCan}
-                                        className="text-red-600"
+                                {operatorError && (
+                                    <InlineNotification
+                                        kind="error"
+                                        lowContrast
+                                        hideCloseButton
+                                        title="Cannot continue"
+                                        subtitle={operatorError}
                                     />
-                                </div>
-                            ))}
-                            {defectError && (
-                                <InlineNotification kind="error" title="" subtitle={defectError} lowContrast hideCloseButton />
-                            )}
-                        </div>
-                    </Tile>
-
-                    {lotContext && (
-                        <Tile>
-                            <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-                                <div><span className="text-gray-500">Job Card:</span> <span className="font-mono">{lotContext.job_card}</span></div>
-                                <div><span className="text-gray-500">Work Order:</span> <span className="font-mono">{lotContext.work_order || '—'}</span></div>
-                                <div><span className="text-gray-500">Item:</span> <span>{lotContext.production_item || lotContext.item_code || '—'}</span></div>
-                                <div><span className="text-gray-500">Mould:</span> <span>{lotContext.mould || '—'}</span></div>
-                                <div><span className="text-gray-500">Workstation:</span> <span>{lotContext.workstation || '—'}</span></div>
-                            </div>
+                                )}
+                            </Stack>
                         </Tile>
                     )}
 
-                    <Button kind="primary" onClick={handleReview} className="w-full" size="lg">
-                        Review & Submit
-                    </Button>
-                </div>
-            )}
-
-            {/* Step: Review */}
-            {step === 'review' && (
-                <div className="flex flex-col gap-4 flex-1">
-                    <Tile>
-                        <div className="pb-3 font-medium text-base">Review Inspection</div>
-                        <div className="space-y-4">
-                            <div className="grid grid-cols-2 gap-2 text-sm">
-                                <div><span className="text-gray-500">Operator:</span> {operatorName}</div>
-                                <div><span className="text-gray-500">Lot:</span> <span className="font-mono">{lotContext?.lot_no}</span></div>
-                                <div><span className="text-gray-500">Job Card:</span> <span className="font-mono">{lotContext?.job_card}</span></div>
-                                <div><span className="text-gray-500">Type:</span> {inspectionType}</div>
-                                <div><span className="text-gray-500">Mould:</span> {lotContext?.mould || '—'}</div>
-                                <div><span className="text-gray-500">Item:</span> {lotContext?.production_item || '—'}</div>
+                    {/* Step: Lot */}
+                    {step === 'lot' && (
+                        <Stack gap={5}>
+                            <div className="spp-row">
+                                <CheckmarkFilled size={16} />
+                                <span className="spp-text-secondary">Operator: <strong>{operatorName}</strong></span>
+                                <Button kind="ghost" size="sm" onClick={() => setStep('operator')}>Change</Button>
                             </div>
+                            <Tile>
+                                <Stack gap={5}>
+                                    <h4 className="spp-section-title">Scan lot number</h4>
+                                    <TextInput
+                                        id="lot-input"
+                                        labelText="Lot number"
+                                        placeholder="Scan or enter lot number…"
+                                        value={lotInput}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotInput(e.target.value)}
+                                        onKeyDown={handleLotScan}
+                                        autoFocus
+                                        helperText="Lot number is printed on the job card or moulding label."
+                                    />
+                                    {lotError && (
+                                        <InlineNotification
+                                            kind="error"
+                                            lowContrast
+                                            hideCloseButton
+                                            title="Cannot continue"
+                                            subtitle={lotError}
+                                        />
+                                    )}
+                                </Stack>
+                            </Tile>
+                        </Stack>
+                    )}
 
-                            <hr className="border-gray-200" />
-
-                            <div>
-                                <div className="text-xs text-gray-500 mb-1">Defects</div>
-                                {defects.map((d, i) => (
-                                    <div key={d.id} className="flex gap-4 text-sm py-1">
-                                        <span>{i + 1}.</span>
-                                        <span className="flex-1">{d.defect_type}</span>
-                                        <span>{d.rejected_nos} pcs</span>
-                                        <span>{d.rejected_kg} kg</span>
-                                    </div>
+                    {/* Step: Inspection type */}
+                    {step === 'type' && (
+                        <Stack gap={5}>
+                            <div className="spp-row">
+                                <CheckmarkFilled size={16} />
+                                <span className="spp-text-secondary">Lot: <strong>{lotContext?.lot_no}</strong></span>
+                                <Button kind="ghost" size="sm" onClick={() => setStep('lot')}>Change</Button>
+                            </div>
+                            <div className="spp-field-row">
+                                {typeOptions.map(({ value, label, icon: Icon, desc }) => (
+                                    <Tile
+                                        key={value}
+                                        onClick={() => handleTypeSelect(value)}
+                                    >
+                                        <Stack gap={4}>
+                                            <Icon size={28} />
+                                            <div>
+                                                <p className="spp-section-title">{label}</p>
+                                                <p className="spp-text-secondary">{desc}</p>
+                                            </div>
+                                        </Stack>
+                                    </Tile>
                                 ))}
                             </div>
+                        </Stack>
+                    )}
 
-                            <hr className="border-gray-200" />
-
-                            <div className="flex items-center gap-2 text-sm">
-                                <span className="text-gray-500">Outcome:</span>
-                                {status === 'Rejected' ? (
-                                    <span className="inline-flex items-center font-medium text-red-600">
-                                        <WarningFilled size={16} className="mr-1" /> Rejected
-                                    </span>
-                                ) : (
-                                    <span className="inline-flex items-center font-medium text-green-600">
-                                        <CheckmarkFilled size={16} className="mr-1" /> Accepted
-                                    </span>
+                    {/* Step: Defect entry */}
+                    {step === 'defects' && (
+                        <Stack gap={5}>
+                            <div className="spp-row">
+                                <Tag type="blue" size="sm">
+                                    {inspectionType === 'LINE_INSPECTION' ? 'Line' :
+                                        inspectionType === 'PATROL_INSPECTION' ? 'Patrol' :
+                                            inspectionType === 'INCOMING_INSPECTION' ? 'Incoming' : 'Lot'}
+                                </Tag>
+                                <span className="spp-text-secondary">Lot <strong>{lotContext?.lot_no}</strong></span>
+                                {lotContext?.one_no_qty_equal_kgs && (
+                                    <span className="spp-text-secondary">1 pc = {lotContext.one_no_qty_equal_kgs} kg</span>
                                 )}
                             </div>
 
-                            <TextInput
-                                id="remarks"
-                                placeholder="Any notes..."
-                                value={remarks}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRemarks(e.target.value)}
-                                labelText="Remarks (optional)"
-                            />
+                            <Tile>
+                                <TextInput
+                                    id="inspected-qty-nos"
+                                    type="number"
+                                    min="0"
+                                    placeholder="e.g. 250"
+                                    value={inspectedQtyNos}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInspectedQtyNos(e.target.value)}
+                                    labelText="Total Inspected Qty (Nos)"
+                                />
+                            </Tile>
 
-                            {submitError && (
-                                <InlineNotification kind="error" title="" subtitle={submitError} lowContrast hideCloseButton />
+                            <Tile>
+                                <Stack gap={5}>
+                                    <div className="spp-row spp-row--between">
+                                        <h4 className="spp-section-title">Defect entries</h4>
+                                        <Button kind="secondary" size="sm" onClick={addDefectRow} renderIcon={Add}>Add</Button>
+                                    </div>
+
+                                    {defects.length === 0 && (
+                                        <p className="spp-text-secondary">No defects added yet. Click "Add" to enter defect rows.</p>
+                                    )}
+
+                                    {defects.map((row) => (
+                                        <div key={row.id} className="spp-row">
+                                            <div className="spp-fill-column">
+                                                {defectCatalog.length > 0 ? (
+                                                    <Select
+                                                        id={`defect-type-${row.id}`}
+                                                        labelText="Defect type"
+                                                        value={row.defect_type}
+                                                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => updateDefectRow(row.id, 'defect_type', e.target.value)}
+                                                    >
+                                                        <SelectItem value="" text="Select defect type…" />
+                                                        {defectCatalog.map(d => (
+                                                            <SelectItem key={d.defect_type} value={d.defect_type} text={d.defect_label || d.defect_type} />
+                                                        ))}
+                                                    </Select>
+                                                ) : (
+                                                    <TextInput
+                                                        id={`defect-type-input-${row.id}`}
+                                                        labelText="Defect type"
+                                                        placeholder="No defect template configured — type to enter"
+                                                        value={row.defect_type}
+                                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'defect_type', e.target.value)}
+                                                    />
+                                                )}
+                                            </div>
+                                            <TextInput
+                                                id={`rejected-nos-${row.id}`}
+                                                type="number"
+                                                min="0"
+                                                placeholder="0"
+                                                value={row.rejected_nos}
+                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'rejected_nos', e.target.value)}
+                                                labelText="Nos"
+                                            />
+                                            <TextInput
+                                                id={`rejected-kg-${row.id}`}
+                                                type="number"
+                                                min="0"
+                                                placeholder="0.000"
+                                                value={row.rejected_kg}
+                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'rejected_kg', e.target.value)}
+                                                labelText="Kg"
+                                            />
+                                            <Button
+                                                kind="ghost"
+                                                size="sm"
+                                                hasIconOnly
+                                                iconDescription="Remove"
+                                                onClick={() => removeDefectRow(row.id)}
+                                                renderIcon={TrashCan}
+                                            />
+                                        </div>
+                                    ))}
+
+                                    {defectError && (
+                                        <InlineNotification
+                                            kind="error"
+                                            lowContrast
+                                            hideCloseButton
+                                            title="Cannot continue"
+                                            subtitle={defectError}
+                                        />
+                                    )}
+                                </Stack>
+                            </Tile>
+
+                            {lotContext && (
+                                <Tile>
+                                    <Stack gap={3}>
+                                        <h4 className="spp-section-title">Lot context</h4>
+                                        <div className="spp-field-row">
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Job card</span>
+                                                <span className="spp-kv__value">{lotContext.job_card}</span>
+                                            </div>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Work order</span>
+                                                <span className="spp-kv__value">{lotContext.work_order || '—'}</span>
+                                            </div>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Item</span>
+                                                <span className="spp-kv__value">{lotContext.production_item || lotContext.item_code || '—'}</span>
+                                            </div>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Mould</span>
+                                                <span className="spp-kv__value">{lotContext.mould || '—'}</span>
+                                            </div>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Workstation</span>
+                                                <span className="spp-kv__value">{lotContext.workstation || '—'}</span>
+                                            </div>
+                                        </div>
+                                    </Stack>
+                                </Tile>
                             )}
-                        </div>
-                    </Tile>
 
-                    <div className="flex gap-3">
-                        <Button kind="secondary" onClick={() => setStep('defects')} className="flex-1">
-                            Back
-                        </Button>
-                        <Button
-                            kind="primary"
-                            onClick={handleSubmit}
-                            disabled={isSubmitting}
-                            className="flex-1"
-                            size="lg"
-                        >
-                            {isSubmitting ? 'Syncing...' : 'Submit Inspection'}
-                        </Button>
-                    </div>
-                </div>
-            )}
+                            <div className="spp-actions-end">
+                                <Button kind="primary" onClick={handleReview} renderIcon={ArrowRight} size="lg">
+                                    Review &amp; Submit
+                                </Button>
+                            </div>
+                        </Stack>
+                    )}
+
+                    {/* Step: Review */}
+                    {step === 'review' && (
+                        <Stack gap={5}>
+                            <Tile>
+                                <Stack gap={5}>
+                                    <h4 className="spp-section-title">Review inspection</h4>
+
+                                    <div className="spp-field-row">
+                                        <div className="spp-kv">
+                                            <span className="spp-kv__label">Operator</span>
+                                            <span className="spp-kv__value">{operatorName}</span>
+                                        </div>
+                                        <div className="spp-kv">
+                                            <span className="spp-kv__label">Lot</span>
+                                            <span className="spp-kv__value">{lotContext?.lot_no}</span>
+                                        </div>
+                                        <div className="spp-kv">
+                                            <span className="spp-kv__label">Job card</span>
+                                            <span className="spp-kv__value">{lotContext?.job_card}</span>
+                                        </div>
+                                        <div className="spp-kv">
+                                            <span className="spp-kv__label">Type</span>
+                                            <span className="spp-kv__value">{inspectionType ? INSPECTION_TYPE_LABELS[inspectionType] : inspectionType}</span>
+                                        </div>
+                                        <div className="spp-kv">
+                                            <span className="spp-kv__label">Mould</span>
+                                            <span className="spp-kv__value">{lotContext?.mould || '—'}</span>
+                                        </div>
+                                        <div className="spp-kv">
+                                            <span className="spp-kv__label">Item</span>
+                                            <span className="spp-kv__value">{lotContext?.production_item || '—'}</span>
+                                        </div>
+                                    </div>
+
+                                    <Stack gap={2}>
+                                        <h5 className="spp-section-title">Defects</h5>
+                                        {defects.map((d, i) => (
+                                            <div key={d.id} className="spp-row">
+                                                <span className="spp-text-secondary">{i + 1}.</span>
+                                                <span className="spp-kv__value">{d.defect_type}</span>
+                                                <span className="spp-text-secondary">{d.rejected_nos} pcs</span>
+                                                <span className="spp-text-secondary">{d.rejected_kg} kg</span>
+                                            </div>
+                                        ))}
+                                    </Stack>
+
+                                    <div className="spp-row">
+                                        <span className="spp-kv__label">Outcome</span>
+                                        <Tag type={status === 'Rejected' ? 'red' : 'green'}>{status}</Tag>
+                                    </div>
+
+                                    <TextInput
+                                        id="remarks"
+                                        labelText="Remarks (optional)"
+                                        placeholder="Any notes…"
+                                        value={remarks}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRemarks(e.target.value)}
+                                    />
+
+                                    {submitError && (
+                                        <InlineNotification
+                                            kind="error"
+                                            lowContrast
+                                            hideCloseButton
+                                            title="Cannot continue"
+                                            subtitle={submitError}
+                                        />
+                                    )}
+                                </Stack>
+                            </Tile>
+
+                            <div className="spp-actions-end">
+                                <Button kind="secondary" onClick={() => setStep('defects')}>
+                                    Back
+                                </Button>
+                                <Button
+                                    kind="primary"
+                                    onClick={handleSubmit}
+                                    disabled={isSubmitting}
+                                    renderIcon={isSubmitting ? undefined : CheckmarkFilled}
+                                    size="lg"
+                                >
+                                    {isSubmitting ? <InlineLoading description="Syncing…" /> : 'Submit Inspection'}
+                                </Button>
+                            </div>
+                        </Stack>
+                    )}
                 </div>
             </div>
         </ProcessScreen>

@@ -6,9 +6,7 @@
  *  - [data-carbon-theme='g100']   → g100 (dark)
  *
  * The active zone is toggled on <html> by ThemeProvider, following
- * prefers-color-scheme. All --cds-* custom properties flip with the zone,
- * and src/index.css maps the legacy shadcn/Tailwind tokens onto them so
- * not-yet-migrated screens inherit the Carbon palette too.
+ * prefers-color-scheme. All --cds-* custom properties flip with the zone.
  *
  * Everything is emitted inside Tailwind's `components` cascade layer:
  * unlayered Carbon would beat Tailwind's layered utilities (its global
@@ -22,6 +20,8 @@
 @use '@carbon/react/scss/theme';
 @use '@carbon/react/scss/themes';
 @use '@carbon/react/scss/type';
+@use '@carbon/react/scss/spacing';
+@use '@carbon/react/scss/breakpoint';
 
 @layer theme, base, components, utilities;
 
@@ -65,5 +65,209 @@
   .spp-text-secondary {
     @include type.type-style('body-compact-01');
     color: theme.$text-secondary;
+  }
+
+  /*
+   * Layout helpers for the process-screen kit. Strict-Carbon policy: no
+   * Tailwind utilities in rebuilt screens, so structural layout lives here,
+   * built exclusively from Carbon spacing tokens, theme tokens, type styles
+   * and breakpoint mixins.
+   */
+
+  /* ── Process-screen chrome ── */
+  .spp-process-screen {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    overflow: hidden;
+    background: theme.$background;
+  }
+
+  .spp-process-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: spacing.$spacing-05;
+    padding: spacing.$spacing-03 spacing.$spacing-05;
+    background: theme.$layer-01;
+    border-block-end: 1px solid theme.$border-subtle-01;
+  }
+
+  .spp-process-header__title-block {
+    display: flex;
+    align-items: center;
+    gap: spacing.$spacing-04;
+  }
+
+  .spp-process-header__icon {
+    display: flex;
+    color: theme.$icon-primary;
+  }
+
+  .spp-process-header__title {
+    @include type.type-style('heading-compact-02');
+    color: theme.$text-primary;
+  }
+
+  .spp-process-header__subtitle {
+    @include type.type-style('label-01');
+    color: theme.$text-secondary;
+  }
+
+  .spp-process-header__meta,
+  .spp-process-header__actions {
+    display: flex;
+    align-items: center;
+    gap: spacing.$spacing-04;
+  }
+
+  .spp-process-body {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: spacing.$spacing-05;
+    min-block-size: 0;
+    padding: spacing.$spacing-05;
+    overflow: hidden;
+  }
+
+  .spp-process-body--scrollable {
+    overflow-y: auto;
+  }
+
+  .spp-process-footer {
+    @include type.type-style('label-01');
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: spacing.$spacing-05;
+    padding: spacing.$spacing-02 spacing.$spacing-05;
+    background: theme.$layer-01;
+    border-block-start: 1px solid theme.$border-subtle-01;
+    color: theme.$text-secondary;
+  }
+
+  /* ── Generic layout ── */
+  .spp-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: spacing.$spacing-03;
+  }
+
+  .spp-row--between {
+    justify-content: space-between;
+  }
+
+  .spp-kv {
+    display: flex;
+    align-items: baseline;
+    gap: spacing.$spacing-03;
+  }
+
+  .spp-kv__label {
+    @include type.type-style('label-01');
+    color: theme.$text-secondary;
+  }
+
+  .spp-kv__value {
+    @include type.type-style('body-compact-01');
+    color: theme.$text-primary;
+  }
+
+  .spp-field-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: spacing.$spacing-06;
+
+    @include breakpoint.breakpoint(md) {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .spp-columns {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: spacing.$spacing-05;
+    min-block-size: 0;
+
+    @include breakpoint.breakpoint(md) {
+      flex-direction: row;
+    }
+  }
+
+  .spp-side-panel {
+    inline-size: 100%;
+    overflow-y: auto;
+
+    @include breakpoint.breakpoint(md) {
+      flex-shrink: 0;
+      inline-size: 24rem;
+    }
+  }
+
+  .spp-fill-column {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: spacing.$spacing-05;
+    min-block-size: 0;
+  }
+
+  .spp-scroll {
+    flex: 1 1 0;
+    min-block-size: 0;
+    overflow: auto;
+  }
+
+  .spp-actions-end {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: flex-end;
+    gap: spacing.$spacing-04;
+  }
+
+  /* Main content region under the fixed UI Shell header ($spacing-09 = 3rem). */
+  .spp-app-content {
+    block-size: calc(100vh - #{spacing.$spacing-09});
+    padding: 0;
+    overflow: hidden;
+  }
+
+  /* Full-viewport centering for auth/standalone pages. */
+  .spp-centered-page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: spacing.$spacing-06;
+    min-block-size: 100vh;
+    padding: spacing.$spacing-05;
+    background: theme.$background;
+  }
+
+  .spp-field-row--3 {
+    @include breakpoint.breakpoint(md) {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+  }
+
+  .spp-button-fluid {
+    inline-size: 100%;
+    max-inline-size: none;
+  }
+
+  .spp-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: spacing.$spacing-03;
+    block-size: 100%;
+    padding: spacing.$spacing-07;
+    text-align: center;
   }
 }

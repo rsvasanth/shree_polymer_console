@@ -1,14 +1,20 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Button } from '@carbon/react'
-import { TextInput } from '@carbon/react'
-import { TextArea } from '@carbon/react'
-import { InlineNotification } from '@carbon/react'
-import { Tile } from '@carbon/react'
-import { InlineLoading } from '@carbon/react'
-import { CheckmarkFilled, WarningFilled, Barcode, Certificate, ArrowRight } from '@carbon/icons-react'
+import {
+    Button,
+    TextInput,
+    TextArea,
+    InlineNotification,
+    Tile,
+    InlineLoading,
+    Modal,
+    Stack,
+    Tag,
+} from '@carbon/react'
+import { Certificate, ArrowRight, Search, Reset } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
+import { ScanSequence } from '@/components/carbon/process/ScanSequence'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 interface PdirContext {
@@ -124,119 +130,187 @@ export function PDIREntry({ onComplete, onCancel }: ProcessComponentProps) {
     const today = format(now, 'yyyy-MM-dd')
     const timeStr = format(now, 'HH:mm')
     const good = (parseFloat(inspectedWeight) || 0) - (parseFloat(rejectedWeight) || 0)
+    const step = ctx ? 1 : 0
 
     return (
         <ProcessScreen icon={Certificate} title="PDIR" subtitle="Pre-Dispatch Inspection — P → F" date={today} time={timeStr} onCancel={onCancel}>
-            <div className="flex flex-col gap-4 max-w-2xl">
-                {error && <InlineNotification kind="error" title="" subtitle={error} lowContrast hideCloseButton />}
+            <div className="spp-columns">
+                {/* Scan panel */}
+                <Tile className="spp-side-panel">
+                    <Stack gap={6}>
+                        <h3 className="spp-section-title">Scan sequence</h3>
+                        <ScanSequence
+                            currentIndex={step}
+                            steps={[
+                                {
+                                    label: 'Lot / Batch',
+                                    secondaryLabel: ctx ? `${ctx.lot_number} · ${ctx.item}` : undefined,
+                                },
+                                { label: 'Inspection weights' },
+                            ]}
+                        />
 
-                <form onSubmit={handleLotScan} className="flex gap-2 items-end">
-                    <div className="flex-1">
-                        <div className="text-xs uppercase tracking-wide opacity-70 mb-1">Scan Lot / Batch</div>
-                        <div className="relative flex items-center">
-                            <Barcode className="absolute left-2 z-10 opacity-50" size={16} />
-                            <TextInput
-                                id="lot-scan"
-                                ref={lotInputRef}
-                                value={lotScan}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotScan(e.target.value)}
-                                placeholder="Scan P-lot…"
-                                labelText=""
-                                className="pl-8 font-mono"
-                                disabled={!!ctx}
-                            />
-                        </div>
-                    </div>
-                    {!ctx && (
-                        <Button type="submit" kind="primary" disabled={isValidating} size="md">
-                            {isValidating ? <InlineLoading description="Resolving..." /> : 'Resolve'}
-                        </Button>
-                    )}
-                    {ctx && (
-                        <Button type="button" kind="secondary" onClick={reset} size="md">Reset</Button>
-                    )}
-                </form>
-
-                {ctx && (
-                    <Tile>
-                        <div className="flex flex-col gap-4">
-                            <div className="grid grid-cols-2 gap-3 text-sm">
-                                <div><span className="opacity-60">Item</span><p className="font-mono font-semibold">{ctx.item}</p></div>
-                                <div><span className="opacity-60">Mould</span><p className="font-mono font-semibold">{ctx.mould}</p></div>
-                            </div>
-                            <div className="flex items-center gap-2 text-sm font-mono bg-gray-100 rounded px-3 py-2">
-                                <span>{ctx.batch_no}</span>
-                                <ArrowRight size={12} className="opacity-50" />
-                                <span className="font-semibold text-green-700">{ctx.fg_batch}</span>
-                                <span className="opacity-50 text-xs ml-auto">P → F manufacture</span>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                                <TextInput
-                                    id="inspected-weight"
-                                    value={inspectedWeight}
-                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInspectedWeight(e.target.value)}
-                                    placeholder="0.000"
-                                    type="number"
-                                    labelText="Inspected Weight (Kg)"
-                                    className="font-mono"
-                                />
-                                <TextInput
-                                    id="rejected-weight"
-                                    value={rejectedWeight}
-                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRejectedWeight(e.target.value)}
-                                    placeholder="0.000"
-                                    type="number"
-                                    labelText="Rejected Weight (Kg)"
-                                    className="font-mono"
-                                />
-                            </div>
-                            {parseFloat(rejectedWeight) > 0 && (
-                                <TextArea
-                                    id="rejection-reason"
-                                    value={rejectionReason}
-                                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRejectionReason(e.target.value)}
-                                    placeholder="Defect details…"
-                                    rows={2}
-                                    labelText="Rejection Details"
-                                />
-                            )}
-                            {good > 0 && (
-                                <p className="text-xs opacity-70">Good <b>{good.toFixed(3)} Kg</b> → {ctx.fg_batch} in F1-Store · Rejected → F1-Rejection</p>
-                            )}
-                            <Button
-                                kind="primary"
-                                onClick={handleSubmit}
-                                disabled={isSubmitting}
-                                renderIcon={Certificate}
-                            >
-                                {isSubmitting ? 'Submitting…' : 'Complete PDIR (P → F)'}
-                            </Button>
-                        </div>
-                    </Tile>
-                )}
-
-                {showResultModal && submissionResult && (
-                    <Tile>
-                        <div className="flex items-center gap-2 mb-3">
-                            {submissionResult.status === 'Success'
-                                ? <CheckmarkFilled size={20} className="text-green-600" />
-                                : <InlineLoading />}
-                            <span className="font-semibold">{submissionResult.status}</span>
-                            <span className="font-mono text-xs opacity-60">{submissionResult.reference_id}</span>
-                        </div>
-                        {submissionResult.results.map((r: any) => (
-                            <div key={r.target} className="flex items-center justify-between text-sm py-1">
-                                <span>{r.target}</span>
-                                <span className={r.status === 'Success' ? 'text-green-600' : r.status === 'Failed' ? 'text-red-600' : 'opacity-60'}>{r.status}</span>
-                            </div>
-                        ))}
-                        {submissionResult.status === 'Success' && (
-                            <Button kind="primary" className="mt-3 w-full" onClick={() => { setShowResultModal(false); reset(); onComplete?.() }}>Next</Button>
+                        {!ctx && (
+                            <form onSubmit={handleLotScan}>
+                                <Stack gap={4}>
+                                    <TextInput
+                                        id="lot-scan"
+                                        ref={lotInputRef}
+                                        value={lotScan}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotScan(e.target.value)}
+                                        placeholder="Scan P-lot…"
+                                        labelText="Lot / batch barcode"
+                                    />
+                                    <Button
+                                        type="submit"
+                                        kind="primary"
+                                        size="md"
+                                        renderIcon={Search}
+                                        disabled={isValidating || !lotScan.trim()}
+                                    >
+                                        {isValidating ? 'Resolving…' : 'Resolve'}
+                                    </Button>
+                                </Stack>
+                            </form>
                         )}
-                    </Tile>
-                )}
+
+                        {ctx && (
+                            <Button kind="ghost" size="md" renderIcon={Reset} onClick={reset}>
+                                Rescan lot
+                            </Button>
+                        )}
+                    </Stack>
+                </Tile>
+
+                {/* Entry panel */}
+                <div className="spp-fill-column">
+                    {error && (
+                        <InlineNotification
+                            kind="error"
+                            lowContrast
+                            hideCloseButton
+                            title="Cannot continue"
+                            subtitle={error}
+                        />
+                    )}
+
+                    {!ctx && (
+                        <Tile>
+                            <div className="spp-empty-state">
+                                <Certificate size={40} />
+                                <h4 className="spp-section-title">No lot loaded</h4>
+                                <p className="spp-text-secondary">Scan a lot to begin pre-dispatch inspection</p>
+                            </div>
+                        </Tile>
+                    )}
+
+                    {ctx && (
+                        <Tile>
+                            <Stack gap={5}>
+                                {/* Context info */}
+                                <div className="spp-field-row">
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Item</span>
+                                        <span className="spp-kv__value">{ctx.item}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Mould</span>
+                                        <span className="spp-kv__value">{ctx.mould}</span>
+                                    </div>
+                                </div>
+
+                                <div className="spp-row">
+                                    <span className="spp-kv__label">{ctx.batch_no}</span>
+                                    <ArrowRight size={12} />
+                                    <Tag type="green" size="sm">{ctx.fg_batch}</Tag>
+                                    <span className="spp-text-secondary">P → F manufacture</span>
+                                </div>
+
+                                {/* Weights */}
+                                <div className="spp-field-row">
+                                    <TextInput
+                                        id="inspected-weight"
+                                        value={inspectedWeight}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInspectedWeight(e.target.value)}
+                                        placeholder="0.000"
+                                        type="number"
+                                        labelText="Inspected weight (Kg)"
+                                    />
+                                    <TextInput
+                                        id="rejected-weight"
+                                        value={rejectedWeight}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRejectedWeight(e.target.value)}
+                                        placeholder="0.000"
+                                        type="number"
+                                        labelText="Rejected weight (Kg)"
+                                    />
+                                </div>
+
+                                {parseFloat(rejectedWeight) > 0 && (
+                                    <TextArea
+                                        id="rejection-reason"
+                                        value={rejectionReason}
+                                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRejectionReason(e.target.value)}
+                                        placeholder="Defect details…"
+                                        rows={2}
+                                        labelText="Rejection details"
+                                    />
+                                )}
+
+                                {good > 0 && (
+                                    <p className="spp-text-secondary">
+                                        Good <strong>{good.toFixed(3)} Kg</strong> → {ctx.fg_batch} in F1-Store · Rejected → F1-Rejection
+                                    </p>
+                                )}
+
+                                <div className="spp-actions-end">
+                                    <Button
+                                        kind="primary"
+                                        onClick={handleSubmit}
+                                        disabled={isSubmitting}
+                                        renderIcon={Certificate}
+                                    >
+                                        {isSubmitting ? 'Submitting…' : 'Complete PDIR (P → F)'}
+                                    </Button>
+                                </div>
+                            </Stack>
+                        </Tile>
+                    )}
+                </div>
             </div>
+
+            {/* Result modal */}
+            <Modal
+                open={showResultModal}
+                onRequestClose={() => { setShowResultModal(false); reset(); onComplete?.() }}
+                primaryButtonText="Next"
+                onRequestSubmit={() => { setShowResultModal(false); reset(); onComplete?.() }}
+                modalHeading="PDIR Complete"
+            >
+                <Stack gap={5}>
+                    <InlineNotification
+                        kind={submissionResult?.status === 'Success' ? 'success' : submissionResult?.status === 'Failed' ? 'error' : 'info'}
+                        lowContrast
+                        hideCloseButton
+                        title={submissionResult?.status || 'Processing'}
+                        subtitle={`Reference ${submissionResult?.reference_id ?? ''}`}
+                    />
+                    {submissionResult?.results && (
+                        <Stack gap={3}>
+                            {submissionResult.results.map((r: any) => (
+                                <div key={r.target} className="spp-row spp-row--between">
+                                    <span>{r.target}</span>
+                                    {r.status === 'Pending' || r.status === 'Processing' ? (
+                                        <InlineLoading description={r.status} />
+                                    ) : (
+                                        <Tag type={r.status === 'Success' ? 'green' : 'red'}>{r.status}</Tag>
+                                    )}
+                                </div>
+                            ))}
+                        </Stack>
+                    )}
+                </Stack>
+            </Modal>
         </ProcessScreen>
     )
 }

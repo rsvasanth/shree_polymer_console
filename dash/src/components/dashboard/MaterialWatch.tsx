@@ -1,6 +1,15 @@
 import { useFrappeGetCall } from "frappe-react-sdk"
-import { Warning, Package } from "@carbon/icons-react"
-import { Tile } from "@carbon/react"
+import { Warning } from "@carbon/icons-react"
+import {
+    Tile,
+    Tag,
+    Stack,
+    InlineLoading,
+    StructuredListWrapper,
+    StructuredListBody,
+    StructuredListRow,
+    StructuredListCell,
+} from "@carbon/react"
 
 export function MaterialWatch() {
     const { data, isLoading } = useFrappeGetCall(
@@ -19,38 +28,45 @@ export function MaterialWatch() {
     const items = data?.message || []
 
     return (
-        <Tile className="border-4 border-rose-900/20 bg-background/50 rounded-none shadow-none p-0">
-            <div className="border-b-2 border-rose-900/10 py-3 px-4">
-                <div className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
-                    <Warning size={16} className="text-rose-500" />
-                    Material Watch
+        <Tile>
+            <Stack gap={4}>
+                <div className="spp-row">
+                    <Warning size={16} />
+                    <span className="spp-section-title">Material Watch</span>
                 </div>
-            </div>
-            <div className="p-0">
+
                 {isLoading && !items.length ? (
-                    <div className="p-4 text-xs animate-pulse">Checking inventory...</div>
+                    <InlineLoading description="Checking inventory..." />
                 ) : items.length === 0 ? (
-                    <div className="p-8 text-center text-xs text-muted-foreground uppercase font-bold">Stock levels optimal</div>
-                ) : (
-                    <div className="flex flex-col">
-                        {items.map((item: any) => (
-                            <div key={item.item_code} className="p-3 border-b border-rose-900/5 flex items-center justify-between">
-                                <div className="flex items-center gap-3 truncate mr-2">
-                                    <Package size={14} className="opacity-40 shrink-0" />
-                                    <div className="flex flex-col truncate">
-                                        <span className="text-mini font-semibold uppercase truncate">{item.item_name || item.item_code}</span>
-                                        <span className="text-tiny font-bold opacity-50 uppercase">{item.item_code}</span>
-                                    </div>
-                                </div>
-                                <div className="flex flex-col items-end shrink-0">
-                                    <span className="text-sm font-semibold text-rose-500 tabular-nums">{item.available_qty}</span>
-                                    <span className="text-[8px] font-bold uppercase opacity-60">{item.stock_uom}</span>
-                                </div>
-                            </div>
-                        ))}
+                    <div className="spp-empty-state">
+                        <span className="spp-text-secondary">Stock levels optimal</span>
                     </div>
+                ) : (
+                    <StructuredListWrapper>
+                        <StructuredListBody>
+                            {items.map((item: any) => (
+                                <StructuredListRow key={item.item_code}>
+                                    <StructuredListCell>
+                                        <Stack gap={1}>
+                                            <span className="spp-kv__value">
+                                                {item.item_name || item.item_code}
+                                            </span>
+                                            <span className="spp-text-secondary">
+                                                {item.item_code}
+                                            </span>
+                                        </Stack>
+                                    </StructuredListCell>
+                                    <StructuredListCell>
+                                        <Tag type="red">
+                                            {item.available_qty} {item.stock_uom}
+                                        </Tag>
+                                    </StructuredListCell>
+                                </StructuredListRow>
+                            ))}
+                        </StructuredListBody>
+                    </StructuredListWrapper>
                 )}
-            </div>
+            </Stack>
         </Tile>
     )
 }

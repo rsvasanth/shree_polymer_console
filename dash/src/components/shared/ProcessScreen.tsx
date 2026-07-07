@@ -1,17 +1,24 @@
 import * as React from 'react'
 import { format } from 'date-fns'
 import type { ComponentType } from 'react'
-type IconComponent = ComponentType<{ size?: number | string; className?: string }>
-import { Button, InlineLoading, TextInput } from '@carbon/react'
+import {
+    Button,
+    InlineLoading,
+    DatePicker,
+    DatePickerInput,
+    TimePicker,
+} from '@carbon/react'
 import { CheckmarkFilled } from '@carbon/icons-react'
+
+type IconComponent = ComponentType<{ size?: number | string; className?: string }>
 
 /**
  * Shared layout shell for every process entry screen.
  *
- * Industrial chrome: flat header strip on a neutral surface,
- * sentence-case title, denser fields, no shadows.
- * Per-screen content (forms, tables, cards) goes in `children`.
- * Per-screen extras plug into `headerExtra` (centre) and `headerActions` (right, before Cancel/primary).
+ * Pure Carbon chrome: layer-01 header strip with Carbon type styles, theme
+ * tokens and spacing only (spp-* classes in styles/carbon.scss). Per-screen
+ * content (forms, tables, tiles) goes in `children`; extras plug into
+ * `headerExtra` (centre) and `headerActions` (right, before Cancel/primary).
  */
 
 export interface ProcessScreenPrimaryAction {
@@ -87,80 +94,75 @@ export function ProcessScreen({
     bodyScrollable = false,
     children,
 }: ProcessScreenProps) {
-    const PrimaryIcon = primaryAction?.icon
+    const PrimaryIcon = primaryAction?.icon ?? CheckmarkFilled
     return (
-        <div className="h-full flex flex-col overflow-hidden relative bg-background">
+        <div className="spp-process-screen">
             {/* ─── Header Strip ─── */}
-            <div className="bg-card border-b border-border px-4 py-2.5 flex items-center justify-between gap-4 z-10">
-                {/* Title block (left) */}
-                <div className="flex items-center gap-3">
-                    <div className="bg-primary text-primary-foreground p-1.5 rounded-sm shrink-0">
-                        <Icon className="w-5 h-5" />
-                    </div>
+            <header className="spp-process-header">
+                <div className="spp-process-header__title-block">
+                    <span className="spp-process-header__icon">
+                        <Icon size={20} />
+                    </span>
                     <div>
-                        <h1 className="text-sm font-semibold leading-tight text-foreground">
-                            {title}
-                        </h1>
+                        <h1 className="spp-process-header__title">{title}</h1>
                         {subtitle && (
-                            <p className="text-mini text-muted-foreground mt-0.5">
-                                {subtitle}
-                            </p>
+                            <p className="spp-process-header__subtitle">{subtitle}</p>
                         )}
                     </div>
                 </div>
 
                 {/* Centre fields */}
-                <div className="flex items-center gap-4">
-                    {date !== undefined && (
-                        <div className="flex items-center gap-2">
-                            <label className="text-mini text-muted-foreground">
-                                {dateLabel}
-                            </label>
-                            {canEditDateTime && onDateChange ? (
-                                <input
-                                    type="date"
-                                    value={date}
-                                    onChange={(e) => onDateChange(e.target.value)}
-                                    className="w-36 tabular border border-border rounded px-2 py-1 text-sm"
+                <div className="spp-process-header__meta">
+                    {date !== undefined &&
+                        (canEditDateTime && onDateChange ? (
+                            <DatePicker
+                                datePickerType="single"
+                                dateFormat="Y-m-d"
+                                value={date}
+                                onChange={(dates: Date[]) => {
+                                    if (dates?.[0]) onDateChange(format(dates[0], 'yyyy-MM-dd'))
+                                }}
+                            >
+                                <DatePickerInput
+                                    id="process-screen-date"
+                                    labelText={dateLabel}
+                                    placeholder="yyyy-mm-dd"
+                                    size="sm"
                                 />
-                            ) : (
-                                <span className="text-sm font-medium text-foreground tabular">
+                            </DatePicker>
+                        ) : (
+                            <div className="spp-kv">
+                                <span className="spp-kv__label">{dateLabel}</span>
+                                <span className="spp-kv__value">
                                     {date ? format(new Date(`${date}T00:00:00`), 'dd-MM-yyyy') : '—'}
                                 </span>
-                            )}
-                        </div>
-                    )}
-                    {time !== undefined && (
-                        <div className="flex items-center gap-2">
-                            <label className="text-mini text-muted-foreground">
-                                {timeLabel}
-                            </label>
-                            {canEditDateTime && onTimeChange ? (
-                                <input
-                                    type="time"
-                                    value={time}
-                                    onChange={(e) => onTimeChange(e.target.value)}
-                                    className="w-28 tabular border border-border rounded px-2 py-1 text-sm"
-                                />
-                            ) : (
-                                <span className="text-sm font-medium text-foreground tabular">
-                                    {time || '—'}
-                                </span>
-                            )}
-                        </div>
-                    )}
+                            </div>
+                        ))}
+                    {time !== undefined &&
+                        (canEditDateTime && onTimeChange ? (
+                            <TimePicker
+                                id="process-screen-time"
+                                labelText={timeLabel}
+                                size="sm"
+                                value={time}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                                    onTimeChange(e.target.value)
+                                }
+                            />
+                        ) : (
+                            <div className="spp-kv">
+                                <span className="spp-kv__label">{timeLabel}</span>
+                                <span className="spp-kv__value">{time || '—'}</span>
+                            </div>
+                        ))}
                     {headerExtra}
                 </div>
 
                 {/* Right actions */}
-                <div className="flex items-center gap-2">
+                <div className="spp-process-header__actions">
                     {headerActions}
                     {onCancel && (
-                        <Button
-                            kind="secondary"
-                            size="sm"
-                            onClick={onCancel}
-                        >
+                        <Button kind="secondary" size="sm" onClick={onCancel}>
                             Cancel
                         </Button>
                     )}
@@ -168,44 +170,42 @@ export function ProcessScreen({
                         <Button
                             kind="primary"
                             size="sm"
+                            renderIcon={primaryAction.loading ? undefined : PrimaryIcon}
                             onClick={primaryAction.onClick}
                             disabled={primaryAction.disabled || primaryAction.loading}
                         >
                             {primaryAction.loading ? (
-                                <InlineLoading />
-                            ) : PrimaryIcon ? (
-                                <PrimaryIcon className="w-4 h-4" />
+                                <InlineLoading description={primaryAction.label} />
                             ) : (
-                                <CheckmarkFilled size={16} />
+                                primaryAction.label
                             )}
-                            <span>{primaryAction.label}</span>
                         </Button>
                     )}
                 </div>
-            </div>
+            </header>
 
             {/* ─── Body ─── */}
-            <div className={`flex-1 flex flex-col p-4 gap-4 min-h-0 ${bodyScrollable ? 'overflow-y-auto' : 'overflow-hidden'}`}>
+            <div
+                className={`spp-process-body${bodyScrollable ? ' spp-process-body--scrollable' : ''}`}
+            >
                 {children}
             </div>
 
             {/* ─── Footer Status Strip ─── */}
             {footer && (
-                <div className="px-4 py-1.5 bg-card border-t border-border flex items-center justify-between text-mini text-muted-foreground shrink-0">
-                    <div className="flex gap-4 items-center">
-                        {footer.left}
-                    </div>
+                <footer className="spp-process-footer">
+                    <div className="spp-row">{footer.left}</div>
                     {footer.right && (
-                        <button
-                            type="button"
+                        <Button
+                            kind="ghost"
+                            size="sm"
                             onClick={footer.right.onClick}
                             disabled={footer.right.disabled}
-                            className="hover:text-foreground transition-colors disabled:opacity-50"
                         >
                             {footer.right.label}
-                        </button>
+                        </Button>
                     )}
-                </div>
+                </footer>
             )}
         </div>
     )
