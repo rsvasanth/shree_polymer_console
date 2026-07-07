@@ -836,7 +836,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                     />
                                     {editingItem && normalizedMoulds.length === 0 && (
                                         <p className="text-[9px] text-amber-600 font-bold ml-1 mt-0.5">
-                                            No moulds configured for this item. Add a Console Mould Specification first.
+                                            No moulds configured for this item. Add a Product Mould Definition first.
                                         </p>
                                     )}
                                 </div>

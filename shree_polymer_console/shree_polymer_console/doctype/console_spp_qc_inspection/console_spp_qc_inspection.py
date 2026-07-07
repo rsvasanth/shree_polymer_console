@@ -261,9 +261,9 @@ class ConsoleSPPQCInspection(Document):
             self.total_rejected_qty_kg = 0.0
             return
 
-        # Resolve piece weight from mould spec if not already populated.
-        # Mirror validate_lot_number: resolve the Console Mould Specification and
-        # compute (avg_blank_wtproduct_gms + shell_weight)/1000 when the stored
+        # Resolve piece weight from the Product Mould Definition if not already
+        # populated. Mirror validate_lot_number: resolve the PMD and compute
+        # (avg_blank_wtproduct_gms + shell_weight)/1000 when the stored
         # one_no_qty_equal_kgs is absent/zero (legacy parity).
         if self.mould_reference and not self.one_no_qty_equal_kgs:
             from shree_polymer_console.shree_polymer_console.api import (

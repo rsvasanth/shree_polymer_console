@@ -7,12 +7,12 @@ def execute():
     
     # 1. Gather Test Data
     print("Gathering test data...")
-    mould_doc = frappe.db.get_value("Console Mould Specification", {}, ["compound_code", "mould_ref"], as_dict=True)
+    mould_doc = frappe.db.get_value("Console Product Mould Definition", {}, ["spp_ref", "mould_ref"], as_dict=True)
     if not mould_doc:
-        print("No Console Mould Specification found.")
+        print("No Console Product Mould Definition found.")
         return
-        
-    item = mould_doc.compound_code
+
+    item = mould_doc.spp_ref
     mould = mould_doc.mould_ref
     workstation = frappe.db.get_value("Console Workstation", {}, "name")
     bom = frappe.db.get_value("Console BOM", {"item": item, "is_active_bom": 1}, "name")

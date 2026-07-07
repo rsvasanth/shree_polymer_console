@@ -20,7 +20,7 @@ class TestProductionLotValidation(FrappeTestCase):
         frappe.db.delete("Console SPP QC Inspection", {"reference_id": "TEST-QC-REF"})
         frappe.db.delete("Console Blank Bin Issue", {"reference_id": self.bbi_ref})
         frappe.db.delete("Console Work Plan Item", {"lot_number": self.lot_no})
-        frappe.db.delete("Console Mould Specification", {"name": self.spec})
+        frappe.db.delete("Console Product Mould Definition", {"naming_id": self.spec})
         frappe.db.delete("Console Item", {"name": ["in", [self.item, self.compound]]})
         frappe.db.delete("Console Asset", {"name": self.mould})
         frappe.db.delete("Console Workstation", {"name": self.workstation})
@@ -53,12 +53,10 @@ class TestProductionLotValidation(FrappeTestCase):
         ).insert(ignore_permissions=True)
         frappe.get_doc(
             {
-                "doctype": "Console Mould Specification",
-                "name": self.spec,
+                "doctype": "Console Product Mould Definition",
                 "naming_id": self.spec,
                 "mould_ref": self.mould,
                 "spp_ref": self.item,
-                "compound_code": self.compound,
                 "one_no_qty_equal_kgs": 0.05,
                 "is_active": 1,
             }
@@ -104,7 +102,7 @@ class TestProductionLotValidation(FrappeTestCase):
         frappe.db.delete("Console SPP QC Inspection", {"reference_id": "TEST-QC-REF"})
         frappe.db.delete("Console Blank Bin Issue", {"reference_id": self.bbi_ref})
         frappe.db.delete("Console Work Plan Item", {"lot_number": self.lot_no})
-        frappe.db.delete("Console Mould Specification", {"name": self.spec})
+        frappe.db.delete("Console Product Mould Definition", {"naming_id": self.spec})
         frappe.db.delete("Console Asset", {"name": self.mould})
         frappe.db.delete("Console Workstation", {"name": self.workstation})
         frappe.db.delete("Console Item", {"name": ["in", [self.item, self.compound]]})

@@ -1113,11 +1113,11 @@ def get_available_moulds(item_code=None) -> list:
 
     Legacy behaviour (FR-WPL-017 / BR-WPL-015): moulds with mould_status
     ACTIVE, SPARE, or DEV are all valid choices - not just ACTIVE.  We query
-    via Console Mould Specification so the status filter and the item-to-mould
-    mapping both come from the authoritative spec table.
+    via Console Product Mould Definition so the status filter and the
+    item-to-mould mapping both come from the authoritative master table.
 
-    When `item_code` is provided, ONLY moulds linked to that item via Mould
-    Specification `spp_ref` are returned.  If no linkage exists, an empty
+    When `item_code` is provided, ONLY moulds linked to that item via PMD
+    `spp_ref` are returned.  If no linkage exists, an empty
     list is returned — the operator must not be allowed to pick an unrelated
     mould just because the spec table is incomplete.  Earlier revisions of
     this endpoint fell back to "all moulds" in that case; that fallback let
@@ -1129,25 +1129,25 @@ def get_available_moulds(item_code=None) -> list:
     """
     try:
         if item_code:
-            # Use Mould Specification as the authoritative mould→item mapping.
+            # Use Product Mould Definition as the authoritative mould→item mapping.
             # Console Asset.item_code is historically set to the mould name itself
-            # (not the production item), so querying via the spec relation is reliable.
+            # (not the production item), so querying via the PMD relation is reliable.
             return frappe.db.sql("""
                 SELECT DISTINCT
                     ca.name,
                     ca.asset_name,
-                    ms.name         AS spec_name,
-                    ms.spp_ref      AS item_code,
+                    pmd.name         AS spec_name,
+                    pmd.spp_ref      AS item_code,
                     ca.item_name,
-                    ms.mould_status
+                    pmd.mould_status
                 FROM `tabConsole Asset` ca
-                INNER JOIN `tabConsole Mould Specification` ms
-                    ON ms.mould_ref = ca.name
-                WHERE ms.spp_ref      = %(item_code)s
-                  AND ms.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
+                INNER JOIN `tabConsole Product Mould Definition` pmd
+                    ON pmd.mould_ref = ca.name
+                WHERE pmd.spp_ref      = %(item_code)s
+                  AND pmd.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
                 ORDER BY
-                    FIELD(ms.mould_status, 'ACTIVE', 'SPARE', 'DEV'),
-                    ms.name
+                    FIELD(pmd.mould_status, 'ACTIVE', 'SPARE', 'DEV'),
+                    pmd.name
             """, {"item_code": item_code}, as_dict=True)
 
         # No item filter — full list of ACTIVE/SPARE/DEV moulds.
@@ -1155,15 +1155,15 @@ def get_available_moulds(item_code=None) -> list:
             SELECT DISTINCT
                 ca.name,
                 ca.asset_name,
-                ms.name         AS spec_name,
+                pmd.name         AS spec_name,
                 ca.item_code,
                 ca.item_name,
-                ms.mould_status
+                pmd.mould_status
             FROM `tabConsole Asset` ca
-            INNER JOIN `tabConsole Mould Specification` ms
-                ON ms.mould_ref = ca.name
-            WHERE ms.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
-            ORDER BY ms.name
+            INNER JOIN `tabConsole Product Mould Definition` pmd
+                ON pmd.mould_ref = ca.name
+            WHERE pmd.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
+            ORDER BY pmd.name
         """, as_dict=True)
     except Exception:
         frappe.log_error(title="get_available_moulds", message=frappe.get_traceback())
@@ -3350,7 +3350,7 @@ def _moulding_line_rejection_kgs(lot, mould_ref, production_item):
         spec = _resolve_work_planning_mould_spec(mould_ref, production_item)
         if spec:
             avg_gms = flt(frappe.db.get_value(
-                "Console Mould Specification", spec.name, "avg_blank_wtproduct_gms"))
+                "Console Product Mould Definition", spec.name, "avg_blank_wtproduct_gms"))
             avg_blank_kg = avg_gms / 1000.0
     rejected_nos = 0.0
     for ins in frappe.get_all(
@@ -4817,16 +4817,15 @@ def _deflash_piece_weight_kgs(received_item, lot=None, mould=None):
     """Per-piece weight (Kg) for a deflash-receiving lot, weight->Nos conversion.
 
     Used when the receiving frontend sends qty_received_nos = 0: recover the piece
-    count from product_weight. Resolution order:
+    count from product_weight. Product Mould Definition is the sole master
+    (Console Mould Specification is retired). Resolution order:
       1. `_resolve_inspection_piece_kg(mould, item, lot)` when a mould is known
          (moulded-chain lots carry the mould through the payload).
-      2. The active Console Mould Specification for the received item that actually
-         has a non-zero weight. An item can have >1 active spec (a blank duplicate
-         alongside the real one — e.g. T4012 TI has both an empty
-         ACC-ASS-...-T4012 TI and a populated TI-4012-A-T4012 TI), so filter on a
-         populated one_no_qty_equal_kgs and take it directly rather than requiring
-         a single match. This is the MR-origin path (no work plan, no mould in the
-         payload).
+      2. The active PMD for the received item that actually has a non-zero weight.
+         An item can have >1 active PMD (a blank duplicate alongside the real one),
+         so filter on a populated one_no_qty_equal_kgs and take it directly rather
+         than requiring a single match. This is the MR-origin path (no work plan,
+         no mould in the payload).
     Returns Kg per piece, or None.
     """
     if mould:
@@ -4835,14 +4834,14 @@ def _deflash_piece_weight_kgs(received_item, lot=None, mould=None):
             return flt(pk, 6)
 
     if received_item:
-        spec = frappe.db.get_value(
-            "Console Mould Specification",
+        pmd = frappe.db.get_value(
+            "Console Product Mould Definition",
             {"spp_ref": received_item, "is_active": 1, "one_no_qty_equal_kgs": [">", 0]},
             "name",
             order_by="modified desc",
         )
-        if spec:
-            pk = _piece_weight_kgs(spec)
+        if pmd:
+            pk = _piece_weight_kgs(pmd)
             if pk and pk > 0:
                 return flt(pk, 6)
     return None
@@ -4888,9 +4887,9 @@ def _normalise_deflash_receiving_payload(payload):
     qty_in_nos = flt(payload.get("qty_received_nos") or payload.get("qty_in_nos"), 3)
 
     # FIX: When qty_in_nos is 0 but product_weight is available, derive the
-    # received piece count from weight using the mould specification's per-piece
-    # weight. This guards against the dispatch frontend sending the wrong nos
-    # value (it was previously pre-filling qtyOverride with kg stock qty).
+    # received piece count from weight using the Product Mould Definition's
+    # per-piece weight (PMD is the sole master; Console Mould Specification is
+    # retired). Guards against the dispatch frontend sending the wrong nos value.
     if qty_in_nos <= 0 and product_weight > 0:
         piece_wt = _deflash_piece_weight_kgs(
             received_item, lot,
@@ -9338,114 +9337,70 @@ def _resolve_inspection_piece_kg(mould, item, lot=None):
     """No->Kg piece weight for an inspection, from the identifiers an inspection
     payload actually carries.
 
-    Inspection payloads send `mould` as a Mould Specification BASE name (e.g.
-    'MLD-5044-E'), NOT the ACC-ASS asset id that _resolve_work_planning_mould_spec
-    expects -- the real Console Mould Specification is '<base>-<item>'
-    (e.g. 'MLD-5044-E-T5044'). Resolve the spec by, in order:
-      1. `mould` as an exact Console Mould Specification name;
-      2. the '<base>-<item>' naming convention;
-      3. `mould` as an asset mould_ref (MPE-style payloads);
-      4. lot -> Console Work Plan Item.mould (asset) -> mould_ref;
-      5. the sole active spec for the item.
+    Resolves the Console Product Mould Definition (PMD is the sole master;
+    Console Mould Specification is retired) by, in order:
+      1. `mould` (asset id OR item-name form) + `item` via _resolve_work_planning_mould_spec;
+      2. lot -> Console Work Plan Item.mould (asset) -> PMD;
+      3. the sole active PMD for the item (spp_ref).
     Returns the piece weight (Kg) via _piece_weight_kgs, or None.
     """
-    spec_name = None
-    if mould and frappe.db.exists("Console Mould Specification", mould):
-        spec_name = mould
-    if not spec_name and mould and item:
-        cand = f"{mould}-{item}"
-        if frappe.db.exists("Console Mould Specification", cand):
-            spec_name = cand
-    if not spec_name:
-        spec = _resolve_work_planning_mould_spec(mould, item) if mould else None
-        if not spec and lot:
-            asset = frappe.db.get_value(
-                "Console Work Plan Item", {"lot_number": lot}, "mould")
-            if asset:
-                spec = _resolve_work_planning_mould_spec(asset, item)
-        if spec:
-            spec_name = spec.name
-    if not spec_name and item:
+    pmd_name = None
+    spec = _resolve_work_planning_mould_spec(mould, item) if mould else None
+    if not spec and lot:
+        asset = frappe.db.get_value(
+            "Console Work Plan Item", {"lot_number": lot}, "mould")
+        if asset:
+            spec = _resolve_work_planning_mould_spec(asset, item)
+    if spec:
+        pmd_name = spec.name
+    if not pmd_name and item:
         rows = frappe.get_all(
-            "Console Mould Specification",
+            "Console Product Mould Definition",
             filters={"spp_ref": item, "is_active": 1},
             fields=["name"], limit_page_length=2)
         if len(rows) == 1:
-            spec_name = rows[0].name
-    return _piece_weight_kgs(spec_name) if spec_name else None
+            pmd_name = rows[0].name
+    return _piece_weight_kgs(pmd_name) if pmd_name else None
 
 
-def _piece_weight_kgs(console_mould_spec_name):
-    """Resolve the No->Kg factor for a Console Mould Specification (legacy parity).
+def _piece_weight_kgs(pmd_name):
+    """Resolve the No->Kg piece weight for a Console Product Mould Definition.
 
-    Resolution order:
-      1. Console Mould Spec.one_no_qty_equal_kgs  (direct stored value)
-      2. (Console Mould Spec.avg_blank_wtproduct_gms + shell insert weight) / 1000
-         The shell's per-piece weight lives in the PMD mirror's Insert
-         Specification table (resolved via _resolve_pmd_shell);
-         avg_blank_wtproduct_gms stays on Mould Spec.
-      3. Legacy Mould Specification.avg_blank_wtproduct_gms via bridge
-         (Console specs are often missing weight data that exists on legacy)
+    Console Product Mould Definition is the SOLE source — Console Mould
+    Specification is retired (no fallback to it, and no legacy-bridge fallback,
+    which was keyed on the retired doctype's naming_id). Missing weight now
+    means the PMD data must be filled; it will not be silently recovered.
 
-    Returns a float, or None when no weight data found anywhere.
+    Resolution order (legacy parity, all on PMD):
+      1. PMD.one_no_qty_equal_kgs  (direct stored value)
+      2. (PMD.avg_blank_wtproduct_gms + shell insert weight) / 1000
+         The shell's per-piece weight lives in the PMD's Insert Specification
+         table (resolved via _resolve_pmd_shell).
+
+    Returns a float, or None when the PMD carries no weight data.
     """
-    if not console_mould_spec_name:
+    if not pmd_name:
         return None
-    spec = frappe.db.get_value(
-        "Console Mould Specification",
-        console_mould_spec_name,
-        ["one_no_qty_equal_kgs", "avg_blank_wtproduct_gms", "mould_ref"],
+    pmd = frappe.db.get_value(
+        "Console Product Mould Definition",
+        pmd_name,
+        ["one_no_qty_equal_kgs", "avg_blank_wtproduct_gms", "mould_ref", "mould_item_name"],
         as_dict=True,
     )
-    if not spec:
+    if not pmd:
         return None
-    stored = flt(spec.one_no_qty_equal_kgs)
+    stored = flt(pmd.one_no_qty_equal_kgs)
     if stored > 0:
         return stored
 
     shell_gms = 0.0
-    if spec.mould_ref:
-        # Console Mould Spec.mould_ref is the Item Name (MLD-xxx). _resolve_pmd_shell
-        # finds the PMD by that key and returns the shell's per-piece weight from
-        # the Insert Specification table.
-        _pmd_name, _shell_item, shell_gms = _resolve_pmd_shell(spec.mould_ref)
+    shell_key = pmd.mould_item_name or pmd.mould_ref
+    if shell_key:
+        _pmd_name, _shell_item, shell_gms = _resolve_pmd_shell(shell_key)
 
-    base_gms = flt(spec.avg_blank_wtproduct_gms) + flt(shell_gms)
+    base_gms = flt(pmd.avg_blank_wtproduct_gms) + flt(shell_gms)
     if base_gms > 0:
         return base_gms / 1000
-
-    # Fallback: fetch avg_blank_wtproduct_gms from the legacy bridge.
-    # Legacy Mould Specification.naming_id == Console Mould Specification.name.
-    try:
-        ds = frappe.get_single("Console Device Settings")
-        from frappe.utils.password import get_decrypted_password
-        import urllib.request as _ur, urllib.parse as _up, json as _json
-        bridge_url = (ds.legacy_bridge_url or "").rstrip("/")
-        if not bridge_url:
-            return None
-        bridge_key = get_decrypted_password(
-            "Console Device Settings", "Console Device Settings", "legacy_bridge_api_key")
-        bridge_sec = get_decrypted_password(
-            "Console Device Settings", "Console Device Settings", "legacy_bridge_api_secret")
-        params = _up.urlencode({
-            "doctype": "Mould Specification",
-            "filters": _json.dumps({"naming_id": console_mould_spec_name}),
-            "fields": _json.dumps(["avg_blank_wtproduct_gms", "shell_weight"]),
-            "limit_page_length": "1",
-        })
-        with _ur.urlopen(_ur.Request(
-            f"{bridge_url}/api/method/frappe.client.get_list?{params}",
-            headers={"Authorization": f"token {bridge_key}:{bridge_sec}"},
-        ), timeout=8) as r:
-            rows = _json.loads(r.read().decode()).get("message") or []
-        if rows:
-            legacy_gms = flt(rows[0].get("avg_blank_wtproduct_gms") or 0)
-            legacy_shell = flt(rows[0].get("shell_weight") or 0)
-            total = legacy_gms + legacy_shell
-            if total > 0:
-                return total / 1000
-    except Exception:
-        pass
     return None
 
 
@@ -9460,7 +9415,7 @@ def validate_lot_number(lot_no: str, process_code: str = None, accept_mr=False) 
       - mould reference
       - press/workstation
 
-    Also looks up one_no_qty_equal_kgs from Console Mould Specification
+    Also looks up one_no_qty_equal_kgs from Console Product Mould Definition
     so the UI can convert rejected_nos → rejected_kg automatically.
 
     Returns:
@@ -11665,7 +11620,11 @@ def orchestrate_work_planning_sync(doc):
         if mould_spec:
             cure_time = mould_spec.cure_time
             noof_cavities = mould_spec.noof_cavities
-            legacy_mould_id = mould_spec.ops_name or mould_spec.name or item.mould
+            # PMD.naming_id is the legacy Mould-Specification-style id
+            # ("MLD-5003-I-T5003") that Legacy Work Planning validates against.
+            # (PMD.name is an integer and PMD.ops_name is a concatenated form —
+            # neither is the legacy identifier, so use naming_id.)
+            legacy_mould_id = mould_spec.naming_id or item.mould
 
         items.append({
             "item": item.item,
@@ -11959,23 +11918,36 @@ def orchestrate_work_planning_sync(doc):
 
 
 def _resolve_work_planning_mould_spec(mould_ref: str, produced_item: str = None):
-    """Resolve Console asset mould id to the legacy mould specification row.
+    """Resolve a mould identifier to its Console Product Mould Definition row.
 
-    `Console Work Plan Item.mould` stores the ERP Asset id used by Ops Job Card
-    (`ACC-ASS-*`). Legacy Work Planning validates the child row against the
-    Mould Specification name (`MLD-*`, `TI-*`). The master sync stores the
-    produced item in `spp_ref`; `compound_code` is the compound and must not be
-    used for Work Planning item matching.
+    PMD is the sole master — Console Mould Specification is retired. The caller's
+    `mould_ref` may be the ERP Asset id used by the Ops Job Card (`ACC-ASS-*`,
+    stored on PMD.mould_ref) OR the item-name / base form (`MLD-*`, `TI-*`,
+    stored on PMD.mould_item_name) that inspection payloads send. Match both.
+
+    The returned row's `.name` is the PMD name (used for weight lookup); its
+    `.naming_id` is the legacy Mould-Specification-style identifier
+    (`MLD-5060-G-T5060`) that Legacy Work Planning validates against. The master
+    sync stores the produced item in `spp_ref`.
     """
     if not mould_ref:
         return None
 
+    fields = ["name", "naming_id", "ops_name", "spp_ref", "cure_time",
+              "noof_cavities", "mould_ref", "mould_item_name"]
     specs = frappe.db.get_all(
-        "Console Mould Specification",
+        "Console Product Mould Definition",
         filters={"mould_ref": mould_ref, "is_active": 1},
-        fields=["name", "ops_name", "spp_ref", "cure_time", "noof_cavities"],
+        fields=fields,
         order_by="modified desc",
     )
+    if not specs:
+        specs = frappe.db.get_all(
+            "Console Product Mould Definition",
+            filters={"mould_item_name": mould_ref, "is_active": 1},
+            fields=fields,
+            order_by="modified desc",
+        )
     if not specs:
         return None
 
@@ -11988,9 +11960,9 @@ def _resolve_work_planning_mould_spec(mould_ref: str, produced_item: str = None)
         return specs[0]
 
     frappe.log_error(
-        title="Work Planning mould spec fallback",
+        title="Work Planning PMD fallback",
         message=(
-            f"Multiple Console Mould Specification rows found for mould_ref={mould_ref}; "
+            f"Multiple Console Product Mould Definition rows found for mould_ref={mould_ref}; "
             f"no exact spp_ref match for produced_item={produced_item}. "
             f"Using {specs[0].name}."
         ),
@@ -12012,20 +11984,22 @@ def _populate_label_snapshot(row, shift_series):
     row.shift_number = shift_series or ""
     row.jc_created_on = now()
 
+    # Product Mould Definition is the sole master (Console Mould Specification
+    # retired). NOTE: PMD has no compound_code field — compound is populated
+    # from the Blank Bin Issue elsewhere; it is left untouched here until the
+    # PMD sync carries compound (tracked separately).
     spec_name = frappe.db.get_value(
-        "Console Mould Specification",
+        "Console Product Mould Definition",
         {"mould_ref": row.mould, "is_active": 1},
         "name",
     )
     if spec_name:
         spec = frappe.db.get_value(
-            "Console Mould Specification",
+            "Console Product Mould Definition",
             spec_name,
-            ["compound_code", "spp_ref", "noof_cavities", "cure_time",
-             "avg_blank_wtproduct_gms"],
+            ["spp_ref", "noof_cavities", "cure_time", "avg_blank_wtproduct_gms"],
             as_dict=True,
         ) or {}
-        row.compound_code = spec.get("compound_code") or ""
         row.spp_ref = spec.get("spp_ref") or ""
         row.noof_cavities = spec.get("noof_cavities") or 0
         row.cure_time = str(spec.get("cure_time") or "")
@@ -12033,7 +12007,7 @@ def _populate_label_snapshot(row, shift_series):
 
         blank = frappe.db.get_value(
             "Console Mould Blank Specification",
-            {"parent": spec_name, "parenttype": "Console Mould Specification"},
+            {"parent": spec_name, "parenttype": "Console Product Mould Definition"},
             "blank_type",
             order_by="idx asc",
         )

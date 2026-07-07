@@ -244,9 +244,9 @@ class TestMouldingManufactureSE(FrappeTestCase):
     def test_line_patrol_rejection_mass_balance(self):
         lot = "MPE-LR-LOT"
         frappe.db.delete("Console SPP QC Inspection", {"lot_no": lot})
-        frappe.db.delete("Console Mould Specification", {"mould_ref": "TEST-LR-MOULD"})
+        frappe.db.delete("Console Product Mould Definition", {"mould_ref": "TEST-LR-MOULD"})
 
-        spec = frappe.new_doc("Console Mould Specification")
+        spec = frappe.new_doc("Console Product Mould Definition")
         spec.update({"naming_id": "TEST-LR-MOULD-T5071", "mould_ref": "TEST-LR-MOULD",
                      "spp_ref": "T5071", "avg_blank_wtproduct_gms": 10, "is_active": 1})
         spec.insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
@@ -274,7 +274,7 @@ class TestMouldingManufactureSE(FrappeTestCase):
         self.assertEqual(float(fg["qty"]), 12.0)
 
         frappe.db.delete("Console SPP QC Inspection", {"lot_no": lot})
-        frappe.db.delete("Console Mould Specification", {"mould_ref": "TEST-LR-MOULD"})
+        frappe.db.delete("Console Product Mould Definition", {"mould_ref": "TEST-LR-MOULD"})
 
     def test_update_bins_retire_normal_keep_balance_and_register_new(self):
         from shree_polymer_console.shree_polymer_console.api import _apply_moulding_bin_balances

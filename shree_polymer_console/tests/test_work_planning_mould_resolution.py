@@ -8,28 +8,28 @@ class TestWorkPlanningMouldResolution(FrappeTestCase):
     def setUp(self):
         self.mould_ref = "TEST-WP-MOULD-ASSET"
         self.produced_item = "TEST-WP-FG"
-        self.compound = "TEST-WP-COMPOUND"
-        self.spec_name = "TEST-WP-MOULD-SPEC"
+        self.naming_id = "TEST-WP-MOULD-PMD"
 
-        frappe.db.delete("Console Mould Specification", {"mould_ref": self.mould_ref})
-        frappe.db.delete("Console Mould Specification", {"name": self.spec_name})
+        frappe.db.delete("Console Product Mould Definition", {"mould_ref": self.mould_ref})
+        frappe.db.delete("Console Product Mould Definition", {"naming_id": self.naming_id})
         frappe.db.commit()
 
     def tearDown(self):
-        frappe.db.delete("Console Mould Specification", {"mould_ref": self.mould_ref})
-        frappe.db.delete("Console Mould Specification", {"name": self.spec_name})
+        frappe.db.delete("Console Product Mould Definition", {"mould_ref": self.mould_ref})
+        frappe.db.delete("Console Product Mould Definition", {"naming_id": self.naming_id})
         frappe.db.commit()
 
-    def test_resolves_by_spp_ref_not_compound_code(self):
-        frappe.get_doc(
+    def test_resolves_pmd_by_spp_ref(self):
+        # Product Mould Definition is the sole master (Console Mould Specification
+        # retired). The resolver returns the PMD row; .naming_id carries the legacy
+        # Mould-Spec-style identifier that Legacy Work Planning validates against.
+        pmd = frappe.get_doc(
             {
-                "doctype": "Console Mould Specification",
-                "name": self.spec_name,
-                "naming_id": self.spec_name,
+                "doctype": "Console Product Mould Definition",
+                "naming_id": self.naming_id,
                 "mould_ref": self.mould_ref,
-                "compound_code": self.compound,
                 "spp_ref": self.produced_item,
-                "ops_name": self.spec_name,
+                "ops_name": self.naming_id,
                 "is_active": 1,
                 "cure_time": 120,
                 "noof_cavities": "144",
@@ -39,6 +39,6 @@ class TestWorkPlanningMouldResolution(FrappeTestCase):
         spec = _resolve_work_planning_mould_spec(self.mould_ref, self.produced_item)
 
         self.assertTrue(spec)
-        self.assertEqual(spec.name, self.spec_name)
-        self.assertEqual(spec.ops_name, self.spec_name)
+        self.assertEqual(spec.name, pmd.name)
+        self.assertEqual(spec.naming_id, self.naming_id)
         self.assertEqual(spec.spp_ref, self.produced_item)

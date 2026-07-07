@@ -23,9 +23,12 @@ class ConsoleProductMouldDefinition(Document):
     The finishing flow scans a batch, resolves the mould it was produced from,
     and reads this definition for the operation route + per-op customer gate.
 
-    Cut-over note: this supersedes Console Mould Specification, but the existing
-    consumers (MPE shell weight, Nos<->Kg conversion, inspection piece-weight)
-    still read Mould Specification for now. Repointing them is a separate step.
+    Cut-over note: this supersedes Console Mould Specification. The weight and
+    mould-resolution consumers (MPE shell weight, Nos<->Kg conversion, inspection
+    piece-weight, available-moulds, work-planning mould id, JC label snapshot)
+    now read this doctype exclusively — Console Mould Specification is retired
+    from all business logic. Remaining: retire the Ops->Console Mould Spec mirror
+    + seeders, and add `compound` to the PMD sync for the JC label.
     """
 
     def validate(self):
