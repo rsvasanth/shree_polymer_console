@@ -10,28 +10,20 @@ import {
     InlineLoading,
     ComboBox,
     Tag,
+    Stack,
 } from '@carbon/react'
-import { IconButton } from '@/components/shared/IconButton'
 import {
-    CheckmarkFilled,
-    WarningFilled,
-    Barcode,
     TrashCan,
-    DataBase,
-    Package,
     ArrowRight,
     Search,
-    Box,
-    User,
     AddFilled,
-    Grid,
-    Scales,
     Layers,
 } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
+import { ScanSequence } from '@/components/carbon/process/ScanSequence'
+import { PayloadTable } from '@/components/carbon/process/PayloadTable'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
-import { flt } from '@/lib/utils'
 
 interface BlankingDraftItem {
     id: string; // Unique UI ID
@@ -358,6 +350,9 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
     const employeeItems = employeesList.map((e: any) => ({ id: e.name, label: e.employee_name || e.name }))
     const itemItems = itemsList.map((e: any) => ({ id: e.name, label: e.item_code || e.name }))
 
+    const step = activeBinData ? 2 : activeClipData ? 1 : 0
+    const itemLocked = draftItems.length > 0
+
     return (
         <ProcessScreen
             icon={Layers}
@@ -367,312 +362,217 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
             time={format(now, 'HH:mm')}
             onCancel={onCancel}
         >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                            <User size={14} className="w-3.5 h-3.5" /> Operator
-                        </label>
-                        <ComboBox
-                            id="bdc-operator"
-                            items={employeeItems}
-                            itemToString={(item: any) => item?.label ?? ''}
-                            selectedItem={operator ? employeeItems.find((i: any) => i.id === operator) ?? null : null}
-                            onChange={({ selectedItem }: any) => {
-                                if (selectedItem) setOperator(selectedItem.id)
-                            }}
-                            placeholder="Select operator..."
-                            titleText=""
-                            className="bg-slate-900 border-slate-700 text-white"
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                            <Package size={14} className="w-3.5 h-3.5" /> Item To Produce
-                            {/* FIX: Show lock indicator when rows are in draft */}
-                            {draftItems.length > 0 && (
-                                <span className="ml-auto text-[9px] font-semibold uppercase tracking-widest text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-sm border border-amber-500/20">
-                                    Locked
-                                </span>
-                            )}
-                        </label>
-                        <ComboBox
-                            id="bdc-item"
-                            items={itemItems}
-                            itemToString={(item: any) => item?.label ?? ''}
-                            selectedItem={itemToProduce ? itemItems.find((i: any) => i.id === itemToProduce) ?? null : null}
-                            onChange={({ selectedItem }: any) => {
-                                if (selectedItem) setItemToProduce(selectedItem.id)
-                            }}
-                            placeholder="Select item..."
-                            titleText=""
-                            disabled={draftItems.length > 0}
-                            className="bg-slate-900 border-slate-700 text-white"
-                        />
-                    </div>
+            <Tile>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <ComboBox
+                        id="bdc-operator"
+                        titleText="Operator"
+                        items={employeeItems}
+                        itemToString={(item: any) => item?.label ?? ''}
+                        selectedItem={operator ? employeeItems.find((i: any) => i.id === operator) ?? null : null}
+                        onChange={({ selectedItem }: any) => {
+                            if (selectedItem) setOperator(selectedItem.id)
+                        }}
+                        placeholder="Select operator"
+                    />
+                    <ComboBox
+                        id="bdc-item"
+                        titleText="Item to produce"
+                        helperText={itemLocked ? 'Locked while draft rows exist' : undefined}
+                        items={itemItems}
+                        itemToString={(item: any) => item?.label ?? ''}
+                        selectedItem={itemToProduce ? itemItems.find((i: any) => i.id === itemToProduce) ?? null : null}
+                        onChange={({ selectedItem }: any) => {
+                            if (selectedItem) setItemToProduce(selectedItem.id)
+                        }}
+                        placeholder="Select item"
+                        disabled={itemLocked}
+                    />
                 </div>
+            </Tile>
 
-            <div className="flex-1 flex flex-col md:flex-row gap-4 overflow-hidden">
-                {/* Left Side: Scan & Entry */}
-                <div className="w-full md:w-[400px] flex flex-col gap-4 overflow-auto shrink-0">
-                    <Tile className="border-slate-200 shadow-sm">
-                        <div className="p-4 bg-slate-900 text-white rounded-t-xl flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <Search size={16} className="w-4 h-4 text-blue-400" />
-                                <span className="font-semibold uppercase tracking-tighter text-sm">Scan Sequence</span>
-                            </div>
-                            <div className="text-[10px] font-semibold uppercase text-slate-400 tracking-widest">
-                                Step {activeBinData ? '3' : activeClipData ? '2' : '1'}/3
-                            </div>
-                        </div>
-                        <div className="p-4 space-y-5 bg-white">
-                            {/* Step 1: Clip */}
-                            <div className={`space-y-2 p-3 rounded-sm border-2 transition-all ${!activeClipData ? 'border-blue-500/30 bg-blue-50/20' : 'border-emerald-500/20 bg-emerald-50/20'}`}>
-                                <label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500 flex justify-between items-center">
-                                    <span>01. Sheeting Clip</span>
-                                    {activeClipData && <CheckmarkFilled size={14} className="w-3.5 h-3.5 text-emerald-600" />}
-                                </label>
-                                {!activeClipData ? (
-                                    <form onSubmit={handleClipScan} className="flex gap-2">
-                                        <div className="relative flex-1">
-                                            <Barcode size={16} className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-                                            <TextInput
-                                                id="bdc-clip-barcode"
-                                                ref={clipInputRef}
-                                                value={clipBarcode}
-                                                onChange={e => setClipBarcode(e.target.value)}
-                                                placeholder="Scan clip barcode..."
-                                                labelText=""
-                                                className="pl-9 h-10 font-bold border-slate-200 focus:border-blue-500"
-                                                disabled={isValidating || !operator || !itemToProduce}
-                                            />
-                                        </div>
-                                        <Button kind="primary" type="submit" disabled={!clipBarcode || isValidating} size="sm" className="h-10 bg-slate-900">
-                                            {isValidating ? <InlineLoading /> : <Search size={16} className="h-4 w-4" />}
-                                        </Button>
-                                    </form>
-                                ) : (
-                                    <div className="bg-white p-2.5 rounded-lg border border-emerald-100 flex justify-between items-center shadow-sm">
-                                        <div className="space-y-0.5">
-                                            <div className="font-semibold text-slate-900 text-sm">{activeClipData.sheeting_clip}</div>
-                                            <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                                                {activeClipData.compound} • {activeClipData.qty} Kgs
-                                            </div>
-                                        </div>
-                                        <IconButton aria-label="Clear active scan" variant="ghost" size="icon-sm" onClick={clearActiveScan} className="text-slate-300 hover:text-danger">
-                                            <TrashCan size={14} className="w-3.5 h-3.5" />
-                                        </IconButton>
-                                    </div>
-                                )}
-                            </div>
+            {error && (
+                <InlineNotification
+                    kind="error"
+                    lowContrast
+                    hideCloseButton
+                    title="Cannot continue"
+                    subtitle={error}
+                />
+            )}
 
-                            {/* Step 2: Bin */}
-                            <div className={`space-y-2 p-3 rounded-sm border-2 transition-all ${activeClipData && !activeBinData ? 'border-blue-500/30 bg-blue-50/20' : activeBinData ? 'border-emerald-500/20 bg-emerald-50/20' : 'border-slate-100 opacity-40'}`}>
-                                <label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500 flex justify-between items-center">
-                                    <span>02. Blanking Bin</span>
-                                    {activeBinData && <CheckmarkFilled size={14} className="w-3.5 h-3.5 text-emerald-600" />}
-                                </label>
-                                {!activeBinData ? (
-                                    <form onSubmit={handleBinScan} className="flex gap-2">
-                                        <div className="relative flex-1">
-                                            <Box size={16} className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-                                            <TextInput
-                                                id="bdc-bin-barcode"
-                                                ref={binInputRef}
-                                                value={binBarcode}
-                                                onChange={e => setBinBarcode(e.target.value)}
-                                                placeholder="Scan bin barcode..."
-                                                labelText=""
-                                                className="pl-9 h-10 font-bold border-slate-200 focus:border-blue-500"
-                                                disabled={isValidating || !activeClipData}
-                                            />
-                                        </div>
-                                        <Button kind="primary" type="submit" disabled={!binBarcode || isValidating || !activeClipData} size="sm" className="h-10 bg-slate-900">
-                                            {isValidating ? <InlineLoading /> : <Search size={16} className="h-4 w-4" />}
-                                        </Button>
-                                    </form>
-                                ) : (
-                                    <div className="bg-white p-2.5 rounded-lg border border-emerald-100 flex justify-between items-center shadow-sm">
-                                        <div className="space-y-0.5">
-                                            {/* FIX: Use bin_code which is what the API actually returns */}
-                                            <div className="font-semibold text-slate-900 text-sm">{activeBinData.bin_code}</div>
-                                            <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                                                Tare Wt: {activeBinData.bin_weight} Kgs
-                                            </div>
-                                        </div>
-                                        <IconButton
-                                            aria-label="Clear active bin"
-                                            variant="ghost"
-                                            size="icon-sm"
-                                            onClick={() => { setActiveBinData(null); setTimeout(() => binInputRef.current?.focus(), 100); }}
-                                            className="text-slate-300 hover:text-danger"
+            <div className="flex-1 flex flex-col md:flex-row gap-4 min-h-0">
+                {/* Scan sequence */}
+                <Tile className="w-full md:w-96 shrink-0 overflow-y-auto">
+                    <Stack gap={6}>
+                        <h3 className="spp-section-title">Scan sequence</h3>
+
+                        <ScanSequence
+                            currentIndex={step}
+                            steps={[
+                                {
+                                    label: 'Sheeting clip',
+                                    secondaryLabel: activeClipData
+                                        ? `${activeClipData.sheeting_clip} · ${activeClipData.compound} · ${activeClipData.qty} kg`
+                                        : undefined,
+                                },
+                                {
+                                    label: 'Blanking bin',
+                                    secondaryLabel: activeBinData
+                                        ? `${activeBinData.bin_code} · tare ${activeBinData.bin_weight} kg`
+                                        : undefined,
+                                },
+                                { label: 'Gross weight' },
+                            ]}
+                        />
+
+                        {step === 0 && (
+                            <form onSubmit={handleClipScan}>
+                                <Stack gap={4}>
+                                    <TextInput
+                                        id="bdc-clip-barcode"
+                                        ref={clipInputRef}
+                                        labelText="Clip barcode"
+                                        placeholder="Scan clip barcode"
+                                        value={clipBarcode}
+                                        onChange={e => setClipBarcode(e.target.value)}
+                                        disabled={isValidating || !operator || !itemToProduce}
+                                        helperText={!operator || !itemToProduce ? 'Select operator and item first' : undefined}
+                                    />
+                                    <Button
+                                        type="submit"
+                                        kind="primary"
+                                        size="md"
+                                        renderIcon={Search}
+                                        disabled={!clipBarcode || isValidating || !operator || !itemToProduce}
+                                    >
+                                        {isValidating ? 'Validating…' : 'Validate clip'}
+                                    </Button>
+                                </Stack>
+                            </form>
+                        )}
+
+                        {step === 1 && (
+                            <form onSubmit={handleBinScan}>
+                                <Stack gap={4}>
+                                    <TextInput
+                                        id="bdc-bin-barcode"
+                                        ref={binInputRef}
+                                        labelText="Bin barcode"
+                                        placeholder="Scan bin barcode"
+                                        value={binBarcode}
+                                        onChange={e => setBinBarcode(e.target.value)}
+                                        disabled={isValidating}
+                                    />
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button
+                                            type="submit"
+                                            kind="primary"
+                                            size="md"
+                                            renderIcon={Search}
+                                            disabled={!binBarcode || isValidating}
                                         >
-                                            <TrashCan size={14} className="w-3.5 h-3.5" />
-                                        </IconButton>
+                                            {isValidating ? 'Validating…' : 'Validate bin'}
+                                        </Button>
+                                        <Button kind="ghost" size="md" renderIcon={TrashCan} onClick={clearActiveScan}>
+                                            Rescan clip
+                                        </Button>
                                     </div>
-                                )}
-                            </div>
+                                </Stack>
+                            </form>
+                        )}
 
-                            {/* Step 3: Weight */}
-                            <div className={`space-y-2 p-3 rounded-sm border-2 transition-all ${activeBinData ? 'border-blue-500/30 bg-blue-50/20' : 'border-slate-100 opacity-40'}`}>
-                                <label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
-                                    03. Gross Weight (Kgs)
-                                </label>
-                                <div className="flex gap-2">
-                                    <div className="relative flex-1">
-                                        <Scales size={16} className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-                                        <TextInput
-                                            id="bdc-gross-weight"
-                                            ref={weightInputRef}
-                                            type="number"
-                                            value={grossWeight}
-                                            onChange={e => setGrossWeight(e.target.value)}
-                                            placeholder="0.00"
-                                            labelText=""
-                                            className="pl-9 h-10 font-semibold text-lg text-blue-600 border-slate-200 focus:border-blue-500"
-                                            disabled={!activeBinData}
-                                            onKeyDown={e => { if (e.key === 'Enter') handleAddDraft(); }}
-                                        />
-                                    </div>
+                        {step === 2 && (
+                            <Stack gap={4}>
+                                <TextInput
+                                    id="bdc-gross-weight"
+                                    ref={weightInputRef}
+                                    type="number"
+                                    labelText="Gross weight (kg)"
+                                    placeholder="0.00"
+                                    value={grossWeight}
+                                    onChange={e => setGrossWeight(e.target.value)}
+                                    onKeyDown={e => { if (e.key === 'Enter') handleAddDraft() }}
+                                    helperText={
+                                        grossWeight && !isNaN(parseFloat(grossWeight))
+                                            ? `Net transfer ${(parseFloat(grossWeight) - activeBinData.bin_weight).toFixed(2)} kg`
+                                            : `Tare weight ${activeBinData.bin_weight} kg`
+                                    }
+                                />
+                                <div className="flex flex-wrap gap-2">
                                     <Button
                                         kind="primary"
+                                        size="md"
+                                        renderIcon={AddFilled}
                                         onClick={handleAddDraft}
-                                        disabled={!activeBinData || !grossWeight}
-                                        className="h-10 px-6 bg-blue-600 hover:bg-blue-700 font-semibold uppercase tracking-widest text-[10px]"
+                                        disabled={!grossWeight}
                                     >
-                                        Add
+                                        Add to draft
+                                    </Button>
+                                    <Button
+                                        kind="ghost"
+                                        size="md"
+                                        renderIcon={TrashCan}
+                                        onClick={() => { setActiveBinData(null); setTimeout(() => binInputRef.current?.focus(), 100) }}
+                                    >
+                                        Rescan bin
                                     </Button>
                                 </div>
-                                {activeBinData && grossWeight && !isNaN(parseFloat(grossWeight)) && (
-                                    <div className="bg-slate-900 rounded-lg p-2.5 mt-2 flex items-center justify-between border-l-4 border-blue-500">
-                                        <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">Net Transfer</div>
-                                        <div className="text-sm font-semibold text-white">
-                                            {(parseFloat(grossWeight) - activeBinData.bin_weight).toFixed(2)} Kgs
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </Tile>
-
-                    {error && (
-                        <InlineNotification
-                            kind="error"
-                            lowContrast
-                            hideCloseButton
-                            subtitle={error}
-                            className="rounded-sm"
-                        />
-                    )}
-                </div>
-
-                {/* Right Side: Draft Table */}
-                <Tile className="flex-1 border-slate-200 shadow-sm flex flex-col overflow-hidden bg-white">
-                    <div className="p-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
-                        <div className="flex items-center gap-2">
-                            <Grid size={16} className="w-4 h-4 text-blue-400" />
-                            <span className="font-semibold uppercase tracking-tighter text-sm">Draft Payload</span>
-                            <Tag type="blue" size="sm" className="font-semibold ml-2">{draftItems.length}</Tag>
-                        </div>
-                        <div className="flex items-center gap-3">
-                            <span className="text-[10px] font-semibold uppercase text-slate-400 tracking-widest">Total Batch Weight</span>
-                            <div className="bg-slate-800 px-3 py-1 rounded-lg text-emerald-400 font-semibold font-mono text-sm border border-slate-700">
-                                {totalNetWeight.toFixed(2)} Kgs
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="flex-1 overflow-auto bg-slate-50/30">
-                        {draftItems.length === 0 ? (
-                            <div className="h-full flex flex-col items-center justify-center p-12 text-center space-y-6">
-                                <div className="relative">
-                                    <div className="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full scale-150 animate-pulse" />
-                                    <div className="relative h-24 w-24 rounded-sm bg-white border border-slate-100 flex items-center justify-center transform -rotate-6">
-                                        <Box size={40} className="h-10 w-10 text-slate-200" />
-                                    </div>
-                                </div>
-                                <div className="space-y-2 max-w-xs">
-                                    <h4 className="text-sm font-semibold uppercase tracking-tight text-slate-900">No Bins Mapped</h4>
-                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-relaxed">
-                                        Complete the scan sequence on the left to build your transfer manifest.
-                                    </p>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-slate-100">
-                                {draftItems.map((asset, index) => (
-                                    <div key={asset.id} className="p-4 hover:bg-white transition-all group flex items-center justify-between gap-6">
-                                        <div className="flex items-center gap-4">
-                                            <div className="h-10 w-10 rounded-sm bg-slate-900 text-white flex items-center justify-center font-semibold text-xs border-b-2 border-blue-600 shrink-0">
-                                                #{draftItems.length - index}
-                                            </div>
-                                            <div className="space-y-1">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="font-semibold text-slate-900 uppercase tracking-tighter text-lg">{asset.bin_code}</span>
-                                                    <Tag type="outline" size="sm" className="font-semibold uppercase text-slate-500">
-                                                        {asset.compound}
-                                                    </Tag>
-                                                </div>
-                                                <div className="flex items-center gap-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                                                    <span className="flex items-center gap-1"><Barcode size={12} className="w-3 h-3" /> {asset.sheeting_clip}</span>
-                                                    <span>Batch: {asset.spp_batch_number}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-8">
-                                            <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-right">
-                                                <span className="text-[9px] font-semibold uppercase tracking-widest text-slate-300">Gross</span>
-                                                <span className="text-xs font-semibold text-slate-600 tracking-tighter">{asset.gross_weight}</span>
-                                                <span className="text-[9px] font-semibold uppercase tracking-widest text-slate-300">Tare</span>
-                                                <span className="text-xs font-semibold text-slate-600 tracking-tighter">{asset.bin_weight}</span>
-                                            </div>
-                                            <div className="bg-slate-900 p-2.5 rounded-sm border border-slate-800 text-right min-w-[120px]/10 transform transition-transform group-hover:scale-105">
-                                                <div className="text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-500 mb-0.5">Net Transfer</div>
-                                                <div className="text-lg font-semibold text-white tracking-tighter leading-none">
-                                                    {asset.net_weight.toFixed(2)} <span className="text-[10px] text-blue-500 ml-0.5">KGS</span>
-                                                </div>
-                                            </div>
-                                            <IconButton
-                                                aria-label="Remove asset"
-                                                variant="destructive"
-                                                onClick={() => handleRemoveAsset(asset.id)}
-                                                className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all rounded-sm bg-danger-soft text-danger border-0 hover:bg-danger hover:text-danger-foreground"
-                                            >
-                                                <TrashCan size={16} className="w-4 h-4" />
-                                            </IconButton>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+                            </Stack>
                         )}
-                    </div>
-
-                    <div className="p-4 bg-white border-t border-slate-100 flex items-center justify-between gap-4 shrink-0">
-                        <Button
-                            kind="ghost"
-                            onClick={onCancel}
-                            disabled={isSubmitting}
-                            className="font-semibold uppercase tracking-widest text-[10px] text-slate-400 hover:text-slate-600 h-12 px-6"
-                        >
-                            Abort Process
-                        </Button>
-
-                        <div className="flex gap-3">
-                            <Button
-                                kind="primary"
-                                className="h-12 px-8 bg-slate-900 hover:bg-slate-800 text-white font-semibold uppercase tracking-widest text-[11px] rounded-sm/10 flex items-center gap-3 transition-all active:scale-95"
-                                onClick={handleSubmit}
-                                disabled={draftItems.length === 0 || isSubmitting}
-                                renderIcon={isSubmitting ? InlineLoading : ArrowRight}
-                            >
-                                {isSubmitting ? 'Processing...' : 'Commit Transaction'}
-                            </Button>
-                        </div>
-                    </div>
+                    </Stack>
                 </Tile>
+
+                {/* Draft payload */}
+                <div className="flex-1 flex flex-col min-h-0 gap-4">
+                    <PayloadTable
+                        title="Draft payload"
+                        meta={`Total net weight ${totalNetWeight.toFixed(2)} kg`}
+                        columns={[
+                            { key: 'seq', header: '#' },
+                            { key: 'bin', header: 'Bin' },
+                            { key: 'clip', header: 'Clip' },
+                            { key: 'compound', header: 'Compound' },
+                            { key: 'batch', header: 'Batch' },
+                            { key: 'gross', header: 'Gross (kg)' },
+                            { key: 'tare', header: 'Tare (kg)' },
+                            { key: 'net', header: 'Net (kg)' },
+                        ]}
+                        rows={draftItems.map((asset, index) => ({
+                            id: asset.id,
+                            cells: {
+                                seq: draftItems.length - index,
+                                bin: asset.bin_code,
+                                clip: asset.sheeting_clip,
+                                compound: asset.compound,
+                                batch: asset.spp_batch_number,
+                                gross: asset.gross_weight.toFixed(2),
+                                tare: asset.bin_weight.toFixed(2),
+                                net: asset.net_weight.toFixed(2),
+                            },
+                        }))}
+                        onRemove={handleRemoveAsset}
+                        removeLabel="Remove draft row"
+                        emptyTitle="No bins mapped"
+                        emptyDescription="Complete the scan sequence on the left to build the transfer manifest."
+                    />
+                    <div className="flex justify-end gap-3 shrink-0">
+                        <Button kind="secondary" onClick={onCancel} disabled={isSubmitting}>
+                            Abort process
+                        </Button>
+                        <Button
+                            kind="primary"
+                            renderIcon={ArrowRight}
+                            onClick={handleSubmit}
+                            disabled={draftItems.length === 0 || isSubmitting}
+                        >
+                            {isSubmitting ? 'Processing…' : 'Commit transaction'}
+                        </Button>
+                    </div>
+                </div>
             </div>
 
-            {/* Success Modal */}
+            {/* Submission result */}
             <Modal
                 open={showSuccessModal}
                 onRequestClose={handleSuccessClose}
@@ -680,20 +580,29 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                 onRequestSubmit={handleSuccessClose}
                 modalHeading="Manifest Committed"
             >
-                <div className="flex flex-col items-center justify-center p-8 text-center space-y-6">
-                    <div className="relative">
-                        <div className="absolute inset-0 bg-emerald-500/20 blur-3xl rounded-full scale-150 animate-pulse" />
-                        <div className="relative h-20 w-20 rounded-full bg-emerald-500 flex items-center justify-center/20">
-                            <CheckmarkFilled size={40} className="w-10 h-10 text-white" />
-                        </div>
-                    </div>
-                    <div className="space-y-2">
-                        <h3 className="text-2xl font-semibold uppercase tracking-tighter leading-none">Manifest Committed</h3>
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest opacity-70 leading-relaxed max-w-[200px]">
-                            Material transfer successfully queued for Ops App synchronization.
-                        </p>
-                    </div>
-                </div>
+                <Stack gap={5}>
+                    <InlineNotification
+                        kind="success"
+                        lowContrast
+                        hideCloseButton
+                        title="Manifest committed"
+                        subtitle={`Reference ${submissionResult?.reference_id ?? ''} — material transfer queued for synchronization.`}
+                    />
+                    {submissionResult?.results && (
+                        <Stack gap={3}>
+                            {submissionResult.results.map((r: any) => (
+                                <div key={r.target} className="flex items-center justify-between gap-4">
+                                    <span>{r.target}</span>
+                                    {r.status === 'Pending' || r.status === 'Processing' ? (
+                                        <InlineLoading description={r.status} />
+                                    ) : (
+                                        <Tag type={r.status === 'Success' ? 'green' : 'red'}>{r.status}</Tag>
+                                    )}
+                                </div>
+                            ))}
+                        </Stack>
+                    )}
+                </Stack>
             </Modal>
         </ProcessScreen>
     )

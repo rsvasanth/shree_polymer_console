@@ -21,6 +21,7 @@
 @use 'sass:meta';
 @use '@carbon/react/scss/theme';
 @use '@carbon/react/scss/themes';
+@use '@carbon/react/scss/type';
 
 @layer theme, base, components, utilities;
 
@@ -49,5 +50,20 @@
 
   .cds--side-nav--ux:not(.cds--side-nav--expanded) ~ .cds--content {
     margin-inline-start: 0;
+  }
+
+  /*
+   * Semantic type helpers for the process-screen kit. Carbon v11 ships no
+   * type utility classes; these expose two blessed styles so screens never
+   * hand-roll font sizes or letter-spacing. Colors stay on theme tokens.
+   */
+  .spp-section-title {
+    @include type.type-style('heading-compact-02');
+    color: theme.$text-primary;
+  }
+
+  .spp-text-secondary {
+    @include type.type-style('body-compact-01');
+    color: theme.$text-secondary;
   }
 }
