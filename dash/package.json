@@ -21,6 +21,8 @@
     "cypress:staging:run": "cypress run --config baseUrl=http://sppconsole-staging.local:8000/dash"
   },
   "dependencies": {
+    "@carbon/icons-react": "^11.83.0",
+    "@carbon/react": "^1.111.0",
     "@radix-ui/react-avatar": "^1.1.11",
     "@radix-ui/react-collapsible": "^1.1.12",
     "@radix-ui/react-dialog": "^1.1.15",
@@ -46,6 +48,7 @@
     "react": "^19.2.0",
     "react-day-picker": "^9.13.0",
     "react-dom": "^19.2.0",
+    "sass": "^1.101.0",
     "tailwind-merge": "^3.4.0",
     "tailwindcss": "^4.1.18"
   },
