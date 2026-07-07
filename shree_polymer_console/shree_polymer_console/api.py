@@ -11985,9 +11985,8 @@ def _populate_label_snapshot(row, shift_series):
     row.jc_created_on = now()
 
     # Product Mould Definition is the sole master (Console Mould Specification
-    # retired). NOTE: PMD has no compound_code field — compound is populated
-    # from the Blank Bin Issue elsewhere; it is left untouched here until the
-    # PMD sync carries compound (tracked separately).
+    # retired). PMD.compound is mirrored from Ops (resolved there from the item's
+    # BOM); read it for the JC label snapshot.
     spec_name = frappe.db.get_value(
         "Console Product Mould Definition",
         {"mould_ref": row.mould, "is_active": 1},
@@ -11997,9 +11996,10 @@ def _populate_label_snapshot(row, shift_series):
         spec = frappe.db.get_value(
             "Console Product Mould Definition",
             spec_name,
-            ["spp_ref", "noof_cavities", "cure_time", "avg_blank_wtproduct_gms"],
+            ["compound", "spp_ref", "noof_cavities", "cure_time", "avg_blank_wtproduct_gms"],
             as_dict=True,
         ) or {}
+        row.compound_code = spec.get("compound") or ""
         row.spp_ref = spec.get("spp_ref") or ""
         row.noof_cavities = spec.get("noof_cavities") or 0
         row.cure_time = str(spec.get("cure_time") or "")
