@@ -1,27 +1,23 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { PackageOpen } from 'lucide-react'
 import {
-    CheckCircle2,
-    AlertCircle,
+    Button,
+    TextInput,
+    InlineNotification,
+    Tile,
+    Select,
+    SelectItem,
+    InlineLoading,
+} from '@carbon/react'
+import {
+    CheckmarkFilled,
+    ErrorFilled,
     Barcode,
-    Loader2,
-    PackageOpen,
     ArrowRight,
     ShieldAlert,
-} from 'lucide-react'
+} from '@carbon/icons-react'
 import { format } from 'date-fns'
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
@@ -48,9 +44,6 @@ interface PickupContext {
     is_first_pickup: number
     previous_operation: string
     has_pending_customer_inspection: number
-    // Post-deflash P-stock available in the lot's current warehouse (returned
-    // by get_finishing_pickup_context). Displayed as "N Kg available" so the
-    // operator sees how much they can pick up before scanning the weight.
     available_qty?: number
     stock_uom?: string
 }
@@ -112,7 +105,6 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
                 return
             }
             setCtx(msg as PickupContext)
-            // Default operation to the next undone operation
             setOperation((msg.next_operations && msg.next_operations[0]) || '')
             setTimeout(() => empInputRef.current?.focus(), 50)
         } catch (err: any) {
@@ -160,8 +152,6 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
     const handleSubmit = async () => {
         if (!ctx) { setError('Scan a lot first'); return }
         if (!operation) { setError('Select an operation'); return }
-        // Per-op gate: block only if THIS operation requires customer inspection
-        // and a Pass hasn't been recorded for THIS operation yet.
         const opState = ctx.operation_states?.find(s => s.operation === operation)
         if (opState?.requires_customer_inspection && !opState.gate_cleared) {
             setError(
@@ -222,32 +212,43 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
         <ProcessScreen icon={PackageOpen} title="Product Pickup" subtitle="Issue P-material into Finishing" date={today} time={timeStr} onCancel={onCancel}>
             <div className="flex flex-col gap-4 max-w-2xl">
                 {error && (
-                    <Alert variant="destructive">
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>{error}</AlertDescription>
-                    </Alert>
+                    <InlineNotification
+                        kind="error"
+                        title={error}
+                        lowContrast
+                        hideCloseButton
+                    />
                 )}
 
                 {/* Scan lot */}
                 <form onSubmit={handleLotScan} className="flex gap-2 items-end">
                     <div className="flex-1">
-                        <Label className="text-xs uppercase tracking-wide opacity-70">Scan Lot / Batch</Label>
+                        <label className="text-xs uppercase tracking-wide opacity-70 block mb-1">Scan Lot / Batch</label>
                         <div className="relative">
-                            <Barcode className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 opacity-50" />
-                            <Input ref={lotInputRef} value={lotScan} onChange={e => setLotScan(e.target.value)} placeholder="Scan P-lot…" className="pl-8 font-mono" disabled={!!ctx} />
+                            <Barcode size={16} className="absolute left-2 top-1/2 -translate-y-1/2 opacity-50" />
+                            <TextInput
+                                id="lot-scan"
+                                labelText=""
+                                ref={lotInputRef}
+                                value={lotScan}
+                                onChange={e => setLotScan(e.target.value)}
+                                placeholder="Scan P-lot…"
+                                className="pl-8 font-mono"
+                                disabled={!!ctx}
+                            />
                         </div>
                     </div>
                     {!ctx && (
-                        <Button type="submit" disabled={isValidating}>
-                            {isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Resolve'}
+                        <Button type="submit" disabled={isValidating} kind="primary">
+                            {isValidating ? <InlineLoading /> : 'Resolve'}
                         </Button>
                     )}
-                    {ctx && <Button type="button" variant="outline" onClick={reset}>Reset</Button>}
+                    {ctx && <Button type="button" kind="secondary" onClick={reset}>Reset</Button>}
                 </form>
 
                 {ctx && (
-                    <Card>
-                        <CardContent className="pt-6 flex flex-col gap-4">
+                    <Tile>
+                        <div className="flex flex-col gap-4 pt-2">
                             {/* Resolved context */}
                             <div className="grid grid-cols-2 gap-3 text-sm">
                                 <div><span className="opacity-60">Item</span><p className="font-mono font-semibold">{ctx.item}</p></div>
@@ -262,51 +263,73 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
                                 {ctx.operations.map((op, i) => (
                                     <span key={op} className="flex items-center gap-1">
                                         <span className={`px-2 py-0.5 rounded ${ctx.operations_done.includes(op) ? 'bg-green-100 text-green-700' : op === operation ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>{op}</span>
-                                        {i < ctx.operations.length - 1 && <ArrowRight className="h-3 w-3 opacity-40" />}
+                                        {i < ctx.operations.length - 1 && <ArrowRight size={12} className="opacity-40" />}
                                     </span>
                                 ))}
                             </div>
 
                             {ctx.has_pending_customer_inspection ? (
-                                <Alert>
-                                    <ShieldAlert className="h-4 w-4" />
-                                    <AlertDescription>
-                                        One or more operations on this lot require an SPP QC inspection. Open Customer Inspection to clear the gate before picking those ops.
-                                    </AlertDescription>
-                                </Alert>
+                                <InlineNotification
+                                    kind="warning"
+                                    title="One or more operations on this lot require an SPP QC inspection. Open Customer Inspection to clear the gate before picking those ops."
+                                    lowContrast
+                                    hideCloseButton
+                                />
                             ) : null}
                             <div>
-                                <Label className="text-xs uppercase tracking-wide opacity-70">Operation</Label>
-                                <Select value={operation} onValueChange={setOperation}>
-                                    <SelectTrigger><SelectValue placeholder="Select operation" /></SelectTrigger>
-                                    <SelectContent>
-                                        {ctx.operations.map(op => (
-                                            <SelectItem key={op} value={op} disabled={ctx.operations_done.includes(op)}>{op}</SelectItem>
-                                        ))}
-                                    </SelectContent>
+                                <label className="text-xs uppercase tracking-wide opacity-70 block mb-1">Operation</label>
+                                <Select
+                                    id="operation-select"
+                                    labelText=""
+                                    value={operation}
+                                    onChange={e => setOperation(e.target.value)}
+                                >
+                                    <SelectItem value="" text="Select operation" />
+                                    {ctx.operations.map(op => (
+                                        <SelectItem
+                                            key={op}
+                                            value={op}
+                                            text={op}
+                                            disabled={ctx.operations_done.includes(op)}
+                                        />
+                                    ))}
                                 </Select>
                             </div>
                             <div>
-                                <Label className="text-xs uppercase tracking-wide opacity-70">Issued To (Employee)</Label>
-                                <Input ref={empInputRef} value={employee} onChange={e => setEmployee(e.target.value)} placeholder="Scan employee ID…" className="font-mono" />
+                                <TextInput
+                                    id="employee-input"
+                                    labelText="Issued To (Employee)"
+                                    ref={empInputRef}
+                                    value={employee}
+                                    onChange={e => setEmployee(e.target.value)}
+                                    placeholder="Scan employee ID…"
+                                    className="font-mono"
+                                />
                             </div>
                             <div>
-                                <Label className="text-xs uppercase tracking-wide opacity-70">Issued Weight (Kg)</Label>
-                                <Input value={weight} onChange={e => setWeight(e.target.value)} placeholder="0.000" type="number" step="0.001" className="font-mono" />
+                                <TextInput
+                                    id="weight-input"
+                                    labelText="Issued Weight (Kg)"
+                                    value={weight}
+                                    onChange={e => setWeight(e.target.value)}
+                                    placeholder="0.000"
+                                    type="number"
+                                    step="0.001"
+                                    className="font-mono"
+                                />
                             </div>
-                            <Button onClick={handleSubmit} disabled={isSubmitting} className="mt-2">
-                                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <PackageOpen className="h-4 w-4 mr-2" />}
-                                Issue to Finishing
+                            <Button onClick={handleSubmit} disabled={isSubmitting} kind="primary" className="mt-2">
+                                {isSubmitting ? <InlineLoading description="Issuing..." /> : 'Issue to Finishing'}
                             </Button>
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 )}
 
                 {showResultModal && submissionResult && (
-                    <Card>
-                        <CardContent className="pt-6">
+                    <Tile>
+                        <div>
                             <div className="flex items-center gap-2 mb-3">
-                                {submissionResult.status === 'Success' ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Loader2 className="h-5 w-5 animate-spin" />}
+                                {submissionResult.status === 'Success' ? <CheckmarkFilled size={20} className="text-green-600" /> : <InlineLoading />}
                                 <span className="font-semibold">{submissionResult.status}</span>
                                 <span className="font-mono text-xs opacity-60">{submissionResult.reference_id}</span>
                             </div>
@@ -317,10 +340,10 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
                                 </div>
                             ))}
                             {submissionResult.status === 'Success' && (
-                                <Button className="mt-3 w-full" onClick={() => { setShowResultModal(false); reset(); onComplete?.() }}>Next Lot</Button>
+                                <Button kind="primary" className="mt-3 w-full" onClick={() => { setShowResultModal(false); reset(); onComplete?.() }}>Next Lot</Button>
                             )}
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 )}
             </div>
         </ProcessScreen>

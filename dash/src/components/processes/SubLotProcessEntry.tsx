@@ -2,25 +2,24 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
 import { format } from 'date-fns'
 import {
-    AlertCircle,
     ArrowRight,
-    CheckCircle2,
-    Layers3,
-    Loader2,
+    CheckmarkFilled,
+    Layers,
     Package,
     Printer,
-    ScanBarcode,
+    Scan,
     Split,
     User,
-} from 'lucide-react'
+} from '@carbon/icons-react'
+import {
+    Button,
+    TextInput,
+    InlineNotification,
+    Tag,
+    Tile,
+    ComboBox,
+} from '@carbon/react'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { SearchableSelect } from '@/components/ui/searchable-select'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 
 interface SourceLot {
@@ -318,7 +317,6 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                 printWindow.close()
             }
         } catch (err) {
-            console.error('Failed to generate or print sub lot label:', err)
             setError('Network error while generating label.')
             printWindow.close()
         }
@@ -337,54 +335,62 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                 onClick: handleSubmit,
                 disabled: !canSubmit || isSubmitting,
                 loading: isSubmitting,
-                icon: CheckCircle2,
+                icon: CheckmarkFilled,
             }}
             bodyScrollable
         >
             <div className="grid grid-cols-1 xl:grid-cols-[420px_1fr] gap-4 min-h-0">
-                <Card className="rounded-sm shadow-none">
-                    <CardHeader className="border-b py-3">
-                        <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                <Tile className="rounded-sm shadow-none">
+                    <div className="border-b py-3 mb-3">
+                        <div className="text-sm font-semibold flex items-center justify-between">
                             <span className="flex items-center gap-2">
-                                <ScanBarcode className="h-4 w-4 text-primary" />
+                                <Scan size={16} className="text-primary" />
                                 Scan Sequence
                             </span>
-                            <Badge variant="secondary" className="rounded-sm">Step {currentStep} / 3</Badge>
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4 space-y-4">
+                            <Tag type="gray" size="sm">Step {currentStep} / 3</Tag>
+                        </div>
+                    </div>
+                    <div className="space-y-4">
                         <div className="space-y-2">
-                            <Label className="text-mini uppercase tracking-widest text-muted-foreground flex items-center gap-1">
-                                <User className="h-3.5 w-3.5" /> Finishing Operator
-                            </Label>
-                            <SearchableSelect
-                                options={employeeOptions}
-                                value={operator}
-                                onChange={handleOperatorSelect}
+                            <div className="text-mini uppercase tracking-widest text-muted-foreground flex items-center gap-1">
+                                <User size={14} /> Finishing Operator
+                            </div>
+                            <ComboBox
+                                id="sublot-operator"
+                                titleText=""
                                 placeholder="Select operator"
+                                items={employeeOptions}
+                                itemToString={(item) => item?.label || ''}
+                                selectedItem={employeeOptions.find(o => o.value === operator) || null}
+                                onChange={({ selectedItem }) => {
+                                    if (selectedItem) handleOperatorSelect(selectedItem.value)
+                                }}
                             />
                         </div>
 
                         <form onSubmit={handleLotScan} className="space-y-2">
-                            <Label className="text-mini uppercase tracking-widest text-muted-foreground flex items-center gap-1">
-                                <Package className="h-3.5 w-3.5" /> 01. Source Lot
-                            </Label>
-                            <div className="flex gap-2">
-                                <Input
-                                    value={sourceBarcode}
-                                    onChange={(event) => setSourceBarcode(event.target.value)}
-                                    placeholder="Scan moulded lot barcode"
-                                    className="h-10"
-                                />
-                                <Button type="submit" size="icon" disabled={isValidating}>
-                                    {isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanBarcode className="h-4 w-4" />}
-                                </Button>
+                            <div className="text-mini uppercase tracking-widest text-muted-foreground flex items-center gap-1">
+                                <Package size={14} /> 01. Source Lot
+                            </div>
+                            <div className="flex gap-2 items-end">
+                                <div className="flex-1">
+                                    <TextInput
+                                        id="sublot-source-barcode"
+                                        labelText=""
+                                        value={sourceBarcode}
+                                        onChange={(event) => setSourceBarcode(event.target.value)}
+                                        placeholder="Scan moulded lot barcode"
+                                    />
+                                </div>
+                                <Button type="submit" size="md" hasIconOnly renderIcon={isValidating ? Scan : Scan} iconDescription="Scan" disabled={isValidating} />
                             </div>
                         </form>
 
                         <div className="space-y-2">
-                            <Label className="text-mini uppercase tracking-widest text-muted-foreground">02. Sub Lot Qty</Label>
-                            <Input
+                            <div className="text-mini uppercase tracking-widest text-muted-foreground">02. Sub Lot Qty</div>
+                            <TextInput
+                                id="sublot-qty"
+                                labelText=""
                                 type="number"
                                 min="0"
                                 step="0.001"
@@ -396,7 +402,7 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                         </div>
 
                         <div className="space-y-2">
-                            <Label className="text-mini uppercase tracking-widest text-muted-foreground">03. Operations</Label>
+                            <div className="text-mini uppercase tracking-widest text-muted-foreground">03. Operations</div>
                             <div className="grid grid-cols-1 gap-2">
                                 {operationOptions.map(operation => {
                                     const active = selectedOperations.includes(operation.value)
@@ -404,44 +410,47 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                                         <Button
                                             key={operation.value}
                                             type="button"
-                                            variant={active ? 'default' : 'outline'}
+                                            kind={active ? 'primary' : 'tertiary'}
                                             className="justify-start rounded-sm"
                                             onClick={() => toggleOperation(operation.value)}
                                             disabled={!sourceLot}
+                                            renderIcon={Layers}
                                         >
-                                            <Layers3 className="h-4 w-4" />
                                             {operation.label}
                                         </Button>
                                     )
                                 })}
                             </div>
                         </div>
-                    </CardContent>
-                </Card>
+                    </div>
+                </Tile>
 
-                <Card className="rounded-sm shadow-none min-h-[420px]">
-                    <CardHeader className="border-b py-3">
-                        <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                <Tile className="rounded-sm shadow-none min-h-[420px]">
+                    <div className="border-b py-3 mb-3">
+                        <div className="text-sm font-semibold flex items-center justify-between">
                             <span className="flex items-center gap-2">
-                                <Layers3 className="h-4 w-4 text-primary" />
+                                <Layers size={16} className="text-primary" />
                                 Draft Payload
                             </span>
-                            <Badge variant="secondary" className="rounded-sm">
+                            <Tag type="gray" size="sm">
                                 {sourceLot ? `${totalQty.toFixed(3)} ${sourceLot.uom || ''}` : 'No lot'}
-                            </Badge>
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4 space-y-4">
+                            </Tag>
+                        </div>
+                    </div>
+                    <div className="space-y-4">
                         {error && (
-                            <Alert variant="destructive">
-                                <AlertCircle className="h-4 w-4" />
-                                <AlertDescription>{error}</AlertDescription>
-                            </Alert>
+                            <InlineNotification
+                                kind="error"
+                                lowContrast
+                                title="Error"
+                                subtitle={error}
+                                onCloseButtonClick={() => setError('')}
+                            />
                         )}
 
                         {!sourceLot ? (
                             <div className="h-72 flex flex-col items-center justify-center text-center text-muted-foreground gap-3">
-                                <Package className="h-12 w-12 opacity-30" />
+                                <Package size={48} className="opacity-30" />
                                 <div className="font-semibold text-foreground">No Source Lot Loaded</div>
                                 <div className="text-xs uppercase tracking-widest max-w-sm">
                                     Scan an available moulded lot to prepare the Smart Screen Sub Lot Process payload.
@@ -464,14 +473,14 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                                 {(submitResult.results || []).map((result: any) => (
                                     <div key={result.target} className="flex items-center justify-between text-sm">
                                         <span>{result.target}</span>
-                                        <Badge variant={result.status === 'Success' ? 'default' : 'destructive'}>
+                                        <Tag type={result.status === 'Success' ? 'green' : 'red'} size="sm">
                                             {result.status}
-                                        </Badge>
+                                        </Tag>
                                     </div>
                                 ))}
                                 {printedLabel && (
-                                    <Button onClick={handlePrint} variant="outline" className="w-full mt-2 font-bold uppercase tracking-wide">
-                                        <Printer className="h-4 w-4 mr-2" /> Print Sub Lot Label
+                                    <Button kind="tertiary" renderIcon={Printer} className="w-full mt-2" onClick={handlePrint}>
+                                        Print Sub Lot Label
                                     </Button>
                                 )}
                             </div>
@@ -480,14 +489,14 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                         {sourceLot && (
                             <div className="flex items-center gap-3 text-xs uppercase tracking-widest text-muted-foreground pt-3 border-t">
                                 <span>{sourceLot.warehouse}</span>
-                                <ArrowRight className="h-4 w-4" />
+                                <ArrowRight size={16} />
                                 <span>Sub Lot Process</span>
-                                <ArrowRight className="h-4 w-4" />
+                                <ArrowRight size={16} />
                                 <span>Smart Screen Hook</span>
                             </div>
                         )}
-                    </CardContent>
-                </Card>
+                    </div>
+                </Tile>
 
                 {/* Hidden printable label — its innerHTML is copied into the print window. */}
                 <div style={{ position: 'absolute', left: '-9999px', top: 0 }}>

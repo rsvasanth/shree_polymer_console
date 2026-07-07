@@ -6,37 +6,42 @@ import {
     useFrappeGetDoc,
     useFrappeGetDocList,
 } from 'frappe-react-sdk';
-import { Card, CardContent, CardFooter } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
+    Button,
+    TextInput,
+    PasswordInput,
+    Toggle,
+    Tag,
+    Tabs,
+    TabList,
+    Tab,
+    TabPanels,
+    TabPanel,
     Table,
+    TableHead,
+    TableRow,
+    TableHeader,
     TableBody,
     TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+    Tile,
+    InlineLoading,
+    SkeletonText,
+} from '@carbon/react';
 import {
-    Settings2,
-    CheckCircle2,
-    RefreshCw,
+    SettingsAdjust,
+    CheckmarkFilled,
+    Renew,
     Save,
     Globe,
-    Zap,
-    Loader2,
+    Flash,
     Package,
-    AlertTriangle,
-    ShieldCheck,
+    Warning,
+    Security,
     Activity,
-    Database,
-    X,
-    Clock,
-} from 'lucide-react';
+    DataBase,
+    Close,
+    Time,
+} from '@carbon/icons-react';
 import { format } from 'date-fns';
 import { ERPAuthBadge } from '@/components/shared/ERPAuthBadge';
 import { StatusBadge, type TransactionStatus } from '@/components/shared/StatusBadge';
@@ -92,9 +97,9 @@ function StatusToast({
             }`}
         >
             {message.type === 'success' ? (
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <CheckmarkFilled className="h-3.5 w-3.5 shrink-0" />
             ) : (
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <Warning className="h-3.5 w-3.5 shrink-0" />
             )}
             <span className="flex-1">{message.text}</span>
             <button
@@ -102,7 +107,7 @@ function StatusToast({
                 className="opacity-50 hover:opacity-100 transition-opacity ml-2"
                 aria-label="Dismiss"
             >
-                <X className="h-3.5 w-3.5" />
+                <Close className="h-3.5 w-3.5" />
             </button>
         </div>
     );
@@ -115,7 +120,9 @@ function SkeletonRow({ cols }: { cols: number }) {
         <TableRow className="h-10">
             {Array.from({ length: cols }).map((_, i) => (
                 <TableCell key={i} className="py-2">
-                    <div className="h-3 bg-slate-100 rounded animate-pulse" style={{ width: `${55 + (i % 3) * 20}%` }} />
+                    <div style={{ width: `${55 + (i % 3) * 20}%` }}>
+                        <SkeletonText />
+                    </div>
                 </TableCell>
             ))}
         </TableRow>
@@ -284,10 +291,7 @@ export default function SettingsPage() {
     if (isLoading && !settings) {
         return (
             <div className="flex flex-col items-center justify-center gap-4 h-full">
-                <Loader2 className="animate-spin h-8 w-8 text-primary" />
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Initializing system settings...
-                </p>
+                <InlineLoading description="Initializing system settings..." />
             </div>
         );
     }
@@ -301,7 +305,7 @@ export default function SettingsPage() {
             <div className="bg-card border-b border-border px-4 py-2.5 flex items-center justify-between gap-4 z-10 shrink-0">
                 <div className="flex items-center gap-3">
                     <div className="bg-primary text-primary-foreground p-1.5 rounded-sm shrink-0">
-                        <Settings2 className="w-5 h-5" />
+                        <SettingsAdjust className="w-5 h-5" />
                     </div>
                     <div>
                         <h1 className="text-sm font-semibold leading-tight text-foreground">
@@ -312,46 +316,35 @@ export default function SettingsPage() {
                         </p>
                     </div>
                 </div>
-                <Badge
-                    variant="outline"
-                    className="py-0 h-6 text-[10px] bg-primary/5 border-primary/20 text-primary font-mono font-bold shrink-0"
+                <Tag
+                    type="blue"
+                    className="py-0 h-6 text-[10px] font-mono font-bold shrink-0"
                 >
                     {settings?.instance_id || 'LOCAL-DEV'}
-                </Badge>
+                </Tag>
             </div>
 
             {/* ── Body ── */}
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-                <Tabs defaultValue="config" className="flex-1 flex flex-col h-full min-h-0">
+                <Tabs onChange={({ selectedIndex }) => {
+                    if (selectedIndex === 1) refreshSyncLogs();
+                    if (selectedIndex === 2) refreshTransactionLogs();
+                }}>
 
                     {/* ── Tab Bar + Status Toast ── */}
                     <div className="px-4 pt-3 pb-0 bg-background border-b border-slate-200 shrink-0">
                         <div className="flex items-center justify-between gap-4 mb-3">
-                            <TabsList className="h-9 bg-slate-100 p-1 rounded-sm gap-0.5">
-                                <TabsTrigger
-                                    value="config"
-                                    className="h-7 px-4 text-[10px] font-bold uppercase tracking-wider gap-1.5 rounded-sm transition-all"
-                                >
-                                    <Globe className="h-3.5 w-3.5" />
+                            <TabList aria-label="Settings tabs" className="bg-slate-100 rounded-sm">
+                                <Tab renderIcon={Globe}>
                                     Configuration
-                                </TabsTrigger>
-                                <TabsTrigger
-                                    value="sync"
-                                    className="h-7 px-4 text-[10px] font-bold uppercase tracking-wider gap-1.5 rounded-sm transition-all"
-                                    onClick={() => refreshSyncLogs()}
-                                >
-                                    <RefreshCw className="h-3.5 w-3.5" />
+                                </Tab>
+                                <Tab renderIcon={Renew}>
                                     Sync Logs
-                                </TabsTrigger>
-                                <TabsTrigger
-                                    value="transactions"
-                                    className="h-7 px-4 text-[10px] font-bold uppercase tracking-wider gap-1.5 rounded-sm transition-all"
-                                    onClick={() => refreshTransactionLogs()}
-                                >
-                                    <Activity className="h-3.5 w-3.5" />
+                                </Tab>
+                                <Tab renderIcon={Activity}>
                                     Transactions
-                                </TabsTrigger>
-                            </TabsList>
+                                </Tab>
+                            </TabList>
                         </div>
 
                         {/* Status Toast */}
@@ -364,11 +357,12 @@ export default function SettingsPage() {
 
                     {/* ── Tab Content Wrapper ── */}
                     <div className="flex-1 overflow-auto p-4">
+                        <TabPanels>
 
                         {/* ════════════════════════════════════════════
                             TAB 1 — CONFIGURATION
                         ════════════════════════════════════════════ */}
-                        <TabsContent value="config" className="m-0 animate-in fade-in duration-300">
+                        <TabPanel>
                             <form onSubmit={handleSave}>
                                 {/* ERP Identity Banner */}
                                 <div className="mb-6">
@@ -381,188 +375,142 @@ export default function SettingsPage() {
                                     <div className="lg:col-span-2 space-y-6">
 
                                         {/* Ops Site Connection */}
-                                        <Card className="border border-slate-200 rounded-sm overflow-hidden shadow-none">
+                                        <Tile className="border border-slate-200 rounded-sm overflow-hidden shadow-none p-0">
                                             <SectionHeader icon={Globe} title="Ops Site Connection" />
-                                            <CardContent className="p-5 space-y-5">
-                                                <div className="space-y-1.5">
-                                                    <Label
-                                                        htmlFor="ops_site_url"
-                                                        className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider"
-                                                    >
-                                                        Ops Site URL *
-                                                    </Label>
-                                                    <Input
-                                                        id="ops_site_url"
-                                                        value={settings?.ops_site_url || ''}
-                                                        onChange={(e) =>
-                                                            setSettings({ ...settings, ops_site_url: e.target.value })
-                                                        }
-                                                        placeholder="http://spp15.local"
-                                                        className="h-10 text-xs rounded-sm border-slate-200 bg-slate-50/50 focus:bg-white"
-                                                        required
-                                                    />
-                                                </div>
+                                            <div className="p-5 space-y-5">
+                                                <TextInput
+                                                    id="ops_site_url"
+                                                    labelText={<span className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider">Ops Site URL *</span>}
+                                                    value={settings?.ops_site_url || ''}
+                                                    onChange={(e) =>
+                                                        setSettings({ ...settings, ops_site_url: e.target.value })
+                                                    }
+                                                    placeholder="http://spp15.local"
+                                                    required
+                                                />
 
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                                    <div className="space-y-1.5">
-                                                        <Label
-                                                            htmlFor="ops_api_key"
-                                                            className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider"
-                                                        >
-                                                            API Key
-                                                        </Label>
-                                                        <Input
-                                                            id="ops_api_key"
-                                                            value={settings?.ops_api_key || ''}
-                                                            onChange={(e) =>
-                                                                setSettings({ ...settings, ops_api_key: e.target.value })
-                                                            }
-                                                            placeholder="API Token Key"
-                                                            className="h-10 text-xs rounded-sm border-slate-200 bg-slate-50/50 focus:bg-white font-mono"
-                                                        />
-                                                    </div>
-                                                    <div className="space-y-1.5">
-                                                        <Label
-                                                            htmlFor="ops_api_secret"
-                                                            className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider"
-                                                        >
-                                                            API Secret
-                                                        </Label>
-                                                        <Input
-                                                            id="ops_api_secret"
-                                                            type="password"
-                                                            value={settings?.ops_api_secret || ''}
-                                                            onChange={(e) =>
-                                                                setSettings({ ...settings, ops_api_secret: e.target.value })
-                                                            }
-                                                            placeholder="••••••••••••••••"
-                                                            className="h-10 text-xs rounded-sm border-slate-200 bg-slate-50/50 focus:bg-white font-mono"
-                                                        />
-                                                    </div>
+                                                    <TextInput
+                                                        id="ops_api_key"
+                                                        labelText={<span className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider">API Key</span>}
+                                                        value={settings?.ops_api_key || ''}
+                                                        onChange={(e) =>
+                                                            setSettings({ ...settings, ops_api_key: e.target.value })
+                                                        }
+                                                        placeholder="API Token Key"
+                                                    />
+                                                    <PasswordInput
+                                                        id="ops_api_secret"
+                                                        labelText={<span className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider">API Secret</span>}
+                                                        value={settings?.ops_api_secret || ''}
+                                                        onChange={(e) =>
+                                                            setSettings({ ...settings, ops_api_secret: e.target.value })
+                                                        }
+                                                        placeholder="••••••••••••••••"
+                                                        showPasswordLabel="Show"
+                                                        hidePasswordLabel="Hide"
+                                                    />
                                                 </div>
 
                                                 {/* Connection Actions */}
                                                 <div className="flex items-center justify-between pt-1 border-t border-dashed border-slate-200">
                                                     <Button
-                                                        variant="secondary"
+                                                        kind="secondary"
                                                         size="sm"
                                                         type="button"
                                                         onClick={handleRegister}
                                                         disabled={isRegistering || !settings?.ops_site_url}
+                                                        renderIcon={Flash}
                                                         className="h-9 gap-2 text-[10px] font-bold uppercase tracking-wider bg-slate-900 text-white hover:bg-slate-800 border-none"
                                                     >
-                                                        {isRegistering ? (
-                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                                        ) : (
-                                                            <Zap className="h-3.5 w-3.5" />
-                                                        )}
                                                         {settings?.registration_status === 'Registered'
                                                             ? 'Re-Register with Ops'
                                                             : 'Register with Ops'}
                                                     </Button>
                                                     <Button
-                                                        variant="outline"
+                                                        kind="ghost"
                                                         size="sm"
                                                         type="button"
                                                         onClick={handleTestConnection}
                                                         disabled={isTesting}
+                                                        renderIcon={Security}
                                                         className="h-9 gap-2 text-[10px] font-bold uppercase tracking-wider border-slate-200 text-slate-700 hover:bg-slate-50"
                                                     >
-                                                        {isTesting ? (
-                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                                        ) : (
-                                                            <ShieldCheck className="h-3.5 w-3.5" />
-                                                        )}
                                                         Test Connection
                                                     </Button>
                                                 </div>
-                                            </CardContent>
-                                        </Card>
+                                            </div>
+                                        </Tile>
 
                                         {/* Device Profile */}
-                                        <Card className="border border-slate-200 rounded-sm overflow-hidden shadow-none">
+                                        <Tile className="border border-slate-200 rounded-sm overflow-hidden shadow-none p-0">
                                             <SectionHeader icon={Package} title="Device Profile" />
-                                            <CardContent className="p-5">
+                                            <div className="p-5">
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                                    <div className="space-y-1.5">
-                                                        <Label
-                                                            htmlFor="device_id"
-                                                            className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider"
-                                                        >
-                                                            Device Identifier *
-                                                        </Label>
-                                                        <Input
-                                                            id="device_id"
-                                                            value={settings?.device_id || ''}
-                                                            onChange={(e) =>
-                                                                setSettings({ ...settings, device_id: e.target.value })
-                                                            }
-                                                            placeholder="e.g. MIX-01"
-                                                            className="h-10 text-xs rounded-sm border-slate-200 bg-slate-50/50 focus:bg-white font-mono"
-                                                            required
-                                                        />
-                                                    </div>
-                                                    <div className="space-y-1.5">
-                                                        <Label
-                                                            htmlFor="device_name"
-                                                            className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider"
-                                                        >
-                                                            Display Name *
-                                                        </Label>
-                                                        <Input
-                                                            id="device_name"
-                                                            value={settings?.device_name || ''}
-                                                            onChange={(e) =>
-                                                                setSettings({ ...settings, device_name: e.target.value })
-                                                            }
-                                                            placeholder="e.g. Primary Mixing Unit"
-                                                            className="h-10 text-xs rounded-sm border-slate-200 bg-slate-50/50 focus:bg-white"
-                                                            required
-                                                        />
-                                                    </div>
+                                                    <TextInput
+                                                        id="device_id"
+                                                        labelText={<span className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider">Device Identifier *</span>}
+                                                        value={settings?.device_id || ''}
+                                                        onChange={(e) =>
+                                                            setSettings({ ...settings, device_id: e.target.value })
+                                                        }
+                                                        placeholder="e.g. MIX-01"
+                                                        required
+                                                    />
+                                                    <TextInput
+                                                        id="device_name"
+                                                        labelText={<span className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider">Display Name *</span>}
+                                                        value={settings?.device_name || ''}
+                                                        onChange={(e) =>
+                                                            setSettings({ ...settings, device_name: e.target.value })
+                                                        }
+                                                        placeholder="e.g. Primary Mixing Unit"
+                                                        required
+                                                    />
                                                 </div>
-                                            </CardContent>
-                                        </Card>
+                                            </div>
+                                        </Tile>
                                     </div>
 
                                     {/* ── Right Column: System Sync ── */}
                                     <div>
-                                        <Card className="border border-slate-200 rounded-sm overflow-hidden shadow-none flex flex-col">
-                                            <SectionHeader icon={RefreshCw} title="System Sync" />
-                                            <CardContent className="p-5 flex-1 space-y-4">
+                                        <Tile className="border border-slate-200 rounded-sm overflow-hidden shadow-none flex flex-col p-0">
+                                            <SectionHeader icon={Renew} title="System Sync" />
+                                            <div className="p-5 flex-1 space-y-4">
 
                                                 {/* Master Sync Toggle */}
                                                 <div className="flex items-center justify-between p-3 rounded-sm bg-slate-50 border border-slate-200">
                                                     <div className="space-y-0.5">
-                                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                                                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700 block">
                                                             Master Sync
-                                                        </Label>
+                                                        </span>
                                                         <p className="text-[10px] text-slate-400 font-medium">
                                                             Enable background data retrieval
                                                         </p>
                                                     </div>
-                                                    <Switch
-                                                        checked={settings?.is_sync_enabled === 1}
-                                                        onCheckedChange={(checked) =>
+                                                    <Toggle
+                                                        id="is_sync_enabled"
+                                                        labelA="Off"
+                                                        labelB="On"
+                                                        toggled={settings?.is_sync_enabled === 1}
+                                                        onToggle={(checked) =>
                                                             setSettings({ ...settings, is_sync_enabled: checked ? 1 : 0 })
                                                         }
-                                                        className="scale-75 data-[state=checked]:bg-primary"
+                                                        size="sm"
                                                     />
                                                 </div>
 
                                                 {/* Force Sync Buttons */}
                                                 <div className="space-y-2">
                                                     <Button
-                                                        variant="outline"
+                                                        kind="ghost"
                                                         size="sm"
                                                         type="button"
                                                         onClick={handleSyncMaster}
                                                         disabled={isSyncingMaster}
+                                                        renderIcon={DataBase}
                                                         className="w-full justify-start h-10 gap-3 px-3 rounded-sm border-slate-200 hover:bg-slate-50 text-slate-700"
                                                     >
-                                                        <Database
-                                                            className={`h-3.5 w-3.5 shrink-0 ${isSyncingMaster ? 'animate-spin text-primary' : 'text-primary'}`}
-                                                        />
                                                         <div className="text-left">
                                                             <div className="text-[10px] font-bold uppercase tracking-wider leading-none">
                                                                 Force Master Sync
@@ -573,16 +521,14 @@ export default function SettingsPage() {
                                                         </div>
                                                     </Button>
                                                     <Button
-                                                        variant="outline"
+                                                        kind="ghost"
                                                         size="sm"
                                                         type="button"
                                                         onClick={handleSyncStock}
                                                         disabled={isSyncingStock}
+                                                        renderIcon={Renew}
                                                         className="w-full justify-start h-10 gap-3 px-3 rounded-sm border-slate-200 hover:bg-slate-50 text-slate-700"
                                                     >
-                                                        <RefreshCw
-                                                            className={`h-3.5 w-3.5 shrink-0 ${isSyncingStock ? 'animate-spin text-warning' : 'text-warning'}`}
-                                                        />
                                                         <div className="text-left">
                                                             <div className="text-[10px] font-bold uppercase tracking-wider leading-none">
                                                                 Force Stock Sync
@@ -599,12 +545,9 @@ export default function SettingsPage() {
                                                     <FieldRow
                                                         label="Auto-Interval"
                                                         value={
-                                                            <Badge
-                                                                variant="secondary"
-                                                                className="text-[10px] font-mono h-5 bg-slate-100 text-slate-700"
-                                                            >
+                                                            <Tag type="gray" className="text-[10px] font-mono h-5">
                                                                 {settings?.sync_interval_minutes || 60}m
-                                                            </Badge>
+                                                            </Tag>
                                                         }
                                                     />
                                                     <FieldRow
@@ -625,188 +568,182 @@ export default function SettingsPage() {
                                                         Real-time updates are handled via secure webhooks from the Ops site.
                                                     </p>
                                                 </div>
-                                            </CardContent>
+                                            </div>
 
                                             {/* Save Button in Footer */}
-                                            <CardFooter className="p-5 pt-0">
+                                            <div className="p-5 pt-0">
                                                 <Button
                                                     type="submit"
+                                                    kind="primary"
+                                                    renderIcon={Save}
                                                     className="w-full h-10 gap-2 font-bold uppercase tracking-wider text-xs bg-slate-900 hover:bg-slate-800 text-white"
                                                     disabled={isSaving}
                                                 >
-                                                    {isSaving ? (
-                                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                                    ) : (
-                                                        <Save className="h-4 w-4" />
-                                                    )}
                                                     Save Configuration
                                                 </Button>
-                                            </CardFooter>
-                                        </Card>
+                                            </div>
+                                        </Tile>
                                     </div>
                                 </div>
                             </form>
-                        </TabsContent>
+                        </TabPanel>
 
                         {/* ════════════════════════════════════════════
                             TAB 2 — SYNC LOGS
                         ════════════════════════════════════════════ */}
-                        <TabsContent value="sync" className="m-0 animate-in fade-in duration-300">
-                            <Card className="border border-slate-200 rounded-sm overflow-hidden shadow-none">
+                        <TabPanel>
+                            <Tile className="border border-slate-200 rounded-sm overflow-hidden shadow-none p-0">
                                 <SectionHeader
-                                    icon={RefreshCw}
+                                    icon={Renew}
                                     title="Synchronisation History"
                                     action={
                                         <Button
-                                            variant="ghost"
+                                            kind="ghost"
                                             size="sm"
                                             onClick={() => refreshSyncLogs()}
+                                            renderIcon={Renew}
                                             className="h-7 text-[10px] gap-1.5 font-bold uppercase tracking-wider text-slate-500 hover:text-slate-900 hover:bg-slate-100"
                                         >
-                                            <RefreshCw className="h-3 w-3" />
                                             Reload
                                         </Button>
                                     }
                                 />
-                                <CardContent className="p-0">
-                                    <Table>
-                                        <TableHeader className="bg-slate-50">
-                                            <TableRow className="h-9 hover:bg-transparent border-b border-slate-200">
-                                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Time</TableHead>
-                                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Type</TableHead>
-                                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Trigger</TableHead>
-                                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Status</TableHead>
-                                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4 text-right">Count</TableHead>
-                                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4 text-right">Dur (s)</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {!syncLogsData ? (
-                                                Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={6} />)
-                                            ) : syncLogs.length > 0 ? (
-                                                syncLogs.map((log: any) => (
-                                                    <TableRow
-                                                        key={log.name}
-                                                        className="h-10 hover:bg-slate-50 transition-colors border-b border-slate-100"
-                                                    >
-                                                        <TableCell className="font-mono text-[11px] font-semibold text-slate-700 px-4 tabular whitespace-nowrap">
-                                                            {format(new Date(log.sync_time), 'yyyy-MM-dd HH:mm:ss')}
-                                                        </TableCell>
-                                                        <TableCell className="px-4">
-                                                            <Badge
-                                                                variant="outline"
-                                                                className="text-[9px] py-0 h-4 font-bold bg-slate-50 border-slate-200 text-slate-600"
-                                                            >
-                                                                {log.sync_type}
-                                                            </Badge>
-                                                        </TableCell>
-                                                        <TableCell className="px-4 text-[11px] text-slate-500 font-medium">
-                                                            {log.trigger_type}
-                                                        </TableCell>
-                                                        <TableCell className="px-4">
-                                                            <StatusBadge status={log.status as TransactionStatus} size="sm" />
-                                                        </TableCell>
-                                                        <TableCell className="text-right font-mono text-[11px] font-semibold text-slate-700 px-4 tabular">
-                                                            {log.items_synced}
-                                                        </TableCell>
-                                                        <TableCell className="text-right font-mono text-[11px] font-semibold text-slate-700 px-4 tabular">
-                                                            {log.duration}
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))
-                                            ) : (
-                                                <TableRow>
-                                                    <TableCell colSpan={6} className="h-32 text-center">
-                                                        <div className="flex flex-col items-center gap-2 text-slate-400">
-                                                            <Clock className="h-8 w-8 opacity-20" />
-                                                            <span className="text-[10px] font-bold uppercase tracking-widest">
-                                                                No sync logs found
-                                                            </span>
-                                                        </div>
+                                <Table size="sm">
+                                    <TableHead>
+                                        <TableRow className="h-9 bg-slate-50 border-b border-slate-200">
+                                            <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Time</TableHeader>
+                                            <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Type</TableHeader>
+                                            <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Trigger</TableHeader>
+                                            <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Status</TableHeader>
+                                            <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4 text-right">Count</TableHeader>
+                                            <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4 text-right">Dur (s)</TableHeader>
+                                        </TableRow>
+                                    </TableHead>
+                                    <TableBody>
+                                        {!syncLogsData ? (
+                                            Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={6} />)
+                                        ) : syncLogs.length > 0 ? (
+                                            syncLogs.map((log: any) => (
+                                                <TableRow
+                                                    key={log.name}
+                                                    className="h-10 hover:bg-slate-50 transition-colors border-b border-slate-100"
+                                                >
+                                                    <TableCell className="font-mono text-[11px] font-semibold text-slate-700 px-4 tabular whitespace-nowrap">
+                                                        {format(new Date(log.sync_time), 'yyyy-MM-dd HH:mm:ss')}
+                                                    </TableCell>
+                                                    <TableCell className="px-4">
+                                                        <Tag
+                                                            type="gray"
+                                                            className="text-[9px] py-0 h-4 font-bold"
+                                                        >
+                                                            {log.sync_type}
+                                                        </Tag>
+                                                    </TableCell>
+                                                    <TableCell className="px-4 text-[11px] text-slate-500 font-medium">
+                                                        {log.trigger_type}
+                                                    </TableCell>
+                                                    <TableCell className="px-4">
+                                                        <StatusBadge status={log.status as TransactionStatus} size="sm" />
+                                                    </TableCell>
+                                                    <TableCell className="text-right font-mono text-[11px] font-semibold text-slate-700 px-4 tabular">
+                                                        {log.items_synced}
+                                                    </TableCell>
+                                                    <TableCell className="text-right font-mono text-[11px] font-semibold text-slate-700 px-4 tabular">
+                                                        {log.duration}
                                                     </TableCell>
                                                 </TableRow>
-                                            )}
-                                        </TableBody>
-                                    </Table>
-                                </CardContent>
-                            </Card>
-                        </TabsContent>
+                                            ))
+                                        ) : (
+                                            <TableRow>
+                                                <TableCell colSpan={6} className="h-32 text-center">
+                                                    <div className="flex flex-col items-center gap-2 text-slate-400">
+                                                        <Time className="h-8 w-8 opacity-20" />
+                                                        <span className="text-[10px] font-bold uppercase tracking-widest">
+                                                            No sync logs found
+                                                        </span>
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </Tile>
+                        </TabPanel>
 
                         {/* ════════════════════════════════════════════
                             TAB 3 — TRANSACTION LOGS
                         ════════════════════════════════════════════ */}
-                        <TabsContent value="transactions" className="m-0 animate-in fade-in duration-300">
-                            <Card className="border border-slate-200 rounded-sm overflow-hidden shadow-none">
+                        <TabPanel>
+                            <Tile className="border border-slate-200 rounded-sm overflow-hidden shadow-none p-0">
                                 <SectionHeader
                                     icon={Activity}
                                     title="MES Submission Log"
                                     action={
                                         <Button
-                                            variant="ghost"
+                                            kind="ghost"
                                             size="sm"
                                             onClick={() => refreshTransactionLogs()}
+                                            renderIcon={Renew}
                                             className="h-7 text-[10px] gap-1.5 font-bold uppercase tracking-wider text-slate-500 hover:text-slate-900 hover:bg-slate-100"
                                         >
-                                            <RefreshCw className="h-3 w-3" />
                                             Reload
                                         </Button>
                                     }
                                 />
-                                <CardContent className="p-0">
-                                    <Table>
-                                        <TableHeader className="bg-slate-50">
-                                            <TableRow className="h-9 hover:bg-transparent border-b border-slate-200">
-                                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Time</TableHead>
-                                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Process</TableHead>
-                                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Ref ID</TableHead>
-                                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">User</TableHead>
-                                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Status</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {!transactionLogsData ? (
-                                                Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={5} />)
-                                            ) : transactionLogs.length > 0 ? (
-                                                transactionLogs.map((log: any) => (
-                                                    <TableRow
-                                                        key={log.name}
-                                                        className="h-10 hover:bg-slate-50 transition-colors border-b border-slate-100"
-                                                    >
-                                                        <TableCell className="font-mono text-[11px] font-semibold text-slate-700 px-4 tabular whitespace-nowrap">
-                                                            {format(new Date(log.submission_time), 'yyyy-MM-dd HH:mm:ss')}
-                                                        </TableCell>
-                                                        <TableCell className="px-4 text-[10px] uppercase font-bold text-slate-700 tracking-tight">
-                                                            {(log.process_code || '').replace(/_/g, ' ')}
-                                                        </TableCell>
-                                                        <TableCell className="px-4 font-mono text-[11px] text-primary font-semibold">
-                                                            {log.reference_id}
-                                                        </TableCell>
-                                                        <TableCell className="px-4 text-[11px] text-slate-500 font-medium">
-                                                            {log.submitted_by}
-                                                        </TableCell>
-                                                        <TableCell className="px-4">
-                                                            <StatusBadge status={log.status as TransactionStatus} size="sm" />
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))
-                                            ) : (
-                                                <TableRow>
-                                                    <TableCell colSpan={5} className="h-32 text-center">
-                                                        <div className="flex flex-col items-center gap-2 text-slate-400">
-                                                            <Activity className="h-8 w-8 opacity-20" />
-                                                            <span className="text-[10px] font-bold uppercase tracking-widest">
-                                                                No transaction records found
-                                                            </span>
-                                                        </div>
+                                <Table size="sm">
+                                    <TableHead>
+                                        <TableRow className="h-9 bg-slate-50 border-b border-slate-200">
+                                            <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Time</TableHeader>
+                                            <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Process</TableHeader>
+                                            <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Ref ID</TableHeader>
+                                            <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">User</TableHeader>
+                                            <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">Status</TableHeader>
+                                        </TableRow>
+                                    </TableHead>
+                                    <TableBody>
+                                        {!transactionLogsData ? (
+                                            Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={5} />)
+                                        ) : transactionLogs.length > 0 ? (
+                                            transactionLogs.map((log: any) => (
+                                                <TableRow
+                                                    key={log.name}
+                                                    className="h-10 hover:bg-slate-50 transition-colors border-b border-slate-100"
+                                                >
+                                                    <TableCell className="font-mono text-[11px] font-semibold text-slate-700 px-4 tabular whitespace-nowrap">
+                                                        {format(new Date(log.submission_time), 'yyyy-MM-dd HH:mm:ss')}
+                                                    </TableCell>
+                                                    <TableCell className="px-4 text-[10px] uppercase font-bold text-slate-700 tracking-tight">
+                                                        {(log.process_code || '').replace(/_/g, ' ')}
+                                                    </TableCell>
+                                                    <TableCell className="px-4 font-mono text-[11px] text-primary font-semibold">
+                                                        {log.reference_id}
+                                                    </TableCell>
+                                                    <TableCell className="px-4 text-[11px] text-slate-500 font-medium">
+                                                        {log.submitted_by}
+                                                    </TableCell>
+                                                    <TableCell className="px-4">
+                                                        <StatusBadge status={log.status as TransactionStatus} size="sm" />
                                                     </TableCell>
                                                 </TableRow>
-                                            )}
-                                        </TableBody>
-                                    </Table>
-                                </CardContent>
-                            </Card>
-                        </TabsContent>
+                                            ))
+                                        ) : (
+                                            <TableRow>
+                                                <TableCell colSpan={5} className="h-32 text-center">
+                                                    <div className="flex flex-col items-center gap-2 text-slate-400">
+                                                        <Activity className="h-8 w-8 opacity-20" />
+                                                        <span className="text-[10px] font-bold uppercase tracking-widest">
+                                                            No transaction records found
+                                                        </span>
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </Tile>
+                        </TabPanel>
 
+                        </TabPanels>
                     </div>
                 </Tabs>
             </div>

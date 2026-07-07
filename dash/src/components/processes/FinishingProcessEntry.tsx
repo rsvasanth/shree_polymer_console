@@ -1,20 +1,19 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@carbon/react'
+import { TextInput } from '@carbon/react'
+import { TextArea } from '@carbon/react'
+import { InlineNotification } from '@carbon/react'
+import { Tile } from '@carbon/react'
+import { InlineLoading } from '@carbon/react'
 import {
-    CheckCircle2,
-    AlertCircle,
+    CheckmarkFilled,
+    WarningFilled,
     Barcode,
-    Loader2,
-    Scissors,
-    RotateCcw,
+    Cut,
+    Reset,
     Printer,
-} from 'lucide-react'
+} from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
@@ -121,7 +120,6 @@ export function FinishingProcessEntry({ onComplete, onCancel }: ProcessComponent
 
     const handleSubmit = async () => {
         if (!ctx) { setError('Scan a lot first'); return }
-        // Employee must match the pickup employee
         if (!employee.trim()) { setError('Scan the employee'); return }
         if (ctx.operator_id && employee.trim() !== ctx.operator_id) {
             setError(`This lot was issued to ${ctx.operator_id}, not ${employee.trim()}.`)
@@ -180,30 +178,44 @@ export function FinishingProcessEntry({ onComplete, onCancel }: ProcessComponent
     const empMismatch = !!(ctx?.operator_id && employee.trim() && employee.trim() !== ctx.operator_id)
 
     return (
-        <ProcessScreen icon={Scissors} title="Material Processing" subtitle="Record finishing operation completion" date={today} time={timeStr} onCancel={onCancel}>
+        <ProcessScreen icon={Cut} title="Material Processing" subtitle="Record finishing operation completion" date={today} time={timeStr} onCancel={onCancel}>
             <div className="flex flex-col gap-4 max-w-2xl">
                 {error && (
-                    <Alert variant="destructive">
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>{error}</AlertDescription>
-                    </Alert>
+                    <InlineNotification kind="error" title="" subtitle={error} lowContrast hideCloseButton />
                 )}
 
                 <form onSubmit={handleLotScan} className="flex gap-2 items-end">
                     <div className="flex-1">
-                        <Label className="text-xs uppercase tracking-wide opacity-70">Scan Lot / Batch</Label>
-                        <div className="relative">
-                            <Barcode className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 opacity-50" />
-                            <Input ref={lotInputRef} value={lotScan} onChange={e => setLotScan(e.target.value)} placeholder="Scan P-lot…" className="pl-8 font-mono" disabled={!!ctx} />
+                        <div className="text-xs uppercase tracking-wide opacity-70 mb-1">Scan Lot / Batch</div>
+                        <div className="relative flex items-center">
+                            <Barcode className="absolute left-2 z-10 opacity-50" size={16} />
+                            <TextInput
+                                id="lot-scan"
+                                ref={lotInputRef}
+                                value={lotScan}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotScan(e.target.value)}
+                                placeholder="Scan P-lot…"
+                                labelText=""
+                                className="pl-8 font-mono"
+                                disabled={!!ctx}
+                            />
                         </div>
                     </div>
-                    {!ctx && <Button type="submit" disabled={isValidating}>{isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Resolve'}</Button>}
-                    {ctx && <Button type="button" variant="outline" onClick={reset}>Reset</Button>}
+                    {!ctx && (
+                        <Button type="submit" kind="primary" disabled={isValidating} size="md">
+                            {isValidating ? <InlineLoading description="Resolving..." /> : 'Resolve'}
+                        </Button>
+                    )}
+                    {ctx && (
+                        <Button type="button" kind="secondary" onClick={reset} size="md" renderIcon={Reset}>
+                            Reset
+                        </Button>
+                    )}
                 </form>
 
                 {ctx && (
-                    <Card>
-                        <CardContent className="pt-6 flex flex-col gap-4">
+                    <Tile>
+                        <div className="flex flex-col gap-4">
                             <div className="grid grid-cols-2 gap-3 text-sm">
                                 <div><span className="opacity-60">Item</span><p className="font-mono font-semibold">{ctx.item}</p></div>
                                 <div><span className="opacity-60">Operation</span><p className="font-semibold">{ctx.operation}</p></div>
@@ -212,31 +224,64 @@ export function FinishingProcessEntry({ onComplete, onCancel }: ProcessComponent
                             </div>
 
                             <div>
-                                <Label className="text-xs uppercase tracking-wide opacity-70">Scan Employee (must match)</Label>
-                                <Input ref={empInputRef} value={employee} onChange={e => setEmployee(e.target.value)} placeholder="Scan employee ID…" className={`font-mono ${empMismatch ? 'border-red-500' : ''}`} />
-                                {empMismatch && <p className="text-xs text-red-600 mt-1">Issued to {ctx.operator_id}.</p>}
+                                <div className="text-xs uppercase tracking-wide opacity-70 mb-1">Scan Employee (must match)</div>
+                                <TextInput
+                                    id="employee-scan"
+                                    ref={empInputRef}
+                                    value={employee}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmployee(e.target.value)}
+                                    placeholder="Scan employee ID…"
+                                    labelText=""
+                                    invalid={empMismatch}
+                                    invalidText={`Issued to ${ctx.operator_id}.`}
+                                    className="font-mono"
+                                />
                             </div>
 
                             <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <Label className="text-xs uppercase tracking-wide opacity-70">Processed Weight (Kg)</Label>
-                                    <Input value={processedWeight} onChange={e => setProcessedWeight(e.target.value)} placeholder="0.000" type="number" step="0.001" className="font-mono" />
-                                </div>
-                                <div>
-                                    <Label className="text-xs uppercase tracking-wide opacity-70">Rejected Weight (Kg)</Label>
-                                    <Input value={rejectedWeight} onChange={e => setRejectedWeight(e.target.value)} placeholder="0.000" type="number" step="0.001" className="font-mono" />
-                                </div>
+                                <TextInput
+                                    id="processed-weight"
+                                    value={processedWeight}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setProcessedWeight(e.target.value)}
+                                    placeholder="0.000"
+                                    type="number"
+                                    labelText="Processed Weight (Kg)"
+                                    className="font-mono"
+                                />
+                                <TextInput
+                                    id="rejected-weight"
+                                    value={rejectedWeight}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRejectedWeight(e.target.value)}
+                                    placeholder="0.000"
+                                    type="number"
+                                    labelText="Rejected Weight (Kg)"
+                                    className="font-mono"
+                                />
                             </div>
                             {parseFloat(rejectedWeight) > 0 && (
-                                <div>
-                                    <Label className="text-xs uppercase tracking-wide opacity-70">Rejection Details</Label>
-                                    <Textarea value={rejectionReason} onChange={e => setRejectionReason(e.target.value)} placeholder="Defect details…" rows={2} />
-                                </div>
+                                <TextArea
+                                    id="rejection-reason"
+                                    value={rejectionReason}
+                                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRejectionReason(e.target.value)}
+                                    placeholder="Defect details…"
+                                    rows={2}
+                                    labelText="Rejection Details"
+                                />
                             )}
 
                             <div className="border-t pt-3">
-                                <Label className="text-xs uppercase tracking-wide opacity-70 flex items-center gap-1"><RotateCcw className="h-3 w-3" /> Returned Without Processing (Kg)</Label>
-                                <Input value={returnedWeight} onChange={e => setReturnedWeight(e.target.value)} placeholder="0.000" type="number" step="0.001" className="font-mono" />
+                                <div className="text-xs uppercase tracking-wide opacity-70 mb-1 flex items-center gap-1">
+                                    <Reset size={12} /> Returned Without Processing (Kg)
+                                </div>
+                                <TextInput
+                                    id="returned-weight"
+                                    value={returnedWeight}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setReturnedWeight(e.target.value)}
+                                    placeholder="0.000"
+                                    type="number"
+                                    labelText=""
+                                    className="font-mono"
+                                />
                                 {parseFloat(returnedWeight) > 0 && (
                                     <p className="text-xs opacity-60 mt-1">
                                         → new sub-lot, back to {ctx.previous_operation || 'F1-Store'}
@@ -244,71 +289,74 @@ export function FinishingProcessEntry({ onComplete, onCancel }: ProcessComponent
                                 )}
                             </div>
 
-                            <Button onClick={handleSubmit} disabled={isSubmitting || empMismatch} className="mt-2">
-                                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
-                                Complete Operation
+                            <Button
+                                kind="primary"
+                                onClick={handleSubmit}
+                                disabled={isSubmitting || empMismatch}
+                                className="mt-2"
+                                renderIcon={CheckmarkFilled}
+                            >
+                                {isSubmitting ? 'Submitting…' : 'Complete Operation'}
                             </Button>
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 )}
 
                 {showResultModal && submissionResult && (
-                    <Card>
-                        <CardContent className="pt-6">
-                            <div className="flex items-center gap-2 mb-3">
-                                {submissionResult.status === 'Success' ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Loader2 className="h-5 w-5 animate-spin" />}
-                                <span className="font-semibold">{submissionResult.status}</span>
-                                <span className="font-mono text-xs opacity-60">{submissionResult.reference_id}</span>
+                    <Tile>
+                        <div className="flex items-center gap-2 mb-3">
+                            {submissionResult.status === 'Success'
+                                ? <CheckmarkFilled size={20} className="text-green-600" />
+                                : <InlineLoading />}
+                            <span className="font-semibold">{submissionResult.status}</span>
+                            <span className="font-mono text-xs opacity-60">{submissionResult.reference_id}</span>
+                        </div>
+                        {submissionResult.results.map((r: any) => (
+                            <div key={r.target} className="flex items-center justify-between text-sm py-1">
+                                <span>{r.target}</span>
+                                <span className={r.status === 'Success' ? 'text-green-600' : r.status === 'Failed' ? 'text-red-600' : 'opacity-60'}>{r.status}</span>
                             </div>
-                            {submissionResult.results.map((r: any) => (
-                                <div key={r.target} className="flex items-center justify-between text-sm py-1">
-                                    <span>{r.target}</span>
-                                    <span className={r.status === 'Success' ? 'text-green-600' : r.status === 'Failed' ? 'text-red-600' : 'opacity-60'}>{r.status}</span>
+                        ))}
+                        {submissionResult.status === 'Success' && parseFloat(returnedWeight) > 0 && ctx && (
+                            <div className="mt-3 rounded border border-emerald-300 bg-emerald-50 p-3">
+                                <div className="text-xs uppercase tracking-wide text-emerald-700 mb-1">Return Sub-Lot Created</div>
+                                <div className="font-mono text-lg font-bold">{ctx.batch_no}-R1</div>
+                                <div className="text-xs text-emerald-700 mt-0.5">
+                                    {parseFloat(returnedWeight).toFixed(3)} Kg → {ctx.previous_operation || 'F1-Store'}
                                 </div>
-                            ))}
-                            {/* Return sub-lot label — factory needs to print this to tag the
-                                physical container being sent back. The barcode is
-                                deterministic: batch_no + '-R1' (matches backend
-                                _normalise_finishing_process_payload). */}
-                            {submissionResult.status === 'Success' && parseFloat(returnedWeight) > 0 && ctx && (
-                                <div className="mt-3 rounded border border-emerald-300 bg-emerald-50 p-3">
-                                    <div className="text-xs uppercase tracking-wide text-emerald-700 mb-1">Return Sub-Lot Created</div>
-                                    <div className="font-mono text-lg font-bold">{ctx.batch_no}-R1</div>
-                                    <div className="text-xs text-emerald-700 mt-0.5">
-                                        {parseFloat(returnedWeight).toFixed(3)} Kg → {ctx.previous_operation || 'F1-Store'}
-                                    </div>
-                                    <Button
-                                        variant="outline" size="sm" className="mt-2 w-full"
-                                        onClick={() => {
-                                            // Simple print: open a minimal label window and print it.
-                                            const barcode = `${ctx.batch_no}-R1`
-                                            const target = ctx.previous_operation || 'F1-Store'
-                                            const w = window.open('', '_blank', 'width=380,height=260')
-                                            if (!w) return
-                                            w.document.write(`<html><head><title>${barcode}</title>
-                                                <style>body{font-family:monospace;padding:12px;text-align:center}
-                                                .b{font-size:26px;font-weight:700;letter-spacing:1px;margin:8px 0}
-                                                .m{font-size:12px;color:#444;margin:4px 0}</style>
-                                                </head><body>
-                                                <div class="m">RETURN SUB-LOT</div>
-                                                <div class="b">${barcode}</div>
-                                                <div class="m">${parseFloat(returnedWeight).toFixed(3)} Kg</div>
-                                                <div class="m">→ ${target}</div>
-                                                <div class="m">${format(new Date(), 'yyyy-MM-dd HH:mm')}</div>
-                                                <script>window.onload=()=>{window.print();setTimeout(()=>window.close(),300)}</script>
-                                                </body></html>`)
-                                            w.document.close()
-                                        }}
-                                    >
-                                        <Printer className="h-4 w-4 mr-1.5" /> Print Return Label
-                                    </Button>
-                                </div>
-                            )}
-                            {submissionResult.status === 'Success' && (
-                                <Button className="mt-3 w-full" onClick={() => { setShowResultModal(false); reset(); onComplete?.() }}>Next</Button>
-                            )}
-                        </CardContent>
-                    </Card>
+                                <Button
+                                    kind="secondary"
+                                    size="sm"
+                                    className="mt-2 w-full"
+                                    renderIcon={Printer}
+                                    onClick={() => {
+                                        const barcode = `${ctx.batch_no}-R1`
+                                        const target = ctx.previous_operation || 'F1-Store'
+                                        const w = window.open('', '_blank', 'width=380,height=260')
+                                        if (!w) return
+                                        w.document.write(`<html><head><title>${barcode}</title>
+                                            <style>body{font-family:monospace;padding:12px;text-align:center}
+                                            .b{font-size:26px;font-weight:700;letter-spacing:1px;margin:8px 0}
+                                            .m{font-size:12px;color:#444;margin:4px 0}</style>
+                                            </head><body>
+                                            <div class="m">RETURN SUB-LOT</div>
+                                            <div class="b">${barcode}</div>
+                                            <div class="m">${parseFloat(returnedWeight).toFixed(3)} Kg</div>
+                                            <div class="m">→ ${target}</div>
+                                            <div class="m">${format(new Date(), 'yyyy-MM-dd HH:mm')}</div>
+                                            <script>window.onload=()=>{window.print();setTimeout(()=>window.close(),300)}</script>
+                                            </body></html>`)
+                                        w.document.close()
+                                    }}
+                                >
+                                    Print Return Label
+                                </Button>
+                            </div>
+                        )}
+                        {submissionResult.status === 'Success' && (
+                            <Button kind="primary" className="mt-3 w-full" onClick={() => { setShowResultModal(false); reset(); onComplete?.() }}>Next</Button>
+                        )}
+                    </Tile>
                 )}
             </div>
         </ProcessScreen>

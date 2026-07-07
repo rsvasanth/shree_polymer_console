@@ -1,12 +1,24 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { CheckCircle2, AlertCircle, Barcode, Loader2, ShieldCheck, ArrowRight, Plus, Trash2, Printer } from 'lucide-react'
+import {
+    Button,
+    TextInput,
+    InlineNotification,
+    Select,
+    SelectItem,
+    Tag,
+    Tile,
+} from '@carbon/react'
+import {
+    Barcode,
+    CheckmarkFilled,
+    WarningFilled,
+    Add,
+    TrashCan,
+    Printer,
+    ArrowRight,
+    Security,
+} from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
@@ -119,32 +131,51 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
     const reset = () => { referenceIdRef.current = null; setPhase('scan'); setScan(''); setCtx(null); setOps([]); setFinalVisualOperator(''); setInspectedQty(''); setDefects([]); setDefectCatalog([]); setDone(null); setError(null) }
 
     return (
-        <ProcessScreen icon={ShieldCheck} title="Final Visual Inspection" subtitle="QC + Finishing Operations" date={today} time={now} onCancel={onCancel}>
+        <ProcessScreen icon={Security} title="Final Visual Inspection" subtitle="QC + Finishing Operations" date={today} time={now} onCancel={onCancel}>
             <div className="p-4 space-y-4">
-                {error && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription dangerouslySetInnerHTML={{ __html: error }} /></Alert>}
+                {error && (
+                    <InlineNotification
+                        kind="error"
+                        lowContrast
+                        title="Error"
+                        subtitle={error}
+                        onCloseButtonClick={() => setError(null)}
+                    />
+                )}
 
                 {phase === 'scan' && (
                     <form onSubmit={handleScan} className="space-y-3">
-                        <Label>Scan Lot / Batch</Label>
-                        <div className="flex gap-2">
-                            <Input ref={scanRef} value={scan} onChange={e => setScan(e.target.value)} placeholder="Scan the final batch…" />
-                            <Button type="submit"><Barcode className="h-4 w-4 mr-1.5" /> Fetch</Button>
+                        <div className="flex gap-2 items-end">
+                            <div className="flex-1">
+                                <TextInput
+                                    id="qc-scan"
+                                    ref={scanRef}
+                                    labelText="Scan Lot / Batch"
+                                    value={scan}
+                                    onChange={e => setScan(e.target.value)}
+                                    placeholder="Scan the final batch…"
+                                />
+                            </div>
+                            <Button type="submit" renderIcon={Barcode} size="md">Fetch</Button>
                         </div>
                     </form>
                 )}
 
                 {phase === 'entry' && ctx && !done && (
                     <div className="space-y-4">
-                        <Card><CardContent className="p-3 text-sm grid grid-cols-2 gap-3">
-                            <div><span className="text-muted-foreground text-xs">Item</span><div className="font-semibold">{ctx.item_code}</div></div>
-                            <div><span className="text-muted-foreground text-xs">Batch</span><div className="font-semibold">{ctx.batch_no}</div></div>
-                            <div><span className="text-muted-foreground text-xs">Warehouse</span><div className="font-semibold">{ctx.warehouse}</div></div>
-                            <div><span className="text-muted-foreground text-xs">Available</span><div className="font-semibold">{ctx.available_qty}</div></div>
-                        </CardContent></Card>
+                        <Tile>
+                            <div className="text-sm grid grid-cols-2 gap-3">
+                                <div><span className="text-muted-foreground text-xs">Item</span><div className="font-semibold">{ctx.item_code}</div></div>
+                                <div><span className="text-muted-foreground text-xs">Batch</span><div className="font-semibold">{ctx.batch_no}</div></div>
+                                <div><span className="text-muted-foreground text-xs">Warehouse</span><div className="font-semibold">{ctx.warehouse}</div></div>
+                                <div><span className="text-muted-foreground text-xs">Available</span><div className="font-semibold">{ctx.available_qty}</div></div>
+                            </div>
+                        </Tile>
 
                         <div className="space-y-2">
-                            <Label>Final Visual Operator</Label>
-                            <Input
+                            <TextInput
+                                id="qc-fv-operator"
+                                labelText="Final Visual Operator"
                                 value={finalVisualOperator}
                                 onChange={e => setFinalVisualOperator(e.target.value)}
                                 placeholder="Scan the Final Visual operator badge…"
@@ -154,7 +185,7 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
                                     <div className="opacity-70 mb-1">Applies to {ops.length} finishing {ops.length === 1 ? 'operation' : 'operations'}:</div>
                                     <div className="flex flex-wrap gap-1">
                                         {ops.map(o => (
-                                            <span key={o.operation_type} className="rounded bg-background px-2 py-0.5 font-medium">{o.operation_type}</span>
+                                            <Tag key={o.operation_type} type="blue" size="sm">{o.operation_type}</Tag>
                                         ))}
                                     </div>
                                 </div>
@@ -163,46 +194,81 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
 
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
-                                <Label>Defects / Rejection</Label>
-                                <Button type="button" variant="outline" size="sm" onClick={addDefect}><Plus className="h-3.5 w-3.5 mr-1" /> Add Defect</Button>
+                                <span className="text-sm font-medium">Defects / Rejection</span>
+                                <Button type="button" kind="ghost" size="sm" renderIcon={Add} onClick={addDefect}>Add Defect</Button>
                             </div>
                             {defects.map(row => (
                                 <div key={row.id} className="flex gap-2 items-end">
                                     <div className="flex-1">
                                         {defectCatalog.length > 0 ? (
-                                            <Select value={row.defect_type} onValueChange={v => updateDefect(row.id, 'defect_type', v)}>
-                                                <SelectTrigger><SelectValue placeholder="Select defect type…" /></SelectTrigger>
-                                                <SelectContent>
-                                                    {defectCatalog.map(d => <SelectItem key={d.defect_type} value={d.defect_type}>{d.defect_label || d.defect_type}</SelectItem>)}
-                                                </SelectContent>
+                                            <Select
+                                                id={`defect-type-${row.id}`}
+                                                labelText="Defect Type"
+                                                value={row.defect_type}
+                                                onChange={e => updateDefect(row.id, 'defect_type', e.target.value)}
+                                            >
+                                                <SelectItem value="" text="Select defect type…" />
+                                                {defectCatalog.map(d => (
+                                                    <SelectItem key={d.defect_type} value={d.defect_type} text={d.defect_label || d.defect_type} />
+                                                ))}
                                             </Select>
                                         ) : (
-                                            <Input value={row.defect_type} onChange={e => updateDefect(row.id, 'defect_type', e.target.value)} placeholder="No defect template — type to enter" />
+                                            <TextInput
+                                                id={`defect-type-text-${row.id}`}
+                                                labelText="Defect Type"
+                                                value={row.defect_type}
+                                                onChange={e => updateDefect(row.id, 'defect_type', e.target.value)}
+                                                placeholder="No defect template — type to enter"
+                                            />
                                         )}
                                     </div>
-                                    <Input className="w-20" value={row.rejected_nos} onChange={e => updateDefect(row.id, 'rejected_nos', e.target.value)} placeholder="Nos" />
-                                    <Input className="w-20" value={row.rejected_kg} onChange={e => updateDefect(row.id, 'rejected_kg', e.target.value)} placeholder="Kg" />
-                                    <Button type="button" variant="ghost" size="icon" onClick={() => removeDefect(row.id)}><Trash2 className="h-4 w-4" /></Button>
+                                    <TextInput
+                                        id={`defect-nos-${row.id}`}
+                                        labelText="Nos"
+                                        className="w-20"
+                                        value={row.rejected_nos}
+                                        onChange={e => updateDefect(row.id, 'rejected_nos', e.target.value)}
+                                        placeholder="Nos"
+                                    />
+                                    <TextInput
+                                        id={`defect-kg-${row.id}`}
+                                        labelText="Kg"
+                                        className="w-20"
+                                        value={row.rejected_kg}
+                                        onChange={e => updateDefect(row.id, 'rejected_kg', e.target.value)}
+                                        placeholder="Kg"
+                                    />
+                                    <Button type="button" kind="ghost" size="sm" hasIconOnly renderIcon={TrashCan} iconDescription="Remove defect" onClick={() => removeDefect(row.id)} />
                                 </div>
                             ))}
                             {defects.length === 0 && <div className="text-xs text-muted-foreground">No defects — leave empty if accepted clean.</div>}
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
-                            <div><Label>Inspected Qty (Nos)</Label><Input value={inspectedQty} onChange={e => setInspectedQty(e.target.value)} /></div>
-                            <div><Label>Rejected Qty (Nos)</Label><Input value={String(rejectedTotal)} readOnly className="bg-muted" /></div>
+                            <TextInput
+                                id="qc-inspected-qty"
+                                labelText="Inspected Qty (Nos)"
+                                value={inspectedQty}
+                                onChange={e => setInspectedQty(e.target.value)}
+                            />
+                            <TextInput
+                                id="qc-rejected-qty"
+                                labelText="Rejected Qty (Nos)"
+                                value={String(rejectedTotal)}
+                                readOnly
+                                className="bg-muted"
+                            />
                         </div>
 
-                        <Button className="w-full" disabled={submitting} onClick={submit}>
-                            {submitting ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-1.5" />}
-                            Submit Final Visual
+                        <Button className="w-full" kind="primary" disabled={submitting} onClick={submit}>
+                            {submitting ? 'Submitting…' : 'Submit Final Visual'}
                         </Button>
                     </div>
                 )}
 
                 {done && (
                     <div className="space-y-3 text-center p-6">
-                        <CheckCircle2 className="h-12 w-12 text-emerald-500 mx-auto" />
+                        <CheckmarkFilled size={48} className="text-emerald-500 mx-auto" />
                         <h3 className="text-xl font-semibold">Final Visual Submitted</h3>
                         <div className="text-sm text-muted-foreground">{done.ref}</div>
                         <div className="text-left text-xs space-y-1 max-w-sm mx-auto">
@@ -211,7 +277,7 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
                             ))}
                         </div>
                         <div className="flex gap-2 justify-center flex-wrap">
-                            <Button variant="secondary" onClick={() => printLabel({
+                            <Button kind="secondary" renderIcon={Printer} onClick={() => printLabel({
                                 title: 'FINAL VISUAL',
                                 barcode: ctx?.batch_no || ctx?.lot_no || done.ref,
                                 lines: [
@@ -224,10 +290,10 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
                                 ],
                                 footer: done.ref,
                             })}>
-                                <Printer className="h-4 w-4 mr-1.5" /> Print Label
+                                Print Label
                             </Button>
-                            <Button onClick={() => { reset(); onComplete?.() }}>Done <ArrowRight className="h-4 w-4 ml-1" /></Button>
-                            <Button variant="outline" onClick={reset}>Another</Button>
+                            <Button kind="primary" renderIcon={ArrowRight} onClick={() => { reset(); onComplete?.() }}>Done</Button>
+                            <Button kind="tertiary" onClick={reset}>Another</Button>
                         </div>
                     </div>
                 )}

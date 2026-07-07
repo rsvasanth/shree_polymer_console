@@ -1,28 +1,23 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
-    CheckCircle2,
-    AlertCircle,
+    Button,
+    TextInput,
+    InlineNotification,
+    Modal,
+    Tile,
+    InlineLoading,
+} from '@carbon/react'
+import { PackageCheck } from 'lucide-react'
+import {
+    CheckmarkFilled,
+    ErrorFilled,
     Barcode,
-    Loader2,
-    PackageCheck,
-    Truck,
+    DeliveryTruck,
     ArrowRight,
     Scale,
-    TrendingDown,
-} from 'lucide-react'
+} from '@carbon/icons-react'
 import { format } from 'date-fns'
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
@@ -79,7 +74,6 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
     const { call: validateLot } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_deflash_receiving_lot')
 
     useEffect(() => {
-        // Vendor is the first field now — focus it on mount.
         setTimeout(() => vendorInputRef.current?.focus(), 50)
     }, [])
 
@@ -148,19 +142,12 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
                 qty_despatched_nos: parseFloat(msg.qty_despatched_nos) || 0,
                 piece_kgs: parseFloat(msg.one_no_qty_equal_kgs) || 0,
             })
-            // Pre-fill the expected product weight (Kg) from the scan so the
-            // operator isn't left with a blank box (factory feedback item 6).
             const sysWeight = parseFloat(msg.product_weight) || 0
             if (sysWeight > 0) setProductWeight(sysWeight.toFixed(3))
-            // Pre-fill Qty Received (Nos) from product weight ÷ piece weight so
-            // the operator isn't left with a blank Nos box. Leaving it blank sent
-            // qty_received_nos = 0, which skipped the Ops Stock Entry entirely
-            // (MES-LOG-2026-05259). Operator can still override.
             const pieceKg = parseFloat(msg.one_no_qty_equal_kgs) || 0
             if (sysWeight > 0 && pieceKg > 0) {
                 setQtyReceivedNos(String(Math.round(sysWeight / pieceKg)))
             }
-            // Vendor returned by lot lookup wins (the originating dispatch's vendor)
             if (msg.vendor_warehouse_id) {
                 setVendor({
                     vendor_warehouse_id: msg.vendor_warehouse_id,
@@ -307,58 +294,61 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
             onCancel={onCancel}
         >
             {error && (
-                <Alert className="mx-4 mt-4 py-2 px-4 bg-red-600 border-2 border-red-900 font-semibold animate-in zoom-in-95 duration-200">
-                    <AlertCircle className="h-4 w-4 mr-2" />
-                    <AlertDescription>{error}</AlertDescription>
-                </Alert>
+                <InlineNotification
+                    kind="error"
+                    title={error}
+                    lowContrast
+                    hideCloseButton
+                />
             )}
 
             <div className="flex-1 overflow-auto p-4 space-y-4">
                 {/* Vendor scan */}
-                <Card className={`border-2 ${vendor ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200'} shadow-sm`}>
-                    <CardContent className="p-4 space-y-3">
-                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                            <Truck className="w-3.5 h-3.5" /> Scan Deflashing Vendor
-                        </Label>
+                <Tile className={`border-2 ${vendor ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200'}`}>
+                    <div className="space-y-3">
+                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
+                            <DeliveryTruck size={14} /> Scan Deflashing Vendor
+                        </label>
                         {vendor ? (
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="font-mono font-bold text-base flex items-center gap-2">
-                                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                                        <CheckmarkFilled size={16} className="text-emerald-600" />
                                         {vendor.vendor_warehouse_id}
                                     </p>
                                     <p className="text-xs text-muted-foreground">{vendor.vendor_warehouse}</p>
                                 </div>
-                                <Button variant="ghost" size="sm" onClick={reset}>Clear & Rescan</Button>
+                                <Button kind="ghost" size="sm" onClick={reset}>Clear & Rescan</Button>
                             </div>
                         ) : (
                             <form onSubmit={handleVendorScan} className="flex gap-2">
                                 <div className="relative flex-1">
-                                    <Input
+                                    <TextInput
+                                        id="vendor-scan"
                                         ref={vendorInputRef}
+                                        labelText=""
                                         value={vendorScan}
                                         onChange={(e) => setVendorScan(e.target.value)}
                                         placeholder="Scan vendor code (e.g. DF400)..."
-                                        className="pl-10 font-mono text-lg h-12"
+                                        className="font-mono text-lg"
                                         disabled={isValidating}
                                     />
-                                    <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                                 </div>
-                                <Button type="submit" disabled={isValidating || !vendorScan.trim()} className="h-12 px-6">
-                                    {isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Lookup'}
+                                <Button type="submit" disabled={isValidating || !vendorScan.trim()} kind="primary" className="h-12 px-6">
+                                    {isValidating ? <InlineLoading /> : 'Lookup'}
                                 </Button>
                             </form>
                         )}
-                    </CardContent>
-                </Card>
+                    </div>
+                </Tile>
 
                 {/* Lot scan */}
                 {vendor && (
-                    <Card className={`border-2 ${lot ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200'} shadow-sm`}>
-                        <CardContent className="p-4 space-y-3">
-                            <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                                <Barcode className="w-3.5 h-3.5" /> Scan Lot Number
-                            </Label>
+                    <Tile className={`border-2 ${lot ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200'}`}>
+                        <div className="space-y-3">
+                            <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
+                                <Barcode size={14} /> Scan Lot Number
+                            </label>
                             {lot ? (
                                 <div className="grid grid-cols-2 gap-3 text-sm">
                                     <div>
@@ -381,78 +371,74 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
                             ) : (
                                 <form onSubmit={handleLotScan} className="flex gap-2">
                                     <div className="relative flex-1">
-                                        <Input
+                                        <TextInput
+                                            id="lot-scan"
                                             ref={lotInputRef}
+                                            labelText=""
                                             value={lotScan}
                                             onChange={(e) => setLotScan(e.target.value)}
                                             placeholder="Scan lot barcode..."
-                                            className="pl-10 font-mono text-lg h-12"
+                                            className="font-mono text-lg"
                                             disabled={isValidating}
                                         />
-                                        <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                                     </div>
-                                    <Button type="submit" disabled={isValidating || !lotScan.trim()} className="h-12 px-6">
-                                        {isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Lookup'}
+                                    <Button type="submit" disabled={isValidating || !lotScan.trim()} kind="primary" className="h-12 px-6">
+                                        {isValidating ? <InlineLoading /> : 'Lookup'}
                                     </Button>
                                 </form>
                             )}
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 )}
 
                 {/* Weights + variance + submit */}
                 {lot && (
-                    <Card className="border-2 border-blue-200 bg-blue-50/30">
-                        <CardContent className="p-4 space-y-4">
-                            <Label className="text-mini uppercase font-semibold text-slate-600 tracking-widest flex items-center gap-1.5">
-                                <Scale className="w-3.5 h-3.5" /> Receipt Weights
-                            </Label>
+                    <Tile className="border-2 border-blue-200 bg-blue-50/30">
+                        <div className="space-y-4">
+                            <label className="text-mini uppercase font-semibold text-slate-600 tracking-widest flex items-center gap-1.5">
+                                <Scale size={14} /> Receipt Weights
+                            </label>
                             <div className="grid grid-cols-3 gap-3">
-                                <div className="space-y-1.5">
-                                    <Label className="text-xs">Product Weight (Kg) *</Label>
-                                    <Input
-                                        type="number"
-                                        min="0"
-                                        step="0.001"
-                                        value={productWeight}
-                                        onChange={(e) => {
-                                            const v = e.target.value
-                                            setProductWeight(v)
-                                            // Keep Qty Received (Nos) in step with the
-                                            // weighed product weight when piece weight is known.
-                                            const w = parseFloat(v) || 0
-                                            const pk = lot?.piece_kgs || 0
-                                            if (w > 0 && pk > 0) {
-                                                setQtyReceivedNos(String(Math.round(w / pk)))
-                                            }
-                                        }}
-                                        className="font-mono text-lg h-12"
-                                        placeholder="0.000"
-                                    />
-                                </div>
-                                <div className="space-y-1.5">
-                                    <Label className="text-xs">Scrap Weight (Kg) *</Label>
-                                    <Input
-                                        type="number"
-                                        min="0"
-                                        step="0.001"
-                                        value={scrapWeight}
-                                        onChange={(e) => setScrapWeight(e.target.value)}
-                                        className="font-mono text-lg h-12"
-                                        placeholder="0.000"
-                                    />
-                                </div>
-                                <div className="space-y-1.5">
-                                    <Label className="text-xs">Qty Received (Nos)</Label>
-                                    <Input
-                                        type="number"
-                                        min="0"
-                                        value={qtyReceivedNos}
-                                        onChange={(e) => setQtyReceivedNos(e.target.value)}
-                                        className="font-mono text-lg h-12"
-                                        placeholder="0"
-                                    />
-                                </div>
+                                <TextInput
+                                    id="product-weight"
+                                    labelText="Product Weight (Kg) *"
+                                    type="number"
+                                    min="0"
+                                    step="0.001"
+                                    value={productWeight}
+                                    onChange={(e) => {
+                                        const v = e.target.value
+                                        setProductWeight(v)
+                                        const w = parseFloat(v) || 0
+                                        const pk = lot?.piece_kgs || 0
+                                        if (w > 0 && pk > 0) {
+                                            setQtyReceivedNos(String(Math.round(w / pk)))
+                                        }
+                                    }}
+                                    className="font-mono text-lg"
+                                    placeholder="0.000"
+                                />
+                                <TextInput
+                                    id="scrap-weight"
+                                    labelText="Scrap Weight (Kg) *"
+                                    type="number"
+                                    min="0"
+                                    step="0.001"
+                                    value={scrapWeight}
+                                    onChange={(e) => setScrapWeight(e.target.value)}
+                                    className="font-mono text-lg"
+                                    placeholder="0.000"
+                                />
+                                <TextInput
+                                    id="qty-received-nos"
+                                    labelText="Qty Received (Nos)"
+                                    type="number"
+                                    min="0"
+                                    value={qtyReceivedNos}
+                                    onChange={(e) => setQtyReceivedNos(e.target.value)}
+                                    className="font-mono text-lg"
+                                    placeholder="0"
+                                />
                             </div>
 
                             {/* Variance section */}
@@ -461,9 +447,9 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
                                 varianceWarn ? 'border-amber-400 bg-amber-50' :
                                 'border-emerald-300 bg-emerald-50/50'
                             }`}>
-                                <Label className="text-mini uppercase font-semibold flex items-center gap-1.5">
-                                    <TrendingDown className="w-3.5 h-3.5" /> Qty Variance
-                                </Label>
+                                <label className="text-mini uppercase font-semibold flex items-center gap-1.5">
+                                    Qty Variance
+                                </label>
                                 <div className="grid grid-cols-3 gap-3 text-sm">
                                     <div>
                                         <span className="text-muted-foreground text-xs">Despatched</span>
@@ -494,71 +480,64 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
 
                             <div className="bg-blue-100 border border-blue-300 rounded-lg p-3">
                                 <p className="text-blue-800 font-semibold text-sm flex items-center gap-2">
-                                    <ArrowRight className="h-4 w-4" />
+                                    <ArrowRight size={16} />
                                     {vendor!.vendor_warehouse_id} → U2-Store - SPP
                                 </p>
                             </div>
                             <Button
                                 onClick={handleSubmit}
                                 disabled={!parseFloat(productWeight) || isSubmitting}
-                                className="w-full h-14 text-base font-semibold"
+                                kind="primary"
+                                size="lg"
+                                className="w-full"
                             >
                                 {isSubmitting ? (
-                                    <><Loader2 className="h-5 w-5 animate-spin mr-2" /> Receiving...</>
+                                    <InlineLoading description="Receiving..." />
                                 ) : (
-                                    <>Confirm & Receive</>
+                                    'Confirm & Receive'
                                 )}
                             </Button>
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 )}
             </div>
 
             {/* Submission result modal */}
-            <Dialog open={showResultModal} onOpenChange={setShowResultModal}>
-                <DialogContent className="max-w-md">
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                            {submissionResult?.status === 'Success' ? (
-                                <><CheckCircle2 className="h-5 w-5 text-emerald-600" /> Received</>
-                            ) : submissionResult?.status === 'Failed' ? (
-                                <><AlertCircle className="h-5 w-5 text-red-600" /> Failed</>
-                            ) : submissionResult?.status === 'Partial Success' ? (
-                                <><AlertCircle className="h-5 w-5 text-amber-600" /> Partial</>
-                            ) : (
-                                <><Loader2 className="h-5 w-5 animate-spin" /> Processing...</>
-                            )}
-                        </DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-2 text-sm">
-                        {submissionResult?.reference_id && (
-                            <p className="font-mono text-xs text-muted-foreground">Ref: {submissionResult.reference_id}</p>
-                        )}
-                        {submissionResult?.results?.map((r: any) => (
-                            <div key={r.target} className="flex items-center justify-between p-2 bg-muted/30 rounded">
-                                <span className="font-semibold">{r.target}</span>
-                                <span className={
-                                    r.status === 'Success' ? 'text-emerald-600 font-bold' :
-                                    r.status === 'Failed' ? 'text-red-600 font-bold' :
-                                    'text-amber-600 font-semibold'
-                                }>{r.status}</span>
-                            </div>
-                        ))}
-                        <Button
-                            onClick={() => {
-                                setShowResultModal(false)
-                                if (submissionResult?.status === 'Success') {
-                                    onComplete?.(submissionResult)
-                                    reset()
-                                }
-                            }}
-                            className="w-full mt-3"
-                        >
-                            {submissionResult?.status === 'Success' ? 'Done' : 'Close'}
-                        </Button>
-                    </div>
-                </DialogContent>
-            </Dialog>
+            <Modal
+                open={showResultModal}
+                onRequestClose={() => setShowResultModal(false)}
+                modalHeading={
+                    submissionResult?.status === 'Success' ? 'Received' :
+                    submissionResult?.status === 'Failed' ? 'Failed' :
+                    submissionResult?.status === 'Partial Success' ? 'Partial' :
+                    'Processing...'
+                }
+                primaryButtonText={submissionResult?.status === 'Success' ? 'Done' : 'Close'}
+                onRequestSubmit={() => {
+                    setShowResultModal(false)
+                    if (submissionResult?.status === 'Success') {
+                        onComplete?.(submissionResult)
+                        reset()
+                    }
+                }}
+                size="sm"
+            >
+                <div className="space-y-2 text-sm">
+                    {submissionResult?.reference_id && (
+                        <p className="font-mono text-xs text-muted-foreground">Ref: {submissionResult.reference_id}</p>
+                    )}
+                    {submissionResult?.results?.map((r: any) => (
+                        <div key={r.target} className="flex items-center justify-between p-2 bg-muted/30 rounded">
+                            <span className="font-semibold">{r.target}</span>
+                            <span className={
+                                r.status === 'Success' ? 'text-emerald-600 font-bold' :
+                                r.status === 'Failed' ? 'text-red-600 font-bold' :
+                                'text-amber-600 font-semibold'
+                            }>{r.status}</span>
+                        </div>
+                    ))}
+                </div>
+            </Modal>
         </ProcessScreen>
     )
 }

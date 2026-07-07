@@ -1,5 +1,5 @@
 import { useFrappeAuth, useFrappeGetDoc } from "frappe-react-sdk"
-import { User, ShieldCheck, ShieldAlert } from "lucide-react"
+import { Security, ShieldAlert } from "@carbon/icons-react"
 
 export function UserBadge() {
     const { currentUser } = useFrappeAuth()
@@ -25,9 +25,9 @@ export function UserBadge() {
 
             <div className={`flex items-center gap-1.5 px-2 py-1 border-2 ${isOnline ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-rose-500/50 bg-rose-500/10'} rounded-none`}>
                 {isOnline ? (
-                    <ShieldCheck className="h-3 w-3 text-emerald-500" />
+                    <Security size={12} className="text-emerald-500" />
                 ) : (
-                    <ShieldAlert className="h-3 w-3 text-rose-500" />
+                    <ShieldAlert size={12} className="text-rose-500" />
                 )}
                 <span className={`text-mini font-semibold uppercase ${isOnline ? 'text-emerald-500' : 'text-rose-500'}`}>
                     ERP

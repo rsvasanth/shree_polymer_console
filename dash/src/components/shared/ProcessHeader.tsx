@@ -1,10 +1,10 @@
 import * as React from "react"
-import { type LucideIcon } from "lucide-react"
+import type { ComponentType } from 'react'
+type IconComponent = ComponentType<{ size?: number | string; className?: string }>
 import { cn } from "@/lib/utils"
-import { Label } from "@/components/ui/label"
 
 export interface ProcessHeaderProps {
-  icon: LucideIcon
+  icon: IconComponent
   title: string
   subtitle?: string
   actions?: React.ReactNode
@@ -13,7 +13,7 @@ export interface ProcessHeaderProps {
 }
 
 export interface ProcessHeaderTimestampProps {
-  icon: LucideIcon
+  icon: IconComponent
   label: string
   value: string
 }
@@ -25,9 +25,9 @@ export function ProcessHeaderTimestamp({
 }: ProcessHeaderTimestampProps) {
   return (
     <div className="flex flex-col items-end gap-0.5">
-      <Label className="text-mini text-muted-foreground flex items-center gap-1">
+      <label className="text-mini text-muted-foreground flex items-center gap-1">
         <Icon className="h-3 w-3" aria-hidden="true" /> {label}
-      </Label>
+      </label>
       <span className="font-medium text-sm text-foreground tabular">
         {value}
       </span>

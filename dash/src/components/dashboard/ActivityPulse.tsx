@@ -1,7 +1,7 @@
 import { useFrappeGetCall } from "frappe-react-sdk"
-import { CheckCircle2, XCircle, Clock, Activity, Inbox } from "lucide-react"
+import { CheckmarkFilled, Misuse, Time, Activity, Notification } from "@carbon/icons-react"
+import { Tile } from "@carbon/react"
 import { formatDistanceToNow } from "date-fns"
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
 import { EmptyState } from "@/components/shared/EmptyState"
 
 export function ActivityPulse() {
@@ -31,24 +31,24 @@ export function ActivityPulse() {
     }
 
     return (
-        <Card className="flex-1 flex flex-col bg-background/50">
-            <CardHeader className="border-b-2 border-primary/10 py-3">
-                <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
-                    <Activity className="h-4 w-4 text-emerald-500" />
+        <Tile className="flex-1 flex flex-col bg-background/50 p-0">
+            <div className="border-b-2 border-primary/10 py-3 px-4">
+                <div className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
+                    <Activity size={16} className="text-emerald-500" />
                     Live Activity Pulse
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="p-0 flex-1 overflow-auto custom-scrollbar">
+                </div>
+            </div>
+            <div className="p-0 flex-1 overflow-auto custom-scrollbar">
                 {isLoading && !logs.length ? (
                     <div className="p-4 text-xs animate-pulse">Syncing pulse...</div>
                 ) : error ? (
                     <EmptyState
-                        icon={Inbox}
+                        icon={Notification}
                         title="Activity feed unavailable"
                         description="The transaction log could not be queried. Check console for details."
                     />
                 ) : logs.length === 0 ? (
-                    <EmptyState icon={Inbox} title="No recent activities" />
+                    <EmptyState icon={Notification} title="No recent activities" />
                 ) : (
                     <div className="flex flex-col">
                         {logs.map((log: any, idx: number) => (
@@ -58,11 +58,11 @@ export function ActivityPulse() {
                             >
                                 <div className="mt-1">
                                     {log.status === 'Success' ? (
-                                        <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                                        <CheckmarkFilled size={16} className="text-emerald-500" />
                                     ) : log.status === 'Failed' ? (
-                                        <XCircle className="h-4 w-4 text-rose-500" />
+                                        <Misuse size={16} className="text-rose-500" />
                                     ) : (
-                                        <Clock className="h-4 w-4 text-amber-500" />
+                                        <Time size={16} className="text-amber-500" />
                                     )}
                                 </div>
                                 <div className="flex-1 min-w-0">
@@ -82,7 +82,7 @@ export function ActivityPulse() {
                         ))}
                     </div>
                 )}
-            </CardContent>
-        </Card>
+            </div>
+        </Tile>
     )
 }

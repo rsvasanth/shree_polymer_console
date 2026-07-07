@@ -1,7 +1,6 @@
 import * as React from 'react'
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { CheckCircle2, Circle, Package } from 'lucide-react'
+import { Tag, Tile } from '@carbon/react'
+import { CheckmarkFilled, Package, CircleOutline } from '@carbon/icons-react'
 
 interface BOMPanelProps {
     bomInfo: {
@@ -28,20 +27,20 @@ interface BOMPanelProps {
 export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { children?: React.ReactNode }) {
     if (!bomInfo) {
         return (
-            <Card className="h-full border-none shadow-none bg-transparent">
-                <CardHeader className="px-0">
-                    <CardTitle className="text-lg flex items-center gap-2">
-                        <Package className="h-5 w-5 text-muted-foreground" />
+            <Tile className="h-full border-none shadow-none bg-transparent">
+                <div className="px-0">
+                    <div className="text-lg flex items-center gap-2 font-semibold">
+                        <Package size={20} className="text-muted-foreground" />
                         BOM Requirements
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="px-0">
+                    </div>
+                </div>
+                <div className="px-0">
                     <div className="text-sm text-muted-foreground py-8 border-2 border-dashed rounded-lg flex flex-col items-center justify-center gap-2">
-                        <Circle className="h-8 w-8 opacity-20" />
+                        <CircleOutline size={32} className="opacity-20" />
                         Select a produced item
                     </div>
-                </CardContent>
-            </Card>
+                </div>
+            </Tile>
         )
     }
 
@@ -55,24 +54,24 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
         <div className="flex flex-col gap-4 h-full">
             {children}
 
-            <Card className="flex-1 flex flex-col min-h-0 py-0 gap-0 overflow-hidden">
+            <div className="flex-1 flex flex-col min-h-0 overflow-hidden border border-border rounded-sm">
                 {/* Header band */}
                 <div className="flex flex-col gap-1 bg-primary p-3">
                     <div className="flex items-center justify-between">
                         <div className="text-xs font-bold uppercase tracking-wider flex items-center gap-2 text-white">
-                            <Package className="h-3.5 w-3.5" />
+                            <Package size={14} />
                             BOM Requirements
                         </div>
-                        <Badge className="text-tiny h-5 px-2 bg-white/20 text-white border-0 hover:bg-white/30">
+                        <Tag type="gray" className="text-tiny h-5 px-2 bg-white/20 text-white border-0">
                             {bomInfo.bom?.name}
-                        </Badge>
+                        </Tag>
                     </div>
                     <div className="text-sm font-semibold text-white truncate">
                         {bomInfo.bom?.item_name || bomInfo.bom?.item}
                     </div>
                 </div>
 
-                <CardContent className="flex-1 overflow-y-auto p-3 space-y-2 bg-slate-50">
+                <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-slate-50">
                     {bomInfo.bom_items?.map((item) => {
                         const scannedQty = scannedQtyMap[item.item_code] || 0
                         const itemQty = item.qty || 0
@@ -94,18 +93,19 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                                         </div>
                                     </div>
                                     {isComplete ? (
-                                        <Badge className="h-5 px-1.5 py-0 text-tiny bg-emerald-500 text-white border-0 flex items-center gap-1 shrink-0">
-                                            <CheckCircle2 className="h-2.5 w-2.5" />
+                                        <Tag type="green" className="h-5 px-1.5 py-0 text-tiny flex items-center gap-1 shrink-0">
+                                            <CheckmarkFilled size={10} />
                                             COMPLETE
-                                        </Badge>
+                                        </Tag>
                                     ) : (
                                         <div className="flex flex-col items-end gap-1 shrink-0">
-                                            <Badge
-                                                className={`h-5 px-1.5 py-0 text-tiny flex items-center gap-1 border-0 ${item.available_qty && item.available_qty >= item.qty ? 'bg-blue-500 text-white' : 'bg-red-500 text-white'}`}
+                                            <Tag
+                                                type={item.available_qty && item.available_qty >= item.qty ? 'blue' : 'red'}
+                                                className="h-5 px-1.5 py-0 text-tiny flex items-center gap-1"
                                             >
-                                                <Package className="h-2.5 w-2.5" />
+                                                <Package size={10} />
                                                 Stock: {item.available_qty?.toFixed(2) || '0.00'}
-                                            </Badge>
+                                            </Tag>
                                             {(!item.available_qty || item.available_qty < item.qty) && (
                                                 <span className="text-[8px] font-bold text-red-600 uppercase tracking-tighter animate-pulse">Insufficient</span>
                                             )}
@@ -130,9 +130,9 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                             </div>
                         )
                     })}
+                </div>
 
-                </CardContent>
-                <CardFooter className="p-4 border-t bg-primary">
+                <div className="p-4 border-t bg-primary">
                     <div className="w-full flex items-center justify-between text-xs px-1">
                         <span className="text-white font-semibold uppercase tracking-tight text-sm">Total Items</span>
                         <div className="flex items-center gap-2">
@@ -142,8 +142,8 @@ export function BOMPanel({ bomInfo, scannedItems, children }: BOMPanelProps & { 
                             <div className={`h-5 w-5 rounded-sm border-2 border-white/40 ${(bomInfo.bom_items || []).every(item => (scannedQtyMap[item.item_code] || 0) > 0) ? 'bg-emerald-500' : 'bg-white/20'}`} />
                         </div>
                     </div>
-                </CardFooter>
-            </Card>
+                </div>
+            </div>
         </div>
     )
 }

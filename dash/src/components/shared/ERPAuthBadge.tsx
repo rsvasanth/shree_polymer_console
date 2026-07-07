@@ -1,13 +1,6 @@
 import { useERPAuth } from '@/hooks/useERPAuth'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { ShieldCheck, ShieldAlert, Loader2, LogOut } from 'lucide-react'
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipProvider,
-    TooltipTrigger,
-} from "@/components/ui/tooltip"
+import { Tag, Button, InlineLoading, Tooltip } from '@carbon/react'
+import { Security, ShieldAlert, Logout } from '@carbon/icons-react'
 
 interface ERPAuthBadgeProps {
     /** Show the full status with connect/disconnect buttons */
@@ -16,7 +9,7 @@ interface ERPAuthBadgeProps {
 
 /**
  * Shows the user's ERP OAuth authentication status.
- * 
+ *
  * Compact: small badge for header bars
  * Full: card with connect/disconnect actions (for Settings page)
  */
@@ -32,44 +25,36 @@ export function ERPAuthBadge({ variant = 'compact' }: ERPAuthBadgeProps) {
 
     if (isLoading) {
         return (
-            <Badge variant="outline" className="gap-1.5 h-6 text-mini">
-                <Loader2 className="h-3 w-3 animate-spin" />
+            <Tag type="gray" className="gap-1.5 h-6 text-mini">
+                <InlineLoading />
                 ERP Auth...
-            </Badge>
+            </Tag>
         )
     }
 
     if (variant === 'compact') {
         return (
-            <TooltipProvider>
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Badge
-                            variant="outline"
-                            className={`gap-1.5 h-6 text-mini cursor-pointer transition-colors ${
-                                isERPAuthenticated
-                                    ? 'bg-green-500/10 border-green-500/30 text-green-700 dark:text-green-400'
-                                    : 'bg-orange-500/10 border-orange-500/30 text-orange-700 dark:text-orange-400'
-                            }`}
-                            onClick={!isERPAuthenticated ? connectToERP : undefined}
-                        >
-                            {isERPAuthenticated ? (
-                                <ShieldCheck className="h-3 w-3" />
-                            ) : (
-                                <ShieldAlert className="h-3 w-3" />
-                            )}
-                            {isERPAuthenticated ? 'ERP ✓' : 'ERP ✗'}
-                        </Badge>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" className="text-xs">
-                        {isERPAuthenticated ? (
-                            <span>Authenticated as <strong>{erpUser}</strong> on ERP</span>
-                        ) : (
-                            <span>Click to connect your identity to ERP for transaction attribution</span>
-                        )}
-                    </TooltipContent>
-                </Tooltip>
-            </TooltipProvider>
+            <Tooltip
+                label={
+                    isERPAuthenticated
+                        ? `Authenticated as ${erpUser} on ERP`
+                        : 'Click to connect your identity to ERP for transaction attribution'
+                }
+                align="bottom"
+            >
+                <Tag
+                    type={isERPAuthenticated ? 'green' : 'magenta'}
+                    className={`gap-1.5 h-6 text-mini cursor-pointer transition-colors`}
+                    onClick={!isERPAuthenticated ? connectToERP : undefined}
+                >
+                    {isERPAuthenticated ? (
+                        <Security size={12} />
+                    ) : (
+                        <ShieldAlert size={12} />
+                    )}
+                    {isERPAuthenticated ? 'ERP ✓' : 'ERP ✗'}
+                </Tag>
+            </Tooltip>
         )
     }
 
@@ -84,11 +69,11 @@ export function ERPAuthBadge({ variant = 'compact' }: ERPAuthBadgeProps) {
                 <div className="flex items-center gap-3">
                     {isERPAuthenticated ? (
                         <div className="h-10 w-10 rounded-full bg-green-500/10 flex items-center justify-center">
-                            <ShieldCheck className="h-5 w-5 text-green-600" />
+                            <Security size={20} className="text-green-600" />
                         </div>
                     ) : (
                         <div className="h-10 w-10 rounded-full bg-orange-500/10 flex items-center justify-center">
-                            <ShieldAlert className="h-5 w-5 text-orange-600" />
+                            <ShieldAlert size={20} className="text-orange-600" />
                         </div>
                     )}
                     <div>
@@ -107,21 +92,22 @@ export function ERPAuthBadge({ variant = 'compact' }: ERPAuthBadgeProps) {
                 <div>
                     {isERPAuthenticated ? (
                         <Button
-                            variant="ghost"
+                            kind="ghost"
                             size="sm"
                             onClick={disconnectFromERP}
                             className="gap-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                            renderIcon={Logout}
                         >
-                            <LogOut className="h-3.5 w-3.5" />
                             Disconnect
                         </Button>
                     ) : (
                         <Button
+                            kind="primary"
                             size="sm"
                             onClick={connectToERP}
                             className="gap-2 text-xs font-bold"
+                            renderIcon={Security}
                         >
-                            <ShieldCheck className="h-3.5 w-3.5" />
                             Connect to ERP
                         </Button>
                     )}

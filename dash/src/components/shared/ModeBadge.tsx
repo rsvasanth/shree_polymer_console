@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Wifi, WifiOff } from "lucide-react"
+import { Wifi, WifiOff } from "@carbon/icons-react"
 import { cn } from "@/lib/utils"
 
 export type SubmissionMode = "Direct" | "Queued"
@@ -7,7 +7,7 @@ export type SubmissionMode = "Direct" | "Queued"
 interface ModeStyle {
     surface: string
     text: string
-    Icon: typeof Wifi
+    Icon: React.ComponentType<{ size?: number; 'data-testid'?: string; 'aria-hidden'?: boolean | 'true' | 'false'; className?: string }>
     iconTestId: string
 }
 
@@ -38,7 +38,7 @@ export function ModeBadge({ mode, size = "md", className, ...rest }: ModeBadgePr
         size === "sm"
             ? "text-tiny px-1.5 py-0.5 gap-1"
             : "text-xs px-2 py-0.5 gap-1.5"
-    const iconSize = size === "sm" ? "h-2.5 w-2.5" : "h-3 w-3"
+    const iconSize = size === "sm" ? 10 : 12
 
     return (
         <span
@@ -54,7 +54,7 @@ export function ModeBadge({ mode, size = "md", className, ...rest }: ModeBadgePr
             <style.Icon
                 data-testid={style.iconTestId}
                 aria-hidden="true"
-                className={iconSize}
+                size={iconSize}
             />
             {resolved}
         </span>
