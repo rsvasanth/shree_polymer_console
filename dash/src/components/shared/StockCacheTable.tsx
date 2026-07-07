@@ -2,56 +2,42 @@ import { useState } from 'react';
 import { useFrappeGetCall } from 'frappe-react-sdk';
 import {
     Table,
+    TableHead,
+    TableRow,
+    TableHeader,
     TableBody,
     TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+    Tag,
+    Button,
+    TextInput,
+    SkeletonText,
+} from '@carbon/react';
 import { EmptyState } from '@/components/shared/EmptyState';
 import {
-    Sheet,
-    SheetContent,
-    SheetHeader,
-    SheetTitle,
-    SheetDescription,
-} from '@/components/ui/sheet';
-import {
     Search,
-    ChevronLeft,
-    ChevronRight,
     Package,
-    RefreshCw,
+    Renew,
     Barcode,
-    AlertTriangle,
-    Info,
-    Calendar,
-    Layers,
+    WarningAltFilled,
     Scale,
-    DollarSign,
-    Database,
-    Tag,
-    AlertCircle,
-} from 'lucide-react';
+    Layers,
+    Calendar,
+    DataBase,
+    Tag as TagIcon,
+    Information,
+    Close,
+} from '@carbon/icons-react';
 import { format, isPast } from 'date-fns';
 
 // ─── Skeleton Row ─────────────────────────────────────────────────────────────
 
 function SkeletonRow() {
     return (
-        <TableRow className="h-12 animate-pulse">
+        <TableRow className="h-12">
             {[70, 50, 55, 35, 40, 40].map((w, i) => (
                 <TableCell key={i} className="py-2 px-4">
-                    <div
-                        className="h-3 bg-slate-100 rounded"
-                        style={{ width: `${w}%` }}
-                    />
-                    {i === 0 && (
-                        <div className="h-2.5 bg-slate-100 rounded mt-1.5 w-1/2" />
-                    )}
+                    <SkeletonText width={`${w}%`} />
+                    {i === 0 && <SkeletonText width="50%" />}
                 </TableCell>
             ))}
         </TableRow>
@@ -63,14 +49,14 @@ function SkeletonRow() {
 export function StockCacheTable() {
     const [page, setPage] = useState(0);
     const pageSize = 20;
-    
+
     // Core Filters State
     const [search, setSearch] = useState('');
     const [committedSearch, setCommittedSearch] = useState('');
     const [warehouseFilter, setWarehouseFilter] = useState('all');
     const [itemGroupFilter, setItemGroupFilter] = useState('all');
     const [statusFilter, setStatusFilter] = useState('all');
-    
+
     // Record Details Sheet State
     const [selectedRecord, setSelectedRecord] = useState<any>(null);
     const [isSheetOpen, setIsSheetOpen] = useState(false);
@@ -145,7 +131,7 @@ export function StockCacheTable() {
     return (
         <div className="flex flex-col gap-4 h-full min-h-0">
 
-            {/* ── Filter Bar (Premium WorkPlanning style) ── */}
+            {/* ── Filter Bar ── */}
             <div className="grid grid-cols-1 md:grid-cols-5 gap-4 bg-white p-4 rounded-sm border border-slate-200/60 shadow-sm shrink-0">
                 {/* Search (takes 2 columns on wider viewports) */}
                 <div className="flex flex-col gap-1.5 md:col-span-2">
@@ -154,19 +140,20 @@ export function StockCacheTable() {
                     </label>
                     <div className="flex gap-2">
                         <div className="relative flex-1">
-                            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                            <Input
+                            <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
+                            <input
                                 placeholder="Search by item code..."
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                                className="pl-9 h-10 rounded-sm border-slate-200 bg-slate-50/50 focus:bg-white text-xs font-semibold text-slate-700 transition-all focus:border-primary"
+                                className="pl-9 h-10 w-full rounded-sm border border-slate-200 bg-slate-50/50 focus:bg-white text-xs font-semibold text-slate-700 transition-all focus:border-primary focus:outline-none px-3"
                             />
                         </div>
                         <Button
+                            kind="primary"
                             size="sm"
                             onClick={handleSearch}
-                            className="h-10 px-4 rounded-sm bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold uppercase tracking-wider shrink-0"
+                            className="h-10 px-4 rounded-sm text-[10px] font-bold uppercase tracking-wider shrink-0"
                         >
                             Search
                         </Button>
@@ -245,33 +232,32 @@ export function StockCacheTable() {
                 </div>
             </div>
 
-            {/* ── Table (self-contained scroll with click support) ── */}
+            {/* ── Table ── */}
             <div className="flex-1 min-h-0 border border-slate-200 rounded-sm overflow-hidden bg-white flex flex-col">
-                {/* Sticky Header */}
                 <div className="overflow-auto flex-1 min-h-0">
-                    <Table>
-                        <TableHeader className="bg-slate-50 sticky top-0 z-10 shadow-sm">
-                            <TableRow className="h-9 hover:bg-transparent border-b border-slate-200">
-                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4 w-[220px]">
+                    <Table size="sm">
+                        <TableHead>
+                            <TableRow className="h-9 bg-slate-50 sticky top-0 z-10 shadow-sm border-b border-slate-200">
+                                <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4 w-[220px]">
                                     Item
-                                </TableHead>
-                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">
+                                </TableHeader>
+                                <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">
                                     Warehouse
-                                </TableHead>
-                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4 w-[180px]">
+                                </TableHeader>
+                                <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4 w-[180px]">
                                     Batch / SPP
-                                </TableHead>
-                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">
+                                </TableHeader>
+                                <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4">
                                     Expiry
-                                </TableHead>
-                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4 text-right">
+                                </TableHeader>
+                                <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4 text-right">
                                     Qty Available
-                                </TableHead>
-                                <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4 text-right">
+                                </TableHeader>
+                                <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 px-4 text-right">
                                     Last Sync
-                                </TableHead>
+                                </TableHeader>
                             </TableRow>
-                        </TableHeader>
+                        </TableHead>
                         <TableBody>
                             {isLoading ? (
                                 Array.from({ length: 8 }).map((_, i) => <SkeletonRow key={i} />)
@@ -293,7 +279,7 @@ export function StockCacheTable() {
                                             action={
                                                 hasActiveFilters ? (
                                                     <Button
-                                                        variant="outline"
+                                                        kind="tertiary"
                                                         size="sm"
                                                         className="h-8 text-[10px] uppercase font-bold tracking-wider mt-2"
                                                         onClick={handleClearAll}
@@ -336,12 +322,12 @@ export function StockCacheTable() {
 
                                             {/* Warehouse */}
                                             <TableCell className="py-1 h-12 px-4">
-                                                <Badge
-                                                    variant="secondary"
-                                                    className="text-[9px] py-0 h-4 font-semibold bg-slate-100 text-slate-600 border-none whitespace-nowrap"
+                                                <Tag
+                                                    type="gray"
+                                                    className="text-[9px] py-0 h-4 font-semibold whitespace-nowrap"
                                                 >
                                                     {record.warehouse}
-                                                </Badge>
+                                                </Tag>
                                             </TableCell>
 
                                             {/* Batch / SPP */}
@@ -364,7 +350,7 @@ export function StockCacheTable() {
                                                     )}
                                                     {record.barcode && (
                                                         <div className="text-[9px] text-slate-400 flex items-center gap-1">
-                                                            <Barcode className="h-2.5 w-2.5" />
+                                                            <Barcode size={10} />
                                                             {record.barcode}
                                                         </div>
                                                     )}
@@ -376,7 +362,7 @@ export function StockCacheTable() {
                                                 {record.batch_expiry ? (
                                                     <div className="flex items-center gap-1.5">
                                                         {isExpired && (
-                                                            <AlertTriangle className="h-3 w-3 text-danger shrink-0" />
+                                                            <WarningAltFilled size={12} className="text-danger shrink-0" />
                                                         )}
                                                         <span
                                                             className={`text-[11px] font-bold ${
@@ -440,10 +426,9 @@ export function StockCacheTable() {
                             <span>{total} records found in cache</span>
                         </span>
                         <div className="flex items-center gap-4">
-                            {/* Pagination text controls */}
                             <div className="flex items-center gap-2">
                                 <Button
-                                    variant="ghost"
+                                    kind="ghost"
                                     size="sm"
                                     onClick={() => setPage(p => Math.max(0, p - 1))}
                                     disabled={page === 0 || isLoading}
@@ -455,7 +440,7 @@ export function StockCacheTable() {
                                     Page {page + 1} of {totalPages}
                                 </span>
                                 <Button
-                                    variant="ghost"
+                                    kind="ghost"
                                     size="sm"
                                     onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
                                     disabled={page >= totalPages - 1 || isLoading}
@@ -465,15 +450,14 @@ export function StockCacheTable() {
                                 </Button>
                             </div>
                             <div className="w-px h-4 bg-slate-200" />
-                            {/* Force reload trigger */}
                             <Button
-                                variant="outline"
+                                kind="tertiary"
                                 size="sm"
                                 onClick={() => refresh()}
                                 disabled={isLoading}
-                                className="h-7 px-3 text-[10px] uppercase font-bold tracking-wider gap-1.5 border-slate-200 text-slate-600 hover:bg-slate-50"
+                                className="h-7 px-3 text-[10px] uppercase font-bold tracking-wider gap-1.5"
+                                renderIcon={Renew}
                             >
-                                <RefreshCw className={`h-3 w-3 ${isLoading ? 'animate-spin' : ''}`} />
                                 Reload
                             </Button>
                         </div>
@@ -481,217 +465,225 @@ export function StockCacheTable() {
                 )}
             </div>
 
-            {/* ─── Record Details Drawer (Sheet) ─── */}
-            <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-                <SheetContent className="sm:max-w-md flex flex-col h-full p-0 bg-white border-l border-slate-200 shadow-xl overflow-hidden">
-                    {selectedRecord && (
-                        <>
-                            {/* Sheet Header */}
-                            <div className="p-5 border-b border-slate-200 bg-slate-50 shrink-0">
-                                <div className="flex items-center gap-2 mb-2">
-                                    <Badge
-                                        variant="outline"
-                                        className="text-[8px] px-1.5 h-4 font-bold uppercase tracking-wider bg-primary-soft text-primary border-none"
-                                    >
-                                        Stock Entry Detail
-                                    </Badge>
-                                    <Badge
-                                        variant="secondary"
-                                        className="text-[9px] px-2 h-4 font-semibold bg-slate-200 text-slate-700 border-none"
-                                    >
-                                        {selectedRecord.warehouse}
-                                    </Badge>
-                                </div>
-                                <SheetHeader className="text-left">
-                                    <SheetTitle className="text-sm font-black text-slate-900 leading-tight select-all">
-                                        {selectedRecord.item_code}
-                                    </SheetTitle>
-                                    <SheetDescription className="text-[11px] text-slate-400 font-semibold truncate leading-none mt-1 select-all">
-                                        {selectedRecord.item_name}
-                                    </SheetDescription>
-                                </SheetHeader>
-                            </div>
-
-                            {/* Sheet Content Body */}
-                            <div className="flex-1 overflow-auto p-5 space-y-6">
-                                
-                                {/* Section 1: Stock Quantities */}
-                                <div className="space-y-3">
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 leading-none">
-                                        <Scale className="h-3.5 w-3.5 text-primary" />
-                                        Stock Quantities
-                                    </span>
-                                    
-                                    <div className="bg-slate-50 rounded-sm border border-slate-200 p-4 flex flex-col items-center justify-center gap-1 relative overflow-hidden select-all">
-                                        <div className="absolute top-0 left-0 h-1 w-full bg-primary" />
-                                        <span className="text-[9px] font-bold uppercase text-slate-400 tracking-wider">
-                                            Available Quantity
-                                        </span>
-                                        <span className={`text-3xl font-black tracking-tight tabular-nums ${selectedRecord.available_qty <= 0 ? 'text-danger' : 'text-success'}`}>
-                                            {selectedRecord.available_qty?.toFixed(3)}
-                                        </span>
-                                        <span className="text-[10px] font-bold text-slate-400 uppercase leading-none">
-                                            {selectedRecord.stock_uom || 'Kg'}
-                                        </span>
+            {/* ─── Record Details Drawer (side panel) ─── */}
+            {isSheetOpen && (
+                <div className="fixed inset-0 z-50 flex">
+                    {/* Backdrop */}
+                    <div
+                        className="flex-1 bg-black/30"
+                        onClick={() => setIsSheetOpen(false)}
+                    />
+                    {/* Panel */}
+                    <div className="w-[400px] max-w-full bg-white border-l border-slate-200 shadow-xl overflow-hidden flex flex-col h-full">
+                        {selectedRecord && (
+                            <>
+                                {/* Sheet Header */}
+                                <div className="p-5 border-b border-slate-200 bg-slate-50 shrink-0">
+                                    <div className="flex items-center gap-2 mb-2">
+                                        <Tag
+                                            type="blue"
+                                            className="text-[8px] px-1.5 h-4 font-bold uppercase tracking-wider"
+                                        >
+                                            Stock Entry Detail
+                                        </Tag>
+                                        <Tag
+                                            type="gray"
+                                            className="text-[9px] px-2 h-4 font-semibold"
+                                        >
+                                            {selectedRecord.warehouse}
+                                        </Tag>
                                     </div>
-
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div className="bg-slate-50 rounded-sm border border-slate-200 p-3 flex flex-col select-all">
-                                            <span className="text-[8px] font-bold uppercase text-slate-400 tracking-wider leading-none mb-1">
-                                                Actual Qty
-                                            </span>
-                                            <span className="text-xs font-bold text-slate-700 tabular-nums">
-                                                {selectedRecord.actual_qty?.toFixed(3)} <span className="text-[9px] text-slate-400">{selectedRecord.stock_uom}</span>
-                                            </span>
+                                    <div className="text-left">
+                                        <div className="text-sm font-black text-slate-900 leading-tight select-all">
+                                            {selectedRecord.item_code}
                                         </div>
-                                        <div className="bg-slate-50 rounded-sm border border-slate-200 p-3 flex flex-col select-all">
-                                            <span className="text-[8px] font-bold uppercase text-slate-400 tracking-wider leading-none mb-1">
-                                                Reserved Qty
-                                            </span>
-                                            <span className="text-xs font-bold text-slate-700 tabular-nums">
-                                                {selectedRecord.reserved_qty?.toFixed(3)} <span className="text-[9px] text-slate-400">{selectedRecord.stock_uom}</span>
-                                            </span>
+                                        <div className="text-[11px] text-slate-400 font-semibold truncate leading-none mt-1 select-all">
+                                            {selectedRecord.item_name}
                                         </div>
                                     </div>
                                 </div>
 
-                                {/* Section 2: Batch & Identity */}
-                                <div className="space-y-3">
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 leading-none">
-                                        <Layers className="h-3.5 w-3.5 text-primary" />
-                                        Batch & Identity
-                                    </span>
-                                    
-                                    <div className="bg-slate-50 rounded-sm border border-slate-200/80 divide-y divide-slate-100 p-1">
-                                        {[
-                                            {
-                                                label: 'Item Group',
-                                                icon: Tag,
-                                                value: (
-                                                    <span className="text-[11px] font-bold text-slate-700">
-                                                        {selectedRecord.item_group || '—'}
-                                                    </span>
-                                                )
-                                            },
-                                            {
-                                                label: 'Batch Number',
-                                                icon: Layers,
-                                                value: selectedRecord.batch_no ? (
-                                                    <span className="font-mono text-[10px] bg-info-soft px-1.5 py-0.5 rounded-sm text-info font-bold select-all">
-                                                        {selectedRecord.batch_no}
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-[10px] text-slate-300 font-bold uppercase">No Batch</span>
-                                                )
-                                            },
-                                            {
-                                                label: 'SPP Batch No',
-                                                icon: Info,
-                                                value: selectedRecord.spp_batch_no ? (
-                                                    <span className="font-mono text-[10px] bg-primary-soft px-1.5 py-0.5 rounded-sm text-primary font-bold select-all">
-                                                        {selectedRecord.spp_batch_no}
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-[10px] text-slate-300 font-bold uppercase">—</span>
-                                                )
-                                            },
-                                            {
-                                                label: 'Mix Barcode',
-                                                icon: Barcode,
-                                                value: selectedRecord.barcode ? (
-                                                    <span className="font-mono text-[10px] text-slate-600 font-bold select-all">
-                                                        {selectedRecord.barcode}
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-[10px] text-slate-300 font-bold uppercase">—</span>
-                                                )
-                                            }
-                                        ].map(({ label, icon: Icon, value }) => (
-                                            <div key={label} className="flex justify-between items-center py-2.5 px-3">
-                                                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                                                    <Icon className="h-3 w-3 text-slate-400" />
-                                                    {label}
+                                {/* Sheet Content Body */}
+                                <div className="flex-1 overflow-auto p-5 space-y-6">
+
+                                    {/* Section 1: Stock Quantities */}
+                                    <div className="space-y-3">
+                                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 leading-none">
+                                            <Scale size={14} className="text-primary" />
+                                            Stock Quantities
+                                        </span>
+
+                                        <div className="bg-slate-50 rounded-sm border border-slate-200 p-4 flex flex-col items-center justify-center gap-1 relative overflow-hidden select-all">
+                                            <div className="absolute top-0 left-0 h-1 w-full bg-primary" />
+                                            <span className="text-[9px] font-bold uppercase text-slate-400 tracking-wider">
+                                                Available Quantity
+                                            </span>
+                                            <span className={`text-3xl font-black tracking-tight tabular-nums ${selectedRecord.available_qty <= 0 ? 'text-danger' : 'text-success'}`}>
+                                                {selectedRecord.available_qty?.toFixed(3)}
+                                            </span>
+                                            <span className="text-[10px] font-bold text-slate-400 uppercase leading-none">
+                                                {selectedRecord.stock_uom || 'Kg'}
+                                            </span>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div className="bg-slate-50 rounded-sm border border-slate-200 p-3 flex flex-col select-all">
+                                                <span className="text-[8px] font-bold uppercase text-slate-400 tracking-wider leading-none mb-1">
+                                                    Actual Qty
                                                 </span>
-                                                {value}
+                                                <span className="text-xs font-bold text-slate-700 tabular-nums">
+                                                    {selectedRecord.actual_qty?.toFixed(3)} <span className="text-[9px] text-slate-400">{selectedRecord.stock_uom}</span>
+                                                </span>
                                             </div>
-                                        ))}
+                                            <div className="bg-slate-50 rounded-sm border border-slate-200 p-3 flex flex-col select-all">
+                                                <span className="text-[8px] font-bold uppercase text-slate-400 tracking-wider leading-none mb-1">
+                                                    Reserved Qty
+                                                </span>
+                                                <span className="text-xs font-bold text-slate-700 tabular-nums">
+                                                    {selectedRecord.reserved_qty?.toFixed(3)} <span className="text-[9px] text-slate-400">{selectedRecord.stock_uom}</span>
+                                                </span>
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
 
-                                {/* Section 3: Timeline & Expiry */}
-                                <div className="space-y-3">
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 leading-none">
-                                        <Calendar className="h-3.5 w-3.5 text-primary" />
-                                        Timeline & Expiry
-                                    </span>
-                                    
-                                    <div className="bg-slate-50 rounded-sm border border-slate-200/80 divide-y divide-slate-100 p-1">
-                                        {[
-                                            {
-                                                label: 'Batch Expiry',
-                                                value: selectedRecord.batch_expiry ? (
-                                                    <div className="flex items-center gap-1.5 select-all">
-                                                        {isPast(new Date(selectedRecord.batch_expiry)) && (
-                                                            <AlertTriangle className="h-3 w-3 text-danger shrink-0 animate-bounce" />
-                                                        )}
-                                                        <span className={`text-[11px] font-bold ${isPast(new Date(selectedRecord.batch_expiry)) ? 'text-danger' : 'text-info'}`}>
-                                                            {format(new Date(selectedRecord.batch_expiry), 'MMM d, yyyy')}
+                                    {/* Section 2: Batch & Identity */}
+                                    <div className="space-y-3">
+                                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 leading-none">
+                                            <Layers size={14} className="text-primary" />
+                                            Batch & Identity
+                                        </span>
+
+                                        <div className="bg-slate-50 rounded-sm border border-slate-200/80 divide-y divide-slate-100 p-1">
+                                            {[
+                                                {
+                                                    label: 'Item Group',
+                                                    icon: TagIcon,
+                                                    value: (
+                                                        <span className="text-[11px] font-bold text-slate-700">
+                                                            {selectedRecord.item_group || '—'}
                                                         </span>
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-[10px] text-slate-300 font-bold uppercase">N/A</span>
-                                                )
-                                            },
-                                            {
-                                                label: 'Last Synced at',
-                                                value: (
-                                                    <span className="text-[11px] font-semibold text-slate-600 tabular select-all">
-                                                        {format(new Date(selectedRecord.modified), 'yyyy-MM-dd HH:mm:ss')}
+                                                    )
+                                                },
+                                                {
+                                                    label: 'Batch Number',
+                                                    icon: Layers,
+                                                    value: selectedRecord.batch_no ? (
+                                                        <span className="font-mono text-[10px] bg-info-soft px-1.5 py-0.5 rounded-sm text-info font-bold select-all">
+                                                            {selectedRecord.batch_no}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-[10px] text-slate-300 font-bold uppercase">No Batch</span>
+                                                    )
+                                                },
+                                                {
+                                                    label: 'SPP Batch No',
+                                                    icon: Information,
+                                                    value: selectedRecord.spp_batch_no ? (
+                                                        <span className="font-mono text-[10px] bg-primary-soft px-1.5 py-0.5 rounded-sm text-primary font-bold select-all">
+                                                            {selectedRecord.spp_batch_no}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-[10px] text-slate-300 font-bold uppercase">—</span>
+                                                    )
+                                                },
+                                                {
+                                                    label: 'Mix Barcode',
+                                                    icon: Barcode,
+                                                    value: selectedRecord.barcode ? (
+                                                        <span className="font-mono text-[10px] text-slate-600 font-bold select-all">
+                                                            {selectedRecord.barcode}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-[10px] text-slate-300 font-bold uppercase">—</span>
+                                                    )
+                                                }
+                                            ].map(({ label, icon: Icon, value }) => (
+                                                <div key={label} className="flex justify-between items-center py-2.5 px-3">
+                                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                                                        <Icon size={12} className="text-slate-400" />
+                                                        {label}
                                                     </span>
-                                                )
-                                            }
-                                        ].map(({ label, value }) => (
-                                            <div key={label} className="flex justify-between items-center py-2.5 px-3">
-                                                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
-                                                    {label}
-                                                </span>
-                                                {value}
-                                            </div>
-                                        ))}
+                                                    {value}
+                                                </div>
+                                            ))}
+                                        </div>
                                     </div>
+
+                                    {/* Section 3: Timeline & Expiry */}
+                                    <div className="space-y-3">
+                                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 leading-none">
+                                            <Calendar size={14} className="text-primary" />
+                                            Timeline & Expiry
+                                        </span>
+
+                                        <div className="bg-slate-50 rounded-sm border border-slate-200/80 divide-y divide-slate-100 p-1">
+                                            {[
+                                                {
+                                                    label: 'Batch Expiry',
+                                                    value: selectedRecord.batch_expiry ? (
+                                                        <div className="flex items-center gap-1.5 select-all">
+                                                            {isPast(new Date(selectedRecord.batch_expiry)) && (
+                                                                <WarningAltFilled size={12} className="text-danger shrink-0" />
+                                                            )}
+                                                            <span className={`text-[11px] font-bold ${isPast(new Date(selectedRecord.batch_expiry)) ? 'text-danger' : 'text-info'}`}>
+                                                                {format(new Date(selectedRecord.batch_expiry), 'MMM d, yyyy')}
+                                                            </span>
+                                                        </div>
+                                                    ) : (
+                                                        <span className="text-[10px] text-slate-300 font-bold uppercase">N/A</span>
+                                                    )
+                                                },
+                                                {
+                                                    label: 'Last Synced at',
+                                                    value: (
+                                                        <span className="text-[11px] font-semibold text-slate-600 tabular select-all">
+                                                            {format(new Date(selectedRecord.modified), 'yyyy-MM-dd HH:mm:ss')}
+                                                        </span>
+                                                    )
+                                                }
+                                            ].map(({ label, value }) => (
+                                                <div key={label} className="flex justify-between items-center py-2.5 px-3">
+                                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
+                                                        {label}
+                                                    </span>
+                                                    {value}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* Section 4: System ID Reference */}
+                                    <div className="space-y-2 select-all">
+                                        <span className="text-[8px] font-bold uppercase text-slate-400 tracking-widest leading-none">
+                                            System ID Reference
+                                        </span>
+                                        <div className="font-mono text-[9px] p-2 bg-slate-100 border border-slate-200 rounded-sm text-slate-500 break-all select-all leading-normal">
+                                            {selectedRecord.name}
+                                        </div>
+                                    </div>
+
                                 </div>
 
-                                {/* Section 4: System ID Reference */}
-                                <div className="space-y-2 select-all">
-                                    <span className="text-[8px] font-bold uppercase text-slate-400 tracking-widest leading-none">
-                                        System ID Reference
+                                {/* Sheet Footer */}
+                                <div className="p-4 border-t border-slate-200 bg-slate-50/50 flex justify-between items-center shrink-0">
+                                    <span className="text-[10px] font-semibold text-slate-300 flex items-center gap-1.5">
+                                        <DataBase size={12} />
+                                        Local Cache Inspector
                                     </span>
-                                    <div className="font-mono text-[9px] p-2 bg-slate-100 border border-slate-200 rounded-sm text-slate-500 break-all select-all leading-normal">
-                                        {selectedRecord.name}
-                                    </div>
+                                    <Button
+                                        kind="secondary"
+                                        size="sm"
+                                        className="h-8 px-6 font-bold uppercase text-[10px] tracking-wider"
+                                        onClick={() => setIsSheetOpen(false)}
+                                    >
+                                        Close Details
+                                    </Button>
                                 </div>
-
-                            </div>
-
-                            {/* Sheet Footer */}
-                            <div className="p-4 border-t border-slate-200 bg-slate-50/50 flex justify-between items-center shrink-0">
-                                <span className="text-[10px] font-semibold text-slate-300 flex items-center gap-1.5">
-                                    <Database className="h-3 w-3" />
-                                    Local Cache Inspector
-                                </span>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-8 px-6 font-bold uppercase text-[10px] tracking-wider border-slate-200 text-slate-600 hover:bg-slate-100"
-                                    onClick={() => setIsSheetOpen(false)}
-                                >
-                                    Close Details
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                </SheetContent>
-            </Sheet>
+                            </>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

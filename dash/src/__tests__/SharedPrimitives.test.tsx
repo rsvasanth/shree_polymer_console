@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { Eye, Inbox, AlertCircle } from 'lucide-react'
+import { View as Eye, Notification as Inbox, WarningFilled as AlertCircle } from '@carbon/icons-react'
 import { IconButton } from '../components/shared/IconButton'
 import { EmptyState } from '../components/shared/EmptyState'
 import { ErrorState } from '../components/shared/ErrorState'
@@ -27,19 +27,21 @@ describe('IconButton', () => {
     })
 
     it('respects size variants', () => {
+        // Carbon renders size as a CSS class (cds--btn--sm / cds--btn--lg) rather
+        // than a data-size attribute. Assert the equivalent class-based behaviour.
         const { rerender } = render(
             <IconButton aria-label="Small" size="icon-sm">
                 <Eye />
             </IconButton>
         )
-        expect(screen.getByRole('button').dataset.size).toBe('icon-sm')
+        expect(screen.getByRole('button').className).toContain('--btn--sm')
 
         rerender(
             <IconButton aria-label="Large" size="icon-lg">
                 <Eye />
             </IconButton>
         )
-        expect(screen.getByRole('button').dataset.size).toBe('icon-lg')
+        expect(screen.getByRole('button').className).toContain('--btn--lg')
     })
 
     it('forwards disabled state', () => {

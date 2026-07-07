@@ -1,5 +1,5 @@
 import { useFrappeGetCall } from "frappe-react-sdk"
-import { Package, Layers, Activity, ClipboardCheck } from "lucide-react"
+import { Package, Layers, Activity } from "@carbon/icons-react"
 
 export function DashboardStats() {
     const today = new Date().toISOString().split('T')[0]
@@ -51,7 +51,7 @@ export function DashboardStats() {
         {
             label: "Today's Mixing",
             value: mixingData?.message || 0,
-            icon: Activity,
+            Icon: Activity,
             color: "text-emerald-500",
             borderColor: "border-emerald-900/30",
             bgColor: "bg-emerald-900/10"
@@ -59,7 +59,7 @@ export function DashboardStats() {
         {
             label: "Batches in Cache",
             value: batchData?.message || 0,
-            icon: Layers,
+            Icon: Layers,
             color: "text-blue-500",
             borderColor: "border-blue-900/30",
             bgColor: "bg-blue-900/10"
@@ -67,7 +67,7 @@ export function DashboardStats() {
         {
             label: "Active Items",
             value: Array.isArray(itemData?.message) ? itemData.message.length : 0,
-            icon: Package,
+            Icon: Package,
             color: "text-purple-500",
             borderColor: "border-purple-900/30",
             bgColor: "bg-purple-900/10"
@@ -81,7 +81,7 @@ export function DashboardStats() {
                     key={stat.label}
                     className={`${stat.bgColor} border-4 ${stat.borderColor} p-4 transition-all hover:bg-opacity-20 flex flex-col justify-center relative overflow-hidden`}
                 >
-                    <stat.icon className={`absolute -right-2 -bottom-2 h-16 w-16 opacity-10 ${stat.color} rotate-12`} />
+                    <stat.Icon className={`absolute -right-2 -bottom-2 opacity-10 ${stat.color} rotate-12`} size={64} />
                     <div className={`text-3xl font-semibold tabular-nums ${stat.color}`}>
                         {stat.value}
                     </div>

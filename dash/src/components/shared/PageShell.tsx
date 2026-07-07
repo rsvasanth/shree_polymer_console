@@ -1,14 +1,5 @@
 import * as React from "react"
-import { SidebarTrigger } from "@/components/ui/sidebar"
-import { Separator } from "@/components/ui/separator"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-} from "@/components/ui/breadcrumb"
-import { ConnectivityStatus } from "@/components/shared/ConnectivityStatus"
-import { UserBadge } from "@/components/shared/UserBadge"
+import { Breadcrumb, BreadcrumbItem } from "@carbon/react"
 
 export interface PageBreadcrumbItem {
   label: string
@@ -23,39 +14,27 @@ export interface PageShellProps {
 export function PageShell({ breadcrumb, children }: PageShellProps) {
   return (
     <div className="flex flex-1 flex-col h-full">
-      <header className="flex h-14 shrink-0 items-center gap-2 hairline-b bg-background px-4">
-        <div className="flex items-center gap-2 flex-1">
-          <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-2 h-4" />
-          <Breadcrumb>
-            <BreadcrumbList>
-              {breadcrumb.map((item, index) => {
-                const isLast = index === breadcrumb.length - 1
-                return (
-                  <BreadcrumbItem key={`${item.label}-${index}`}>
-                    {isLast || !item.onClick ? (
-                      <BreadcrumbPage className="text-sm font-semibold text-foreground">
-                        {item.label}
-                      </BreadcrumbPage>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={item.onClick}
-                        className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                      >
-                        {item.label}
-                      </button>
-                    )}
-                  </BreadcrumbItem>
-                )
-              })}
-            </BreadcrumbList>
-          </Breadcrumb>
-        </div>
-        <div className="flex items-center gap-3">
-          <ConnectivityStatus />
-          <UserBadge />
-        </div>
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-4">
+        <Breadcrumb noTrailingSlash>
+          {breadcrumb.map((item, index) => {
+            const isLast = index === breadcrumb.length - 1
+            return (
+              <BreadcrumbItem
+                key={`${item.label}-${index}`}
+                isCurrentPage={isLast || !item.onClick}
+                href={isLast || !item.onClick ? undefined : "#"}
+                onClick={(event: React.MouseEvent) => {
+                  if (!isLast && item.onClick) {
+                    event.preventDefault()
+                    item.onClick()
+                  }
+                }}
+              >
+                {item.label}
+              </BreadcrumbItem>
+            )
+          })}
+        </Breadcrumb>
       </header>
       <div className="flex-1 overflow-hidden bg-muted">{children}</div>
     </div>

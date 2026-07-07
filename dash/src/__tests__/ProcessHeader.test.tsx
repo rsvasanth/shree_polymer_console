@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { Beaker } from 'lucide-react'
+import { Chemistry as Beaker } from '@carbon/icons-react'
 import { ProcessHeader } from '../components/shared/ProcessHeader'
 
 describe('ProcessHeader', () => {

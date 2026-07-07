@@ -1,9 +1,10 @@
 import * as React from "react"
-import { type LucideIcon } from "lucide-react"
+import type { ComponentType } from 'react'
+type IconComponent = ComponentType<{ size?: number | string; className?: string }>
 import { cn } from "@/lib/utils"
 
 export interface EmptyStateProps {
-  icon: LucideIcon
+  icon: IconComponent
   title: string
   description?: string
   action?: React.ReactNode

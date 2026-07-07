@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { CheckCircle2, AlertCircle, Barcode, Loader2, Package, ArrowRight, Printer } from 'lucide-react'
+import { Button } from '@carbon/react'
+import { TextInput } from '@carbon/react'
+import { InlineNotification } from '@carbon/react'
+import { Tile } from '@carbon/react'
+import { InlineLoading } from '@carbon/react'
+import { CheckmarkFilled, Package, ArrowRight, Printer, Barcode } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
@@ -41,9 +41,6 @@ export function PackingEntry({ onComplete, onCancel }: ProcessComponentProps) {
             const m = res?.message || res
             if (!m?.ok) { setError(m?.error || 'Lookup failed'); return }
             setCtx(m)
-            // Default to the resolved customer/finished item (e.g. F4012 for
-            // a P4012 lot); falls back to the lot item when the BOM walk is
-            // ambiguous so the operator can type it.
             setPackedItem(m.customer_item || m.item_code || '')
             setQty(String(m.available_qty || ''))
             setPhase('entry')
@@ -87,47 +84,66 @@ export function PackingEntry({ onComplete, onCancel }: ProcessComponentProps) {
     return (
         <ProcessScreen icon={Package} title="Finished Goods Packing" subtitle="Pack Carton & Label" date={today} time={now} onCancel={onCancel}>
             <div className="p-4 space-y-4">
-                {error && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription dangerouslySetInnerHTML={{ __html: error }} /></Alert>}
+                {error && <InlineNotification kind="error" title="" subtitle={error} lowContrast hideCloseButton />}
 
                 {phase === 'scan' && (
                     <form onSubmit={handleScan} className="space-y-3">
-                        <Label>Scan Finished Lot</Label>
+                        <div className="text-sm font-medium mb-1">Scan Finished Lot</div>
                         <div className="flex gap-2">
-                            <Input ref={scanRef} value={scan} onChange={e => setScan(e.target.value)} placeholder="Scan the finished lot to pack…" />
-                            <Button type="submit"><Barcode className="h-4 w-4 mr-1.5" /> Fetch</Button>
+                            <TextInput
+                                id="scan-lot"
+                                ref={scanRef}
+                                value={scan}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setScan(e.target.value)}
+                                placeholder="Scan the finished lot to pack…"
+                                labelText=""
+                            />
+                            <Button type="submit" kind="primary" renderIcon={Barcode}>Fetch</Button>
                         </div>
                     </form>
                 )}
 
                 {phase === 'entry' && ctx && !done && (
                     <div className="space-y-4">
-                        <Card><CardContent className="p-3 text-sm grid grid-cols-2 gap-3">
-                            <div><span className="text-muted-foreground text-xs">Lot Item</span><div className="font-semibold">{ctx.item_code}</div></div>
-                            <div><span className="text-muted-foreground text-xs">Batch</span><div className="font-semibold">{ctx.batch_no}</div></div>
-                            <div><span className="text-muted-foreground text-xs">Warehouse</span><div className="font-semibold">{ctx.warehouse}</div></div>
-                            <div><span className="text-muted-foreground text-xs">Available</span><div className="font-semibold">{ctx.available_qty}</div></div>
-                        </CardContent></Card>
-                        <div><Label>Packed (Customer) Item</Label><Input value={packedItem} onChange={e => setPackedItem(e.target.value)} placeholder="Customer item code" /></div>
-                        <div><Label>Pack Qty (Nos)</Label><Input value={qty} onChange={e => setQty(e.target.value)} /></div>
-                        <Button className="w-full" disabled={submitting} onClick={submit}>
-                            {submitting ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Package className="h-4 w-4 mr-1.5" />}
-                            Pack & Print Label
+                        <Tile>
+                            <div className="text-sm grid grid-cols-2 gap-3">
+                                <div><span className="text-gray-500 text-xs">Lot Item</span><div className="font-semibold">{ctx.item_code}</div></div>
+                                <div><span className="text-gray-500 text-xs">Batch</span><div className="font-semibold">{ctx.batch_no}</div></div>
+                                <div><span className="text-gray-500 text-xs">Warehouse</span><div className="font-semibold">{ctx.warehouse}</div></div>
+                                <div><span className="text-gray-500 text-xs">Available</span><div className="font-semibold">{ctx.available_qty}</div></div>
+                            </div>
+                        </Tile>
+                        <TextInput
+                            id="packed-item"
+                            value={packedItem}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPackedItem(e.target.value)}
+                            placeholder="Customer item code"
+                            labelText="Packed (Customer) Item"
+                        />
+                        <TextInput
+                            id="pack-qty"
+                            value={qty}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQty(e.target.value)}
+                            labelText="Pack Qty (Nos)"
+                        />
+                        <Button kind="primary" className="w-full" disabled={submitting} onClick={submit} renderIcon={Package}>
+                            {submitting ? 'Packing…' : 'Pack & Print Label'}
                         </Button>
                     </div>
                 )}
 
                 {done && (
                     <div className="space-y-3 text-center p-6">
-                        <CheckCircle2 className="h-12 w-12 text-emerald-500 mx-auto" />
+                        <CheckmarkFilled size={48} className="text-emerald-500 mx-auto" />
                         <h3 className="text-xl font-semibold">Carton Packed</h3>
-                        <div className="text-sm text-muted-foreground">Carton: {done.barcode}</div>
+                        <div className="text-sm text-gray-500">Carton: {done.barcode}</div>
                         <div className="text-left text-xs space-y-1 max-w-sm mx-auto">
                             {done.results.map((r: any, i: number) => (
                                 <div key={i}>{r.target}: <span className={r.status === 'Success' ? 'text-emerald-600' : 'text-red-600'}>{r.status}</span>{r.message && r.status !== 'Success' ? ` — ${String(r.message).slice(0, 80)}` : ''}</div>
                             ))}
                         </div>
                         <div className="flex gap-2 justify-center flex-wrap">
-                            <Button variant="secondary" onClick={() => printLabel({
+                            <Button kind="secondary" onClick={() => printLabel({
                                 title: 'PACKING CARTON',
                                 barcode: done.barcode,
                                 lines: [
@@ -137,11 +153,11 @@ export function PackingEntry({ onComplete, onCancel }: ProcessComponentProps) {
                                     { label: 'Qty (Nos)', value: qty },
                                 ],
                                 footer: done.ref,
-                            })}>
-                                <Printer className="h-4 w-4 mr-1.5" /> Print Label
+                            })} renderIcon={Printer}>
+                                Print Label
                             </Button>
-                            <Button onClick={() => { reset(); onComplete?.() }}>Done <ArrowRight className="h-4 w-4 ml-1" /></Button>
-                            <Button variant="outline" onClick={reset}>Another</Button>
+                            <Button kind="primary" onClick={() => { reset(); onComplete?.() }} renderIcon={ArrowRight}>Done</Button>
+                            <Button kind="ghost" onClick={reset}>Another</Button>
                         </div>
                     </div>
                 )}

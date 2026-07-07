@@ -1,8 +1,11 @@
-import { Badge } from '@/components/ui/badge'
-import { Scissors, Construction, Scale, Timer, CheckCircle } from 'lucide-react'
+import { Tag } from '@carbon/react'
+import { Scale, Timer, Checkmark, Construction, CutOut } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
+
+// Scissors is not in @carbon/icons-react; use Construction as the screen icon
+// (already the placeholder icon on this stub screen)
 
 export function DeflashingEntry({ onCancel }: ProcessComponentProps) {
     const today = format(new Date(), 'yyyy-MM-dd')
@@ -10,7 +13,7 @@ export function DeflashingEntry({ onCancel }: ProcessComponentProps) {
 
     return (
         <ProcessScreen
-            icon={Scissors}
+            icon={CutOut}
             title="Deflashing Workflow"
             subtitle="Flash Removal — Finishing Stage"
             date={today}
@@ -21,10 +24,10 @@ export function DeflashingEntry({ onCancel }: ProcessComponentProps) {
                 <div className="relative">
                     <div className="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full scale-150 animate-pulse" />
                     <div className="relative h-40 w-40 rounded-sm bg-card border flex items-center justify-center">
-                        <Construction className="h-20 w-20 text-muted-foreground/30" />
-                        <Badge className="absolute -bottom-3 -left-3 bg-blue-600 text-white font-semibold px-4 py-1 rounded-lg uppercase tracking-widest text-mini">
+                        <Construction size={80} className="text-muted-foreground/30" />
+                        <Tag type="blue" className="absolute -bottom-3 -left-3 font-semibold uppercase tracking-widest">
                             Under Construction
-                        </Badge>
+                        </Tag>
                     </div>
                 </div>
 
@@ -56,15 +59,15 @@ export function DeflashingEntry({ onCancel }: ProcessComponentProps) {
                     </div>
 
                     <div className="pt-6 flex flex-wrap justify-center gap-2">
-                        <Badge variant="secondary" className="font-bold px-3 py-1 rounded-md text-tiny uppercase tracking-widest">
-                            <Scale className="h-3 w-3 mr-1.5" /> Yield Logic
-                        </Badge>
-                        <Badge variant="secondary" className="font-bold px-3 py-1 rounded-md text-tiny uppercase tracking-widest">
-                            <Timer className="h-3 w-3 mr-1.5" /> Worker Timer
-                        </Badge>
-                        <Badge variant="secondary" className="font-bold px-3 py-1 rounded-md text-tiny uppercase tracking-widest">
-                            <CheckCircle className="h-3 w-3 mr-1.5" /> Receipt Lock
-                        </Badge>
+                        <Tag type="gray" className="font-bold px-3 py-1 uppercase tracking-widest">
+                            <Scale size={12} className="mr-1.5" /> Yield Logic
+                        </Tag>
+                        <Tag type="gray" className="font-bold px-3 py-1 uppercase tracking-widest">
+                            <Timer size={12} className="mr-1.5" /> Worker Timer
+                        </Tag>
+                        <Tag type="gray" className="font-bold px-3 py-1 uppercase tracking-widest">
+                            <Checkmark size={12} className="mr-1.5" /> Receipt Lock
+                        </Tag>
                     </div>
                 </div>
             </div>

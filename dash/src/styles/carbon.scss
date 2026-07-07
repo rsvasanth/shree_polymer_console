@@ -1,0 +1,24 @@
+/*
+ * Carbon Design System entry point.
+ *
+ * Emits the full @carbon/react styles plus two theme zones:
+ *  - :root                        → white (light)
+ *  - [data-carbon-theme='g100']   → g100 (dark)
+ *
+ * The active zone is toggled on <html> by ThemeProvider, following
+ * prefers-color-scheme. All --cds-* custom properties flip with the zone,
+ * and src/index.css maps the legacy shadcn/Tailwind tokens onto them so
+ * not-yet-migrated screens inherit the Carbon palette too.
+ */
+@use '@carbon/react';
+@use '@carbon/react/scss/theme';
+@use '@carbon/react/scss/themes';
+
+:root {
+  @include theme.theme(themes.$white);
+}
+
+[data-carbon-theme='g100'] {
+  @include theme.theme(themes.$g100);
+  color-scheme: dark;
+}

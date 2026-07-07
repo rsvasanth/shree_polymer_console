@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { CheckCircle2, AlertCircle, Barcode, Loader2, BadgeCheck, ArrowRight } from 'lucide-react'
+import { Button } from '@carbon/react'
+import { TextInput } from '@carbon/react'
+import { TextArea } from '@carbon/react'
+import { InlineNotification } from '@carbon/react'
+import { Tile } from '@carbon/react'
+import { InlineLoading } from '@carbon/react'
+import { CheckmarkFilled, WarningFilled, Barcode, Certificate, ArrowRight } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
@@ -126,78 +126,115 @@ export function PDIREntry({ onComplete, onCancel }: ProcessComponentProps) {
     const good = (parseFloat(inspectedWeight) || 0) - (parseFloat(rejectedWeight) || 0)
 
     return (
-        <ProcessScreen icon={BadgeCheck} title="PDIR" subtitle="Pre-Dispatch Inspection — P → F" date={today} time={timeStr} onCancel={onCancel}>
+        <ProcessScreen icon={Certificate} title="PDIR" subtitle="Pre-Dispatch Inspection — P → F" date={today} time={timeStr} onCancel={onCancel}>
             <div className="flex flex-col gap-4 max-w-2xl">
-                {error && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
+                {error && <InlineNotification kind="error" title="" subtitle={error} lowContrast hideCloseButton />}
 
                 <form onSubmit={handleLotScan} className="flex gap-2 items-end">
                     <div className="flex-1">
-                        <Label className="text-xs uppercase tracking-wide opacity-70">Scan Lot / Batch</Label>
-                        <div className="relative">
-                            <Barcode className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 opacity-50" />
-                            <Input ref={lotInputRef} value={lotScan} onChange={e => setLotScan(e.target.value)} placeholder="Scan P-lot…" className="pl-8 font-mono" disabled={!!ctx} />
+                        <div className="text-xs uppercase tracking-wide opacity-70 mb-1">Scan Lot / Batch</div>
+                        <div className="relative flex items-center">
+                            <Barcode className="absolute left-2 z-10 opacity-50" size={16} />
+                            <TextInput
+                                id="lot-scan"
+                                ref={lotInputRef}
+                                value={lotScan}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotScan(e.target.value)}
+                                placeholder="Scan P-lot…"
+                                labelText=""
+                                className="pl-8 font-mono"
+                                disabled={!!ctx}
+                            />
                         </div>
                     </div>
-                    {!ctx && <Button type="submit" disabled={isValidating}>{isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Resolve'}</Button>}
-                    {ctx && <Button type="button" variant="outline" onClick={reset}>Reset</Button>}
+                    {!ctx && (
+                        <Button type="submit" kind="primary" disabled={isValidating} size="md">
+                            {isValidating ? <InlineLoading description="Resolving..." /> : 'Resolve'}
+                        </Button>
+                    )}
+                    {ctx && (
+                        <Button type="button" kind="secondary" onClick={reset} size="md">Reset</Button>
+                    )}
                 </form>
 
                 {ctx && (
-                    <Card>
-                        <CardContent className="pt-6 flex flex-col gap-4">
+                    <Tile>
+                        <div className="flex flex-col gap-4">
                             <div className="grid grid-cols-2 gap-3 text-sm">
                                 <div><span className="opacity-60">Item</span><p className="font-mono font-semibold">{ctx.item}</p></div>
                                 <div><span className="opacity-60">Mould</span><p className="font-mono font-semibold">{ctx.mould}</p></div>
                             </div>
-                            <div className="flex items-center gap-2 text-sm font-mono bg-muted/50 rounded px-3 py-2">
-                                <span>{ctx.batch_no}</span><ArrowRight className="h-3 w-3 opacity-50" /><span className="font-semibold text-green-700">{ctx.fg_batch}</span>
+                            <div className="flex items-center gap-2 text-sm font-mono bg-gray-100 rounded px-3 py-2">
+                                <span>{ctx.batch_no}</span>
+                                <ArrowRight size={12} className="opacity-50" />
+                                <span className="font-semibold text-green-700">{ctx.fg_batch}</span>
                                 <span className="opacity-50 text-xs ml-auto">P → F manufacture</span>
                             </div>
 
                             <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <Label className="text-xs uppercase tracking-wide opacity-70">Inspected Weight (Kg)</Label>
-                                    <Input value={inspectedWeight} onChange={e => setInspectedWeight(e.target.value)} placeholder="0.000" type="number" step="0.001" className="font-mono" />
-                                </div>
-                                <div>
-                                    <Label className="text-xs uppercase tracking-wide opacity-70">Rejected Weight (Kg)</Label>
-                                    <Input value={rejectedWeight} onChange={e => setRejectedWeight(e.target.value)} placeholder="0.000" type="number" step="0.001" className="font-mono" />
-                                </div>
+                                <TextInput
+                                    id="inspected-weight"
+                                    value={inspectedWeight}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInspectedWeight(e.target.value)}
+                                    placeholder="0.000"
+                                    type="number"
+                                    labelText="Inspected Weight (Kg)"
+                                    className="font-mono"
+                                />
+                                <TextInput
+                                    id="rejected-weight"
+                                    value={rejectedWeight}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRejectedWeight(e.target.value)}
+                                    placeholder="0.000"
+                                    type="number"
+                                    labelText="Rejected Weight (Kg)"
+                                    className="font-mono"
+                                />
                             </div>
                             {parseFloat(rejectedWeight) > 0 && (
-                                <div>
-                                    <Label className="text-xs uppercase tracking-wide opacity-70">Rejection Details</Label>
-                                    <Textarea value={rejectionReason} onChange={e => setRejectionReason(e.target.value)} placeholder="Defect details…" rows={2} />
-                                </div>
+                                <TextArea
+                                    id="rejection-reason"
+                                    value={rejectionReason}
+                                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRejectionReason(e.target.value)}
+                                    placeholder="Defect details…"
+                                    rows={2}
+                                    labelText="Rejection Details"
+                                />
                             )}
                             {good > 0 && (
                                 <p className="text-xs opacity-70">Good <b>{good.toFixed(3)} Kg</b> → {ctx.fg_batch} in F1-Store · Rejected → F1-Rejection</p>
                             )}
-                            <Button onClick={handleSubmit} disabled={isSubmitting} className="mt-1">
-                                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <BadgeCheck className="h-4 w-4 mr-2" />}
-                                Complete PDIR (P → F)
+                            <Button
+                                kind="primary"
+                                onClick={handleSubmit}
+                                disabled={isSubmitting}
+                                renderIcon={Certificate}
+                            >
+                                {isSubmitting ? 'Submitting…' : 'Complete PDIR (P → F)'}
                             </Button>
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 )}
 
                 {showResultModal && submissionResult && (
-                    <Card>
-                        <CardContent className="pt-6">
-                            <div className="flex items-center gap-2 mb-3">
-                                {submissionResult.status === 'Success' ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <Loader2 className="h-5 w-5 animate-spin" />}
-                                <span className="font-semibold">{submissionResult.status}</span>
-                                <span className="font-mono text-xs opacity-60">{submissionResult.reference_id}</span>
+                    <Tile>
+                        <div className="flex items-center gap-2 mb-3">
+                            {submissionResult.status === 'Success'
+                                ? <CheckmarkFilled size={20} className="text-green-600" />
+                                : <InlineLoading />}
+                            <span className="font-semibold">{submissionResult.status}</span>
+                            <span className="font-mono text-xs opacity-60">{submissionResult.reference_id}</span>
+                        </div>
+                        {submissionResult.results.map((r: any) => (
+                            <div key={r.target} className="flex items-center justify-between text-sm py-1">
+                                <span>{r.target}</span>
+                                <span className={r.status === 'Success' ? 'text-green-600' : r.status === 'Failed' ? 'text-red-600' : 'opacity-60'}>{r.status}</span>
                             </div>
-                            {submissionResult.results.map((r: any) => (
-                                <div key={r.target} className="flex items-center justify-between text-sm py-1">
-                                    <span>{r.target}</span>
-                                    <span className={r.status === 'Success' ? 'text-green-600' : r.status === 'Failed' ? 'text-red-600' : 'opacity-60'}>{r.status}</span>
-                                </div>
-                            ))}
-                            {submissionResult.status === 'Success' && <Button className="mt-3 w-full" onClick={() => { setShowResultModal(false); reset(); onComplete?.() }}>Next</Button>}
-                        </CardContent>
-                    </Card>
+                        ))}
+                        {submissionResult.status === 'Success' && (
+                            <Button kind="primary" className="mt-3 w-full" onClick={() => { setShowResultModal(false); reset(); onComplete?.() }}>Next</Button>
+                        )}
+                    </Tile>
                 )}
             </div>
         </ProcessScreen>

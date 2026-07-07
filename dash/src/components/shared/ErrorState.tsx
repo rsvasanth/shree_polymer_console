@@ -1,12 +1,15 @@
 import * as React from "react"
-import { AlertTriangle, RefreshCw, type LucideIcon } from "lucide-react"
+import { WarningAlt, Renew } from '@carbon/icons-react'
+import type { ComponentType } from 'react'
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import { Button } from '@carbon/react'
+
+type IconComponent = ComponentType<{ size?: number | string; className?: string }>
 
 export interface ErrorStateProps {
   title: string
   description?: string
-  icon?: LucideIcon
+  icon?: IconComponent
   onRetry?: () => void
   retryLabel?: string
   className?: string
@@ -15,7 +18,7 @@ export interface ErrorStateProps {
 export function ErrorState({
   title,
   description,
-  icon: Icon = AlertTriangle,
+  icon: Icon = WarningAlt,
   onRetry,
   retryLabel = "Retry",
   className,
@@ -39,12 +42,12 @@ export function ErrorState({
       )}
       {onRetry && (
         <Button
-          variant="outline"
+          kind="tertiary"
           size="sm"
           onClick={onRetry}
           className="mt-4"
+          renderIcon={Renew}
         >
-          <RefreshCw className="h-3.5 w-3.5 mr-2" aria-hidden="true" />
           {retryLabel}
         </Button>
       )}

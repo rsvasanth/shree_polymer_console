@@ -1,7 +1,7 @@
 import React from 'react';
-import { X, Copy, Check, Terminal } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@carbon/react';
 import { IconButton } from '@/components/shared/IconButton';
+import { Close, Copy, Checkmark, Terminal } from '@carbon/icons-react';
 import { useState } from 'react';
 
 interface PayloadPreviewProps {
@@ -23,7 +23,7 @@ export const PayloadPreview = ({ payload, onClose }: PayloadPreviewProps) => {
             <header className="p-4 border-b bg-muted/50 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                     <div className="p-2 bg-primary/10 rounded-lg">
-                        <Terminal className="h-5 w-5 text-primary" />
+                        <Terminal size={20} className="text-primary" />
                     </div>
                     <div>
                         <h3 className="text-lg font-bold uppercase tracking-tight">Full Payload Preview</h3>
@@ -31,31 +31,27 @@ export const PayloadPreview = ({ payload, onClose }: PayloadPreviewProps) => {
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
+                    <Button
+                        kind="secondary"
+                        size="sm"
                         onClick={handleCopy}
                         className="font-bold gap-2 bg-background border-2"
+                        renderIcon={copied ? Checkmark : Copy}
                     >
                         {copied ? (
-                            <>
-                                <Check className="h-4 w-4 text-green-600" />
-                                <span className="text-green-600">COPIED</span>
-                            </>
+                            <span className="text-green-600">COPIED</span>
                         ) : (
-                            <>
-                                <Copy className="h-4 w-4" />
-                                <span>COPY JSON</span>
-                            </>
+                            <span>COPY JSON</span>
                         )}
                     </Button>
                     <IconButton
                         aria-label="Close payload preview"
-                        variant="ghost"
+                        kind="ghost"
                         onClick={onClose}
                         className="hover:bg-red-500/10 hover:text-red-500"
+                        label="Close payload preview"
                     >
-                        <X className="h-6 w-6" />
+                        <Close size={24} />
                     </IconButton>
                 </div>
             </header>

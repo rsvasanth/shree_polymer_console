@@ -1,36 +1,29 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { IconButton } from '@/components/shared/IconButton'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Separator } from '@/components/ui/separator'
 import {
-    CheckCircle2,
-    AlertCircle,
+    Button,
+    TextInput,
+    InlineNotification,
+    Modal,
+    Tile,
+    InlineLoading,
+    Tag,
+} from '@carbon/react'
+import { IconButton } from '@/components/shared/IconButton'
+import {
+    CheckmarkFilled,
+    WarningFilled,
     Barcode,
-    Trash2,
+    TrashCan,
     Package,
     ArrowRight,
-    Loader2,
     Box,
-    Calendar,
-    Clock,
-    PlusCircle,
-    LayoutGrid,
-    Scale,
-    MapPin
-} from 'lucide-react'
+    AddFilled,
+    Grid,
+    Scales,
+    Location,
+} from '@carbon/icons-react'
 import { format } from 'date-fns'
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog"
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
@@ -298,7 +291,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                         <h2 className="text-base font-extrabold text-slate-900 leading-tight">Bin Scanning</h2>
                     </div>
 
-                    <Separator className="bg-slate-100" />
+                    <hr className="border-border" />
 
                     {/* Lot Scan (operator defaults to the logged-in user) */}
                     <div className="space-y-3 transition-all duration-200">
@@ -307,23 +300,26 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                         </label>
                         <div className="flex gap-2">
                             <div className="relative flex-1">
-                                <Barcode className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                                <Input
+                                <Barcode size={16} className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                                <TextInput
+                                    id="bbi-lot-barcode"
                                     ref={lotInputRef}
                                     value={productionLotBarcode}
                                     onChange={e => setProductionLotBarcode(e.target.value)}
                                     placeholder="Enter or scan production lot lot..."
+                                    labelText=""
                                     className="pl-10 h-11 font-mono text-sm font-bold text-primary border-slate-200 focus:border-primary bg-slate-50/50 hover:bg-slate-50 transition-all rounded-sm uppercase"
                                     onKeyDown={e => { if (e.key === 'Enter') handleLotScan() }}
                                     disabled={!!activeJobCard}
                                 />
                             </div>
                             <Button
+                                kind="primary"
                                 onClick={handleLotScan}
                                 disabled={!productionLotBarcode || isValidating || !!activeJobCard}
                                 className="h-11 px-6 bg-primary hover:bg-primary/90 text-primary-foreground font-bold uppercase tracking-wider text-[10px] rounded-sm transition-all"
                             >
-                                {isValidating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Lookup'}
+                                {isValidating ? <InlineLoading /> : 'Lookup'}
                             </Button>
                         </div>
 
@@ -334,7 +330,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                         <div className="h-2 w-2 rounded-full bg-success animate-pulse" />
                                         <span className="font-mono text-xs font-bold text-success select-all">Job Card: {activeJobCard.name}</span>
                                     </div>
-                                    <Badge className="bg-success text-white text-[9px] font-bold uppercase border-none py-0 h-4 rounded-sm">Valid</Badge>
+                                    <Tag type="green" size="sm" className="font-bold uppercase">Valid</Tag>
                                 </div>
                                 <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] font-semibold text-slate-600">
                                     <div>
@@ -362,7 +358,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                     onClick={() => { setActiveJobCard(null); setActiveBinData(null); }}
                                     className="h-8 w-8 text-slate-400 hover:text-danger hover:bg-danger-soft/20 absolute top-2 right-2 rounded-sm"
                                 >
-                                    <Trash2 className="w-4 h-4" />
+                                    <TrashCan size={16} className="w-4 h-4" />
                                 </IconButton>
                             </div>
                         )}
@@ -375,23 +371,26 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                         </label>
                         <div className="flex gap-2">
                             <div className="relative flex-1">
-                                <Box className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                                <Input
+                                <Box size={16} className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                                <TextInput
+                                    id="bbi-bin-barcode"
                                     ref={binInputRef}
                                     value={binBarcode}
                                     onChange={e => setBinBarcode(e.target.value)}
                                     placeholder="Enter or scan compound bin barcode..."
+                                    labelText=""
                                     className="pl-10 h-11 font-mono text-sm font-bold text-primary border-slate-200 focus:border-primary bg-slate-50/50 hover:bg-slate-50 transition-all rounded-sm uppercase"
                                     onKeyDown={e => { if (e.key === 'Enter') handleBinScan() }}
                                     disabled={!activeJobCard || !!activeBinData}
                                 />
                             </div>
                             <Button
+                                kind="primary"
                                 onClick={handleBinScan}
                                 disabled={!binBarcode || isValidating || !activeJobCard || !!activeBinData}
                                 className="h-11 px-6 bg-primary hover:bg-primary/90 text-primary-foreground font-bold uppercase tracking-wider text-[10px] rounded-sm transition-all"
                             >
-                                {isValidating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Validate'}
+                                {isValidating ? <InlineLoading /> : 'Validate'}
                             </Button>
                         </div>
 
@@ -402,7 +401,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                         <div className="h-2 w-2 rounded-full bg-success animate-pulse" />
                                         <span className="font-mono text-xs font-bold text-success select-all">Bin: {activeBinData.name}</span>
                                     </div>
-                                    <Badge className="bg-success text-white text-[9px] font-bold uppercase border-none py-0 h-4 rounded-sm">Valid</Badge>
+                                    <Tag type="green" size="sm" className="font-bold uppercase">Valid</Tag>
                                 </div>
                                 <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] font-semibold text-slate-600">
                                     <div>
@@ -430,21 +429,22 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                     onClick={() => setActiveBinData(null)}
                                     className="h-8 w-8 text-slate-400 hover:text-danger hover:bg-danger-soft/20 absolute top-2 right-2 rounded-sm"
                                 >
-                                    <Trash2 className="w-4 h-4" />
+                                    <TrashCan size={16} className="w-4 h-4" />
                                 </IconButton>
                             </div>
                         )}
                     </div>
 
-                    <Separator className="bg-slate-100 my-1" />
+                    <hr className="border-border my-1" />
 
                     {/* Add to Issue List Button */}
                     <Button
+                        kind="primary"
                         onClick={handleAddDraft}
                         disabled={!activeJobCard || !activeBinData}
+                        renderIcon={AddFilled}
                         className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-extrabold uppercase tracking-widest text-[11px] rounded-sm transition-all"
                     >
-                        <PlusCircle className="w-4 h-4 mr-2" />
                         Add Bin to Issue List
                     </Button>
                 </div>
@@ -454,9 +454,9 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                     {/* Header */}
                     <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
                         <div className="flex items-center gap-2">
-                            <LayoutGrid className="w-4 h-4 text-primary" />
+                            <Grid size={16} className="w-4 h-4 text-primary" />
                             <span className="font-extrabold uppercase tracking-wider text-xs text-slate-700">Draft Issue</span>
-                            <Badge className="bg-primary/10 text-primary border-none text-[10px] font-bold ml-1 rounded-sm px-2 py-0.5">{draftItems.length}</Badge>
+                            <Tag type="blue" size="sm" className="font-bold ml-1">{draftItems.length}</Tag>
                         </div>
                         <div className="flex items-center gap-3">
                             <span className="text-[9px] font-bold uppercase text-slate-400 tracking-wider">Total Weight</span>
@@ -473,7 +473,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                 <div className="relative">
                                     <div className="absolute inset-0 bg-primary/5 blur-3xl rounded-full scale-150 animate-pulse" />
                                     <div className="relative h-20 w-20 rounded-sm bg-white border border-slate-200/60 flex items-center justify-center transform -rotate-3 shadow-sm">
-                                        <Box className="h-8 w-8 text-slate-300" />
+                                        <Box size={32} className="h-8 w-8 text-slate-300" />
                                     </div>
                                 </div>
                                 <div className="space-y-1.5 max-w-xs">
@@ -514,7 +514,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                                                 onClick={() => handleRemoveAsset(asset.id)}
                                                 className="opacity-0 group-hover:opacity-100 transition-all rounded-sm h-8 w-8 bg-danger-soft text-danger border-none hover:bg-danger hover:text-white"
                                             >
-                                                <Trash2 className="w-3.5 h-3.5" />
+                                                <TrashCan size={14} className="w-3.5 h-3.5" />
                                             </IconButton>
                                         </div>
                                     </div>
@@ -526,7 +526,7 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                     {/* Footer Actions */}
                     <div className="p-4 bg-white border-t border-slate-200 flex items-center justify-between gap-4 shrink-0">
                         <Button
-                            variant="ghost"
+                            kind="ghost"
                             onClick={onCancel}
                             disabled={isSubmitting}
                             className="font-bold uppercase tracking-wider text-[10px] text-slate-400 hover:text-slate-700 hover:bg-slate-50 h-11 px-4 rounded-sm"
@@ -535,62 +535,51 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                         </Button>
 
                         <Button
+                            kind="primary"
                             className="h-11 px-6 bg-primary hover:bg-primary/90 text-primary-foreground font-extrabold uppercase tracking-widest text-[11px] rounded-sm flex items-center gap-2 transition-all active:scale-[0.98]"
                             onClick={handleSubmit}
                             disabled={draftItems.length === 0 || isSubmitting}
+                            renderIcon={isSubmitting ? InlineLoading : ArrowRight}
                         >
-                            {isSubmitting ? (
-                                <>
-                                    <Loader2 className="w-4 h-4 animate-spin text-primary-foreground" />
-                                    Processing...
-                                </>
-                            ) : (
-                                <>
-                                    Commit Issue
-                                    <div className="p-1 bg-white/20 rounded-sm">
-                                        <ArrowRight className="w-3.5 h-3.5 text-white" />
-                                    </div>
-                                </>
-                            )}
+                            {isSubmitting ? 'Processing...' : 'Commit Issue'}
                         </Button>
                     </div>
                 </div>
             </div>
 
             {error && (
-                <Alert variant="destructive" className="bg-red-50 border-red-200 rounded-sm shrink-0">
-                    <AlertCircle className="h-4 w-4 text-red-600" />
-                    <AlertDescription className="text-xs font-bold text-red-700 uppercase tracking-tight pl-2">
-                        {error}
-                    </AlertDescription>
-                </Alert>
+                <InlineNotification
+                    kind="error"
+                    lowContrast
+                    hideCloseButton
+                    subtitle={error}
+                    className="rounded-sm shrink-0"
+                />
             )}
 
             {/* Success Modal */}
-            <Dialog open={showSuccessModal} onOpenChange={handleSuccessClose}>
-                <DialogContent className="sm:max-w-md bg-slate-900 border-slate-800 text-white">
-                    <div className="flex flex-col items-center justify-center p-8 text-center space-y-6">
-                        <div className="relative">
-                            <div className="absolute inset-0 bg-emerald-500/20 blur-3xl rounded-full scale-150 animate-pulse" />
-                            <div className="relative h-20 w-20 rounded-full bg-emerald-500 flex items-center justify-center/20">
-                                <CheckCircle2 className="w-10 h-10 text-white" />
-                            </div>
+            <Modal
+                open={showSuccessModal}
+                onRequestClose={handleSuccessClose}
+                primaryButtonText="Return to Desk"
+                onRequestSubmit={handleSuccessClose}
+                modalHeading="Bin Issue Committed"
+            >
+                <div className="flex flex-col items-center justify-center p-8 text-center space-y-6">
+                    <div className="relative">
+                        <div className="absolute inset-0 bg-emerald-500/20 blur-3xl rounded-full scale-150 animate-pulse" />
+                        <div className="relative h-20 w-20 rounded-full bg-emerald-500 flex items-center justify-center/20">
+                            <CheckmarkFilled size={40} className="w-10 h-10 text-white" />
                         </div>
-                        <div className="space-y-2">
-                            <h3 className="text-2xl font-semibold uppercase tracking-tighter leading-none">Bin Issue Committed</h3>
-                            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest opacity-70 leading-relaxed max-w-[200px]">
-                                Bin reservation queued for Ops synchronization.
-                            </p>
-                        </div>
-                        <Button
-                            onClick={handleSuccessClose}
-                            className="w-full h-12 bg-white text-slate-900 hover:bg-slate-100 font-semibold uppercase tracking-widest rounded-sm"
-                        >
-                            Return to Desk
-                        </Button>
                     </div>
-                </DialogContent>
-            </Dialog>
+                    <div className="space-y-2">
+                        <h3 className="text-2xl font-semibold uppercase tracking-tighter leading-none">Bin Issue Committed</h3>
+                        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest opacity-70 leading-relaxed max-w-[200px]">
+                            Bin reservation queued for Ops synchronization.
+                        </p>
+                    </div>
+                </div>
+            </Modal>
         </ProcessScreen>
     )
 }

@@ -1,7 +1,6 @@
 import { useFrappeGetCall } from "frappe-react-sdk"
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
-import { Progress } from "@/components/ui/progress"
-import { Target, TrendingUp } from "lucide-react"
+import { Tile, ProgressBar } from "@carbon/react"
+import { Target, ArrowUp } from "@carbon/icons-react"
 
 export function ShiftProgress() {
     const today = new Date().toISOString().split('T')[0]
@@ -22,30 +21,35 @@ export function ShiftProgress() {
     const percentage = Math.min(Math.round((count / target) * 100), 100)
 
     return (
-        <Card className="bg-background/50">
-            <CardHeader className="border-b-2 border-primary/10 py-3">
-                <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center justify-between">
+        <Tile className="bg-background/50 p-0">
+            <div className="border-b-2 border-primary/10 py-3 px-4">
+                <div className="text-sm font-semibold uppercase tracking-widest flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                        <Target className="h-4 w-4 text-purple-500" />
+                        <Target size={16} className="text-purple-500" />
                         Shift Progress
                     </div>
                     <span className="text-xs font-semibold text-purple-500">{percentage}%</span>
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4">
+                </div>
+            </div>
+            <div className="p-4">
                 <div className="flex items-center justify-between mb-4">
                     <div className="flex flex-col">
                         <span className="text-3xl font-semibold tabular-nums">{count}</span>
                         <span className="text-mini font-bold uppercase opacity-60">Actual Batches</span>
                     </div>
-                    <TrendingUp className="h-8 w-8 text-primary/20" />
+                    <ArrowUp size={32} className="text-primary/20" />
                     <div className="flex flex-col items-end">
                         <span className="text-3xl font-semibold tabular-nums">{target}</span>
                         <span className="text-mini font-bold uppercase opacity-60">Daily Target</span>
                     </div>
                 </div>
-                <Progress value={percentage} className="h-6 rounded-none border-2 border-primary/20 bg-primary/5" />
-            </CardContent>
-        </Card>
+                <ProgressBar
+                    value={percentage}
+                    label="Shift progress"
+                    hideLabel
+                    className="h-6 rounded-none border-2 border-primary/20 bg-primary/5"
+                />
+            </div>
+        </Tile>
     )
 }

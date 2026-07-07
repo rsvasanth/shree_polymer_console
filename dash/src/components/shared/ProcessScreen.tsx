@@ -1,9 +1,9 @@
 import * as React from 'react'
 import { format } from 'date-fns'
-import { CheckCircle2, Loader2, type LucideIcon } from 'lucide-react'
-import { Label } from '@/components/ui/label'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
+import type { ComponentType } from 'react'
+type IconComponent = ComponentType<{ size?: number | string; className?: string }>
+import { Button, InlineLoading, TextInput } from '@carbon/react'
+import { CheckmarkFilled } from '@carbon/icons-react'
 
 /**
  * Shared layout shell for every process entry screen.
@@ -19,7 +19,7 @@ export interface ProcessScreenPrimaryAction {
     onClick: () => void
     disabled?: boolean
     loading?: boolean
-    icon?: LucideIcon
+    icon?: IconComponent
 }
 
 export interface ProcessScreenFooterRight {
@@ -34,7 +34,7 @@ export interface ProcessScreenFooter {
 }
 
 export interface ProcessScreenProps {
-    icon: LucideIcon
+    icon: IconComponent
     title: string
     subtitle?: string
 
@@ -113,15 +113,15 @@ export function ProcessScreen({
                 <div className="flex items-center gap-4">
                     {date !== undefined && (
                         <div className="flex items-center gap-2">
-                            <Label className="text-mini text-muted-foreground">
+                            <label className="text-mini text-muted-foreground">
                                 {dateLabel}
-                            </Label>
+                            </label>
                             {canEditDateTime && onDateChange ? (
-                                <Input
+                                <input
                                     type="date"
                                     value={date}
                                     onChange={(e) => onDateChange(e.target.value)}
-                                    className="w-36 tabular"
+                                    className="w-36 tabular border border-border rounded px-2 py-1 text-sm"
                                 />
                             ) : (
                                 <span className="text-sm font-medium text-foreground tabular">
@@ -132,15 +132,15 @@ export function ProcessScreen({
                     )}
                     {time !== undefined && (
                         <div className="flex items-center gap-2">
-                            <Label className="text-mini text-muted-foreground">
+                            <label className="text-mini text-muted-foreground">
                                 {timeLabel}
-                            </Label>
+                            </label>
                             {canEditDateTime && onTimeChange ? (
-                                <Input
+                                <input
                                     type="time"
                                     value={time}
                                     onChange={(e) => onTimeChange(e.target.value)}
-                                    className="w-28 tabular"
+                                    className="w-28 tabular border border-border rounded px-2 py-1 text-sm"
                                 />
                             ) : (
                                 <span className="text-sm font-medium text-foreground tabular">
@@ -157,8 +157,8 @@ export function ProcessScreen({
                     {headerActions}
                     {onCancel && (
                         <Button
+                            kind="secondary"
                             size="sm"
-                            variant="outline"
                             onClick={onCancel}
                         >
                             Cancel
@@ -166,17 +166,17 @@ export function ProcessScreen({
                     )}
                     {primaryAction && (
                         <Button
+                            kind="primary"
                             size="sm"
-                            variant="success"
                             onClick={primaryAction.onClick}
                             disabled={primaryAction.disabled || primaryAction.loading}
                         >
                             {primaryAction.loading ? (
-                                <Loader2 className="w-4 h-4 animate-spin" />
+                                <InlineLoading />
                             ) : PrimaryIcon ? (
                                 <PrimaryIcon className="w-4 h-4" />
                             ) : (
-                                <CheckCircle2 className="w-4 h-4" />
+                                <CheckmarkFilled size={16} />
                             )}
                             <span>{primaryAction.label}</span>
                         </Button>

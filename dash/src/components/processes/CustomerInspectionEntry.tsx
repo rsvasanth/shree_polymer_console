@@ -1,12 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { CheckCircle2, AlertCircle, Barcode, Loader2, ShieldCheck, XCircle, ListChecks } from 'lucide-react'
+import { Button, TextInput, TextArea, InlineNotification, Tag, Tile, InlineLoading } from '@carbon/react'
+import { CheckmarkFilled, WarningFilled, Barcode, Security, Misuse, Task } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
@@ -104,30 +99,55 @@ export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessCompone
     const allDone = ctx && ctx.operations.every(o => o.gate_cleared)
 
     return (
-        <ProcessScreen icon={ShieldCheck} title="Customer Inspection" subtitle="Per-operation gate" date={today} time={timeStr} onCancel={onCancel}>
+        <ProcessScreen icon={Security} title="Customer Inspection" subtitle="Per-operation gate" date={today} time={timeStr} onCancel={onCancel}>
             <div className="flex flex-col gap-4 max-w-3xl">
-                {error && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{error}</AlertDescription></Alert>}
+                {error && (
+                    <InlineNotification
+                        kind="error"
+                        lowContrast
+                        hideCloseButton
+                        title="Error"
+                        subtitle={error}
+                    />
+                )}
                 {recap && (
-                    <Alert>
-                        <AlertDescription>Recorded <b>{recap.result}</b> for <b>{recap.operation}</b> · {recap.name}</AlertDescription>
-                    </Alert>
+                    <InlineNotification
+                        kind="success"
+                        lowContrast
+                        hideCloseButton
+                        title=""
+                        subtitle={`Recorded ${recap.result} for ${recap.operation} · ${recap.name}`}
+                    />
                 )}
 
                 <form onSubmit={handleLotScan} className="flex gap-2 items-end">
                     <div className="flex-1">
-                        <Label className="text-xs uppercase tracking-wide opacity-70">Scan Lot / Batch</Label>
+                        <span className="text-xs uppercase tracking-wide opacity-70 block mb-1">Scan Lot / Batch</span>
                         <div className="relative">
                             <Barcode className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 opacity-50" />
-                            <Input ref={lotInputRef} value={lotScan} onChange={e => setLotScan(e.target.value)} placeholder="Scan P-lot…" className="pl-8 font-mono" disabled={!!ctx} />
+                            <TextInput
+                                id="lot-scan-input"
+                                labelText=""
+                                ref={lotInputRef}
+                                value={lotScan}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotScan(e.target.value)}
+                                placeholder="Scan P-lot…"
+                                className="pl-8 font-mono"
+                                disabled={!!ctx}
+                            />
                         </div>
                     </div>
-                    {!ctx && <Button type="submit" disabled={isValidating}>{isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Resolve'}</Button>}
-                    {ctx && <Button type="button" variant="outline" onClick={reset}>Reset</Button>}
+                    {!ctx && (
+                        <Button type="submit" kind="primary" disabled={isValidating}>
+                            {isValidating ? <InlineLoading description="Resolving…" /> : 'Resolve'}
+                        </Button>
+                    )}
+                    {ctx && <Button type="button" kind="ghost" onClick={reset}>Reset</Button>}
                 </form>
 
                 {ctx && (
-                    <Card>
-                        <CardContent className="pt-6 flex flex-col gap-4">
+                    <Tile>
+                        <div className="pt-6 flex flex-col gap-4">
                             <div className="grid grid-cols-3 gap-3 text-sm">
                                 <div><span className="opacity-60">Lot</span><p className="font-mono font-semibold">{ctx.lot_number}</p></div>
                                 <div><span className="opacity-60">Item</span><p className="font-mono font-semibold">{ctx.item}</p></div>
@@ -136,7 +156,7 @@ export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessCompone
 
                             {/* Per-op status list */}
                             <div className="border rounded">
-                                <div className="px-3 py-2 text-xs uppercase tracking-wide opacity-60 border-b flex items-center gap-2"><ListChecks className="h-3 w-3" /> Operations Requiring Customer Inspection</div>
+                                <div className="px-3 py-2 text-xs uppercase tracking-wide opacity-60 border-b flex items-center gap-2"><Task size={12} /> Operations Requiring Customer Inspection</div>
                                 {ctx.operations.map(op => (
                                     <button
                                         key={op.operation}
@@ -150,7 +170,7 @@ export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessCompone
                                         }`}
                                     >
                                         <div className="flex items-center gap-2">
-                                            {op.gate_cleared ? <CheckCircle2 className="h-4 w-4 text-green-600" /> : <ShieldCheck className="h-4 w-4 opacity-50" />}
+                                            {op.gate_cleared ? <CheckmarkFilled size={16} className="text-green-600" /> : <Security size={16} className="opacity-50" />}
                                             <span className="font-medium">{op.operation}</span>
                                             {op.qc_template && <span className="text-xs opacity-60 font-mono">({op.qc_template})</span>}
                                         </div>
@@ -162,36 +182,53 @@ export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessCompone
                             </div>
 
                             {allDone ? (
-                                <Alert>
-                                    <CheckCircle2 className="h-4 w-4 text-green-600" />
-                                    <AlertDescription>All required customer inspections are <b>Pass</b>. Pickups can proceed.</AlertDescription>
-                                </Alert>
+                                <InlineNotification
+                                    kind="success"
+                                    lowContrast
+                                    hideCloseButton
+                                    title=""
+                                    subtitle="All required customer inspections are Pass. Pickups can proceed."
+                                />
                             ) : (
                                 <>
                                     <div>
-                                        <Label className="text-xs uppercase tracking-wide opacity-70">Inspector (optional)</Label>
-                                        <Input value={employee} onChange={e => setEmployee(e.target.value)} placeholder="Scan inspector ID…" className="font-mono" />
+                                        <span className="text-xs uppercase tracking-wide opacity-70 block mb-1">Inspector (optional)</span>
+                                        <TextInput
+                                            id="employee-input"
+                                            labelText=""
+                                            value={employee}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmployee(e.target.value)}
+                                            placeholder="Scan inspector ID…"
+                                            className="font-mono"
+                                        />
                                     </div>
                                     <div>
-                                        <Label className="text-xs uppercase tracking-wide opacity-70">Notes / Defects</Label>
-                                        <Textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Inspection notes…" rows={3} />
+                                        <span className="text-xs uppercase tracking-wide opacity-70 block mb-1">Notes / Defects</span>
+                                        <TextArea
+                                            id="notes-input"
+                                            labelText=""
+                                            value={notes}
+                                            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNotes(e.target.value)}
+                                            placeholder="Inspection notes…"
+                                            rows={3}
+                                        />
                                     </div>
                                     <div className="grid grid-cols-2 gap-3">
-                                        <Button onClick={() => submit('Pass')} disabled={isSubmitting || !selectedOp} className="bg-green-600 hover:bg-green-700">
-                                            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />} Pass for {selectedOp || '—'}
+                                        <Button kind="primary" onClick={() => submit('Pass')} disabled={isSubmitting || !selectedOp} className="bg-green-600 hover:bg-green-700" renderIcon={CheckmarkFilled}>
+                                            {isSubmitting ? <InlineLoading description="Saving…" /> : `Pass for ${selectedOp || '—'}`}
                                         </Button>
-                                        <Button onClick={() => submit('Fail')} disabled={isSubmitting || !selectedOp} variant="destructive">
-                                            <XCircle className="h-4 w-4 mr-2" /> Fail
+                                        <Button kind="danger" onClick={() => submit('Fail')} disabled={isSubmitting || !selectedOp} renderIcon={Misuse}>
+                                            Fail
                                         </Button>
                                     </div>
                                 </>
                             )}
 
                             {allDone && (
-                                <Button className="mt-1 w-full" onClick={() => { reset(); onComplete?.() }}>Next Lot</Button>
+                                <Button kind="primary" className="mt-1 w-full" onClick={() => { reset(); onComplete?.() }}>Next Lot</Button>
                             )}
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 )}
             </div>
         </ProcessScreen>

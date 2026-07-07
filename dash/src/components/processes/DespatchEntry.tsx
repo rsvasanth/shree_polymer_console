@@ -1,5 +1,5 @@
-import { Badge } from '@/components/ui/badge'
-import { Truck, Construction, Navigation, ListChecks, History } from 'lucide-react'
+import { Tag } from '@carbon/react'
+import { DeliveryTruck, Construction, ListChecked, Time } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
@@ -10,7 +10,7 @@ export function DespatchEntry({ onCancel }: ProcessComponentProps) {
 
     return (
         <ProcessScreen
-            icon={Truck}
+            icon={DeliveryTruck}
             title="Dispatch Core"
             subtitle="Logistics Gate — Unit 1 Transfer"
             date={today}
@@ -21,10 +21,10 @@ export function DespatchEntry({ onCancel }: ProcessComponentProps) {
                 <div className="relative">
                     <div className="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full scale-150 animate-pulse" />
                     <div className="relative h-40 w-40 rounded-sm bg-card border flex items-center justify-center">
-                        <Construction className="h-20 w-20 text-muted-foreground/30" />
-                        <Badge className="absolute -bottom-3 -left-3 bg-blue-600 text-white font-semibold px-4 py-1 rounded-lg uppercase tracking-widest text-mini">
+                        <Construction size={80} className="text-muted-foreground/30" />
+                        <Tag type="blue" className="absolute -bottom-3 -left-3 font-semibold uppercase tracking-widest">
                             Logic Standby
-                        </Badge>
+                        </Tag>
                     </div>
                 </div>
 
@@ -56,15 +56,15 @@ export function DespatchEntry({ onCancel }: ProcessComponentProps) {
                     </div>
 
                     <div className="pt-6 flex flex-wrap justify-center gap-2">
-                        <Badge variant="secondary" className="font-bold px-3 py-1 rounded-md text-tiny uppercase tracking-widest">
-                            <Navigation className="h-3 w-3 mr-1.5" /> Route Tracking
-                        </Badge>
-                        <Badge variant="secondary" className="font-bold px-3 py-1 rounded-md text-tiny uppercase tracking-widest">
-                            <ListChecks className="h-3 w-3 mr-1.5" /> Manifest Print
-                        </Badge>
-                        <Badge variant="secondary" className="font-bold px-3 py-1 rounded-md text-tiny uppercase tracking-widest">
-                            <History className="h-3 w-3 mr-1.5" /> Transfer Audit
-                        </Badge>
+                        <Tag type="gray" className="font-bold px-3 py-1 uppercase tracking-widest">
+                            <DeliveryTruck size={12} className="mr-1.5" /> Route Tracking
+                        </Tag>
+                        <Tag type="gray" className="font-bold px-3 py-1 uppercase tracking-widest">
+                            <ListChecked size={12} className="mr-1.5" /> Manifest Print
+                        </Tag>
+                        <Tag type="gray" className="font-bold px-3 py-1 uppercase tracking-widest">
+                            <Time size={12} className="mr-1.5" /> Transfer Audit
+                        </Tag>
                     </div>
                 </div>
             </div>

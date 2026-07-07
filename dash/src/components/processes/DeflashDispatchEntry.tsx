@@ -1,32 +1,26 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
-    CheckCircle2,
-    AlertCircle,
+    Button,
+    TextInput,
+    InlineNotification,
+    Modal,
+    Tile,
+    InlineLoading,
+} from '@carbon/react'
+import {
+    CheckmarkFilled,
+    ErrorFilled,
     Barcode,
-    Loader2,
-    PackageX,
-    Truck,
+    DeliveryTruck,
     ArrowRight,
-    Hash,
-    AlertTriangle,
+    Hashtag,
+    WarningAltFilled,
     Printer,
-} from 'lucide-react'
+    Box,
+} from '@carbon/icons-react'
 import { printLabel } from '@/lib/printLabel'
 import { format } from 'date-fns'
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription,
-    DialogFooter,
-} from '@/components/ui/dialog'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
@@ -94,7 +88,6 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
     } | null>(null)
 
     useEffect(() => {
-        // Vendor is the first field now — focus it on mount.
         setTimeout(() => vendorInputRef.current?.focus(), 50)
     }, [])
 
@@ -140,8 +133,6 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
         try {
             const result = await validateLot({ lot_no: lotScan.trim() }) as any
             let msg = result?.message || result
-            // Received via Material Receipt (no Work Plan) — confirm with the operator,
-            // then re-validate with accept_mr so the received stock is accepted.
             if (!msg?.ok && msg?.status === 'NeedsConfirmation' && msg?.is_mr_stock) {
                 if (!window.confirm(msg.message || 'This lot came from Material Receipt with no Work Plan. Accept it?')) {
                     setLotScan('')
@@ -169,9 +160,6 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
             })
             const sysNos = parseInt(msg.qty_nos) || 0
             if (sysNos > 0) setQtyOverride(String(sysNos))
-            // Product Weight (Kg) — pre-fill with the system-computed Kg weight
-            // (Nos * one_no_qty_equal_kgs from the mould spec). Operator can
-            // override with the observed scale weight if it differs.
             setProductWeight(systemWeightKg > 0 ? systemWeightKg.toFixed(3) : '')
         } catch (err: any) {
             setError(err.message || 'Failed to validate lot')
@@ -219,10 +207,8 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
             return
         }
 
-        // Weight mismatch check: compare observed productWeight against system weight
         const observedWeight = parseFloat(productWeight)
         if (observedWeight > 0) {
-            // System weight is always the stock-cache Kg qty — NOT qtyOverride (which is Nos)
             const systemWeight = lot.qty
             const diff = Math.abs(observedWeight - systemWeight)
             if (diff > DEFAULT_TOLERANCE_KG) {
@@ -289,7 +275,6 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
     }
 
     const handleMismatchConfirm = async () => {
-        // Create the weight mismatch record on the backend
         if (mismatchInfo && lot && vendor) {
             try {
                 await createWeightMismatch({
@@ -307,7 +292,6 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                     tolerance_kg: DEFAULT_TOLERANCE_KG,
                 })
             } catch (e) {
-                // Log but don't block — mismatch will be flagged in the UI regardless
                 console.warn('Weight mismatch record creation failed:', e)
             }
         }
@@ -330,7 +314,7 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
 
     return (
         <ProcessScreen
-            icon={PackageX}
+            icon={Box}
             title="Deflash Dispatch Entry"
             subtitle="Send lots to deflashing vendor — U2-Store → Vendor"
             date={format(now, 'yyyy-MM-dd')}
@@ -338,58 +322,61 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
             onCancel={onCancel}
         >
             {error && (
-                <Alert className="mx-4 mt-4 py-2 px-4 bg-red-600 border-2 border-red-900 font-semibold animate-in zoom-in-95 duration-200">
-                    <AlertCircle className="h-4 w-4 mr-2" />
-                    <AlertDescription>{error}</AlertDescription>
-                </Alert>
+                <InlineNotification
+                    kind="error"
+                    title={error}
+                    lowContrast
+                    hideCloseButton
+                />
             )}
 
             <div className="flex-1 overflow-auto p-4 space-y-4">
                 {/* Vendor scan */}
-                <Card className={`border-2 ${vendor ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200'} shadow-sm`}>
-                    <CardContent className="p-4 space-y-3">
-                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                            <Truck className="w-3.5 h-3.5" /> Scan Deflashing Vendor
-                        </Label>
+                <Tile className={`border-2 ${vendor ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200'}`}>
+                    <div className="space-y-3">
+                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
+                            <DeliveryTruck size={14} /> Scan Deflashing Vendor
+                        </label>
                         {vendor ? (
                             <div className="flex items-center justify-between">
                                 <div>
                                     <p className="font-mono font-bold text-base flex items-center gap-2">
-                                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                                        <CheckmarkFilled size={16} className="text-emerald-600" />
                                         {vendor.vendor_warehouse_id}
                                     </p>
                                     <p className="text-xs text-muted-foreground">{vendor.vendor_warehouse}</p>
                                 </div>
-                                <Button variant="ghost" size="sm" onClick={reset}>Clear & Rescan</Button>
+                                <Button kind="ghost" size="sm" onClick={reset}>Clear & Rescan</Button>
                             </div>
                         ) : (
                             <form onSubmit={handleVendorScan} className="flex gap-2">
                                 <div className="relative flex-1">
-                                    <Input
+                                    <TextInput
+                                        id="vendor-scan"
                                         ref={vendorInputRef}
+                                        labelText=""
                                         value={vendorScan}
                                         onChange={(e) => setVendorScan(e.target.value)}
                                         placeholder="Scan vendor code (e.g. DF039)..."
-                                        className="pl-10 font-mono text-lg h-12"
+                                        className="font-mono text-lg"
                                         disabled={isValidating}
                                     />
-                                    <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                                 </div>
-                                <Button type="submit" disabled={isValidating || !vendorScan.trim()} className="h-12 px-6">
-                                    {isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Lookup'}
+                                <Button type="submit" disabled={isValidating || !vendorScan.trim()} kind="primary" className="h-12 px-6">
+                                    {isValidating ? <InlineLoading /> : 'Lookup'}
                                 </Button>
                             </form>
                         )}
-                    </CardContent>
-                </Card>
+                    </div>
+                </Tile>
 
                 {/* Lot scan — only shown after vendor is set */}
                 {vendor && (
-                    <Card className={`border-2 ${lot ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200'} shadow-sm`}>
-                        <CardContent className="p-4 space-y-3">
-                            <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                                <Barcode className="w-3.5 h-3.5" /> Scan Lot Number
-                            </Label>
+                    <Tile className={`border-2 ${lot ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200'}`}>
+                        <div className="space-y-3">
+                            <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
+                                <Barcode size={14} /> Scan Lot Number
+                            </label>
                             {lot ? (
                                 <div className="grid grid-cols-2 gap-3 text-sm">
                                     <div>
@@ -412,204 +399,182 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                             ) : (
                                 <form onSubmit={handleLotScan} className="flex gap-2">
                                     <div className="relative flex-1">
-                                        <Input
+                                        <TextInput
+                                            id="lot-scan"
                                             ref={lotInputRef}
+                                            labelText=""
                                             value={lotScan}
                                             onChange={(e) => setLotScan(e.target.value)}
                                             placeholder="Scan lot barcode..."
-                                            className="pl-10 font-mono text-lg h-12"
+                                            className="font-mono text-lg"
                                             disabled={isValidating}
                                         />
-                                        <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                                     </div>
-                                    <Button type="submit" disabled={isValidating || !lotScan.trim()} className="h-12 px-6">
-                                        {isValidating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Lookup'}
+                                    <Button type="submit" disabled={isValidating || !lotScan.trim()} kind="primary" className="h-12 px-6">
+                                        {isValidating ? <InlineLoading /> : 'Lookup'}
                                     </Button>
                                 </form>
                             )}
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 )}
 
                 {/* Qty + weight confirmation */}
                 {lot && (
-                    <Card className="border-2 border-blue-200 bg-blue-50/30">
-                        <CardContent className="p-4 space-y-4">
-                            <Label className="text-mini uppercase font-semibold text-slate-600 tracking-widest flex items-center gap-1.5">
-                                <Hash className="w-3.5 h-3.5" /> Dispatch Quantity
-                            </Label>
+                    <Tile className="border-2 border-blue-200 bg-blue-50/30">
+                        <div className="space-y-4">
+                            <label className="text-mini uppercase font-semibold text-slate-600 tracking-widest flex items-center gap-1.5">
+                                <Hashtag size={14} /> Dispatch Quantity
+                            </label>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-1.5">
-                                    <Label className="text-xs">Qty (Nos)</Label>
-                                    <Input
+                                    <TextInput
+                                        id="qty-override"
+                                        labelText="Qty (Nos)"
                                         type="number"
                                         min="0"
                                         value={qtyOverride}
                                         onChange={(e) => setQtyOverride(e.target.value)}
-                                        className="font-mono text-lg h-12"
+                                        className="font-mono text-lg"
+                                        helperText={`From lot: ${lot.qty_nos > 0 ? `${lot.qty_nos} Nos` : lot.qty}`}
                                     />
-                                    <p className="text-xs text-muted-foreground">
-                                        From lot: {lot.qty_nos > 0 ? `${lot.qty_nos} Nos` : lot.qty}
-                                    </p>
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label className="text-xs">Product Weight (Kg)</Label>
-                                    <Input
+                                    <TextInput
+                                        id="product-weight"
+                                        labelText="Product Weight (Kg)"
                                         type="number"
                                         min="0"
                                         step="0.001"
                                         value={productWeight}
                                         onChange={(e) => setProductWeight(e.target.value)}
-                                        className="font-mono text-lg h-12"
+                                        className="font-mono text-lg"
                                         placeholder="0.000"
                                     />
                                 </div>
                             </div>
                             <div className="bg-blue-100 border border-blue-300 rounded-lg p-3">
                                 <p className="text-blue-800 font-semibold text-sm flex items-center gap-2">
-                                    <ArrowRight className="h-4 w-4" />
+                                    <ArrowRight size={16} />
                                     {lot.source_warehouse} → {vendor!.vendor_warehouse_id}
                                 </p>
                             </div>
                             <Button
                                 onClick={handleSubmit}
                                 disabled={!parseFloat(qtyOverride) || isSubmitting}
-                                className="w-full h-14 text-base font-semibold"
+                                kind="primary"
+                                className="w-full"
+                                size="lg"
                             >
                                 {isSubmitting ? (
-                                    <><Loader2 className="h-5 w-5 animate-spin mr-2" /> Dispatching...</>
+                                    <InlineLoading description="Dispatching..." />
                                 ) : (
-                                    <>Confirm & Dispatch</>
+                                    'Confirm & Dispatch'
                                 )}
                             </Button>
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 )}
             </div>
 
             {/* Submission result modal */}
-            <Dialog open={showResultModal} onOpenChange={setShowResultModal}>
-                <DialogContent className="max-w-md">
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                            {submissionResult?.status === 'Success' ? (
-                                <><CheckCircle2 className="h-5 w-5 text-emerald-600" /> Dispatched</>
-                            ) : submissionResult?.status === 'Failed' ? (
-                                <><AlertCircle className="h-5 w-5 text-red-600" /> Failed</>
-                            ) : submissionResult?.status === 'Partial Success' ? (
-                                <><AlertCircle className="h-5 w-5 text-amber-600" /> Partial</>
-                            ) : (
-                                <><Loader2 className="h-5 w-5 animate-spin" /> Processing...</>
-                            )}
-                        </DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-2 text-sm">
-                        {submissionResult?.reference_id && (
-                            <p className="font-mono text-xs text-muted-foreground">Ref: {submissionResult.reference_id}</p>
-                        )}
-                        {submissionResult?.results?.map((r: any) => (
-                            <div key={r.target} className="flex items-center justify-between p-2 bg-muted/30 rounded">
-                                <span className="font-semibold">{r.target}</span>
-                                <span className={
-                                    r.status === 'Success' ? 'text-emerald-600 font-bold' :
-                                        r.status === 'Failed' ? 'text-red-600 font-bold' :
-                                            'text-amber-600 font-semibold'
-                                }>{r.status}</span>
-                            </div>
-                        ))}
-                        {(submissionResult?.status === 'Success' || submissionResult?.status === 'Partial Success') && (
-                            <Button
-                                variant="secondary"
-                                className="w-full mt-2"
-                                onClick={() => printLabel({
-                                    title: 'DEFLASH DESPATCH',
-                                    barcode: lot?.lot_no || submissionResult?.reference_id || '',
-                                    lines: [
-                                        { label: 'Item', value: lot?.item_code },
-                                        { label: 'Batch', value: lot?.spp_batch_number },
-                                        { label: 'Vendor', value: vendor?.vendor_warehouse_id },
-                                        { label: 'Qty (Nos)', value: qtyOverride },
-                                        { label: 'Weight (Kg)', value: productWeight },
-                                    ],
-                                    footer: submissionResult?.reference_id,
-                                })}
-                            >
-                                <Printer className="h-4 w-4 mr-1.5" /> Print Despatch Slip
-                            </Button>
-                        )}
+            <Modal
+                open={showResultModal}
+                onRequestClose={() => setShowResultModal(false)}
+                modalHeading={
+                    submissionResult?.status === 'Success' ? 'Dispatched' :
+                    submissionResult?.status === 'Failed' ? 'Failed' :
+                    submissionResult?.status === 'Partial Success' ? 'Partial' :
+                    'Processing...'
+                }
+                primaryButtonText={submissionResult?.status === 'Success' ? 'Done' : 'Close'}
+                onRequestSubmit={() => {
+                    setShowResultModal(false)
+                    if (submissionResult?.status === 'Success') {
+                        onComplete?.(submissionResult)
+                        reset()
+                    }
+                }}
+                size="sm"
+            >
+                <div className="space-y-2 text-sm">
+                    {submissionResult?.reference_id && (
+                        <p className="font-mono text-xs text-muted-foreground">Ref: {submissionResult.reference_id}</p>
+                    )}
+                    {submissionResult?.results?.map((r: any) => (
+                        <div key={r.target} className="flex items-center justify-between p-2 bg-muted/30 rounded">
+                            <span className="font-semibold">{r.target}</span>
+                            <span className={
+                                r.status === 'Success' ? 'text-emerald-600 font-bold' :
+                                    r.status === 'Failed' ? 'text-red-600 font-bold' :
+                                        'text-amber-600 font-semibold'
+                            }>{r.status}</span>
+                        </div>
+                    ))}
+                    {(submissionResult?.status === 'Success' || submissionResult?.status === 'Partial Success') && (
                         <Button
-                            onClick={() => {
-                                setShowResultModal(false)
-                                if (submissionResult?.status === 'Success') {
-                                    onComplete?.(submissionResult)
-                                    reset()
-                                }
-                            }}
-                            className="w-full mt-3"
+                            kind="secondary"
+                            className="w-full mt-2"
+                            onClick={() => printLabel({
+                                title: 'DEFLASH DESPATCH',
+                                barcode: lot?.lot_no || submissionResult?.reference_id || '',
+                                lines: [
+                                    { label: 'Item', value: lot?.item_code },
+                                    { label: 'Batch', value: lot?.spp_batch_number },
+                                    { label: 'Vendor', value: vendor?.vendor_warehouse_id },
+                                    { label: 'Qty (Nos)', value: qtyOverride },
+                                    { label: 'Weight (Kg)', value: productWeight },
+                                ],
+                                footer: submissionResult?.reference_id,
+                            })}
                         >
-                            {submissionResult?.status === 'Success' ? 'Done' : 'Close'}
+                            <Printer size={16} className="mr-1.5" /> Print Despatch Slip
                         </Button>
-                    </div>
-                </DialogContent>
-            </Dialog>
+                    )}
+                </div>
+            </Modal>
 
             {/* Weight mismatch warning dialog */}
-            <Dialog open={showMismatchDialog} onOpenChange={setShowMismatchDialog}>
-                <DialogContent className="max-w-md">
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-amber-600">
-                            <AlertTriangle className="h-5 w-5" />
-                            Weight Mismatch Detected
-                        </DialogTitle>
-                        <DialogDescription>
-                            The observed weight differs from the system weight by more than the tolerance ({DEFAULT_TOLERANCE_KG * 1000}g).
-                            A Weight Mismatch Tracker entry will be created for audit.
-                        </DialogDescription>
-                    </DialogHeader>
+            <Modal
+                open={showMismatchDialog}
+                onRequestClose={() => { setShowMismatchDialog(false); setMismatchInfo(null) }}
+                modalHeading="Weight Mismatch Detected"
+                primaryButtonText="Proceed & Log Mismatch"
+                secondaryButtonText="Cancel Dispatch"
+                onRequestSubmit={handleMismatchConfirm}
+                onSecondarySubmit={() => { setShowMismatchDialog(false); setMismatchInfo(null) }}
+                size="sm"
+                danger
+            >
+                <div className="space-y-3 my-2">
+                    <p className="text-sm text-muted-foreground">
+                        The observed weight differs from the system weight by more than the tolerance ({DEFAULT_TOLERANCE_KG * 1000}g).
+                        A Weight Mismatch Tracker entry will be created for audit.
+                    </p>
                     {mismatchInfo && (
-                        <div className="space-y-3 my-2">
-                            <div className="grid grid-cols-2 gap-3 text-sm">
-                                <div className="bg-muted/30 rounded p-2">
-                                    <p className="text-xs text-muted-foreground">System Weight (Kg)</p>
-                                    <p className="font-mono font-bold">{mismatchInfo.systemWeight.toFixed(3)}</p>
-                                </div>
-                                <div className="bg-muted/30 rounded p-2">
-                                    <p className="text-xs text-muted-foreground">Observed Weight (Kg)</p>
-                                    <p className="font-mono font-bold">{mismatchInfo.observedWeight.toFixed(3)}</p>
-                                </div>
-                                <div className="bg-muted/30 rounded p-2">
-                                    <p className="text-xs text-muted-foreground">Difference (Kg)</p>
-                                    <p className={`font-mono font-bold ${mismatchInfo.difference < 0 ? 'text-red-600' : 'text-amber-600'}`}>
-                                        {mismatchInfo.difference >= 0 ? '+' : ''}{mismatchInfo.difference.toFixed(3)}
-                                    </p>
-                                </div>
-                                <div className="bg-muted/30 rounded p-2">
-                                    <p className="text-xs text-muted-foreground">Tolerance (Kg)</p>
-                                    <p className="font-mono font-bold">{DEFAULT_TOLERANCE_KG.toFixed(3)}</p>
-                                </div>
+                        <div className="grid grid-cols-2 gap-3 text-sm">
+                            <div className="bg-muted/30 rounded p-2">
+                                <p className="text-xs text-muted-foreground">System Weight (Kg)</p>
+                                <p className="font-mono font-bold">{mismatchInfo.systemWeight.toFixed(3)}</p>
+                            </div>
+                            <div className="bg-muted/30 rounded p-2">
+                                <p className="text-xs text-muted-foreground">Observed Weight (Kg)</p>
+                                <p className="font-mono font-bold">{mismatchInfo.observedWeight.toFixed(3)}</p>
+                            </div>
+                            <div className="bg-muted/30 rounded p-2">
+                                <p className="text-xs text-muted-foreground">Difference (Kg)</p>
+                                <p className={`font-mono font-bold ${mismatchInfo.difference < 0 ? 'text-red-600' : 'text-amber-600'}`}>
+                                    {mismatchInfo.difference >= 0 ? '+' : ''}{mismatchInfo.difference.toFixed(3)}
+                                </p>
+                            </div>
+                            <div className="bg-muted/30 rounded p-2">
+                                <p className="text-xs text-muted-foreground">Tolerance (Kg)</p>
+                                <p className="font-mono font-bold">{DEFAULT_TOLERANCE_KG.toFixed(3)}</p>
                             </div>
                         </div>
                     )}
-                    <DialogFooter className="flex-row gap-2">
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setShowMismatchDialog(false)
-                                setMismatchInfo(null)
-                            }}
-                            className="flex-1"
-                        >
-                            Cancel Dispatch
-                        </Button>
-                        <Button
-                            onClick={handleMismatchConfirm}
-                            className="flex-1 bg-amber-600 hover:bg-amber-700"
-                        >
-                            Proceed & Log Mismatch
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                </div>
+            </Modal>
         </ProcessScreen>
     )
 }

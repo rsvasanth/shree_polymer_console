@@ -1,7 +1,7 @@
 import { useFrappeGetDoc } from "frappe-react-sdk"
-import { Activity, ShieldCheck, ShieldAlert, Cpu } from "lucide-react"
+import { Activity, CheckmarkFilled, ShieldAlert, Chip } from "@carbon/icons-react"
+import { Tile } from "@carbon/react"
 import { formatDistanceToNow } from "date-fns"
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
 
 // Guard: a malformed last_health_check (e.g. "0000-00-00 00:00:00" from MySQL,
 // or an unset/invalid value) would throw `RangeError: Invalid time value`
@@ -20,21 +20,21 @@ export function SyncHealth() {
     const isOnline = settings.connection_status === 'Online'
 
     return (
-        <Card className="bg-background/50">
-            <CardHeader className="border-b-2 border-primary/10 py-3">
-                <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center justify-between">
+        <Tile className="bg-background/50 p-0">
+            <div className="border-b-2 border-primary/10 py-3 px-4">
+                <div className="text-sm font-semibold uppercase tracking-widest flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                        <Cpu className="h-4 w-4 text-blue-500" />
+                        <Chip size={16} className="text-blue-500" />
                         System Health
                     </div>
                     {isOnline ? (
-                        <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                        <CheckmarkFilled size={16} className="text-emerald-500" />
                     ) : (
-                        <ShieldAlert className="h-4 w-4 text-rose-500" />
+                        <ShieldAlert size={16} className="text-rose-500" />
                     )}
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 space-y-4">
+                </div>
+            </div>
+            <div className="p-4 space-y-4">
                 <div className="flex items-center justify-between">
                     <span className="text-mini font-bold uppercase opacity-60">Connection</span>
                     <span className={`text-xs font-semibold uppercase ${isOnline ? 'text-emerald-500' : 'text-rose-500'}`}>
@@ -54,7 +54,7 @@ export function SyncHealth() {
                         <span className="text-mini font-semibold uppercase truncate">{settings.background_sync_status || 'IDLE'}</span>
                     </div>
                 </div>
-            </CardContent>
-        </Card>
+            </div>
+        </Tile>
     )
 }

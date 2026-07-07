@@ -1,34 +1,27 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
-    CheckCircle2,
-    AlertCircle,
+    Button,
+    TextInput,
+    InlineNotification,
+    Modal,
+    Tile,
+    InlineLoading,
+    ComboBox,
+    Toggle,
+} from '@carbon/react'
+import {
+    CheckmarkFilled,
+    WarningFilled,
     Barcode,
-    Loader2,
     Box,
     User,
     ArrowRight,
     Package,
-    Scale,
-    ToggleLeft,
-    ToggleRight,
+    Scales,
     Layers,
-    Calendar,
-    Clock,
-} from 'lucide-react'
+} from '@carbon/icons-react'
 import { format } from 'date-fns'
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog"
-import { SearchableSelect } from '@/components/ui/searchable-select'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
@@ -326,17 +319,24 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                 {/* Operator Selection */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                            <User className="w-3.5 h-3.5" /> Material Handler
-                        </Label>
-                        <SearchableSelect
-                            options={employeesList.map((e: any) => ({
-                                value: e.employee_id || e.name,
+                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
+                            <User size={14} className="w-3.5 h-3.5" /> Material Handler
+                        </label>
+                        <ComboBox
+                            id="bbia-operator"
+                            items={employeesList.map((e: any) => ({
+                                id: e.employee_id || e.name,
                                 label: `${e.employee_name || e.name} (${e.employee_id || e.name})`
                             }))}
-                            value={operator}
-                            onChange={handleOperatorSelect}
+                            itemToString={(item: any) => item?.label ?? ''}
+                            selectedItem={operator
+                                ? employeesList.map((e: any) => ({ id: e.employee_id || e.name, label: `${e.employee_name || e.name} (${e.employee_id || e.name})` })).find((i: any) => i.id === operator) ?? null
+                                : null}
+                            onChange={({ selectedItem }: any) => {
+                                if (selectedItem) handleOperatorSelect(selectedItem.id)
+                            }}
                             placeholder="Scan or select badge..."
+                            titleText=""
                             className="bg-slate-900 border-slate-700 text-white"
                         />
                         {operatorListEmpty && (
@@ -349,58 +349,58 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
 
             {/* Error banner */}
             {error && (
-                <Alert className="mx-4 mt-4 py-2 px-4 bg-red-600 border-2 border-red-900 font-semibold animate-in zoom-in-95 duration-200">
-                    <AlertCircle className="h-4 w-4 mr-2" />
-                    <AlertDescription>{error}</AlertDescription>
-                </Alert>
+                <InlineNotification
+                    kind="error"
+                    lowContrast
+                    hideCloseButton
+                    subtitle={error}
+                    className="mx-4 mt-4"
+                />
             )}
 
             <div className="flex-1 overflow-auto p-4 space-y-4">
                 {/* Bin Scan */}
-                <Card className="border-slate-200 shadow-sm">
-                    <CardContent className="p-4 space-y-3">
-                        <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                            <Barcode className="w-3.5 h-3.5" /> Scan Filled Bin
-                        </Label>
+                <Tile className="border-slate-200 shadow-sm">
+                    <div className="p-4 space-y-3">
+                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
+                            <Barcode size={14} className="w-3.5 h-3.5" /> Scan Filled Bin
+                        </label>
                         <form onSubmit={handleBinScan} className="flex gap-2">
                             <div className="relative flex-1">
-                                <Input
+                                <TextInput
+                                    id="bbia-bin-barcode"
                                     ref={binInputRef}
                                     value={binBarcode}
                                     onChange={(e) => setBinBarcode(e.target.value)}
                                     placeholder="Scan bin barcode..."
-                                    className="pl-10 font-mono text-lg h-12"
+                                    labelText=""
                                     disabled={!operator || isValidating}
+                                    className="pl-10 font-mono text-lg h-12"
                                 />
-                                <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                                <Barcode size={20} className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                             </div>
                             <Button
                                 type="submit"
+                                kind="primary"
                                 disabled={!operator || isValidating || !binBarcode.trim()}
                                 className="h-12 px-6"
+                                renderIcon={isValidating ? InlineLoading : Box}
                             >
-                                {isValidating ? (
-                                    <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                    <>
-                                        <Box className="h-4 w-4 mr-2" />
-                                        Lookup
-                                    </>
-                                )}
+                                {isValidating ? '' : 'Lookup'}
                             </Button>
                         </form>
-                    </CardContent>
-                </Card>
+                    </div>
+                </Tile>
 
                 {/* Scanned Bin Info */}
                 {scannedBin && (
-                    <Card className="border-emerald-300 bg-emerald-50/30">
-                        <CardContent className="p-4 space-y-3">
+                    <Tile className="border-emerald-300 bg-emerald-50/30">
+                        <div className="p-4 space-y-3">
                             <div className="flex items-center justify-between">
-                                <Label className="text-mini uppercase font-semibold text-emerald-700 tracking-widest flex items-center gap-1.5">
-                                    <CheckCircle2 className="w-3.5 h-3.5" /> Bin Verified
-                                </Label>
-                                <Button variant="ghost" size="sm" onClick={reset} className="text-xs">
+                                <label className="text-mini uppercase font-semibold text-emerald-700 tracking-widest flex items-center gap-1.5">
+                                    <CheckmarkFilled size={14} className="w-3.5 h-3.5" /> Bin Verified
+                                </label>
+                                <Button kind="ghost" size="sm" onClick={reset} className="text-xs">
                                     Clear & Rescan
                                 </Button>
                             </div>
@@ -429,44 +429,39 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                                 <div>
                                     <span className="text-muted-foreground text-xs">Net Weight (from BDE)</span>
                                     <p className="font-bold text-lg flex items-center gap-1">
-                                        <Scale className="h-3 w-3" />
+                                        <Scales size={12} className="h-3 w-3" />
                                         {scannedBin.net_weight_from_bde.toFixed(3)} kg
                                     </p>
                                 </div>
                             </div>
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 )}
 
                 {/* Path Toggle */}
                 {scannedBin && (
-                    <Card className={`border-2 transition-colors ${moveToCutBit
+                    <Tile className={`border-2 transition-colors ${moveToCutBit
                         ? 'border-amber-400 bg-amber-50/30'
                         : 'border-emerald-300 bg-emerald-50/20'
                         }`}>
-                        <CardContent className="p-4 space-y-4">
+                        <div className="p-4 space-y-4">
                             <div className="flex items-center justify-between">
-                                <Label className="text-mini uppercase font-semibold text-slate-600 tracking-widest flex items-center gap-1.5">
-                                    <Layers className="w-3.5 h-3.5" /> Movement Path
-                                </Label>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => handleTogglePath(!moveToCutBit)}
-                                    className={`gap-2 ${moveToCutBit ? 'border-amber-500 text-amber-700' : 'border-emerald-500 text-emerald-700'}`}
-                                >
-                                    {moveToCutBit ? (
-                                        <><ToggleRight className="h-5 w-5" /> Cut-Bit Repack</>
-                                    ) : (
-                                        <><ToggleLeft className="h-5 w-5" /> Bin Movement</>
-                                    )}
-                                </Button>
+                                <label className="text-mini uppercase font-semibold text-slate-600 tracking-widest flex items-center gap-1.5">
+                                    <Layers size={14} className="w-3.5 h-3.5" /> Movement Path
+                                </label>
+                                <Toggle
+                                    id="bbia-path-toggle"
+                                    labelA="Bin Movement"
+                                    labelB="Cut-Bit Repack"
+                                    toggled={moveToCutBit}
+                                    onToggle={handleTogglePath}
+                                />
                             </div>
 
                             {!moveToCutBit ? (
                                 <div className="bg-emerald-100 border border-emerald-300 rounded-lg p-3">
                                     <p className="text-emerald-800 font-semibold text-sm flex items-center gap-2">
-                                        <ArrowRight className="h-4 w-4" />
+                                        <ArrowRight size={16} className="h-4 w-4" />
                                         This bin will arrive at Moulding Unit warehouse
                                     </p>
                                     <p className="text-emerald-600 text-xs mt-1">Bin remains Filled status.</p>
@@ -474,7 +469,7 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                             ) : (
                                 <div className="bg-amber-100 border border-amber-300 rounded-lg p-3 space-y-2">
                                     <p className="text-amber-800 font-semibold text-sm flex items-center gap-2">
-                                        <ArrowRight className="h-4 w-4" />
+                                        <ArrowRight size={16} className="h-4 w-4" />
                                         This bin will be REPACKED
                                     </p>
                                     <p className="text-amber-700 text-xs">
@@ -483,49 +478,52 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                                     <p className="text-amber-600 text-xs">Bin will return to Available status.</p>
 
                                     <div className="pt-2">
-                                        <Input
+                                        <TextInput
+                                            id="bbia-cutbit-batch"
                                             value={cutBitBatch || `Cutbit_${scannedBin.item_code}`}
                                             onChange={(e) => setCutBitBatch(e.target.value)}
                                             placeholder="Enter cut-bit batch..."
+                                            labelText=""
                                             className="font-mono text-sm h-9"
                                         />
                                     </div>
                                 </div>
                             )}
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 )}
 
                 {/* Weight Re-confirmation */}
                 {scannedBin && (
-                    <Card className="border-slate-200 shadow-sm">
-                        <CardContent className="p-4 space-y-3">
-                            <Label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
-                                <Scale className="w-3.5 h-3.5" /> Net Weight Confirmation
-                            </Label>
-                            <Input
+                    <Tile className="border-slate-200 shadow-sm">
+                        <div className="p-4 space-y-3">
+                            <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1.5 opacity-80">
+                                <Scales size={14} className="w-3.5 h-3.5" /> Net Weight Confirmation
+                            </label>
+                            <TextInput
+                                id="bbia-net-weight"
                                 type="number"
-                                step="0.001"
                                 value={reConfirmedNetWeight}
                                 onChange={(e) => handleWeightChange(e.target.value)}
                                 placeholder={scannedBin.net_weight_from_bde.toFixed(3)}
+                                labelText=""
                                 className="font-mono text-lg h-12"
                             />
                             {weightDriftWarning && (
-                                <Alert className="bg-amber-50 border-amber-300 py-2">
-                                    <AlertCircle className="h-4 w-4 text-amber-600" />
-                                    <AlertDescription className="text-amber-700 text-sm">
-                                        Weight drift &gt;5% from BDE record. Please verify.
-                                    </AlertDescription>
-                                </Alert>
+                                <InlineNotification
+                                    kind="warning"
+                                    lowContrast
+                                    hideCloseButton
+                                    subtitle="Weight drift >5% from BDE record. Please verify."
+                                />
                             )}
                             {!reConfirmedNetWeight && (
                                 <p className="text-xs text-muted-foreground">
                                     Using BDE weight: {scannedBin.net_weight_from_bde.toFixed(3)} kg
                                 </p>
                             )}
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 )}
             </div>
 
@@ -538,104 +536,83 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                         <span className="font-mono">{scannedBin.bin_code}</span>
                     </div>
                     <div className="flex gap-3">
-                        <Button variant="outline" onClick={reset}>
+                        <Button kind="secondary" onClick={reset}>
                             Reset
                         </Button>
                         <Button
+                            kind="primary"
                             onClick={handleSubmit}
                             disabled={isSubmitting}
+                            renderIcon={isSubmitting ? InlineLoading : Package}
                             className="bg-slate-900 hover:bg-slate-800 font-semibold uppercase tracking-wider"
                         >
-                            {isSubmitting ? (
-                                <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...</>
-                            ) : (
-                                <>
-                                    <Package className="h-4 w-4 mr-2" />
-                                    Submit Inward
-                                </>
-                            )}
+                            {isSubmitting ? 'Processing...' : 'Submit Inward'}
                         </Button>
                     </div>
                 </div>
             )}
 
             {/* Success Modal */}
-            <Dialog open={showSuccessModal} onOpenChange={(open) => {
-                if (!open) {
+            <Modal
+                open={showSuccessModal}
+                onRequestClose={() => {
                     setShowSuccessModal(false)
                     if (submissionResult?.status !== 'Processing') {
                         reset()
                     }
-                }
-            }}>
-                <DialogContent className="sm:max-w-md bg-slate-900 border-slate-800 text-white">
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                            {submissionResult?.status === 'Success' ? (
-                                <CheckCircle2 className="h-5 w-5 text-green-400" />
-                            ) : (
-                                <AlertCircle className="h-5 w-5 text-amber-400" />
-                            )}
-                            Blank Bin Inward - {submissionResult?.status || 'Processing'}
-                        </DialogTitle>
-                    </DialogHeader>
-
-                    <div className="flex flex-col items-center justify-center p-8 text-center space-y-6">
-                        {submissionResult?.status === 'Processing' ? (
-                            <div className="space-y-4 w-full">
-                                <Loader2 className="h-12 w-12 animate-spin mx-auto text-white" />
-                                <p className="text-slate-400 font-medium">Processing submission...</p>
-                                <div className="space-y-2">
-                                    {(submissionResult?.results || []).map((res: any, idx: number) => (
-                                        <div key={idx} className="flex items-center justify-between bg-slate-800 rounded-lg px-4 py-2">
-                                            <span className="font-semibold">{res.target}</span>
-                                            <span className={`font-bold uppercase text-sm ${res.status === 'Success' ? 'text-green-400' :
-                                                res.status === 'Processing' ? 'text-yellow-400' : 'text-red-400'
-                                                }`}>
-                                                {res.status}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
+                }}
+                primaryButtonText="Done"
+                onRequestSubmit={() => {
+                    setShowSuccessModal(false)
+                    reset()
+                    onComplete?.({ reference_id: submissionResult?.reference_id })
+                }}
+                modalHeading={`Blank Bin Inward - ${submissionResult?.status || 'Processing'}`}
+                primaryButtonDisabled={submissionResult?.status === 'Processing'}
+            >
+                <div className="flex flex-col items-center justify-center p-8 text-center space-y-6">
+                    {submissionResult?.status === 'Processing' ? (
+                        <div className="space-y-4 w-full">
+                            <InlineLoading description="Processing submission..." className="mx-auto" />
+                            <div className="space-y-2">
+                                {(submissionResult?.results || []).map((res: any, idx: number) => (
+                                    <div key={idx} className="flex items-center justify-between bg-slate-800 rounded-lg px-4 py-2">
+                                        <span className="font-semibold text-white">{res.target}</span>
+                                        <span className={`font-bold uppercase text-sm ${res.status === 'Success' ? 'text-green-400' :
+                                            res.status === 'Processing' ? 'text-yellow-400' : 'text-red-400'
+                                            }`}>
+                                            {res.status}
+                                        </span>
+                                    </div>
+                                ))}
                             </div>
-                        ) : (
-                            <div className="space-y-4 w-full">
-                                <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${submissionResult?.status === 'Success' ? 'bg-green-500/20' : 'bg-amber-500/20'
-                                    }`}>
-                                    {submissionResult?.status === 'Success' ? (
-                                        <CheckCircle2 className="h-8 w-8 text-green-400" />
-                                    ) : (
-                                        <AlertCircle className="h-8 w-8 text-amber-400" />
-                                    )}
-                                </div>
-
-                                <div className="space-y-2">
-                                    {(submissionResult?.results || []).map((res: any, idx: number) => (
-                                        <div key={idx} className="flex items-center justify-between bg-slate-800 rounded-lg px-4 py-2">
-                                            <span className="font-semibold">{res.target}</span>
-                                            <span className={`font-bold uppercase text-sm ${res.status === 'Success' ? 'text-green-400' : 'text-red-400'
-                                                }`}>
-                                                {res.status}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-
-                                <Button
-                                    className="w-full h-14 font-semibold uppercase tracking-widest bg-white text-slate-900 hover:bg-slate-100"
-                                    onClick={() => {
-                                        setShowSuccessModal(false)
-                                        reset()
-                                        onComplete?.({ reference_id: submissionResult?.reference_id })
-                                    }}
-                                >
-                                    Done
-                                </Button>
+                        </div>
+                    ) : (
+                        <div className="space-y-4 w-full">
+                            <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${submissionResult?.status === 'Success' ? 'bg-green-500/20' : 'bg-amber-500/20'
+                                }`}>
+                                {submissionResult?.status === 'Success' ? (
+                                    <CheckmarkFilled size={32} className="h-8 w-8 text-green-400" />
+                                ) : (
+                                    <WarningFilled size={32} className="h-8 w-8 text-amber-400" />
+                                )}
                             </div>
-                        )}
-                    </div>
-                </DialogContent>
-            </Dialog>
+
+                            <div className="space-y-2">
+                                {(submissionResult?.results || []).map((res: any, idx: number) => (
+                                    <div key={idx} className="flex items-center justify-between bg-slate-800 rounded-lg px-4 py-2">
+                                        <span className="font-semibold text-white">{res.target}</span>
+                                        <span className={`font-bold uppercase text-sm ${res.status === 'Success' ? 'text-green-400' : 'text-red-400'
+                                            }`}>
+                                            {res.status}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </Modal>
         </ProcessScreen>
     )
 }

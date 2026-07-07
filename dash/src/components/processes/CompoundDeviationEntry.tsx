@@ -1,26 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
 import { useFrappePostCall, useFrappeAuth } from 'frappe-react-sdk'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Textarea } from '@/components/ui/textarea'
-import { Separator } from '@/components/ui/separator'
+import { Button, Tag, InlineNotification, TextInput, TextArea, Tile, Modal } from '@carbon/react'
 import {
-    Dialog, DialogContent, DialogHeader, DialogTitle,
-    DialogDescription, DialogFooter,
-} from '@/components/ui/dialog'
-import {
-    User, FlaskConical, CheckCircle2,
-    AlertCircle, Search, Package, Database, AlertTriangle, ArrowRight, XCircle, ShieldCheck, UserCheck, RefreshCw
-} from 'lucide-react'
+    User, Chemistry, CheckmarkFilled,
+    WarningFilled, Search, Package, DataBase, WarningAlt, Misuse, Security, UserFollow, Renew
+} from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import { useUserInfo } from '@/hooks/useUserInfo'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
-import { Clock } from 'lucide-react'
+import { Time } from '@carbon/icons-react'
 import { AttachmentSection } from '@/components/shared/AttachmentSection'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 
@@ -434,11 +423,15 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     if (!template) {
         return (
             <div className="p-6 text-center">
-                <Alert className="mb-4 bg-red-50 border-red-600 font-bold">
-                    <AlertCircle className="h-5 w-5 text-red-600" />
-                    <AlertDescription>Failed to load process template for {processCode}</AlertDescription>
-                </Alert>
-                <Button onClick={onCancel} variant="outline">Back to Dashboard</Button>
+                <InlineNotification
+                    kind="error"
+                    lowContrast
+                    hideCloseButton
+                    title="Error"
+                    subtitle={`Failed to load process template for ${processCode}`}
+                    className="mb-4"
+                />
+                <Button kind="ghost" onClick={onCancel}>Back to Dashboard</Button>
             </div>
         )
     }
@@ -452,7 +445,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
     return (
         <ProcessScreen
-            icon={AlertTriangle}
+            icon={WarningAlt}
             title="Compound Deviation"
             subtitle="QA Override — Exception Handling Station"
             date={postingDate}
@@ -461,20 +454,20 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             onTimeChange={setPostingTime}
             canEditDateTime={isSystemManager || isAdministrator}
             headerExtra={(
-                <Badge className="h-8 px-3 bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold uppercase tracking-widest text-[10px] gap-1.5">
-                    <AlertTriangle className="h-3 w-3" />
+                <Tag className="h-8 px-3 bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold uppercase tracking-widest text-[10px] gap-1.5">
+                    <WarningAlt size={12} />
                     {pendingInspections.length} Pending
-                </Badge>
+                </Tag>
             )}
             headerActions={(
                 <Button
                     size="sm"
-                    variant="outline"
+                    kind="ghost"
                     onClick={fetchPendingInspections}
                     disabled={isFetching}
                     className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white gap-2"
+                    renderIcon={Renew}
                 >
-                    <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
                     <span className="text-xs font-semibold uppercase tracking-widest">Refresh</span>
                 </Button>
             )}
@@ -490,9 +483,9 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                             </>
                         )}
                         {approverName && (
-                            <Badge className="text-[10px] font-semibold px-2 py-0 h-4 bg-blue-600 text-white">
+                            <Tag className="text-[10px] font-semibold px-2 py-0 h-4 bg-blue-600 text-white">
                                 QM: {approverName}
-                            </Badge>
+                            </Tag>
                         )}
                     </>
                 ),
@@ -501,37 +494,33 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
         >
 
             {/* ── Result Modal ── */}
-            <Dialog open={showResultModal} onOpenChange={(open) => { if (!open) { setShowResultModal(false); onComplete?.(submissionResult) } }}>
-                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                        <div className="flex items-center gap-3 mb-2">
-                            <div className={`h-10 w-10 rounded-full flex items-center justify-center ${submissionResult?.status === 'Failed' ? 'bg-orange-500/10' : 'bg-green-500/10'}`}>
-                                {submissionResult?.status === 'Failed'
-                                    ? <AlertCircle className="h-6 w-6 text-orange-600" />
-                                    : <CheckCircle2 className="h-6 w-6 text-green-600" />}
-                            </div>
-                            <div>
-                                <DialogTitle className="text-xl font-bold">
-                                    {submissionResult?.status === 'Success' ? `Deviation ${submittedStatus}` :
-                                        submissionResult?.status === 'Processing' ? 'Synchronizing Systems...' :
-                                            submissionResult?.status === 'Partial Success' ? 'Partial Sync Success' : 'Submission Failed'}
-                                </DialogTitle>
-                                <DialogDescription>Reference ID: <span className="font-mono font-bold text-primary">{submissionResult?.reference_id}</span></DialogDescription>
-                            </div>
-                        </div>
-                    </DialogHeader>
+            <Modal
+                open={showResultModal}
+                onRequestClose={() => { setShowResultModal(false); onComplete?.(submissionResult) }}
+                modalHeading={
+                    submissionResult?.status === 'Success' ? `Deviation ${submittedStatus}` :
+                        submissionResult?.status === 'Processing' ? 'Synchronizing Systems...' :
+                            submissionResult?.status === 'Partial Success' ? 'Partial Sync Success' : 'Submission Failed'
+                }
+                passiveModal
+                size="md"
+            >
+                <div className="flex items-center gap-3 mb-4">
+                    <div className={`h-10 w-10 rounded-full flex items-center justify-center ${submissionResult?.status === 'Failed' ? 'bg-orange-500/10' : 'bg-green-500/10'}`}>
+                        {submissionResult?.status === 'Failed'
+                            ? <WarningFilled size={24} className="text-orange-600" />
+                            : <CheckmarkFilled size={24} className="text-green-600" />}
+                    </div>
+                    <p className="text-sm text-muted-foreground">Reference ID: <span className="font-mono font-bold text-primary">{submissionResult?.reference_id}</span></p>
+                </div>
+                <div className="flex justify-end mt-4">
+                    <Button kind="primary" className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8"
+                        onClick={() => { setShowResultModal(false); onComplete?.(submissionResult) }}>
+                        Confirm &amp; Continue
+                    </Button>
+                </div>
+            </Modal>
 
-                    {/* ... modal content ... */}
-
-                    <DialogFooter>
-                        <Button className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8"
-                            onClick={() => { setShowResultModal(false); onComplete?.(submissionResult) }}>
-                            Confirm &amp; Continue
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-            
             {isTemplateLoading && (
                  <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">
                      <p className="text-muted-foreground animate-pulse font-semibold uppercase tracking-widest text-mini">Loading template...</p>
@@ -544,7 +533,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                     <div className="flex flex-col items-center gap-6 p-8 rounded-sm bg-card border">
                         <div className="relative">
                             <div className="h-16 w-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-                            <AlertTriangle className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-6 w-6 text-primary animate-pulse" />
+                            <WarningAlt className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-6 w-6 text-primary animate-pulse" />
                         </div>
                         <div className="text-center space-y-2">
                             <h3 className="text-lg font-bold tracking-tight">Processing Deviation</h3>
@@ -557,26 +546,30 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             {/* ─── Body ─── */}
             <>
                 {error && (
-                    <Alert className="py-3 px-4 bg-red-50 border-l-4 border-red-600 font-bold animate-in">
-                        <AlertCircle className="h-5 w-5 text-red-600" />
-                        <AlertDescription className="text-sm text-red-900 ml-2">{error}</AlertDescription>
-                    </Alert>
+                    <InlineNotification
+                        kind="error"
+                        lowContrast
+                        hideCloseButton
+                        title="Error"
+                        subtitle={error}
+                        className="animate-in"
+                    />
                 )}
 
                 {/* Two-column body grid */}
                 <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0 overflow-hidden">
-                
+
                 {/* ── Left col: Queue List ── */}
                 <div className="lg:col-span-4 flex flex-col gap-2 overflow-hidden border bg-card rounded-sm p-2 shadow-sm">
                     <div className="flex items-center justify-between p-2">
-                        <Label className="text-xs uppercase font-semibold text-muted-foreground flex items-center gap-2">
-                            <FlaskConical className="h-4 w-4 text-primary" /> Pending Deviations
-                        </Label>
-                        <Badge variant="outline" className="text-[10px] font-semibold tracking-tight">
+                        <span className="text-xs uppercase font-semibold text-muted-foreground flex items-center gap-2">
+                            <Chemistry size={16} className="text-primary" /> Pending Deviations
+                        </span>
+                        <Tag type="outline" className="text-[10px] font-semibold tracking-tight">
                             {pendingInspections.length}
-                        </Badge>
+                        </Tag>
                     </div>
-                    <Separator />
+                    <hr className="border-border" />
                     <div className="flex-1 overflow-y-auto space-y-2 p-1">
                         {pendingInspections.length === 0 ? (
                             <div className="h-full flex items-center justify-center text-slate-400 text-sm font-bold text-center p-4">
@@ -611,10 +604,10 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                     <div className="text-xs opacity-80 font-medium truncate mt-1">{ci.item_code}</div>
                                     {ci.deviation_sync_status && (
                                         <div className="mt-1">
-                                            <Badge variant="outline" className={`text-[10px] font-semibold tracking-tight ${ci.deviation_sync_status === 'Failed' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
-                                                <XCircle className="h-3 w-3 mr-1 inline text-rose-600 animate-pulse" />
+                                            <Tag type="outline" className={`text-[10px] font-semibold tracking-tight ${ci.deviation_sync_status === 'Failed' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                                                <Misuse size={12} className="mr-1 inline text-rose-600 animate-pulse" />
                                                 Sync {ci.deviation_sync_status}
-                                            </Badge>
+                                            </Tag>
                                         </div>
                                     )}
                                     <div className="text-mini opacity-60 mt-2 border-t border-black/5 pt-1">{ci.creation ? format(new Date(ci.creation), 'dd MMM, HH:mm') : ci.qi_name}</div>
@@ -629,7 +622,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                     {!compoundInfo ? (
                         <div className="h-full border-2 border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60 rounded-sm bg-slate-50">
                             <div className="h-max p-4 rounded-full bg-slate-200 mb-4">
-                                <Search className="h-10 w-10 text-slate-500" />
+                                <Search size={40} className="text-slate-500" />
                             </div>
                             <h3 className="text-lg font-bold mb-2 text-slate-700">Select a Compound</h3>
                             <p className="max-w-[300px] text-sm text-slate-500">
@@ -640,50 +633,37 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                         <div className="space-y-4">
                              {/* Availability Warning */}
                             {compoundInfo.available_qty < compoundInfo.qty && (
-                                <Alert className="bg-amber-50 border-amber-500 animate-in slide-in-from-top-4">
-                                    <AlertTriangle className="h-4 w-4 text-amber-600" />
-                                    <AlertDescription className="text-xs text-amber-900 font-bold ml-2">
-                                        <span className="uppercase text-mini block mb-1">Stock Availability Alert</span>
-                                        Only <span className="text-rose-600 font-semibold">{compoundInfo.available_qty} KG</span> is currently available in the inspection warehouse. 
-                                        The remaining <span className="font-semibold">{(compoundInfo.qty - compoundInfo.available_qty).toFixed(3)} KG</span> may be locked in other transactions. 
-                                        The deviation will only process the <span className="underlineDecoration">available</span> quantity.
-                                    </AlertDescription>
-                                </Alert>
+                                <InlineNotification
+                                    kind="warning"
+                                    lowContrast
+                                    hideCloseButton
+                                    title="Stock Availability Alert"
+                                    subtitle={`Only ${compoundInfo.available_qty} KG is currently available in the inspection warehouse. The remaining ${(compoundInfo.qty - compoundInfo.available_qty).toFixed(3)} KG may be locked in other transactions. The deviation will only process the available quantity.`}
+                                    className="animate-in slide-in-from-top-4"
+                                />
                             )}
 
                             {compoundInfo.no_enough_aging === 1 && (
-                                <Alert className="bg-orange-50 border-orange-500 animate-in slide-in-from-top-4">
-                                    <AlertTriangle className="h-4 w-4 text-orange-600" />
-                                    <AlertDescription className="text-xs text-orange-900 font-bold ml-2">
-                                        <span className="uppercase text-mini block mb-1">Maturation Alert</span>
-                                        This batch has NOT completed its required maturation period. 
-                                        Approval here will authorize its early use.
-                                    </AlertDescription>
-                                </Alert>
+                                <InlineNotification
+                                    kind="warning"
+                                    lowContrast
+                                    hideCloseButton
+                                    title="Maturation Alert"
+                                    subtitle="This batch has NOT completed its required maturation period. Approval here will authorize its early use."
+                                    className="animate-in slide-in-from-top-4"
+                                />
                             )}
 
                             {compoundInfo.deviation_sync_status && (
-                                <Alert className="bg-red-50 border-red-500 animate-in slide-in-from-top-4">
-                                    <XCircle className="h-4 w-4 text-red-600 animate-bounce" />
-                                    <AlertDescription className="text-xs text-red-955 font-bold ml-2">
-                                        <span className="uppercase text-mini text-red-600 font-semibold block mb-1">Deviation Sync {compoundInfo.deviation_sync_status}</span>
-                                        A deviation entry was already made for this batch, but sync to ERPNext failed.
-                                        {compoundInfo.deviation_legacy_error && (
-                                            <div className="mt-1 bg-white/60 p-1.5 rounded border border-red-100 font-mono text-[10px] text-red-900">
-                                                <span className="font-bold text-rose-700">Legacy Bridge:</span> {compoundInfo.deviation_legacy_error}
-                                            </div>
-                                        )}
-                                        {compoundInfo.deviation_ops_error && (
-                                            <div className="mt-1 bg-white/60 p-1.5 rounded border border-red-100 font-mono text-[10px] text-red-900">
-                                                <span className="font-bold text-amber-700">Ops DB:</span> {compoundInfo.deviation_ops_error}
-                                            </div>
-                                        )}
-                                        <div className="mt-2 text-[10px] text-slate-500 font-medium">
-                                            Please resolve the data error above and resubmit the deviation below to retry.
-                                         </div>
-                                     </AlertDescription>
-                                 </Alert>
-                             )}
+                                <InlineNotification
+                                    kind="error"
+                                    lowContrast
+                                    hideCloseButton
+                                    title={`Deviation Sync ${compoundInfo.deviation_sync_status}`}
+                                    subtitle={`A deviation entry was already made for this batch, but sync to ERPNext failed.${compoundInfo.deviation_legacy_error ? ` Legacy Bridge: ${compoundInfo.deviation_legacy_error}` : ''}${compoundInfo.deviation_ops_error ? ` Ops DB: ${compoundInfo.deviation_ops_error}` : ''} Please resolve the data error above and resubmit the deviation below to retry.`}
+                                    className="animate-in slide-in-from-top-4"
+                                />
+                            )}
 
                             {/* ─── Two-column split: review (left) + action (right) ─── */}
                             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -692,8 +672,8 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                 <div className="lg:col-span-7 space-y-4">
 
                                     {/* Identity Hero */}
-                                    <Card>
-                                        <CardContent className="py-4">
+                                    <Tile>
+                                        <div className="py-4">
                                             <div className="flex items-start justify-between gap-4">
                                                 <div className="min-w-0">
                                                     <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1">Batch No.</div>
@@ -710,38 +690,38 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                             </div>
                                             <div className="flex flex-wrap items-center gap-1.5 mt-3 pt-3 border-t">
                                                 {compoundInfo.mix_barcode && (
-                                                    <Badge variant="outline" className="font-mono text-mini font-bold">
+                                                    <Tag type="outline" className="font-mono text-mini font-bold">
                                                         <span className="text-muted-foreground mr-1.5">Mix</span>{compoundInfo.mix_barcode}
-                                                    </Badge>
+                                                    </Tag>
                                                 )}
                                                 {compoundInfo.spp_batch_no && (
-                                                    <Badge variant="outline" className="font-mono text-mini font-bold">
+                                                    <Tag type="outline" className="font-mono text-mini font-bold">
                                                         <span className="text-muted-foreground mr-1.5">SPP</span>{compoundInfo.spp_batch_no}
-                                                    </Badge>
+                                                    </Tag>
                                                 )}
                                                 {compoundInfo.cavity_no ? (
-                                                    <Badge variant="outline" className="text-mini font-bold">
+                                                    <Tag type="outline" className="text-mini font-bold">
                                                         <span className="text-muted-foreground mr-1.5">Cavity</span>#{compoundInfo.cavity_no}
-                                                    </Badge>
+                                                    </Tag>
                                                 ) : null}
                                             </div>
-                                        </CardContent>
-                                    </Card>
+                                        </div>
+                                    </Tile>
 
                                     {/* Quality Specifications */}
-                                    <Card>
-                                        <CardHeader className="pb-3">
-                                            <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
-                                                <AlertCircle className="h-4 w-4 text-rose-600" /> Why It Failed
-                                                <Badge className="ml-auto bg-rose-100 text-rose-700 border-rose-200 font-bold text-mini">
+                                    <Tile>
+                                        <div className="pb-3">
+                                            <div className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
+                                                <WarningFilled size={16} className="text-rose-600" /> Why It Failed
+                                                <Tag className="ml-auto bg-rose-100 text-rose-700 border-rose-200 font-bold text-mini">
                                                     {compoundInfo.readings?.filter(r => {
                                                         const min = parseFloat(r.min_value); const max = parseFloat(r.max_value); const val = parseFloat(r.reading_1)
                                                         return !isNaN(min) && !isNaN(max) && !isNaN(val) && (val < min || val > max)
                                                     }).length || 0} OOR
-                                                </Badge>
-                                            </CardTitle>
-                                        </CardHeader>
-                                        <CardContent className="p-0">
+                                                </Tag>
+                                            </div>
+                                        </div>
+                                        <div className="p-0">
                                             <table className="w-full text-sm">
                                                 <thead className="bg-muted/50 border-y">
                                                     <tr>
@@ -771,33 +751,35 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                                     })}
                                                 </tbody>
                                             </table>
-                                        </CardContent>
-                                    </Card>
+                                        </div>
+                                    </Tile>
                                 </div>
 
                                 {/* ── Action column ── */}
                                 <div className="lg:col-span-5 space-y-4">
-                                    <Card className="border-primary/40">
-                                        <CardHeader className="pb-3 border-b bg-muted/30">
-                                            <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
-                                                <ShieldCheck className="h-4 w-4 text-primary" /> Resolve Deviation
-                                            </CardTitle>
-                                        </CardHeader>
-                                        <CardContent className="space-y-4 pt-4">
+                                    <Tile className="border-primary/40">
+                                        <div className="pb-3 border-b bg-muted/30">
+                                            <div className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
+                                                <Security size={16} className="text-primary" /> Resolve Deviation
+                                            </div>
+                                        </div>
+                                        <div className="space-y-4 pt-4">
 
                                             {/* Step 1 — Justification */}
                                             <div className="space-y-1.5">
-                                                <Label className="text-mini uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5">
+                                                <span className="text-mini uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5">
                                                     <span className="h-4 w-4 rounded-full bg-primary text-white text-[9px] font-semibold flex items-center justify-center">1</span>
                                                     Justification
-                                                </Label>
-                                                <Textarea
+                                                </span>
+                                                <TextArea
+                                                    id="deviation-reason"
+                                                    labelText=""
                                                     value={reason}
-                                                    onChange={e => setReason(e.target.value)}
+                                                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)}
                                                     placeholder="Why is this batch being resolved this way?"
                                                     rows={3}
-                                                    maxLength={500}
-                                                    className="font-medium resize-none"
+                                                    maxCount={500}
+                                                    className="font-medium"
                                                 />
                                                 <div className="flex justify-between text-mini text-muted-foreground">
                                                     <span>{reason.length === 0 ? 'Required' : 'Saved on submit'}</span>
@@ -807,11 +789,11 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
                                             {/* Step 2 — Attachments (compact) */}
                                             <div className="space-y-1.5">
-                                                <Label className="text-mini uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5">
+                                                <span className="text-mini uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5">
                                                     <span className="h-4 w-4 rounded-full bg-muted text-muted-foreground text-[9px] font-semibold flex items-center justify-center">2</span>
                                                     Attachments
                                                     <span className="text-[10px] font-normal text-muted-foreground/70 normal-case tracking-normal ml-1">(optional)</span>
-                                                </Label>
+                                                </span>
                                                 <AttachmentSection
                                                     urls={attachments}
                                                     onAdd={(url) => setAttachments(prev => [...prev, url])}
@@ -822,13 +804,13 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
                                             {/* Step 3 — QM scan */}
                                             <div className="space-y-1.5">
-                                                <Label className="text-mini uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5">
+                                                <span className="text-mini uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5">
                                                     <span className={`h-4 w-4 rounded-full text-[9px] font-semibold flex items-center justify-center ${approverName ? 'bg-emerald-600 text-white' : 'bg-primary text-white'}`}>3</span>
                                                     Quality Manager Approval
-                                                </Label>
+                                                </span>
                                                 {approverName ? (
                                                     <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-emerald-50 border border-emerald-200">
-                                                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                                                        <CheckmarkFilled size={16} className="text-emerald-600 shrink-0" />
                                                         <span className="text-sm font-bold text-emerald-900 truncate">{approverName}</span>
                                                         <button
                                                             type="button"
@@ -840,26 +822,26 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                                     </div>
                                                 ) : (
                                                     <div className="flex gap-2">
-                                                        <Input
+                                                        <TextInput
+                                                            id="approver-id-input"
+                                                            labelText=""
                                                             placeholder="Scan QM badge..."
                                                             value={approverId}
-                                                            onChange={e => setApproverId(e.target.value)}
-                                                            onKeyDown={e => e.key === 'Enter' && handleApproverScan()}
+                                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setApproverId(e.target.value)}
+                                                            onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleApproverScan()}
                                                             className="flex-1"
                                                         />
-                                                        <Button onClick={handleApproverScan} variant="outline" size="icon" className="h-10 w-10 shrink-0">
-                                                            <Search className="h-4 w-4" />
-                                                        </Button>
+                                                        <Button kind="ghost" onClick={handleApproverScan} className="h-10 w-10 shrink-0" renderIcon={Search} iconDescription="Scan" hasIconOnly />
                                                     </div>
                                                 )}
                                             </div>
 
                                             {/* Step 4 — Verdict */}
                                             <div className="pt-2 border-t space-y-2">
-                                                <Label className="text-mini uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5">
+                                                <span className="text-mini uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5">
                                                     <span className="h-4 w-4 rounded-full bg-primary text-white text-[9px] font-semibold flex items-center justify-center">4</span>
                                                     Verdict
-                                                </Label>
+                                                </span>
                                                 {(!reason || !approverName) && (
                                                     <p className="text-mini text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2 py-1.5 font-medium">
                                                         Complete steps 1{!reason ? '' : ''} and 3 to enable verdict
@@ -868,39 +850,40 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
                                                 {/* Primary path: Accept (most common positive outcome) */}
                                                 <Button
+                                                    kind="primary"
                                                     onClick={() => handleSubmit('Accepted')}
                                                     disabled={isSubmitting || !approverName || !reason}
+                                                    renderIcon={CheckmarkFilled}
                                                     className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold uppercase tracking-wider gap-2 disabled:bg-muted disabled:text-muted-foreground"
                                                 >
-                                                    <CheckCircle2 className="h-5 w-5" />
                                                     Accept — Release for Use
                                                 </Button>
 
                                                 {/* Secondary path */}
                                                 <Button
+                                                    kind="secondary"
                                                     onClick={() => handleSubmit('Rework')}
                                                     disabled={isSubmitting || !approverName || !reason}
-                                                    variant="outline"
+                                                    renderIcon={Renew}
                                                     className="w-full h-10 border-amber-500 text-amber-700 hover:bg-amber-50 hover:text-amber-800 font-bold uppercase tracking-wider gap-2 disabled:opacity-40"
                                                 >
-                                                    <RefreshCw className="h-4 w-4" />
                                                     Rework
                                                 </Button>
 
                                                 {/* Destructive path — visually demoted, requires deliberation */}
                                                 <Button
+                                                    kind="danger"
                                                     onClick={() => handleSubmit('Rejected')}
                                                     disabled={isSubmitting || !approverName || !reason}
-                                                    variant="outline"
-                                                    className="w-full h-9 border-rose-300 text-rose-700 hover:bg-rose-50 hover:text-rose-800 font-bold uppercase tracking-wider gap-2 disabled:opacity-40"
+                                                    renderIcon={Misuse}
+                                                    className="w-full h-9 font-bold uppercase tracking-wider gap-2 disabled:opacity-40"
                                                 >
-                                                    <XCircle className="h-4 w-4" />
                                                     Scrap
                                                 </Button>
                                             </div>
 
-                                        </CardContent>
-                                    </Card>
+                                        </div>
+                                    </Tile>
                                 </div>
                             </div>
 

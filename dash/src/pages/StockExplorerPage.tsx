@@ -1,6 +1,6 @@
 import { StockCacheTable } from "@/components/shared/StockCacheTable";
-import { Database } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { DataBase } from "@carbon/icons-react";
+import { Tag } from "@carbon/react";
 
 export default function StockExplorerPage() {
     return (
@@ -9,7 +9,7 @@ export default function StockExplorerPage() {
             <div className="bg-card border-b border-slate-200 px-4 py-2.5 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-3">
                     <div className="bg-primary text-primary-foreground p-1.5 rounded-sm">
-                        <Database className="w-5 h-5" />
+                        <DataBase className="w-5 h-5" />
                     </div>
                     <div>
                         <h1 className="text-sm font-semibold leading-tight text-slate-900">
@@ -20,12 +20,12 @@ export default function StockExplorerPage() {
                         </p>
                     </div>
                 </div>
-                <Badge
-                    variant="outline"
-                    className="h-5 text-[9px] bg-info-soft border-info/20 text-info font-bold uppercase tracking-wider"
+                <Tag
+                    type="blue"
+                    className="h-5 text-[9px] font-bold uppercase tracking-wider"
                 >
                     Source: Console Stock Cache
-                </Badge>
+                </Tag>
             </div>
 
             {/* ── Main Explorer Content ── */}

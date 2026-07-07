@@ -1,28 +1,16 @@
 import { useState, useRef } from 'react'
 import { useFrappePostCall, useFrappeGetCall } from 'frappe-react-sdk'
 import { format } from 'date-fns'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Tile } from '@carbon/react'
+import { Button } from '@carbon/react'
+import { TextInput } from '@carbon/react'
+import { Select, SelectItem } from '@carbon/react'
+import { Tag } from '@carbon/react'
+import { InlineNotification } from '@carbon/react'
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select'
-import { Badge } from '@/components/ui/badge'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Separator } from '@/components/ui/separator'
-import {
-    Dialog, DialogContent, DialogHeader, DialogTitle,
-    DialogFooter
-} from '@/components/ui/dialog'
-import {
-    Activity, User, Package, CheckCircle2, AlertCircle,
-    Search, ScanBarcode, Plus, Trash2, Clock, ShieldCheck
-} from 'lucide-react'
+    Activity, User, Package, CheckmarkFilled, WarningFilled,
+    Search, Barcode, Add, TrashCan, Time, Security
+} from '@carbon/icons-react'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 
@@ -109,12 +97,8 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
     // Defect rows state
     const [defects, setDefects] = useState<DefectRow[]>([])
     const [defectError, setDefectError] = useState('')
-    // Total inspected quantity (Nos) — the inspection base count entered by the operator
     const [inspectedQtyNos, setInspectedQtyNos] = useState('')
 
-    // Defect catalog for this (inspection_type, item) — drives the Defect Type
-    // dropdown on the defects step. Falls back to the type's default template
-    // when no item-specific template exists.
     const defectCatalogParams =
         inspectionType && lotContext?.item_code
             ? { inspection_type: inspectionType, item_code: lotContext.item_code }
@@ -212,7 +196,6 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
         setDefects(prev => prev.map(r => {
             if (r.id !== id) return r
             const updated = { ...r, [field]: value }
-            // Auto-calculate kg from nos using one_no_qty_equal_kgs
             if (field === 'rejected_nos' && lotContext?.one_no_qty_equal_kgs) {
                 const nos = parseFloat(value) || 0
                 updated.rejected_kg = (nos * lotContext.one_no_qty_equal_kgs).toFixed(3)
@@ -238,8 +221,6 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             setDefectError(`Total rejected (${totalRejected}) cannot exceed total inspected (${inspected}).`)
             return
         }
-        // Legacy parity: one Submit, no Accept/Reject choice. Status is derived
-        // from whether anything was rejected (Accepted when clean).
         setStatus(totalRejected > 0 ? 'Rejected' : 'Accepted')
         setDefectError('')
         setStep('review')
@@ -259,8 +240,6 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
         const postingDate = format(now, 'yyyy-MM-dd')
         const postingTime = format(now, 'HH:mm:ss')
 
-        // Aggregates the Ops rejection Stock Entry needs (numbers, so template
-        // conditions like `total_rejected_qty_kg > 0` evaluate correctly).
         const totalRejectedNos = defects.reduce((s, d) => s + (parseFloat(d.rejected_nos) || 0), 0)
         const totalRejectedKg = defects.reduce((s, d) => s + (parseFloat(d.rejected_kg) || 0), 0)
 
@@ -300,7 +279,6 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
         }
 
         try {
-            // Step 1: Initialize submission
             const initRes = await submitCall({ payload }) as any
             const initData = initRes?.message || initRes
             if (initData?.status !== 'Success') {
@@ -316,7 +294,6 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                 return
             }
 
-            // Step 2: Live Feedback — Promise.all on all target logs
             const results = await Promise.all(
                 targetLogs.map((log: any) =>
                     executeCall({ log_name: log.log_name, target_info: log }).then(r => {
@@ -356,15 +333,15 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             <div className="flex flex-col items-center justify-center h-full gap-6 p-8">
                 <div className="flex flex-col items-center gap-3 text-center">
                     <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center">
-                        <CheckCircle2 className="w-8 h-8 text-green-600" />
+                        <CheckmarkFilled size={32} className="text-green-600" />
                     </div>
                     <h2 className="text-2xl font-bold text-green-700">Inspection Submitted</h2>
-                    <p className="text-muted-foreground">
+                    <p className="text-gray-500">
                         Reference ID: <span className="font-mono text-sm">{successData?.reference_id}</span>
                     </p>
                 </div>
                 <div className="flex gap-3">
-                    <Button onClick={() => {
+                    <Button kind="primary" onClick={() => {
                         referenceIdRef.current = null
                         setStep('operator')
                         setOperatorId('')
@@ -378,7 +355,7 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                         setRemarks('')
                         setSuccessData(null)
                     }}>New Inspection</Button>
-                    <Button variant="outline" onClick={onCancel}>Close</Button>
+                    <Button kind="secondary" onClick={onCancel}>Close</Button>
                 </div>
             </div>
         )
@@ -388,7 +365,7 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
         return (
             <div className="flex flex-col items-center justify-center h-full gap-4">
                 <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-                <p className="text-muted-foreground">Syncing to Legacy & Ops...</p>
+                <p className="text-gray-500">Syncing to Legacy & Ops...</p>
             </div>
         )
     }
@@ -406,19 +383,19 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             bodyScrollable
         >
             <div className="grid grid-cols-1 xl:grid-cols-[360px_minmax(0,1fr)] gap-4 min-h-full">
-                <Card className="border-slate-200 shadow-sm overflow-hidden h-fit">
-                    <CardHeader className="bg-slate-900 text-white py-4">
-                        <CardTitle className="text-sm flex items-center justify-between">
+                <Tile className="border-slate-200 shadow-sm overflow-hidden h-fit p-0">
+                    <div className="bg-slate-900 text-white py-4 px-4">
+                        <div className="text-sm flex items-center justify-between">
                             <span className="flex items-center gap-2">
-                                <Search className="w-4 h-4 text-blue-300" />
+                                <Search size={16} className="text-blue-300" />
                                 Scan Sequence
                             </span>
                             <span className="text-[10px] font-semibold text-slate-400 tracking-[0.18em]">
                                 STEP {step === 'operator' ? '1' : step === 'lot' ? '2' : step === 'type' ? '3' : step === 'defects' ? '4' : '5'} / 5
                             </span>
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4 space-y-3">
+                        </div>
+                    </div>
+                    <div className="p-4 space-y-3">
                         {[
                             { label: 'Operator', value: operatorName || operatorId, done: Boolean(operatorName), active: step === 'operator' },
                             { label: 'Production Lot', value: lotContext?.lot_no || lotInput, done: Boolean(lotContext), active: step === 'lot' },
@@ -444,17 +421,17 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                                             {item.value || 'Pending'}
                                         </div>
                                     </div>
-                                    {item.done && <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />}
+                                    {item.done && <CheckmarkFilled size={16} className="shrink-0 text-emerald-600" />}
                                 </div>
                             </div>
                         ))}
-                    </CardContent>
-                </Card>
+                    </div>
+                </Tile>
 
                 <div className="min-w-0 flex flex-col gap-4">
                     {lotContext && (
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
-                            <Badge variant="outline" className="font-mono">{lotContext.lot_no}</Badge>
+                        <div className="flex items-center gap-2 text-sm text-gray-500 flex-wrap">
+                            <Tag type="outline" className="font-mono">{lotContext.lot_no}</Tag>
                             <span>{lotContext.production_item || lotContext.item_code || 'Item pending'}</span>
                             <span>•</span>
                             <span>{lotContext.workstation || lotContext.operation || 'Moulding'}</span>
@@ -464,105 +441,96 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             {/* Step: Operator Scan */}
             {step === 'operator' && (
                 <div className="flex flex-col gap-4 flex-1">
-                    <Card>
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-base flex items-center gap-2">
-                                <User className="w-4 h-4" /> Scan Employee ID
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
+                    <Tile>
+                        <div className="pb-3 font-medium text-base flex items-center gap-2">
+                            <User size={16} /> Scan Employee ID
+                        </div>
+                        <div className="space-y-4">
                             <div className="flex gap-2">
-                                <Input
+                                <TextInput
+                                    id="operator-scan"
                                     placeholder="Scan or enter employee ID..."
                                     value={operatorId}
-                                    onChange={e => setOperatorId(e.target.value)}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOperatorId(e.target.value)}
                                     onKeyDown={handleOperatorScan}
+                                    labelText=""
                                     className="flex-1"
                                     autoFocus
                                 />
                             </div>
                             {operatorError && (
-                                <Alert variant="destructive">
-                                    <AlertCircle className="h-4 w-4" />
-                                    <AlertDescription>{operatorError}</AlertDescription>
-                                </Alert>
+                                <InlineNotification kind="error" title="" subtitle={operatorError} lowContrast hideCloseButton />
                             )}
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-gray-500">
                                 Press Enter after scanning your employee ID card.
                             </p>
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 </div>
             )}
 
             {/* Step: Lot Scan */}
             {step === 'lot' && (
                 <div className="flex flex-col gap-4 flex-1">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <CheckCircle2 className="w-4 h-4 text-green-500" />
+                    <div className="flex items-center gap-2 text-sm text-gray-500">
+                        <CheckmarkFilled size={16} className="text-green-500" />
                         <span>Operator: <strong>{operatorName}</strong></span>
-                        <Button variant="ghost" size="sm" onClick={() => setStep('operator')}>Change</Button>
+                        <Button kind="ghost" size="sm" onClick={() => setStep('operator')}>Change</Button>
                     </div>
-                    <Card>
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-base flex items-center gap-2">
-                                <ScanBarcode className="w-4 h-4" /> Scan Lot Number
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <Input
+                    <Tile>
+                        <div className="pb-3 font-medium text-base flex items-center gap-2">
+                            <Barcode size={16} /> Scan Lot Number
+                        </div>
+                        <div className="space-y-4">
+                            <TextInput
+                                id="lot-input"
                                 placeholder="Scan or enter lot number..."
                                 value={lotInput}
-                                onChange={e => setLotInput(e.target.value)}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotInput(e.target.value)}
                                 onKeyDown={handleLotScan}
+                                labelText=""
                                 className="flex-1"
                                 autoFocus
                             />
                             {lotError && (
-                                <Alert variant="destructive">
-                                    <AlertCircle className="h-4 w-4" />
-                                    <AlertDescription>{lotError}</AlertDescription>
-                                </Alert>
+                                <InlineNotification kind="error" title="" subtitle={lotError} lowContrast hideCloseButton />
                             )}
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-gray-500">
                                 Lot number is printed on the job card or moulding label.
                             </p>
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
                 </div>
             )}
 
             {/* Step: Inspection Type */}
             {step === 'type' && (
                 <div className="flex flex-col gap-4 flex-1">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <CheckCircle2 className="w-4 h-4 text-green-500" />
+                    <div className="flex items-center gap-2 text-sm text-gray-500">
+                        <CheckmarkFilled size={16} className="text-green-500" />
                         <span>Lot: <strong>{lotContext?.lot_no}</strong></span>
-                        <Button variant="ghost" size="sm" onClick={() => setStep('lot')}>Change</Button>
+                        <Button kind="ghost" size="sm" onClick={() => setStep('lot')}>Change</Button>
                     </div>
                     <div className="grid grid-cols-3 gap-3">
                         {([
                             { value: 'LINE_INSPECTION', label: 'Line\nInspection', icon: Activity, desc: 'During production run' },
-                            { value: 'PATROL_INSPECTION', label: 'Patrol\nInspection', icon: Clock, desc: 'Periodic sampling' },
+                            { value: 'PATROL_INSPECTION', label: 'Patrol\nInspection', icon: Time, desc: 'Periodic sampling' },
                             { value: 'LOT_INSPECTION', label: 'Lot\nInspection', icon: Package, desc: 'Final lot acceptance' },
-                            { value: 'INCOMING_INSPECTION', label: 'Incoming\nInspection', icon: ShieldCheck, desc: 'Returned deflashed material' },
+                            { value: 'INCOMING_INSPECTION', label: 'Incoming\nInspection', icon: Security, desc: 'Returned deflashed material' },
                         ] as const)
-                            // When the operator opened a specific inspection process,
-                            // filter the picker to that single type. Falls back to
-                            // showing all 4 when the host process is generic.
                             .filter(opt => !processCode || !['LINE_INSPECTION','PATROL_INSPECTION','LOT_INSPECTION','INCOMING_INSPECTION'].includes(processCode) || opt.value === processCode)
                             .map(({ value, label, icon: Icon, desc }) => (
-                            <Card
+                            <Tile
                                 key={value}
-                                className="cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors"
+                                className="cursor-pointer hover:border-primary transition-colors"
                                 onClick={() => handleTypeSelect(value)}
                             >
-                                <CardContent className="pt-4 flex flex-col items-center gap-2 text-center">
-                                    <Icon className="w-8 h-8 text-primary" />
+                                <div className="pt-4 flex flex-col items-center gap-2 text-center">
+                                    <Icon size={32} className="text-primary" />
                                     <span className="text-sm font-medium whitespace-pre-line">{label}</span>
-                                    <span className="text-xs text-muted-foreground">{desc}</span>
-                                </CardContent>
-                            </Card>
+                                    <span className="text-xs text-gray-500">{desc}</span>
+                                </div>
+                            </Tile>
                         ))}
                     </div>
                 </div>
@@ -571,15 +539,15 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             {/* Step: Defect Entry */}
             {step === 'defects' && (
                 <div className="flex flex-col gap-4 flex-1">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
-                        <CheckCircle2 className="w-4 h-4 text-green-500" />
+                    <div className="flex items-center gap-2 text-sm text-gray-500 flex-wrap">
+                        <CheckmarkFilled size={16} className="text-green-500" />
                         <span>{operatorName}</span>
                         <span>•</span>
                         <span>Lot <strong>{lotContext?.lot_no}</strong></span>
                         <span>•</span>
-                        <Badge variant="outline" className="text-xs">
+                        <Tag type="outline" className="text-xs">
                             {inspectionType === 'LINE_INSPECTION' ? 'Line' : inspectionType === 'PATROL_INSPECTION' ? 'Patrol' : inspectionType === 'INCOMING_INSPECTION' ? 'Incoming' : 'Lot'}
-                        </Badge>
+                        </Tag>
                         {lotContext?.one_no_qty_equal_kgs && (
                             <>
                                 <span>•</span>
@@ -588,115 +556,107 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                         )}
                     </div>
 
-                    <Card>
-                        <CardContent className="pt-4">
-                            <Label className="text-xs">Total Inspected Qty (Nos)</Label>
-                            <Input
-                                type="number"
-                                min="0"
-                                placeholder="e.g. 250"
-                                value={inspectedQtyNos}
-                                onChange={e => setInspectedQtyNos(e.target.value)}
-                            />
-                        </CardContent>
-                    </Card>
+                    <Tile>
+                        <TextInput
+                            id="inspected-qty-nos"
+                            type="number"
+                            min="0"
+                            placeholder="e.g. 250"
+                            value={inspectedQtyNos}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInspectedQtyNos(e.target.value)}
+                            labelText="Total Inspected Qty (Nos)"
+                        />
+                    </Tile>
 
-                    <Card>
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-base flex items-center justify-between">
-                                <span>Defect Entries</span>
-                                <Button size="sm" variant="outline" onClick={addDefectRow}>
-                                    <Plus className="w-4 h-4 mr-1" /> Add
-                                </Button>
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
+                    <Tile>
+                        <div className="pb-3 font-medium text-base flex items-center justify-between">
+                            <span>Defect Entries</span>
+                            <Button kind="secondary" size="sm" onClick={addDefectRow} renderIcon={Add}>Add</Button>
+                        </div>
+                        <div className="space-y-3">
                             {defects.length === 0 && (
-                                <p className="text-sm text-muted-foreground text-center py-4">
+                                <p className="text-sm text-gray-500 text-center py-4">
                                     No defects added yet. Click "Add" to enter defect rows.
                                 </p>
                             )}
                             {defects.map((row, idx) => (
                                 <div key={row.id} className="flex gap-2 items-end">
                                     <div className="flex-1">
-                                        <Label className="text-xs">Defect Type</Label>
+                                        <div className="text-xs mb-1">Defect Type</div>
                                         {defectCatalog.length > 0 ? (
                                             <Select
+                                                id={`defect-type-${row.id}`}
+                                                labelText=""
                                                 value={row.defect_type}
-                                                onValueChange={v => updateDefectRow(row.id, 'defect_type', v)}
+                                                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => updateDefectRow(row.id, 'defect_type', e.target.value)}
                                             >
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select defect type..." />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {defectCatalog.map(d => (
-                                                        <SelectItem key={d.defect_type} value={d.defect_type}>
-                                                            {d.defect_label || d.defect_type}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
+                                                <SelectItem value="" text="Select defect type..." />
+                                                {defectCatalog.map(d => (
+                                                    <SelectItem key={d.defect_type} value={d.defect_type} text={d.defect_label || d.defect_type} />
+                                                ))}
                                             </Select>
                                         ) : (
-                                            <Input
+                                            <TextInput
+                                                id={`defect-type-input-${row.id}`}
                                                 placeholder="No defect template configured — type to enter"
                                                 value={row.defect_type}
-                                                onChange={e => updateDefectRow(row.id, 'defect_type', e.target.value)}
+                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'defect_type', e.target.value)}
+                                                labelText=""
                                             />
                                         )}
                                     </div>
                                     <div className="w-24">
-                                        <Label className="text-xs">Rejected Nos</Label>
-                                        <Input
+                                        <TextInput
+                                            id={`rejected-nos-${row.id}`}
                                             type="number"
                                             min="0"
                                             placeholder="0"
                                             value={row.rejected_nos}
-                                            onChange={e => updateDefectRow(row.id, 'rejected_nos', e.target.value)}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'rejected_nos', e.target.value)}
+                                            labelText="Nos"
                                         />
                                     </div>
                                     <div className="w-24">
-                                        <Label className="text-xs">Rejected Kg</Label>
-                                        <Input
+                                        <TextInput
+                                            id={`rejected-kg-${row.id}`}
                                             type="number"
-                                            step="0.001"
                                             min="0"
                                             placeholder="0.000"
                                             value={row.rejected_kg}
-                                            onChange={e => updateDefectRow(row.id, 'rejected_kg', e.target.value)}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'rejected_kg', e.target.value)}
+                                            labelText="Kg"
                                         />
                                     </div>
                                     <Button
-                                        variant="ghost"
-                                        size="icon"
+                                        kind="ghost"
+                                        size="sm"
+                                        hasIconOnly
+                                        iconDescription="Remove"
                                         onClick={() => removeDefectRow(row.id)}
-                                        className="text-destructive"
-                                    >
-                                        <Trash2 className="w-4 h-4" />
-                                    </Button>
+                                        renderIcon={TrashCan}
+                                        className="text-red-600"
+                                    />
                                 </div>
                             ))}
                             {defectError && (
-                                <Alert variant="destructive">
-                                    <AlertCircle className="h-4 w-4" />
-                                    <AlertDescription>{defectError}</AlertDescription>
-                                </Alert>
+                                <InlineNotification kind="error" title="" subtitle={defectError} lowContrast hideCloseButton />
                             )}
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
 
                     {lotContext && (
-                        <Card>
-                            <CardContent className="pt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-                                <div><span className="text-muted-foreground">Job Card:</span> <span className="font-mono">{lotContext.job_card}</span></div>
-                                <div><span className="text-muted-foreground">Work Order:</span> <span className="font-mono">{lotContext.work_order || '—'}</span></div>
-                                <div><span className="text-muted-foreground">Item:</span> <span>{lotContext.production_item || lotContext.item_code || '—'}</span></div>
-                                <div><span className="text-muted-foreground">Mould:</span> <span>{lotContext.mould || '—'}</span></div>
-                                <div><span className="text-muted-foreground">Workstation:</span> <span>{lotContext.workstation || '—'}</span></div>
-                            </CardContent>
-                        </Card>
+                        <Tile>
+                            <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                                <div><span className="text-gray-500">Job Card:</span> <span className="font-mono">{lotContext.job_card}</span></div>
+                                <div><span className="text-gray-500">Work Order:</span> <span className="font-mono">{lotContext.work_order || '—'}</span></div>
+                                <div><span className="text-gray-500">Item:</span> <span>{lotContext.production_item || lotContext.item_code || '—'}</span></div>
+                                <div><span className="text-gray-500">Mould:</span> <span>{lotContext.mould || '—'}</span></div>
+                                <div><span className="text-gray-500">Workstation:</span> <span>{lotContext.workstation || '—'}</span></div>
+                            </div>
+                        </Tile>
                     )}
 
-                    <Button onClick={handleReview} className="w-full" size="lg">
+                    <Button kind="primary" onClick={handleReview} className="w-full" size="lg">
                         Review & Submit
                     </Button>
                 </div>
@@ -705,24 +665,22 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             {/* Step: Review */}
             {step === 'review' && (
                 <div className="flex flex-col gap-4 flex-1">
-                    <Card>
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-base">Review Inspection</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
+                    <Tile>
+                        <div className="pb-3 font-medium text-base">Review Inspection</div>
+                        <div className="space-y-4">
                             <div className="grid grid-cols-2 gap-2 text-sm">
-                                <div><span className="text-muted-foreground">Operator:</span> {operatorName}</div>
-                                <div><span className="text-muted-foreground">Lot:</span> <span className="font-mono">{lotContext?.lot_no}</span></div>
-                                <div><span className="text-muted-foreground">Job Card:</span> <span className="font-mono">{lotContext?.job_card}</span></div>
-                                <div><span className="text-muted-foreground">Type:</span> {inspectionType}</div>
-                                <div><span className="text-muted-foreground">Mould:</span> {lotContext?.mould || '—'}</div>
-                                <div><span className="text-muted-foreground">Item:</span> {lotContext?.production_item || '—'}</div>
+                                <div><span className="text-gray-500">Operator:</span> {operatorName}</div>
+                                <div><span className="text-gray-500">Lot:</span> <span className="font-mono">{lotContext?.lot_no}</span></div>
+                                <div><span className="text-gray-500">Job Card:</span> <span className="font-mono">{lotContext?.job_card}</span></div>
+                                <div><span className="text-gray-500">Type:</span> {inspectionType}</div>
+                                <div><span className="text-gray-500">Mould:</span> {lotContext?.mould || '—'}</div>
+                                <div><span className="text-gray-500">Item:</span> {lotContext?.production_item || '—'}</div>
                             </div>
 
-                            <Separator />
+                            <hr className="border-gray-200" />
 
                             <div>
-                                <Label className="text-xs text-muted-foreground mb-1 block">Defects</Label>
+                                <div className="text-xs text-gray-500 mb-1">Defects</div>
                                 {defects.map((d, i) => (
                                     <div key={d.id} className="flex gap-4 text-sm py-1">
                                         <span>{i + 1}.</span>
@@ -733,48 +691,41 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                                 ))}
                             </div>
 
-                            <Separator />
+                            <hr className="border-gray-200" />
 
-                            {/* Legacy parity: no Accept/Reject choice — a single
-                                Submit. Outcome is derived from the defect entry
-                                (Rejected when any qty was rejected, else Accepted)
-                                and shown read-only here. */}
                             <div className="flex items-center gap-2 text-sm">
-                                <span className="text-muted-foreground">Outcome:</span>
+                                <span className="text-gray-500">Outcome:</span>
                                 {status === 'Rejected' ? (
-                                    <span className="inline-flex items-center font-medium text-destructive">
-                                        <AlertCircle className="w-4 h-4 mr-1" /> Rejected
+                                    <span className="inline-flex items-center font-medium text-red-600">
+                                        <WarningFilled size={16} className="mr-1" /> Rejected
                                     </span>
                                 ) : (
                                     <span className="inline-flex items-center font-medium text-green-600">
-                                        <CheckCircle2 className="w-4 h-4 mr-1" /> Accepted
+                                        <CheckmarkFilled size={16} className="mr-1" /> Accepted
                                     </span>
                                 )}
                             </div>
 
-                            <div>
-                                <Label className="text-xs mb-1">Remarks (optional)</Label>
-                                <Input
-                                    placeholder="Any notes..."
-                                    value={remarks}
-                                    onChange={e => setRemarks(e.target.value)}
-                                />
-                            </div>
+                            <TextInput
+                                id="remarks"
+                                placeholder="Any notes..."
+                                value={remarks}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRemarks(e.target.value)}
+                                labelText="Remarks (optional)"
+                            />
 
                             {submitError && (
-                                <Alert variant="destructive">
-                                    <AlertCircle className="h-4 w-4" />
-                                    <AlertDescription>{submitError}</AlertDescription>
-                                </Alert>
+                                <InlineNotification kind="error" title="" subtitle={submitError} lowContrast hideCloseButton />
                             )}
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </Tile>
 
                     <div className="flex gap-3">
-                        <Button variant="outline" onClick={() => setStep('defects')} className="flex-1">
+                        <Button kind="secondary" onClick={() => setStep('defects')} className="flex-1">
                             Back
                         </Button>
                         <Button
+                            kind="primary"
                             onClick={handleSubmit}
                             disabled={isSubmitting}
                             className="flex-1"

@@ -1,15 +1,14 @@
 import { useFrappeGetDoc } from 'frappe-react-sdk';
-import { Badge } from "@/components/ui/badge";
-import { Loader2 } from 'lucide-react';
+import { Tag, InlineLoading } from '@carbon/react';
 
 export function ConnectivityStatus() {
     const { data: settings, isLoading } = useFrappeGetDoc('Console Device Settings', 'Console Device Settings', undefined, {
         revalidateOnFocus: true,
-        refreshInterval: 15000 // Poll every 15 seconds
+        refreshInterval: 15000
     });
 
     if (isLoading) {
-        return <Loader2 className="h-3 w-3 animate-spin text-muted-foreground mr-4" />;
+        return <InlineLoading className="mr-4 text-muted-foreground" />;
     }
 
     const isOnline = settings?.connection_status === 'Online';

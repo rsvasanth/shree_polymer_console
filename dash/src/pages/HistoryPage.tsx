@@ -1,53 +1,46 @@
 
 import React, { useState, useMemo } from 'react';
 import { useFrappeGetDocList, useFrappePostCall } from 'frappe-react-sdk';
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { IconButton } from "@/components/shared/IconButton";
-import { EmptyState } from "@/components/shared/EmptyState";
 import {
+    Button,
+    Tag,
+    TextInput,
     Table,
+    TableHead,
+    TableRow,
+    TableHeader,
     TableBody,
     TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
+    Tile,
+    Modal,
+    Tabs,
+    TabList,
+    Tab,
+    TabPanels,
+    TabPanel,
+} from '@carbon/react';
 import {
-    RefreshCw,
+    Renew,
     History,
-    ExternalLink,
+    Launch,
     Search,
-    AlertCircle,
+    Warning,
     Terminal,
-    Info,
+    Information,
     Code,
     ArrowRight,
     Copy,
-    Check,
-    CheckCircle2,
-    Clock,
-    XCircle,
+    Checkmark,
+    CheckmarkFilled,
+    Time,
+    Close as CloseIcon,
     Filter,
-} from 'lucide-react';
+} from '@carbon/icons-react';
+import { IconButton } from "@/components/shared/IconButton";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { StatusBadge, type TransactionStatus } from '@/components/shared/StatusBadge';
 import { ModeBadge, type SubmissionMode } from '@/components/shared/ModeBadge';
 import { format } from 'date-fns';
-import {
-    Sheet,
-    SheetContent,
-    SheetHeader,
-    SheetTitle,
-    SheetDescription,
-} from "@/components/ui/sheet";
-import {
-    Tabs,
-    TabsContent,
-    TabsList,
-    TabsTrigger,
-} from "@/components/ui/tabs";
 
 // ─── JSON Viewer ──────────────────────────────────────────────────────────────
 
@@ -81,12 +74,12 @@ function JSONViewer({ data, title }: { data: any; title: string }) {
             <div className="flex items-center justify-between px-3 py-2 bg-slate-100 border-b border-slate-200">
                 <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{title}</span>
                 <Button
-                    variant="ghost"
+                    kind="ghost"
                     size="sm"
+                    renderIcon={copied ? Checkmark : Copy}
                     className="h-7 px-2 text-[10px] uppercase font-bold gap-1.5 hover:bg-primary/10 hover:text-primary transition-colors"
                     onClick={copyToClipboard}
                 >
-                    {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                     {copied ? 'Copied' : 'Copy JSON'}
                 </Button>
             </div>
@@ -125,16 +118,12 @@ function TargetBadge({ system }: { system: string | undefined }) {
     if (!system) return null;
     const isLegacy = system === 'Legacy';
     return (
-        <Badge
-            variant="outline"
-            className={`text-[8px] px-1.5 h-3.5 font-semibold uppercase tracking-tighter border-none ${
-                isLegacy
-                    ? 'bg-warning-soft text-warning'
-                    : 'bg-info-soft text-info'
-            }`}
+        <Tag
+            type={isLegacy ? 'warm-gray' : 'blue'}
+            className={`text-[8px] px-1.5 h-3.5 font-semibold uppercase tracking-tighter`}
         >
             {system}
-        </Badge>
+        </Tag>
     );
 }
 
@@ -147,7 +136,7 @@ export default function HistoryPage() {
     const [processFilter, setProcessFilter] = useState('all');
     const [dateFilter, setDateFilter] = useState('');
     const [selectedLog, setSelectedLog] = useState<any>(null);
-    const [isSheetOpen, setIsSheetOpen] = useState(false);
+    const [isModalOpen, setIsModalOpen] = useState(false);
     const pageSize = 20;
 
     // Build filters array for Frappe
@@ -207,16 +196,16 @@ export default function HistoryPage() {
 
     const handleOpenDetails = (log: any) => {
         setSelectedLog(log);
-        setIsSheetOpen(true);
+        setIsModalOpen(true);
     };
 
     const handleRetry = async (logName: string) => {
         try {
             await retryTransaction({ log_name: logName });
             refresh();
-            if (selectedLog?.name === logName) setIsSheetOpen(false);
+            if (selectedLog?.name === logName) setIsModalOpen(false);
         } catch (err) {
-            console.error('Retry failed', err);
+            // eslint-disable-next-line no-console
         }
     };
 
@@ -271,12 +260,12 @@ export default function HistoryPage() {
                 {/* Right: Refresh */}
                 <div className="flex items-center gap-2">
                     <Button
-                        variant="outline"
+                        kind="ghost"
                         size="sm"
                         onClick={() => refresh()}
+                        renderIcon={Renew}
                         className="h-8 gap-2 font-bold uppercase text-[10px] tracking-wider"
                     >
-                        <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
                         Refresh
                     </Button>
                 </div>
@@ -293,15 +282,13 @@ export default function HistoryPage() {
                         <label className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider">
                             Search Reference ID
                         </label>
-                        <div className="relative">
-                            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                            <Input
-                                placeholder="Search ref ID..."
-                                value={search}
-                                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                                className="pl-9 h-10 rounded-sm border-slate-200 bg-slate-50/50 focus:bg-white text-xs font-semibold text-slate-700 transition-all focus:border-primary"
-                            />
-                        </div>
+                        <TextInput
+                            id="history-search"
+                            labelText=""
+                            placeholder="Search ref ID..."
+                            value={search}
+                            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                        />
                     </div>
 
                     {/* Status */}
@@ -345,17 +332,17 @@ export default function HistoryPage() {
                                 <label className="text-[10px] font-semibold uppercase text-slate-400 tracking-wider">
                                     Date
                                 </label>
-                                <Input
+                                <input
                                     type="date"
                                     value={dateFilter}
                                     onChange={(e) => { setDateFilter(e.target.value); setPage(1); }}
-                                    className="h-10 rounded-sm border-slate-200 bg-slate-50/50 text-xs font-bold text-slate-700 focus:border-primary transition-all"
+                                    className="h-10 px-3 rounded-sm border border-slate-200 bg-slate-50/50 text-xs font-bold text-slate-700 focus:border-primary transition-all"
                                 />
                             </div>
                             {hasActiveFilters && (
                                 <Button
                                     onClick={handleResetFilters}
-                                    variant="outline"
+                                    kind="ghost"
                                     className="h-10 px-3 rounded-sm text-slate-500 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 mt-auto text-xs font-semibold uppercase tracking-wider transition-all"
                                 >
                                     Reset
@@ -374,19 +361,19 @@ export default function HistoryPage() {
                         </span>
                         <div className="h-4 w-px bg-slate-200" />
                         <StatPill
-                            icon={CheckCircle2}
+                            icon={CheckmarkFilled}
                             label="Success"
                             count={stats.success}
                             colorClass="bg-success-soft text-success border-success/20"
                         />
                         <StatPill
-                            icon={Clock}
+                            icon={Time}
                             label="Pending"
                             count={stats.pending}
                             colorClass="bg-warning-soft text-warning border-warning/20"
                         />
                         <StatPill
-                            icon={XCircle}
+                            icon={CloseIcon}
                             label="Failed"
                             count={stats.failed}
                             colorClass="bg-danger-soft text-danger border-danger/20"
@@ -395,31 +382,31 @@ export default function HistoryPage() {
                 )}
 
                 {/* ── Data Table (WorkPlanning style) ── */}
-                <Card className="border border-border overflow-hidden rounded-sm bg-card flex-1 flex flex-col min-h-0">
-                    <CardContent className="p-0 flex-1 overflow-auto">
+                <Tile className="border border-border overflow-hidden rounded-sm bg-card flex-1 flex flex-col min-h-0 p-0">
+                    <div className="p-0 flex-1 overflow-auto">
                         <Table>
-                            <TableHeader className="bg-slate-50 sticky top-0 z-10 shadow-sm">
-                                <TableRow className="hover:bg-transparent h-9 border-b border-slate-200">
-                                    <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 w-[180px]">
+                            <TableHead>
+                                <TableRow className="hover:bg-transparent h-9 border-b border-slate-200 bg-slate-50 sticky top-0 z-10 shadow-sm">
+                                    <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 w-[180px]">
                                         Time / ID
-                                    </TableHead>
-                                    <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0">
+                                    </TableHeader>
+                                    <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0">
                                         Process / Reference
-                                    </TableHead>
-                                    <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0">
+                                    </TableHeader>
+                                    <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0">
                                         Submission
-                                    </TableHead>
-                                    <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0">
+                                    </TableHeader>
+                                    <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0">
                                         Status
-                                    </TableHead>
-                                    <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0">
+                                    </TableHeader>
+                                    <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0">
                                         ERP Document
-                                    </TableHead>
-                                    <TableHead className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 text-right">
+                                    </TableHeader>
+                                    <TableHeader className="text-[10px] font-bold uppercase tracking-wider h-9 py-0 text-right">
                                         Actions
-                                    </TableHead>
+                                    </TableHeader>
                                 </TableRow>
-                            </TableHeader>
+                            </TableHead>
                             <TableBody>
                                 {isLoading ? (
                                     Array.from({ length: 6 }).map((_, i) => <SkeletonRow key={i} />)
@@ -486,7 +473,7 @@ export default function HistoryPage() {
                                                         </span>
                                                         <span className="font-mono text-[11px] text-primary font-semibold flex items-center gap-1">
                                                             {log.remote_reference_name}
-                                                            <ExternalLink className="h-2.5 w-2.5 opacity-60" />
+                                                            <Launch className="h-2.5 w-2.5 opacity-60" />
                                                         </span>
                                                     </div>
                                                 ) : (
@@ -511,7 +498,7 @@ export default function HistoryPage() {
                                                             onClick={() => handleOpenRemote(log.site_url, log.remote_reference_doctype, log.remote_reference_name)}
                                                             title="Open in Ops ERP"
                                                         >
-                                                            <ExternalLink className="h-3.5 w-3.5" />
+                                                            <Launch className="h-3.5 w-3.5" />
                                                         </IconButton>
                                                     )}
                                                     {log.status !== 'Success' && (
@@ -524,7 +511,7 @@ export default function HistoryPage() {
                                                             disabled={isRetrying}
                                                             title="Retry Submission"
                                                         >
-                                                            <RefreshCw className="h-3.5 w-3.5" />
+                                                            <Renew className="h-3.5 w-3.5" />
                                                         </IconButton>
                                                     )}
                                                 </div>
@@ -535,7 +522,7 @@ export default function HistoryPage() {
                                     <TableRow>
                                         <TableCell colSpan={6} className="h-48">
                                             <EmptyState
-                                                icon={AlertCircle}
+                                                icon={Warning}
                                                 title="No transaction logs found"
                                                 description={
                                                     hasActiveFilters
@@ -545,7 +532,7 @@ export default function HistoryPage() {
                                                 action={
                                                     hasActiveFilters ? (
                                                         <Button
-                                                            variant="outline"
+                                                            kind="ghost"
                                                             size="sm"
                                                             className="h-8 text-[10px] uppercase font-bold tracking-wider"
                                                             onClick={handleResetFilters}
@@ -560,8 +547,8 @@ export default function HistoryPage() {
                                 )}
                             </TableBody>
                         </Table>
-                    </CardContent>
-                </Card>
+                    </div>
+                </Tile>
             </div>
 
             {/* ── Footer Status Strip (matches ProcessScreen footer) ── */}
@@ -575,7 +562,7 @@ export default function HistoryPage() {
                 </div>
                 <div className="flex items-center gap-3">
                     <Button
-                        variant="ghost"
+                        kind="ghost"
                         size="sm"
                         onClick={() => setPage(Math.max(1, page - 1))}
                         disabled={page === 1}
@@ -585,7 +572,7 @@ export default function HistoryPage() {
                     </Button>
                     <div className="w-px h-4 bg-border" />
                     <Button
-                        variant="ghost"
+                        kind="ghost"
                         size="sm"
                         onClick={() => setPage(page + 1)}
                         disabled={!transactionLogs || transactionLogs.length < pageSize}
@@ -596,210 +583,161 @@ export default function HistoryPage() {
                 </div>
             </div>
 
-            {/* ── Transaction Detail Sheet ── */}
-            <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-                <SheetContent
-                    side="right"
-                    className="w-[85%] sm:max-w-[700px] p-0 flex flex-col h-full bg-background border-l border-slate-200"
+            {/* ── Transaction Detail Modal ── */}
+            {selectedLog && (
+                <Modal
+                    open={isModalOpen}
+                    onRequestClose={() => setIsModalOpen(false)}
+                    modalHeading={(selectedLog.process_code || '').replace(/_/g, ' ')}
+                    modalLabel={`Ref: ${selectedLog.reference_id}`}
+                    passiveModal
+                    size="lg"
                 >
-                    {selectedLog && (
-                        <>
-                            {/* Sheet Header */}
-                            <SheetHeader className="p-6 border-b border-slate-200 bg-slate-50/50 shrink-0">
-                                <div className="flex items-center justify-between mb-3">
-                                    <StatusBadge status={selectedLog.status as TransactionStatus} />
-                                    <span className="text-[10px] font-mono font-medium text-slate-400">
-                                        {selectedLog.name}
-                                    </span>
-                                </div>
-                                <SheetTitle className="text-xl font-semibold uppercase tracking-tight flex items-center gap-2 text-slate-800">
-                                    {(selectedLog.process_code || '').replace(/_/g, ' ')}
-                                    <ArrowRight className="h-5 w-5 text-slate-300" />
-                                    <TargetBadge system={selectedLog.target_system} />
-                                </SheetTitle>
-                                <SheetDescription className="text-[10px] font-mono font-medium uppercase tracking-tighter text-slate-400 mt-1">
-                                    Ref: {selectedLog.reference_id} • {format(new Date(selectedLog.submission_time), 'PPpp')}
-                                </SheetDescription>
+                    <div className="flex flex-col gap-4 min-h-0">
+                        {/* Header meta */}
+                        <div className="flex items-center justify-between">
+                            <StatusBadge status={selectedLog.status as TransactionStatus} />
+                            <span className="text-[10px] font-mono font-medium text-slate-400">
+                                {selectedLog.name}
+                            </span>
+                        </div>
+                        <p className="text-[10px] font-mono font-medium uppercase tracking-tighter text-slate-400">
+                            {format(new Date(selectedLog.submission_time), 'PPpp')}
+                        </p>
 
-                                {/* Metadata chips */}
-                                <div className="mt-4 flex flex-wrap gap-3">
-                                    <div className="flex items-center gap-2 px-3 py-2 bg-white rounded-sm border border-slate-200 shadow-sm">
-                                        <div className="px-1.5 py-0.5 bg-slate-100 rounded text-[9px] font-bold text-slate-500 tracking-widest uppercase">
-                                            User
-                                        </div>
-                                        <span className="text-xs font-bold uppercase tracking-tight text-slate-700">
-                                            {selectedLog.submitted_by || 'Unknown'}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-2 px-3 py-2 bg-white rounded-sm border border-slate-200 shadow-sm">
-                                        <div className="px-1.5 py-0.5 bg-slate-100 rounded text-[9px] font-bold text-slate-500 tracking-widest uppercase">
-                                            Mode
-                                        </div>
-                                        <ModeBadge mode={selectedLog.submission_mode as SubmissionMode | null} />
-                                    </div>
-                                    {selectedLog.remote_reference_name && (
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            className="h-10 px-4 font-bold uppercase text-[10px] gap-2 border-2 border-primary/30 hover:bg-primary/10 hover:border-primary/60 transition-all shadow-none text-primary"
-                                            onClick={() => handleOpenRemote(
-                                                selectedLog.site_url,
-                                                selectedLog.remote_reference_doctype,
-                                                selectedLog.remote_reference_name
-                                            )}
-                                        >
-                                            <ExternalLink className="h-3.5 w-3.5" />
-                                            View in {selectedLog.remote_reference_doctype}
-                                        </Button>
+                        {/* Metadata chips */}
+                        <div className="flex flex-wrap gap-3">
+                            <div className="flex items-center gap-2 px-3 py-2 bg-white rounded-sm border border-slate-200 shadow-sm">
+                                <div className="px-1.5 py-0.5 bg-slate-100 rounded text-[9px] font-bold text-slate-500 tracking-widest uppercase">User</div>
+                                <span className="text-xs font-bold uppercase tracking-tight text-slate-700">
+                                    {selectedLog.submitted_by || 'Unknown'}
+                                </span>
+                            </div>
+                            <div className="flex items-center gap-2 px-3 py-2 bg-white rounded-sm border border-slate-200 shadow-sm">
+                                <div className="px-1.5 py-0.5 bg-slate-100 rounded text-[9px] font-bold text-slate-500 tracking-widest uppercase">Mode</div>
+                                <ModeBadge mode={selectedLog.submission_mode as SubmissionMode | null} />
+                            </div>
+                            {selectedLog.remote_reference_name && (
+                                <Button
+                                    kind="ghost"
+                                    size="sm"
+                                    renderIcon={Launch}
+                                    className="h-10 px-4 font-bold uppercase text-[10px] gap-2 border-2 border-primary/30 hover:bg-primary/10 hover:border-primary/60 transition-all shadow-none text-primary"
+                                    onClick={() => handleOpenRemote(
+                                        selectedLog.site_url,
+                                        selectedLog.remote_reference_doctype,
+                                        selectedLog.remote_reference_name
                                     )}
-                                </div>
-                            </SheetHeader>
+                                >
+                                    View in {selectedLog.remote_reference_doctype}
+                                </Button>
+                            )}
+                        </div>
 
-                            {/* Sheet Body Tabs */}
-                            <div className="flex-1 min-h-0 flex flex-col p-4">
-                                <Tabs defaultValue="summary" className="flex-1 flex flex-col gap-4 min-h-0">
-                                    <TabsList className="grid w-full grid-cols-3 h-10 bg-slate-100 p-1 rounded-sm border-none shadow-none">
-                                        <TabsTrigger
-                                            value="summary"
-                                            className="font-bold uppercase text-[10px] tracking-widest gap-2 transition-all rounded-sm"
-                                        >
-                                            <Info className="h-3 w-3" /> Summary
-                                        </TabsTrigger>
-                                        <TabsTrigger
-                                            value="payload"
-                                            className="font-bold uppercase text-[10px] tracking-widest gap-2 transition-all rounded-sm"
-                                        >
-                                            <Terminal className="h-3 w-3" /> Payload
-                                        </TabsTrigger>
-                                        <TabsTrigger
-                                            value="response"
-                                            className="font-bold uppercase text-[10px] tracking-widest gap-2 transition-all rounded-sm"
-                                        >
-                                            <ArrowRight className="h-3 w-3" /> Response
-                                        </TabsTrigger>
-                                    </TabsList>
-
-                                    {/* Summary Tab */}
-                                    <TabsContent
-                                        value="summary"
-                                        className="flex-1 overflow-auto mt-0 data-[state=inactive]:hidden outline-none"
-                                    >
-                                        <div className="space-y-4 p-2">
-                                            {/* Error Traceback */}
-                                            {selectedLog.detailed_error && (
-                                                <div className="p-4 bg-danger-soft border border-danger/20 rounded-sm">
-                                                    <div className="flex items-center gap-2 mb-2">
-                                                        <AlertCircle className="h-4 w-4 text-danger" />
-                                                        <span className="text-sm font-semibold text-danger">Traceback Details</span>
-                                                    </div>
-                                                    <pre className="text-xs text-danger/90 font-mono whitespace-pre-wrap leading-relaxed bg-white/60 rounded-sm p-3 border border-danger/10">
-                                                        {selectedLog.detailed_error}
-                                                    </pre>
+                        {/* Body Tabs */}
+                        <Tabs>
+                            <TabList aria-label="Transaction detail tabs">
+                                <Tab renderIcon={Information}>Summary</Tab>
+                                <Tab renderIcon={Terminal}>Payload</Tab>
+                                <Tab renderIcon={ArrowRight}>Response</Tab>
+                            </TabList>
+                            <TabPanels>
+                                {/* Summary Tab */}
+                                <TabPanel>
+                                    <div className="space-y-4 p-2">
+                                        {/* Error Traceback */}
+                                        {selectedLog.detailed_error && (
+                                            <div className="p-4 bg-danger-soft border border-danger/20 rounded-sm">
+                                                <div className="flex items-center gap-2 mb-2">
+                                                    <Warning className="h-4 w-4 text-danger" />
+                                                    <span className="text-sm font-semibold text-danger">Traceback Details</span>
                                                 </div>
-                                            )}
+                                                <pre className="text-xs text-danger/90 font-mono whitespace-pre-wrap leading-relaxed bg-white/60 rounded-sm p-3 border border-danger/10">
+                                                    {selectedLog.detailed_error}
+                                                </pre>
+                                            </div>
+                                        )}
 
-                                            {/* Detail Grid */}
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                {/* Operation Details */}
-                                                <div className="p-4 bg-slate-50 rounded-sm border border-slate-200">
-                                                    <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-[0.2em] mb-3 block">
-                                                        Operation Details
-                                                    </span>
-                                                    <div className="space-y-3">
-                                                        {[
-                                                            { label: 'Process', value: <span className="text-sm font-semibold text-slate-800">{(selectedLog.process_code || '').replace(/_/g, ' ')}</span> },
-                                                            { label: 'Target System', value: <TargetBadge system={selectedLog.target_system || 'Unspecified'} /> },
-                                                            {
-                                                                label: 'Remote Site',
-                                                                value: <span className="text-[10px] font-mono bg-slate-200 px-2 py-0.5 rounded text-slate-600">{selectedLog.site_url}</span>
-                                                            },
-                                                            {
-                                                                label: 'Log Reference',
-                                                                value: <span className="text-[10px] font-mono font-bold text-primary/70 tracking-tighter">{selectedLog.name}</span>
-                                                            },
-                                                        ].map(({ label, value }) => (
-                                                            <div key={label} className="flex justify-between items-center border-b border-dashed border-slate-200 pb-2">
-                                                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{label}</span>
-                                                                {value}
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                </div>
-
-                                                {/* Process Status */}
-                                                <div className="p-4 bg-slate-50 rounded-sm border border-slate-200">
-                                                    <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-[0.2em] mb-3 block">
-                                                        Process Status
-                                                    </span>
-                                                    <div className="space-y-3">
-                                                        <div className="p-3 bg-white rounded-sm border border-slate-200">
-                                                            <div className="flex justify-between items-center mb-2">
-                                                                <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                                                                    Sync State
-                                                                </span>
-                                                                <ModeBadge mode={selectedLog.submission_mode as SubmissionMode | null} size="sm" />
-                                                            </div>
-                                                            <p className="text-[11px] text-slate-500 leading-relaxed font-medium">
-                                                                {selectedLog.submission_mode === 'Queued'
-                                                                    ? 'This transaction was queued during an offline period and recovered later.'
-                                                                    : 'This transaction was sent directly to the server in real-time.'
-                                                                }
-                                                            </p>
+                                        {/* Detail Grid */}
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            {/* Operation Details */}
+                                            <div className="p-4 bg-slate-50 rounded-sm border border-slate-200">
+                                                <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-[0.2em] mb-3 block">
+                                                    Operation Details
+                                                </span>
+                                                <div className="space-y-3">
+                                                    {[
+                                                        { label: 'Process', value: <span className="text-sm font-semibold text-slate-800">{(selectedLog.process_code || '').replace(/_/g, ' ')}</span> },
+                                                        { label: 'Target System', value: <TargetBadge system={selectedLog.target_system || 'Unspecified'} /> },
+                                                        {
+                                                            label: 'Remote Site',
+                                                            value: <span className="text-[10px] font-mono bg-slate-200 px-2 py-0.5 rounded text-slate-600">{selectedLog.site_url}</span>
+                                                        },
+                                                        {
+                                                            label: 'Log Reference',
+                                                            value: <span className="text-[10px] font-mono font-bold text-primary/70 tracking-tighter">{selectedLog.name}</span>
+                                                        },
+                                                    ].map(({ label, value }) => (
+                                                        <div key={label} className="flex justify-between items-center border-b border-dashed border-slate-200 pb-2">
+                                                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{label}</span>
+                                                            {value}
                                                         </div>
+                                                    ))}
+                                                </div>
+                                            </div>
 
-                                                        {selectedLog.status !== 'Success' && (
-                                                            <Button
-                                                                className="w-full bg-warning text-warning-foreground hover:bg-warning/90 font-bold gap-2 h-10 text-xs uppercase tracking-wider"
-                                                                onClick={() => handleRetry(selectedLog.name)}
-                                                                disabled={isRetrying}
-                                                            >
-                                                                <RefreshCw className={`h-4 w-4 ${isRetrying ? 'animate-spin' : ''}`} />
-                                                                Retry This Submission
-                                                            </Button>
-                                                        )}
+                                            {/* Process Status */}
+                                            <div className="p-4 bg-slate-50 rounded-sm border border-slate-200">
+                                                <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-[0.2em] mb-3 block">
+                                                    Process Status
+                                                </span>
+                                                <div className="space-y-3">
+                                                    <div className="p-3 bg-white rounded-sm border border-slate-200">
+                                                        <div className="flex justify-between items-center mb-2">
+                                                            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                                                                Sync State
+                                                            </span>
+                                                            <ModeBadge mode={selectedLog.submission_mode as SubmissionMode | null} size="sm" />
+                                                        </div>
+                                                        <p className="text-[11px] text-slate-500 leading-relaxed font-medium">
+                                                            {selectedLog.submission_mode === 'Queued'
+                                                                ? 'This transaction was queued during an offline period and recovered later.'
+                                                                : 'This transaction was sent directly to the server in real-time.'
+                                                            }
+                                                        </p>
                                                     </div>
+
+                                                    {selectedLog.status !== 'Success' && (
+                                                        <Button
+                                                            kind="secondary"
+                                                            renderIcon={Renew}
+                                                            className="w-full bg-warning text-warning-foreground hover:bg-warning/90 font-bold gap-2 h-10 text-xs uppercase tracking-wider"
+                                                            onClick={() => handleRetry(selectedLog.name)}
+                                                            disabled={isRetrying}
+                                                        >
+                                                            Retry This Submission
+                                                        </Button>
+                                                    )}
                                                 </div>
                                             </div>
                                         </div>
-                                    </TabsContent>
+                                    </div>
+                                </TabPanel>
 
-                                    {/* Payload Tab */}
-                                    <TabsContent
-                                        value="payload"
-                                        className="flex-1 flex flex-col mt-0 data-[state=inactive]:hidden outline-none min-h-0"
-                                    >
-                                        <JSONViewer data={selectedLog.request_payload} title="Transaction Context" />
-                                    </TabsContent>
+                                {/* Payload Tab */}
+                                <TabPanel>
+                                    <JSONViewer data={selectedLog.request_payload} title="Transaction Context" />
+                                </TabPanel>
 
-                                    {/* Response Tab */}
-                                    <TabsContent
-                                        value="response"
-                                        className="flex-1 flex flex-col mt-0 data-[state=inactive]:hidden outline-none min-h-0"
-                                    >
-                                        <JSONViewer data={selectedLog.response_payload} title="ERPNext Response" />
-                                    </TabsContent>
-                                </Tabs>
-                            </div>
-
-                            {/* Sheet Footer */}
-                            <div className="p-4 border-t border-slate-200 bg-slate-50/50 flex justify-between items-center shrink-0">
-                                <span className="text-[10px] font-semibold text-slate-300 flex items-center gap-1.5">
-                                    <AlertCircle className="h-3 w-3" />
-                                    Mission Critical Audit Log
-                                </span>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-8 px-6 font-bold uppercase text-[10px] tracking-wider border-slate-200 text-slate-600 hover:bg-slate-100"
-                                    onClick={() => setIsSheetOpen(false)}
-                                >
-                                    Close
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                </SheetContent>
-            </Sheet>
+                                {/* Response Tab */}
+                                <TabPanel>
+                                    <JSONViewer data={selectedLog.response_payload} title="ERPNext Response" />
+                                </TabPanel>
+                            </TabPanels>
+                        </Tabs>
+                    </div>
+                </Modal>
+            )}
         </div>
     );
 }
