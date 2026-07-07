@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     Tag,
     InlineNotification,
@@ -9,6 +10,7 @@ import {
     ComboBox,
     Stack,
     Tile,
+    Layer,
     InlineLoading,
 } from '@carbon/react'
 import {
@@ -259,50 +261,72 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
             date={format(now, 'yyyy-MM-dd')}
             time={format(now, 'HH:mm')}
             onCancel={onCancel}
+            footerActions={
+                <ButtonSet>
+                    <Button kind="secondary" size="lg" onClick={() => onCancel?.()} disabled={isSubmitting}>
+                        Exit
+                    </Button>
+                    <Button
+                        kind="primary"
+                        size="lg"
+                        renderIcon={ArrowRight}
+                        disabled={scannedAssets.length === 0 || isSubmitting || !operator}
+                        onClick={handleSubmit}
+                    >
+                        {isSubmitting ? 'Processing…' : 'Consolidate & transfer'}
+                    </Button>
+                </ButtonSet>
+            }
         >
             <Tile>
                 <div className="spp-field-row">
-                    <ComboBox
-                        id="operator-select"
-                        titleText="Process Operator"
-                        placeholder="Select operator"
-                        items={employeeItems}
-                        itemToString={(item) => item?.label ?? ''}
-                        selectedItem={employeeItems.find((o: any) => o.id === operator) ?? null}
-                        onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.id ?? '')}
-                        helperText={
-                            operatorListEmpty
-                                ? 'No operators found. Ensure Console Employee rows have user_id set and the "Blanker" role is assigned.'
-                                : undefined
-                        }
-                    />
+                    <Layer>
+                        <ComboBox
+                            id="operator-select"
+                            size="lg"
+                            titleText="Process Operator"
+                            placeholder="Select operator"
+                            items={employeeItems}
+                            itemToString={(item) => item?.label ?? ''}
+                            selectedItem={employeeItems.find((o: any) => o.id === operator) ?? null}
+                            onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.id ?? '')}
+                            helperText={
+                                operatorListEmpty
+                                    ? 'No operators found. Ensure Console Employee rows have user_id set and the "Blanker" role is assigned.'
+                                    : undefined
+                            }
+                        />
+                    </Layer>
 
-                    <form onSubmit={handleScan}>
-                        <Stack gap={4}>
-                            <TextInput
-                                id="barcode-input"
-                                ref={inputRef}
-                                labelText="Scan asset barcode"
-                                placeholder={!operator ? 'Select operator first' : 'Scan clip / bin barcode'}
-                                value={barcodeInput}
-                                onChange={(e) => {
-                                    setBarcodeInput(e.target.value)
-                                    if (error) setError('')
-                                }}
-                                disabled={!operator || isValidating}
-                                autoFocus
-                            />
-                            <Button
-                                type="submit"
-                                kind="primary"
-                                size="md"
-                                renderIcon={Search}
-                                disabled={isValidating || !operator || !barcodeInput.trim()}
-                            >
-                                {isValidating ? 'Checking…' : 'Add asset'}
-                            </Button>
-                        </Stack>
-                    </form>
+                    <Layer>
+                        <form onSubmit={handleScan}>
+                            <Stack gap={4}>
+                                <TextInput
+                                    id="barcode-input"
+                                    ref={inputRef}
+                                    size="lg"
+                                    labelText="Scan asset barcode"
+                                    placeholder={!operator ? 'Select operator first' : 'Scan clip / bin barcode'}
+                                    value={barcodeInput}
+                                    onChange={(e) => {
+                                        setBarcodeInput(e.target.value)
+                                        if (error) setError('')
+                                    }}
+                                    disabled={!operator || isValidating}
+                                    autoFocus
+                                />
+                                <Button
+                                    type="submit"
+                                    kind="primary"
+                                    size="lg"
+                                    renderIcon={Search}
+                                    disabled={isValidating || !operator || !barcodeInput.trim()}
+                                >
+                                    {isValidating ? 'Checking…' : 'Add asset'}
+                                </Button>
+                            </Stack>
+                        </form>
+                    </Layer>
                 </div>
             </Tile>
 
@@ -333,28 +357,16 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
                     emptyDescription="Select an operator, then scan clip or bin barcodes to build the transfer batch."
                 />
 
-                <div className="spp-actions-end">
-                    <Button kind="secondary" onClick={() => onCancel?.()} disabled={isSubmitting}>
-                        Exit
-                    </Button>
-                    {scannedAssets.length > 0 && (
-                        <Button
-                            kind="ghost"
-                            onClick={() => setScannedAssets([])}
-                            disabled={isSubmitting}
-                        >
-                            Clear batch
-                        </Button>
-                    )}
+                {scannedAssets.length > 0 && (
                     <Button
-                        kind="primary"
-                        renderIcon={ArrowRight}
-                        disabled={scannedAssets.length === 0 || isSubmitting || !operator}
-                        onClick={handleSubmit}
+                        kind="ghost"
+                        size="lg"
+                        onClick={() => setScannedAssets([])}
+                        disabled={isSubmitting}
                     >
-                        {isSubmitting ? 'Processing…' : 'Consolidate & transfer'}
+                        Clear batch
                     </Button>
-                </div>
+                )}
             </div>
 
             {/* Orchestration result modal */}

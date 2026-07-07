@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useFrappePostCall, useFrappeAuth } from 'frappe-react-sdk'
 import {
     Button,
+    Layer,
     Tag,
     InlineNotification,
     TextInput,
@@ -561,15 +562,14 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
             <div className="spp-columns">
 
                 {/* ── Left col: Queue List ── */}
-                <Tile className="spp-side-panel">
-                    <Stack gap={4}>
-                        <div className="spp-row spp-row--between">
-                            <h3 className="spp-section-title">
-                                <Chemistry size={16} /> Pending Deviations
-                            </h3>
-                            <Tag type="outline">{pendingInspections.length}</Tag>
-                        </div>
-
+                <Tile className="spp-side-panel spp-panel">
+                    <div className="spp-panel-header">
+                        <h3 className="spp-panel-header__title">
+                            <Chemistry size={16} /> Pending Deviations
+                        </h3>
+                        <Tag type="outline">{pendingInspections.length}</Tag>
+                    </div>
+                    <div className="spp-panel-body spp-panel-body--scroll">
                         <Stack gap={3}>
                             {isFetching ? (
                                 <InlineLoading description="Loading pending deviations..." />
@@ -620,7 +620,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                 ))
                             )}
                         </Stack>
-                    </Stack>
+                    </div>
                 </Tile>
 
                 {/* ── Right col: Detail View & Actions ── */}
@@ -701,19 +701,19 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                     </Tile>
 
                                     {/* Quality Specifications */}
-                                    <Tile>
-                                        <Stack gap={4}>
-                                            <div className="spp-row spp-row--between">
-                                                <h3 className="spp-section-title">
-                                                    <WarningFilled size={16} /> Why It Failed
-                                                </h3>
-                                                <Tag type="red">
-                                                    {compoundInfo.readings?.filter(r => {
-                                                        const min = parseFloat(r.min_value); const max = parseFloat(r.max_value); const val = parseFloat(r.reading_1)
-                                                        return !isNaN(min) && !isNaN(max) && !isNaN(val) && (val < min || val > max)
-                                                    }).length || 0} OOR
-                                                </Tag>
-                                            </div>
+                                    <Tile className="spp-panel">
+                                        <div className="spp-panel-header">
+                                            <h3 className="spp-panel-header__title">
+                                                <WarningFilled size={16} /> Why It Failed
+                                            </h3>
+                                            <Tag type="red">
+                                                {compoundInfo.readings?.filter(r => {
+                                                    const min = parseFloat(r.min_value); const max = parseFloat(r.max_value); const val = parseFloat(r.reading_1)
+                                                    return !isNaN(min) && !isNaN(max) && !isNaN(val) && (val < min || val > max)
+                                                }).length || 0} OOR
+                                            </Tag>
+                                        </div>
+                                        <div className="spp-panel-body spp-panel-body--scroll">
                                             <StructuredListWrapper>
                                                 <StructuredListHead>
                                                     <StructuredListRow head>
@@ -748,123 +748,135 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                                     })}
                                                 </StructuredListBody>
                                             </StructuredListWrapper>
-                                        </Stack>
+                                        </div>
                                     </Tile>
                                 </div>
 
                                 {/* ── Action column ── */}
-                                <Tile className="spp-side-panel">
-                                    <Stack gap={4}>
-                                        <h3 className="spp-section-title">
+                                <Tile className="spp-side-panel spp-panel">
+                                    <div className="spp-panel-header">
+                                        <h3 className="spp-panel-header__title">
                                             <Security size={16} /> Resolve Deviation
                                         </h3>
-
-                                        {/* Step 1 — Justification */}
-                                        <Stack gap={2}>
-                                            <span className="spp-kv__label">Justification</span>
-                                            <TextArea
-                                                id="deviation-reason"
-                                                labelText="Justification"
-                                                value={reason}
-                                                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)}
-                                                placeholder="Why is this batch being resolved this way?"
-                                                rows={3}
-                                                maxCount={500}
-                                            />
-                                            <div className="spp-row spp-row--between">
-                                                <span className="spp-text-secondary">{reason.length === 0 ? 'Required' : 'Saved on submit'}</span>
-                                                <span className="spp-text-secondary">{reason.length}/500</span>
-                                            </div>
-                                        </Stack>
-
-                                        {/* Step 2 — Attachments */}
-                                        <Stack gap={2}>
-                                            <span className="spp-kv__label">Attachments (optional)</span>
-                                            <AttachmentSection
-                                                urls={attachments}
-                                                onAdd={(url) => setAttachments(prev => [...prev, url])}
-                                                onRemove={(url) => setAttachments(prev => prev.filter(u => u !== url))}
-                                                disabled={isSubmitting}
-                                            />
-                                        </Stack>
-
-                                        {/* Step 3 — QM scan */}
-                                        <Stack gap={2}>
-                                            <span className="spp-kv__label">Quality Manager Approval</span>
-                                            {approverName ? (
+                                    </div>
+                                    <div className="spp-panel-body spp-panel-body--scroll">
+                                        <Stack gap={4}>
+                                            {/* Step 1 — Justification */}
+                                            <Stack gap={2}>
+                                                <span className="spp-kv__label">Justification</span>
+                                                <Layer>
+                                                    <TextArea
+                                                        id="deviation-reason"
+                                                        size="lg"
+                                                        labelText="Justification"
+                                                        value={reason}
+                                                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)}
+                                                        placeholder="Why is this batch being resolved this way?"
+                                                        rows={3}
+                                                        maxCount={500}
+                                                    />
+                                                </Layer>
                                                 <div className="spp-row spp-row--between">
-                                                    <Tag type="green">
-                                                        <CheckmarkFilled size={16} /> {approverName}
-                                                    </Tag>
-                                                    <Button
-                                                        kind="ghost"
-                                                        size="sm"
-                                                        onClick={() => { setApproverId(''); setApproverName('') }}
-                                                    >
-                                                        Change
-                                                    </Button>
+                                                    <span className="spp-text-secondary">{reason.length === 0 ? 'Required' : 'Saved on submit'}</span>
+                                                    <span className="spp-text-secondary">{reason.length}/500</span>
                                                 </div>
-                                            ) : (
-                                                <div className="spp-row">
-                                                    <div className="spp-fill-column">
-                                                        <TextInput
-                                                            id="approver-id-input"
-                                                            labelText="QM Badge"
-                                                            placeholder="Scan QM badge..."
-                                                            value={approverId}
-                                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setApproverId(e.target.value)}
-                                                            onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleApproverScan()}
-                                                        />
-                                                    </div>
-                                                    <Button kind="ghost" onClick={handleApproverScan} renderIcon={Search} iconDescription="Scan" hasIconOnly />
-                                                </div>
-                                            )}
-                                        </Stack>
+                                            </Stack>
 
-                                        {/* Step 4 — Verdict */}
-                                        <Stack gap={3}>
-                                            <span className="spp-kv__label">Verdict</span>
-                                            {(!reason || !approverName) && (
-                                                <InlineNotification
-                                                    kind="warning"
-                                                    lowContrast
-                                                    hideCloseButton
-                                                    title="Incomplete"
-                                                    subtitle="Complete justification and QM approval to enable verdict"
+                                            {/* Step 2 — Attachments */}
+                                            <Stack gap={2}>
+                                                <span className="spp-kv__label">Attachments (optional)</span>
+                                                <AttachmentSection
+                                                    urls={attachments}
+                                                    onAdd={(url) => setAttachments(prev => [...prev, url])}
+                                                    onRemove={(url) => setAttachments(prev => prev.filter(u => u !== url))}
+                                                    disabled={isSubmitting}
                                                 />
-                                            )}
+                                            </Stack>
 
-                                            {/* Primary path: Accept */}
-                                            <Button
-                                                kind="primary"
-                                                onClick={() => handleSubmit('Accepted')}
-                                                disabled={isSubmitting || !approverName || !reason}
-                                                renderIcon={CheckmarkFilled}
-                                            >
-                                                Accept — Release for Use
-                                            </Button>
+                                            {/* Step 3 — QM scan */}
+                                            <Stack gap={2}>
+                                                <span className="spp-kv__label">Quality Manager Approval</span>
+                                                {approverName ? (
+                                                    <div className="spp-row spp-row--between">
+                                                        <Tag type="green">
+                                                            <CheckmarkFilled size={16} /> {approverName}
+                                                        </Tag>
+                                                        <Button
+                                                            kind="ghost"
+                                                            size="sm"
+                                                            onClick={() => { setApproverId(''); setApproverName('') }}
+                                                        >
+                                                            Change
+                                                        </Button>
+                                                    </div>
+                                                ) : (
+                                                    <Layer>
+                                                        <div className="spp-row">
+                                                            <div className="spp-fill-column">
+                                                                <TextInput
+                                                                    id="approver-id-input"
+                                                                    size="lg"
+                                                                    labelText="QM Badge"
+                                                                    placeholder="Scan QM badge..."
+                                                                    value={approverId}
+                                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setApproverId(e.target.value)}
+                                                                    onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleApproverScan()}
+                                                                />
+                                                            </div>
+                                                            <Button kind="ghost" size="lg" onClick={handleApproverScan} renderIcon={Search} iconDescription="Scan" hasIconOnly />
+                                                        </div>
+                                                    </Layer>
+                                                )}
+                                            </Stack>
 
-                                            {/* Secondary path */}
-                                            <Button
-                                                kind="secondary"
-                                                onClick={() => handleSubmit('Rework')}
-                                                disabled={isSubmitting || !approverName || !reason}
-                                                renderIcon={Renew}
-                                            >
-                                                Rework
-                                            </Button>
+                                            {/* Step 4 — Verdict */}
+                                            <Stack gap={3}>
+                                                <span className="spp-kv__label">Verdict</span>
+                                                {(!reason || !approverName) && (
+                                                    <InlineNotification
+                                                        kind="warning"
+                                                        lowContrast
+                                                        hideCloseButton
+                                                        title="Incomplete"
+                                                        subtitle="Complete justification and QM approval to enable verdict"
+                                                    />
+                                                )}
 
-                                            {/* Destructive path */}
-                                            <Button
-                                                kind="danger"
-                                                onClick={() => handleSubmit('Rejected')}
-                                                disabled={isSubmitting || !approverName || !reason}
-                                                renderIcon={Misuse}
-                                            >
-                                                Scrap
-                                            </Button>
+                                                {/* Primary path: Accept */}
+                                                <Button
+                                                    kind="primary"
+                                                    size="lg"
+                                                    onClick={() => handleSubmit('Accepted')}
+                                                    disabled={isSubmitting || !approverName || !reason}
+                                                    renderIcon={CheckmarkFilled}
+                                                >
+                                                    Accept — Release for Use
+                                                </Button>
+
+                                                {/* Secondary path */}
+                                                <Button
+                                                    kind="secondary"
+                                                    size="lg"
+                                                    onClick={() => handleSubmit('Rework')}
+                                                    disabled={isSubmitting || !approverName || !reason}
+                                                    renderIcon={Renew}
+                                                >
+                                                    Rework
+                                                </Button>
+
+                                                {/* Destructive path */}
+                                                <Button
+                                                    kind="danger"
+                                                    size="lg"
+                                                    onClick={() => handleSubmit('Rejected')}
+                                                    disabled={isSubmitting || !approverName || !reason}
+                                                    renderIcon={Misuse}
+                                                >
+                                                    Scrap
+                                                </Button>
+                                            </Stack>
                                         </Stack>
-                                    </Stack>
+                                    </div>
                                 </Tile>
                             </div>
 

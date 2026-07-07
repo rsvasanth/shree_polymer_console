@@ -2,10 +2,12 @@ import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     InlineNotification,
     Modal,
     Tile,
+    Layer,
     InlineLoading,
     ComboBox,
     Toggle,
@@ -312,6 +314,14 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
     // Scan step: 0 = scan bin, 1 = configure path + weight
     const step = scannedBin ? 1 : 0
 
+    // Weight drift % from the BDE record (for the tolerance status chip)
+    const driftPct =
+        scannedBin && reConfirmedNetWeight && scannedBin.net_weight_from_bde > 0
+            ? ((parseFloat(reConfirmedNetWeight) - scannedBin.net_weight_from_bde) /
+                  scannedBin.net_weight_from_bde) *
+              100
+            : 0
+
     return (
         <ProcessScreen
             icon={Layers}
@@ -320,21 +330,40 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
             date={format(now, 'yyyy-MM-dd')}
             time={format(now, 'HH:mm')}
             onCancel={onCancel}
+            footerActions={
+                <ButtonSet>
+                    <Button kind="secondary" size="lg" onClick={reset} disabled={isSubmitting || !scannedBin}>
+                        Reset
+                    </Button>
+                    <Button
+                        kind="primary"
+                        size="lg"
+                        renderIcon={isSubmitting ? undefined : Package}
+                        onClick={handleSubmit}
+                        disabled={!scannedBin || !operator || isSubmitting}
+                    >
+                        {isSubmitting ? 'Processing…' : 'Submit Inward'}
+                    </Button>
+                </ButtonSet>
+            }
         >
             <Tile>
                 <div className="spp-field-row">
-                    <ComboBox
-                        id="bbia-operator"
-                        titleText="Material Handler"
-                        items={employeeItems}
-                        itemToString={(item: any) => item?.label ?? ''}
-                        selectedItem={operator ? employeeItems.find((i: any) => i.id === operator) ?? null : null}
-                        onChange={({ selectedItem }: any) => {
-                            if (selectedItem) handleOperatorSelect(selectedItem.id)
-                        }}
-                        placeholder="Scan or select badge"
-                        helperText={operatorListEmpty ? 'No Material Handlers found. Please assign the role to employees.' : undefined}
-                    />
+                    <Layer>
+                        <ComboBox
+                            id="bbia-operator"
+                            size="lg"
+                            titleText="Material Handler"
+                            items={employeeItems}
+                            itemToString={(item: any) => item?.label ?? ''}
+                            selectedItem={operator ? employeeItems.find((i: any) => i.id === operator) ?? null : null}
+                            onChange={({ selectedItem }: any) => {
+                                if (selectedItem) handleOperatorSelect(selectedItem.id)
+                            }}
+                            placeholder="Scan or select badge"
+                            helperText={operatorListEmpty ? 'No Material Handlers found. Please assign the role to employees.' : undefined}
+                        />
+                    </Layer>
                 </div>
             </Tile>
 
@@ -350,10 +379,12 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
 
             <div className="spp-columns">
                 {/* Scan sequence panel */}
-                <Tile className="spp-side-panel">
+                <Tile className="spp-side-panel spp-panel">
+                    <div className="spp-panel-header">
+                        <h3 className="spp-panel-header__title">Scan sequence</h3>
+                    </div>
+                    <div className="spp-panel-body spp-panel-body--scroll">
                     <Stack gap={6}>
-                        <h3 className="spp-section-title">Scan sequence</h3>
-
                         <ScanSequence
                             currentIndex={step}
                             steps={[
@@ -368,169 +399,168 @@ export function BlankBinInwardEntry({ onComplete, onCancel }: ProcessComponentPr
                         />
 
                         {step === 0 && (
-                            <form onSubmit={handleBinScan}>
-                                <Stack gap={4}>
-                                    <TextInput
-                                        id="bbia-bin-barcode"
-                                        ref={binInputRef}
-                                        labelText="Bin barcode"
-                                        placeholder="Scan bin barcode"
-                                        value={binBarcode}
-                                        onChange={(e) => setBinBarcode(e.target.value)}
-                                        disabled={!operator || isValidating}
-                                        helperText={!operator ? 'Select Material Handler first' : undefined}
-                                    />
-                                    <Button
-                                        type="submit"
-                                        kind="primary"
-                                        size="md"
-                                        disabled={!operator || isValidating || !binBarcode.trim()}
-                                    >
-                                        {isValidating ? 'Validating…' : 'Lookup bin'}
-                                    </Button>
-                                </Stack>
-                            </form>
+                            <Layer>
+                                <form onSubmit={handleBinScan}>
+                                    <Stack gap={4}>
+                                        <TextInput
+                                            id="bbia-bin-barcode"
+                                            ref={binInputRef}
+                                            size="lg"
+                                            labelText="Bin barcode"
+                                            placeholder="Scan bin barcode"
+                                            value={binBarcode}
+                                            onChange={(e) => setBinBarcode(e.target.value)}
+                                            disabled={!operator || isValidating}
+                                            helperText={!operator ? 'Select Material Handler first' : undefined}
+                                        />
+                                        <Button
+                                            type="submit"
+                                            kind="primary"
+                                            size="lg"
+                                            disabled={!operator || isValidating || !binBarcode.trim()}
+                                        >
+                                            {isValidating ? 'Validating…' : 'Lookup bin'}
+                                        </Button>
+                                    </Stack>
+                                </form>
+                            </Layer>
                         )}
 
                         {step === 1 && scannedBin && (
-                            <Stack gap={5}>
-                                <Stack gap={3}>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Bin</span>
-                                        <span className="spp-kv__value">{scannedBin.bin_code}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Item</span>
-                                        <span className="spp-kv__value">{scannedBin.item_name || scannedBin.item_code}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">SPP Batch</span>
-                                        <span className="spp-kv__value">{scannedBin.spp_batch_number}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Compound</span>
-                                        <span className="spp-kv__value">{scannedBin.compound_item || 'N/A'}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Source</span>
-                                        <span className="spp-kv__value">{scannedBin.source_warehouse}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Net Weight (BDE)</span>
-                                        <span className="spp-kv__value">{scannedBin.net_weight_from_bde.toFixed(3)} kg</span>
-                                    </div>
-                                </Stack>
+                            <Layer>
+                                <Stack gap={5}>
+                                    <Toggle
+                                        id="bbia-path-toggle"
+                                        size="sm"
+                                        labelText="Movement path"
+                                        labelA="Bin Movement"
+                                        labelB="Cut-Bit Repack"
+                                        toggled={moveToCutBit}
+                                        onToggle={handleTogglePath}
+                                    />
 
-                                <Toggle
-                                    id="bbia-path-toggle"
-                                    labelText="Movement path"
-                                    labelA="Bin Movement"
-                                    labelB="Cut-Bit Repack"
-                                    toggled={moveToCutBit}
-                                    onToggle={handleTogglePath}
-                                />
+                                    {moveToCutBit && (
+                                        <TextInput
+                                            id="bbia-cutbit-batch"
+                                            size="lg"
+                                            labelText="Cut-bit batch"
+                                            value={cutBitBatch || `Cutbit_${scannedBin.item_code}`}
+                                            onChange={(e) => setCutBitBatch(e.target.value)}
+                                            placeholder="Enter cut-bit batch"
+                                            helperText="Compound moves to Cut-Bit Warehouse"
+                                        />
+                                    )}
 
-                                {moveToCutBit && (
                                     <TextInput
-                                        id="bbia-cutbit-batch"
-                                        labelText="Cut-bit batch"
-                                        value={cutBitBatch || `Cutbit_${scannedBin.item_code}`}
-                                        onChange={(e) => setCutBitBatch(e.target.value)}
-                                        placeholder="Enter cut-bit batch"
-                                        helperText="Compound moves to Cut-Bit Warehouse"
+                                        id="bbia-net-weight"
+                                        type="number"
+                                        size="lg"
+                                        labelText="Net weight (kg)"
+                                        value={reConfirmedNetWeight}
+                                        onChange={(e) => handleWeightChange(e.target.value)}
+                                        placeholder={scannedBin.net_weight_from_bde.toFixed(3)}
+                                        helperText={
+                                            reConfirmedNetWeight
+                                                ? undefined
+                                                : `Using BDE weight: ${scannedBin.net_weight_from_bde.toFixed(3)} kg`
+                                        }
                                     />
-                                )}
 
-                                {!moveToCutBit && (
-                                    <InlineNotification
-                                        kind="info"
-                                        lowContrast
-                                        hideCloseButton
-                                        title="Moulding Unit"
-                                        subtitle="This bin will arrive at Moulding Unit warehouse. Bin remains Filled status."
-                                    />
-                                )}
+                                    {weightDriftWarning && (
+                                        <InlineNotification
+                                            kind="warning"
+                                            lowContrast
+                                            hideCloseButton
+                                            title="Weight drift"
+                                            subtitle="Weight drift >5% from BDE record. Please verify."
+                                        />
+                                    )}
 
-                                <TextInput
-                                    id="bbia-net-weight"
-                                    type="number"
-                                    labelText="Net weight (kg)"
-                                    value={reConfirmedNetWeight}
-                                    onChange={(e) => handleWeightChange(e.target.value)}
-                                    placeholder={scannedBin.net_weight_from_bde.toFixed(3)}
-                                    helperText={
-                                        reConfirmedNetWeight
-                                            ? undefined
-                                            : `Using BDE weight: ${scannedBin.net_weight_from_bde.toFixed(3)} kg`
-                                    }
-                                />
-
-                                {weightDriftWarning && (
-                                    <InlineNotification
-                                        kind="warning"
-                                        lowContrast
-                                        hideCloseButton
-                                        title="Weight drift"
-                                        subtitle="Weight drift >5% from BDE record. Please verify."
-                                    />
-                                )}
-
-                                <div className="spp-row">
-                                    <Button kind="ghost" size="md" onClick={reset}>
-                                        Clear &amp; Rescan
+                                    <Button kind="ghost" size="lg" onClick={reset}>
+                                        Clear &amp; rescan
                                     </Button>
-                                </div>
-                            </Stack>
+                                </Stack>
+                            </Layer>
                         )}
                     </Stack>
+                    </div>
                 </Tile>
 
-                {/* Summary + actions */}
-                <div className="spp-fill-column">
-                    {scannedBin && (
-                        <Tile>
-                            <Stack gap={4}>
-                                <h3 className="spp-section-title">Inward summary</h3>
+                {/* Inward preview */}
+                <Tile className="spp-panel spp-panel--flex">
+                    <div className="spp-panel-header">
+                        <h3 className="spp-panel-header__title">Inward preview</h3>
+                    </div>
+                    <div className="spp-panel-body spp-panel-body--scroll">
+                    {scannedBin ? (
+                        <Stack gap={6}>
+                            <div className="spp-row spp-row--between">
                                 <div className="spp-kv">
-                                    <span className="spp-kv__label">Operator</span>
-                                    <span className="spp-kv__value">{operatorName || operator}</span>
+                                    <span className="spp-kv__label">From</span>
+                                    <span className="spp-kv__value">{scannedBin.source_warehouse}</span>
                                 </div>
+                                <ArrowRight size={20} />
+                                <Tag type={moveToCutBit ? 'magenta' : 'green'}>
+                                    {moveToCutBit ? 'Cut-Bit Warehouse' : 'Moulding Unit Warehouse'}
+                                </Tag>
+                            </div>
+
+                            <Stack gap={3}>
                                 <div className="spp-kv">
                                     <span className="spp-kv__label">Bin</span>
                                     <span className="spp-kv__value">{scannedBin.bin_code}</span>
                                 </div>
                                 <div className="spp-kv">
-                                    <span className="spp-kv__label">Destination</span>
-                                    <Tag type={moveToCutBit ? 'magenta' : 'green'}>
-                                        {moveToCutBit ? 'Cut-Bit Warehouse' : 'Moulding Unit Warehouse'}
-                                    </Tag>
+                                    <span className="spp-kv__label">Item</span>
+                                    <span className="spp-kv__value">{scannedBin.item_name || scannedBin.item_code}</span>
                                 </div>
                                 <div className="spp-kv">
-                                    <span className="spp-kv__label">Net weight</span>
+                                    <span className="spp-kv__label">SPP Batch</span>
+                                    <span className="spp-kv__value">{scannedBin.spp_batch_number}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Compound</span>
+                                    <span className="spp-kv__value">{scannedBin.compound_item || 'N/A'}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Operator</span>
+                                    <span className="spp-kv__value">{operatorName || operator}</span>
+                                </div>
+                            </Stack>
+
+                            <Stack gap={3}>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Net weight (BDE)</span>
+                                    <span className="spp-kv__value">{scannedBin.net_weight_from_bde.toFixed(3)} kg</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Confirmed weight</span>
                                     <span className="spp-kv__value">
                                         {reConfirmedNetWeight
                                             ? `${parseFloat(reConfirmedNetWeight).toFixed(3)} kg`
                                             : `${scannedBin.net_weight_from_bde.toFixed(3)} kg (BDE)`}
                                     </span>
                                 </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Tolerance</span>
+                                    <Tag type={weightDriftWarning ? 'red' : 'green'}>
+                                        {weightDriftWarning
+                                            ? `Drift ${Math.abs(driftPct).toFixed(1)}%`
+                                            : 'Within tolerance'}
+                                    </Tag>
+                                </div>
                             </Stack>
-                        </Tile>
+                        </Stack>
+                    ) : (
+                        <div className="spp-empty-state">
+                            <h4 className="spp-section-title">No bin scanned</h4>
+                            <p className="spp-text-secondary">
+                                Scan a filled bin to preview its inward route, weight, and tolerance.
+                            </p>
+                        </div>
                     )}
-
-                    <div className="spp-actions-end">
-                        <Button kind="secondary" onClick={reset} disabled={isSubmitting || !scannedBin}>
-                            Reset
-                        </Button>
-                        <Button
-                            kind="primary"
-                            renderIcon={isSubmitting ? undefined : Package}
-                            onClick={handleSubmit}
-                            disabled={!scannedBin || !operator || isSubmitting}
-                        >
-                            {isSubmitting ? 'Processing…' : 'Submit Inward'}
-                        </Button>
                     </div>
-                </div>
+                </Tile>
             </div>
 
             {/* Success Modal */}

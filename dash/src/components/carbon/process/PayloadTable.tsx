@@ -6,7 +6,7 @@ import {
     TableHeader,
     TableBody,
     TableCell,
-    TableContainer,
+    Tile,
     Button,
     Tag,
 } from '@carbon/react'
@@ -14,9 +14,9 @@ import { TrashCan } from '@carbon/icons-react'
 
 /**
  * Draft-payload table for process screens: accumulated scan rows waiting to
- * be committed. Pure Carbon DataTable chrome — title + row-count tag +
- * running total in the container header, ghost icon button per row to
- * remove it, and a quiet empty state.
+ * be committed. Shares the spp-panel header/body chrome with every other
+ * process-screen panel (layer-02 title bar + row-count tag + running
+ * total), ghost icon button per row to remove it, and a quiet empty state.
  */
 
 export interface PayloadColumn {
@@ -52,19 +52,19 @@ export function PayloadTable({
     emptyDescription,
 }: PayloadTableProps) {
     return (
-        <TableContainer
-            title={
-                <span className="spp-row">
-                    {title}
-                    <Tag type="blue" size="sm">
-                        {rows.length}
-                    </Tag>
-                </span>
-            }
-            description={meta}
-            className="spp-fill-column"
-        >
-            <div className="spp-scroll">
+        <Tile className="spp-panel spp-panel--flex">
+            <div className="spp-panel-header">
+                <div>
+                    <h3 className="spp-panel-header__title spp-row">
+                        <span>{title}</span>
+                        <Tag type="blue" size="sm">
+                            {rows.length}
+                        </Tag>
+                    </h3>
+                    {meta && <p className="spp-panel-header__meta">{meta}</p>}
+                </div>
+            </div>
+            <div className="spp-panel-body spp-panel-body--scroll">
                 {rows.length === 0 ? (
                     <div className="spp-empty-state">
                         <h4 className="spp-section-title">{emptyTitle}</h4>
@@ -73,7 +73,7 @@ export function PayloadTable({
                         )}
                     </div>
                 ) : (
-                    <Table size="md">
+                    <Table size="lg">
                         <TableHead>
                             <TableRow>
                                 {columns.map((col) => (
@@ -106,6 +106,6 @@ export function PayloadTable({
                     </Table>
                 )}
             </div>
-        </TableContainer>
+        </Tile>
     )
 }

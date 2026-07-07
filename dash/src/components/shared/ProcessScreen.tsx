@@ -67,6 +67,13 @@ export interface ProcessScreenProps {
     footer?: ProcessScreenFooter
 
     /**
+     * Anchored action bar pinned below the body (e.g. a ButtonSet of
+     * Reset + Submit). Sits on layer-01 so the primary action lives where
+     * the work ends, not floating in the canvas. Right-aligned.
+     */
+    footerActions?: React.ReactNode
+
+    /**
      * When true, body scrolls vertically as content overflows.
      * When false (default), body uses overflow-hidden so flex-1 children manage their own internal scroll.
      */
@@ -91,6 +98,7 @@ export function ProcessScreen({
     onCancel,
     primaryAction,
     footer,
+    footerActions,
     bodyScrollable = false,
     children,
 }: ProcessScreenProps) {
@@ -162,7 +170,7 @@ export function ProcessScreen({
                 <div className="spp-process-header__actions">
                     {headerActions}
                     {onCancel && (
-                        <Button kind="secondary" size="sm" onClick={onCancel}>
+                        <Button kind="ghost" size="sm" onClick={onCancel}>
                             Cancel
                         </Button>
                     )}
@@ -190,6 +198,11 @@ export function ProcessScreen({
             >
                 {children}
             </div>
+
+            {/* ─── Anchored Action Bar ─── */}
+            {footerActions && (
+                <div className="spp-process-footer-actions">{footerActions}</div>
+            )}
 
             {/* ─── Footer Status Strip ─── */}
             {footer && (

@@ -2,10 +2,12 @@ import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     InlineNotification,
     Modal,
     Tile,
+    Layer,
     InlineLoading,
     Stack,
     Tag,
@@ -326,6 +328,22 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
             date={format(now, 'yyyy-MM-dd')}
             time={format(now, 'HH:mm')}
             onCancel={onCancel}
+            footerActions={
+                <ButtonSet>
+                    <Button kind="secondary" size="lg" onClick={onCancel} disabled={isSubmitting}>
+                        Abort process
+                    </Button>
+                    <Button
+                        kind="primary"
+                        size="lg"
+                        renderIcon={ArrowRight}
+                        onClick={handleSubmit}
+                        disabled={!lot || !vendor || !parseFloat(qtyOverride) || isSubmitting}
+                    >
+                        {isSubmitting ? 'Processing…' : 'Confirm & Dispatch'}
+                    </Button>
+                </ButtonSet>
+            }
         >
             {error && (
                 <InlineNotification
@@ -339,98 +357,109 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
 
             <div className="spp-columns">
                 {/* Scan sequence panel */}
-                <Tile className="spp-side-panel">
-                    <Stack gap={6}>
-                        <h3 className="spp-section-title">Scan sequence</h3>
+                <Tile className="spp-side-panel spp-panel">
+                    <div className="spp-panel-header">
+                        <h3 className="spp-panel-header__title">Scan sequence</h3>
+                    </div>
+                    <div className="spp-panel-body spp-panel-body--scroll">
+                        <Stack gap={6}>
+                            <ScanSequence
+                                currentIndex={step}
+                                steps={[
+                                    {
+                                        label: 'Deflashing vendor',
+                                        secondaryLabel: vendor
+                                            ? `${vendor.vendor_warehouse_id} · ${vendor.vendor_warehouse}`
+                                            : undefined,
+                                    },
+                                    {
+                                        label: 'Lot number',
+                                        secondaryLabel: lot
+                                            ? `${lot.lot_no} · ${lot.production_item || lot.item_code}`
+                                            : undefined,
+                                    },
+                                    { label: 'Confirm & dispatch' },
+                                ]}
+                            />
 
-                        <ScanSequence
-                            currentIndex={step}
-                            steps={[
-                                {
-                                    label: 'Deflashing vendor',
-                                    secondaryLabel: vendor
-                                        ? `${vendor.vendor_warehouse_id} · ${vendor.vendor_warehouse}`
-                                        : undefined,
-                                },
-                                {
-                                    label: 'Lot number',
-                                    secondaryLabel: lot
-                                        ? `${lot.lot_no} · ${lot.production_item || lot.item_code}`
-                                        : undefined,
-                                },
-                                { label: 'Confirm & dispatch' },
-                            ]}
-                        />
+                            {step === 0 && (
+                                <Layer>
+                                    <form onSubmit={handleVendorScan}>
+                                        <Stack gap={4}>
+                                            <TextInput
+                                                id="vendor-scan"
+                                                ref={vendorInputRef}
+                                                size="lg"
+                                                labelText="Vendor code"
+                                                placeholder="Scan vendor code (e.g. DF039)"
+                                                value={vendorScan}
+                                                onChange={(e) => setVendorScan(e.target.value)}
+                                                disabled={isValidating}
+                                            />
+                                            <Button
+                                                type="submit"
+                                                kind="primary"
+                                                size="lg"
+                                                renderIcon={Search}
+                                                disabled={isValidating || !vendorScan.trim()}
+                                            >
+                                                {isValidating ? 'Validating…' : 'Validate vendor'}
+                                            </Button>
+                                        </Stack>
+                                    </form>
+                                </Layer>
+                            )}
 
-                        {step === 0 && (
-                            <form onSubmit={handleVendorScan}>
-                                <Stack gap={4}>
-                                    <TextInput
-                                        id="vendor-scan"
-                                        ref={vendorInputRef}
-                                        labelText="Vendor code"
-                                        placeholder="Scan vendor code (e.g. DF039)"
-                                        value={vendorScan}
-                                        onChange={(e) => setVendorScan(e.target.value)}
-                                        disabled={isValidating}
-                                    />
-                                    <Button
-                                        type="submit"
-                                        kind="primary"
-                                        size="md"
-                                        renderIcon={Search}
-                                        disabled={isValidating || !vendorScan.trim()}
-                                    >
-                                        {isValidating ? 'Validating…' : 'Validate vendor'}
-                                    </Button>
-                                </Stack>
-                            </form>
-                        )}
+                            {step === 1 && (
+                                <Layer>
+                                    <form onSubmit={handleLotScan}>
+                                        <Stack gap={4}>
+                                            <TextInput
+                                                id="lot-scan"
+                                                ref={lotInputRef}
+                                                size="lg"
+                                                labelText="Lot number"
+                                                placeholder="Scan lot barcode"
+                                                value={lotScan}
+                                                onChange={(e) => setLotScan(e.target.value)}
+                                                disabled={isValidating}
+                                            />
+                                            <div className="spp-row">
+                                                <Button
+                                                    type="submit"
+                                                    kind="primary"
+                                                    size="lg"
+                                                    renderIcon={Search}
+                                                    disabled={isValidating || !lotScan.trim()}
+                                                >
+                                                    {isValidating ? 'Validating…' : 'Validate lot'}
+                                                </Button>
+                                                <Button kind="ghost" size="md" renderIcon={TrashCan} onClick={reset}>
+                                                    Rescan vendor
+                                                </Button>
+                                            </div>
+                                        </Stack>
+                                    </form>
+                                </Layer>
+                            )}
 
-                        {step === 1 && (
-                            <form onSubmit={handleLotScan}>
-                                <Stack gap={4}>
-                                    <TextInput
-                                        id="lot-scan"
-                                        ref={lotInputRef}
-                                        labelText="Lot number"
-                                        placeholder="Scan lot barcode"
-                                        value={lotScan}
-                                        onChange={(e) => setLotScan(e.target.value)}
-                                        disabled={isValidating}
-                                    />
-                                    <div className="spp-row">
-                                        <Button
-                                            type="submit"
-                                            kind="primary"
-                                            size="md"
-                                            renderIcon={Search}
-                                            disabled={isValidating || !lotScan.trim()}
-                                        >
-                                            {isValidating ? 'Validating…' : 'Validate lot'}
-                                        </Button>
+                            {step === 2 && lot && vendor && (
+                                <Layer>
+                                    <Stack gap={4}>
+                                        <div className="spp-row spp-row--between">
+                                            <span className="spp-kv__label">Route</span>
+                                            <span className="spp-kv__value">
+                                                {lot.source_warehouse} <ArrowRight size={14} /> {vendor.vendor_warehouse_id}
+                                            </span>
+                                        </div>
                                         <Button kind="ghost" size="md" renderIcon={TrashCan} onClick={reset}>
-                                            Rescan vendor
+                                            Rescan all
                                         </Button>
-                                    </div>
-                                </Stack>
-                            </form>
-                        )}
-
-                        {step === 2 && lot && vendor && (
-                            <Stack gap={4}>
-                                <div className="spp-row spp-row--between">
-                                    <span className="spp-kv__label">Route</span>
-                                    <span className="spp-kv__value">
-                                        {lot.source_warehouse} <ArrowRight size={14} /> {vendor.vendor_warehouse_id}
-                                    </span>
-                                </div>
-                                <Button kind="ghost" size="md" renderIcon={TrashCan} onClick={reset}>
-                                    Rescan all
-                                </Button>
-                            </Stack>
-                        )}
-                    </Stack>
+                                    </Stack>
+                                </Layer>
+                            )}
+                        </Stack>
+                    </div>
                 </Tile>
 
                 {/* Details + confirmation panel */}
@@ -438,9 +467,11 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                     {lot && vendor && (
                         <Stack gap={5}>
                             {/* Lot details */}
-                            <Tile>
-                                <Stack gap={4}>
-                                    <h3 className="spp-section-title">Lot details</h3>
+                            <Tile className="spp-panel">
+                                <div className="spp-panel-header">
+                                    <h3 className="spp-panel-header__title">Lot details</h3>
+                                </div>
+                                <div className="spp-panel-body spp-panel-body--scroll">
                                     <StructuredListWrapper>
                                         <StructuredListBody>
                                             <StructuredListRow>
@@ -457,52 +488,44 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                                             </StructuredListRow>
                                         </StructuredListBody>
                                     </StructuredListWrapper>
-                                </Stack>
+                                </div>
                             </Tile>
 
                             {/* Dispatch quantity */}
-                            <Tile>
-                                <Stack gap={4}>
-                                    <h3 className="spp-section-title">Dispatch quantity</h3>
-                                    <div className="spp-field-row">
-                                        <TextInput
-                                            id="qty-override"
-                                            labelText="Qty (Nos)"
-                                            type="number"
-                                            min="0"
-                                            value={qtyOverride}
-                                            onChange={(e) => setQtyOverride(e.target.value)}
-                                            helperText={`From lot: ${lot.qty_nos > 0 ? `${lot.qty_nos} Nos` : lot.qty}`}
-                                        />
-                                        <TextInput
-                                            id="product-weight"
-                                            labelText="Product weight (kg)"
-                                            type="number"
-                                            min="0"
-                                            step="0.001"
-                                            value={productWeight}
-                                            onChange={(e) => setProductWeight(e.target.value)}
-                                            placeholder="0.000"
-                                        />
-                                    </div>
-                                </Stack>
+                            <Tile className="spp-panel">
+                                <div className="spp-panel-header">
+                                    <h3 className="spp-panel-header__title">Dispatch quantity</h3>
+                                </div>
+                                <div className="spp-panel-body spp-panel-body--scroll">
+                                    <Layer>
+                                        <div className="spp-field-row">
+                                            <TextInput
+                                                id="qty-override"
+                                                size="lg"
+                                                labelText="Qty (Nos)"
+                                                type="number"
+                                                min="0"
+                                                value={qtyOverride}
+                                                onChange={(e) => setQtyOverride(e.target.value)}
+                                                helperText={`From lot: ${lot.qty_nos > 0 ? `${lot.qty_nos} Nos` : lot.qty}`}
+                                            />
+                                            <TextInput
+                                                id="product-weight"
+                                                size="lg"
+                                                labelText="Product weight (kg)"
+                                                type="number"
+                                                min="0"
+                                                step="0.001"
+                                                value={productWeight}
+                                                onChange={(e) => setProductWeight(e.target.value)}
+                                                placeholder="0.000"
+                                            />
+                                        </div>
+                                    </Layer>
+                                </div>
                             </Tile>
                         </Stack>
                     )}
-
-                    <div className="spp-actions-end">
-                        <Button kind="secondary" onClick={onCancel} disabled={isSubmitting}>
-                            Abort process
-                        </Button>
-                        <Button
-                            kind="primary"
-                            renderIcon={ArrowRight}
-                            onClick={handleSubmit}
-                            disabled={!lot || !vendor || !parseFloat(qtyOverride) || isSubmitting}
-                        >
-                            {isSubmitting ? 'Processing…' : 'Confirm & Dispatch'}
-                        </Button>
-                    </div>
                 </div>
             </div>
 

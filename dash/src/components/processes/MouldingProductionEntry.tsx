@@ -4,10 +4,12 @@ import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import {
     Tile,
     Button,
+    ButtonSet,
     TextInput,
     InlineNotification,
     Modal,
     ComboBox,
+    Layer,
     Stack,
     Tag,
     Checkbox,
@@ -385,52 +387,77 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
             title="Moulding Production Entry"
             subtitle="Terminal production booking — closes the moulding chain"
             onCancel={onCancel}
+            footerActions={
+                formPhase === 'production' ? (
+                    <ButtonSet>
+                        <Button kind="secondary" size="lg" onClick={onCancel} disabled={isSubmitting}>
+                            Abort process
+                        </Button>
+                        <Button
+                            kind="primary"
+                            size="lg"
+                            renderIcon={ArrowRight}
+                            onClick={handleSubmit}
+                            disabled={isSubmitting || !operator || !weight}
+                        >
+                            {isSubmitting ? 'Submitting…' : 'Submit Production Entry'}
+                        </Button>
+                    </ButtonSet>
+                ) : undefined
+            }
         >
             {/* Phase 1: Lot Scan */}
             {formPhase === 'lot_scan' && (
                 <div className="spp-columns">
-                    <Tile className="spp-side-panel">
-                        <Stack gap={6}>
-                            <h3 className="spp-section-title">Scan sequence</h3>
-                            <ScanSequence
-                                currentIndex={0}
-                                steps={[
-                                    { label: 'Production Lot' },
-                                    { label: 'Production Entry', secondaryLabel: 'Waiting for valid lot' },
-                                ]}
-                            />
-                            <form onSubmit={handleLotScan}>
-                                <Stack gap={4}>
-                                    <TextInput
-                                        id="lot-scan"
-                                        ref={lotInputRef}
-                                        value={scanLotNumber}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setScanLotNumber(e.target.value.toUpperCase())}
-                                        placeholder="Scan or enter lot barcode"
-                                        labelText="Production lot barcode"
-                                        autoFocus
-                                    />
-                                    {error && (
-                                        <InlineNotification
-                                            kind="error"
-                                            lowContrast
-                                            hideCloseButton
-                                            title="Cannot continue"
-                                            subtitle={error}
-                                        />
-                                    )}
-                                    <Button
-                                        type="submit"
-                                        kind="primary"
-                                        size="md"
-                                        renderIcon={ArrowRight}
-                                        disabled={!scanLotNumber.trim() || isLoading}
-                                    >
-                                        {isLoading ? 'Validating…' : 'Validate Lot'}
-                                    </Button>
-                                </Stack>
-                            </form>
-                        </Stack>
+                    <Tile className="spp-side-panel spp-panel">
+                        <div className="spp-panel-header">
+                            <h3 className="spp-panel-header__title">Scan sequence</h3>
+                        </div>
+                        <div className="spp-panel-body spp-panel-body--scroll">
+                            <Stack gap={6}>
+                                <ScanSequence
+                                    currentIndex={0}
+                                    steps={[
+                                        { label: 'Production Lot' },
+                                        { label: 'Production Entry', secondaryLabel: 'Waiting for valid lot' },
+                                    ]}
+                                />
+                                <Layer>
+                                    <form onSubmit={handleLotScan}>
+                                        <Stack gap={4}>
+                                            <TextInput
+                                                id="lot-scan"
+                                                ref={lotInputRef}
+                                                size="lg"
+                                                value={scanLotNumber}
+                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setScanLotNumber(e.target.value.toUpperCase())}
+                                                placeholder="Scan or enter lot barcode"
+                                                labelText="Production lot barcode"
+                                                autoFocus
+                                            />
+                                            {error && (
+                                                <InlineNotification
+                                                    kind="error"
+                                                    lowContrast
+                                                    hideCloseButton
+                                                    title="Cannot continue"
+                                                    subtitle={error}
+                                                />
+                                            )}
+                                            <Button
+                                                type="submit"
+                                                kind="primary"
+                                                size="lg"
+                                                renderIcon={ArrowRight}
+                                                disabled={!scanLotNumber.trim() || isLoading}
+                                            >
+                                                {isLoading ? 'Validating…' : 'Validate Lot'}
+                                            </Button>
+                                        </Stack>
+                                    </form>
+                                </Layer>
+                            </Stack>
+                        </div>
                     </Tile>
 
                     <div className="spp-fill-column">
@@ -452,9 +479,11 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                     <div className="spp-side-panel spp-scroll">
                         <Stack gap={5}>
                             {/* Lot Info */}
-                            <Tile>
-                                <Stack gap={4}>
-                                    <h3 className="spp-section-title">Lot information</h3>
+                            <Tile className="spp-panel">
+                                <div className="spp-panel-header">
+                                    <h3 className="spp-panel-header__title">Lot information</h3>
+                                </div>
+                                <div className="spp-panel-body spp-panel-body--scroll">
                                     <div className="spp-field-row">
                                         <div className="spp-kv">
                                             <span className="spp-kv__label">Lot</span>
@@ -481,203 +510,230 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                             <span className="spp-kv__value">{compoundAvailable ? `${compoundAvailable.toFixed(3)} Kg` : '—'}</span>
                                         </div>
                                     </div>
-                                </Stack>
+                                </div>
                             </Tile>
 
                             {/* Production Details */}
-                            <Tile>
-                                <Stack gap={4}>
-                                    <h3 className="spp-section-title">Production entry</h3>
-                                    <TextInput
-                                        id="moulding-date"
-                                        type="date"
-                                        value={mouldingDate}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMouldingDate(e.target.value)}
-                                        max={format(new Date(), 'yyyy-MM-dd')}
-                                        labelText="Moulding date"
-                                    />
-                                    <TextInput
-                                        id="produced-weight"
-                                        type="number"
-                                        step="0.001"
-                                        value={weight}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setWeight(e.target.value)}
-                                        placeholder="0.000"
-                                        labelText="Produced weight (Kg)"
-                                    />
-                                    <div className="spp-field-row">
-                                        <TextInput
-                                            id="number-of-lifts"
-                                            type="number"
-                                            value={numberOfLifts}
-                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNumberOfLifts(e.target.value)}
-                                            placeholder="0"
-                                            labelText="Lifts"
-                                        />
-                                        <TextInput
-                                            id="no-of-running-cavities"
-                                            type="number"
-                                            value={noOfRunningCavities}
-                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNoOfRunningCavities(e.target.value)}
-                                            placeholder="0"
-                                            labelText="Cavities"
-                                        />
-                                        <TextInput
-                                            id="curing-time"
-                                            type="number"
-                                            value={curingTime}
-                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCuringTime(e.target.value)}
-                                            placeholder="0"
-                                            labelText="Curing (min)"
-                                        />
-                                    </div>
-                                    <Checkbox
-                                        id="injection-moulding"
-                                        labelText="Injection moulding"
-                                        checked={isInjectionMoulding}
-                                        onChange={(_: any, { checked }: any) => setIsInjectionMoulding(checked)}
-                                    />
-                                    {isInjectionMoulding && (
-                                        <div className="spp-field-row">
+                            <Tile className="spp-panel">
+                                <div className="spp-panel-header">
+                                    <h3 className="spp-panel-header__title">Production entry</h3>
+                                </div>
+                                <div className="spp-panel-body spp-panel-body--scroll">
+                                    <Layer>
+                                        <Stack gap={4}>
                                             <TextInput
-                                                id="purged-compound"
-                                                type="number"
-                                                step="0.001"
-                                                value={purgedCompound}
-                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPurgedCompound(e.target.value)}
-                                                placeholder="0.000"
-                                                labelText="Purged (Kg)"
+                                                id="moulding-date"
+                                                type="date"
+                                                size="lg"
+                                                value={mouldingDate}
+                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMouldingDate(e.target.value)}
+                                                max={format(new Date(), 'yyyy-MM-dd')}
+                                                labelText="Moulding date"
                                             />
                                             <TextInput
-                                                id="compound-leakage"
+                                                id="produced-weight"
                                                 type="number"
                                                 step="0.001"
-                                                value={compoundLeakage}
-                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCompoundLeakage(e.target.value)}
+                                                size="lg"
+                                                value={weight}
+                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setWeight(e.target.value)}
                                                 placeholder="0.000"
-                                                labelText="Leakage (Kg)"
-                                            />
-                                        </div>
-                                    )}
-                                </Stack>
-                            </Tile>
-
-                            {/* Operator & Supervisor */}
-                            <Tile>
-                                <Stack gap={4}>
-                                    <h3 className="spp-section-title">Operator &amp; Supervisor</h3>
-                                    {operatorListEmpty ? (
-                                        <TextInput
-                                            id="operator-scan"
-                                            value={operator}
-                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOperator(e.target.value.toUpperCase())}
-                                            placeholder="Scan operator badge"
-                                            labelText="Operator"
-                                        />
-                                    ) : (
-                                        <ComboBox
-                                            id="operator-select"
-                                            titleText="Operator"
-                                            placeholder="Select operator"
-                                            items={employeeComboItems}
-                                            itemToString={(item: any) => item?.label ?? ''}
-                                            selectedItem={employeeComboItems.find((o: any) => o.id === operator) ?? null}
-                                            onChange={({ selectedItem }: any) => handleOperatorSelect(selectedItem?.id ?? '')}
-                                            helperText={operatorName || undefined}
-                                        />
-                                    )}
-                                    <ComboBox
-                                        id="supervisor-select"
-                                        titleText="Supervisor (optional)"
-                                        placeholder="Select supervisor"
-                                        items={employeeComboItems}
-                                        itemToString={(item: any) => item?.label ?? ''}
-                                        selectedItem={employeeComboItems.find((o: any) => o.id === supervisor) ?? null}
-                                        onChange={({ selectedItem }: any) => handleSupervisorSelect(selectedItem?.id ?? '')}
-                                        helperText={supervisorName || undefined}
-                                    />
-                                </Stack>
-                            </Tile>
-
-                            {/* Balance Bins */}
-                            <Tile>
-                                <Stack gap={4}>
-                                    <div className="spp-row spp-row--between">
-                                        <h3 className="spp-section-title">Balance bins</h3>
-                                        <Checkbox
-                                            id="no-balance-bin"
-                                            labelText="No balance bin"
-                                            checked={noBalanceBin}
-                                            onChange={(_: any, { checked }: any) => setNoBalanceBin(checked)}
-                                        />
-                                    </div>
-                                    {!noBalanceBin && (
-                                        <Stack gap={3}>
-                                            <TextInput
-                                                id="bin-code"
-                                                ref={binInputRef}
-                                                value={activeBinCode}
-                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveBinCode(e.target.value.toUpperCase())}
-                                                placeholder="Scan bin barcode"
-                                                labelText="Bin barcode"
+                                                labelText="Produced weight (Kg)"
                                             />
                                             <div className="spp-field-row">
                                                 <TextInput
-                                                    id="gross-weight"
+                                                    id="number-of-lifts"
                                                     type="number"
-                                                    step="0.001"
-                                                    value={activeGrossWeight}
-                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveGrossWeight(e.target.value)}
-                                                    placeholder="0.000"
-                                                    labelText="Gross (Kg)"
+                                                    size="lg"
+                                                    value={numberOfLifts}
+                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNumberOfLifts(e.target.value)}
+                                                    placeholder="0"
+                                                    labelText="Lifts"
                                                 />
                                                 <TextInput
-                                                    id="tare-weight"
+                                                    id="no-of-running-cavities"
                                                     type="number"
-                                                    step="0.001"
-                                                    value={activeBinWeight}
-                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveBinWeight(e.target.value)}
-                                                    placeholder="0.000"
-                                                    labelText="Tare (Kg)"
+                                                    size="lg"
+                                                    value={noOfRunningCavities}
+                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNoOfRunningCavities(e.target.value)}
+                                                    placeholder="0"
+                                                    labelText="Cavities"
+                                                />
+                                                <TextInput
+                                                    id="curing-time"
+                                                    type="number"
+                                                    size="lg"
+                                                    value={curingTime}
+                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCuringTime(e.target.value)}
+                                                    placeholder="0"
+                                                    labelText="Curing (min)"
                                                 />
                                             </div>
-                                            <Button
-                                                kind="secondary"
-                                                size="sm"
-                                                onClick={handleAddBalanceBin}
-                                                disabled={!activeBinCode.trim()}
-                                                renderIcon={Add}
-                                            >
-                                                Add bin
-                                            </Button>
-                                            {balanceBins.length > 0 && (
-                                                <StructuredListWrapper>
-                                                    <StructuredListBody>
-                                                        {balanceBins.map((bin) => (
-                                                            <StructuredListRow key={bin.bin_code}>
-                                                                <StructuredListCell>{bin.bin_code}</StructuredListCell>
-                                                                <StructuredListCell>{bin.net_weight?.toFixed(3)} Kg</StructuredListCell>
-                                                                <StructuredListCell>
-                                                                    <Button
-                                                                        kind="ghost"
-                                                                        size="sm"
-                                                                        hasIconOnly
-                                                                        renderIcon={TrashCan}
-                                                                        iconDescription="Remove bin"
-                                                                        onClick={() => handleRemoveBin(bin.bin_code)}
-                                                                    />
-                                                                </StructuredListCell>
-                                                            </StructuredListRow>
-                                                        ))}
-                                                    </StructuredListBody>
-                                                </StructuredListWrapper>
+                                            <Checkbox
+                                                id="injection-moulding"
+                                                labelText="Injection moulding"
+                                                checked={isInjectionMoulding}
+                                                onChange={(_: any, { checked }: any) => setIsInjectionMoulding(checked)}
+                                            />
+                                            {isInjectionMoulding && (
+                                                <div className="spp-field-row">
+                                                    <TextInput
+                                                        id="purged-compound"
+                                                        type="number"
+                                                        step="0.001"
+                                                        size="lg"
+                                                        value={purgedCompound}
+                                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPurgedCompound(e.target.value)}
+                                                        placeholder="0.000"
+                                                        labelText="Purged (Kg)"
+                                                    />
+                                                    <TextInput
+                                                        id="compound-leakage"
+                                                        type="number"
+                                                        step="0.001"
+                                                        size="lg"
+                                                        value={compoundLeakage}
+                                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCompoundLeakage(e.target.value)}
+                                                        placeholder="0.000"
+                                                        labelText="Leakage (Kg)"
+                                                    />
+                                                </div>
                                             )}
                                         </Stack>
+                                    </Layer>
+                                </div>
+                            </Tile>
+
+                            {/* Operator & Supervisor */}
+                            <Tile className="spp-panel">
+                                <div className="spp-panel-header">
+                                    <h3 className="spp-panel-header__title">Operator &amp; Supervisor</h3>
+                                </div>
+                                <div className="spp-panel-body spp-panel-body--scroll">
+                                    <Layer>
+                                        <Stack gap={4}>
+                                            {operatorListEmpty ? (
+                                                <TextInput
+                                                    id="operator-scan"
+                                                    size="lg"
+                                                    value={operator}
+                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOperator(e.target.value.toUpperCase())}
+                                                    placeholder="Scan operator badge"
+                                                    labelText="Operator"
+                                                />
+                                            ) : (
+                                                <ComboBox
+                                                    id="operator-select"
+                                                    size="lg"
+                                                    titleText="Operator"
+                                                    placeholder="Select operator"
+                                                    items={employeeComboItems}
+                                                    itemToString={(item: any) => item?.label ?? ''}
+                                                    selectedItem={employeeComboItems.find((o: any) => o.id === operator) ?? null}
+                                                    onChange={({ selectedItem }: any) => handleOperatorSelect(selectedItem?.id ?? '')}
+                                                    helperText={operatorName || undefined}
+                                                />
+                                            )}
+                                            <ComboBox
+                                                id="supervisor-select"
+                                                size="lg"
+                                                titleText="Supervisor (optional)"
+                                                placeholder="Select supervisor"
+                                                items={employeeComboItems}
+                                                itemToString={(item: any) => item?.label ?? ''}
+                                                selectedItem={employeeComboItems.find((o: any) => o.id === supervisor) ?? null}
+                                                onChange={({ selectedItem }: any) => handleSupervisorSelect(selectedItem?.id ?? '')}
+                                                helperText={supervisorName || undefined}
+                                            />
+                                        </Stack>
+                                    </Layer>
+                                </div>
+                            </Tile>
+
+                            {/* Balance Bins */}
+                            <Tile className="spp-panel">
+                                <div className="spp-panel-header">
+                                    <h3 className="spp-panel-header__title">Balance bins</h3>
+                                    <Checkbox
+                                        id="no-balance-bin"
+                                        labelText="No balance bin"
+                                        checked={noBalanceBin}
+                                        onChange={(_: any, { checked }: any) => setNoBalanceBin(checked)}
+                                    />
+                                </div>
+                                <div className="spp-panel-body spp-panel-body--scroll">
+                                    {!noBalanceBin && (
+                                        <Layer>
+                                            <Stack gap={3}>
+                                                <TextInput
+                                                    id="bin-code"
+                                                    ref={binInputRef}
+                                                    size="lg"
+                                                    value={activeBinCode}
+                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveBinCode(e.target.value.toUpperCase())}
+                                                    placeholder="Scan bin barcode"
+                                                    labelText="Bin barcode"
+                                                />
+                                                <div className="spp-field-row">
+                                                    <TextInput
+                                                        id="gross-weight"
+                                                        type="number"
+                                                        step="0.001"
+                                                        size="lg"
+                                                        value={activeGrossWeight}
+                                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveGrossWeight(e.target.value)}
+                                                        placeholder="0.000"
+                                                        labelText="Gross (Kg)"
+                                                    />
+                                                    <TextInput
+                                                        id="tare-weight"
+                                                        type="number"
+                                                        step="0.001"
+                                                        size="lg"
+                                                        value={activeBinWeight}
+                                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setActiveBinWeight(e.target.value)}
+                                                        placeholder="0.000"
+                                                        labelText="Tare (Kg)"
+                                                    />
+                                                </div>
+                                                <Button
+                                                    kind="secondary"
+                                                    size="sm"
+                                                    onClick={handleAddBalanceBin}
+                                                    disabled={!activeBinCode.trim()}
+                                                    renderIcon={Add}
+                                                >
+                                                    Add bin
+                                                </Button>
+                                                {balanceBins.length > 0 && (
+                                                    <StructuredListWrapper>
+                                                        <StructuredListBody>
+                                                            {balanceBins.map((bin) => (
+                                                                <StructuredListRow key={bin.bin_code}>
+                                                                    <StructuredListCell>{bin.bin_code}</StructuredListCell>
+                                                                    <StructuredListCell>{bin.net_weight?.toFixed(3)} Kg</StructuredListCell>
+                                                                    <StructuredListCell>
+                                                                        <Button
+                                                                            kind="ghost"
+                                                                            size="sm"
+                                                                            hasIconOnly
+                                                                            renderIcon={TrashCan}
+                                                                            iconDescription="Remove bin"
+                                                                            onClick={() => handleRemoveBin(bin.bin_code)}
+                                                                        />
+                                                                    </StructuredListCell>
+                                                                </StructuredListRow>
+                                                            ))}
+                                                        </StructuredListBody>
+                                                    </StructuredListWrapper>
+                                                )}
+                                            </Stack>
+                                        </Layer>
                                     )}
                                     {noBalanceBin && (
                                         <p className="spp-text-secondary">No balance bin will be recorded for this production entry</p>
                                     )}
-                                </Stack>
+                                </div>
                             </Tile>
 
                             {error && (
@@ -689,92 +745,81 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                                     subtitle={error}
                                 />
                             )}
-
-                            <div className="spp-actions-end">
-                                <Button kind="secondary" onClick={onCancel} disabled={isSubmitting}>
-                                    Abort process
-                                </Button>
-                                <Button
-                                    kind="primary"
-                                    renderIcon={ArrowRight}
-                                    onClick={handleSubmit}
-                                    disabled={isSubmitting || !operator || !weight}
-                                >
-                                    {isSubmitting ? 'Submitting…' : 'Submit Production Entry'}
-                                </Button>
-                            </div>
                         </Stack>
                     </div>
 
                     {/* Right panel – summary */}
                     <div className="spp-fill-column spp-scroll">
-                        <Tile>
-                            <Stack gap={5}>
-                                <h3 className="spp-section-title">Draft payload</h3>
-
-                                <div className="spp-kv">
-                                    <span className="spp-kv__label">Lot number</span>
-                                    <span className="spp-kv__value">{scanLotNumber}</span>
-                                </div>
-
-                                <div className="spp-kv">
-                                    <span className="spp-kv__label">Produced weight</span>
-                                    <span className="spp-kv__value">{weight || '0.000'} Kg</span>
-                                </div>
-
-                                <div className="spp-field-row">
+                        <Tile className="spp-panel spp-panel--flex">
+                            <div className="spp-panel-header">
+                                <h3 className="spp-panel-header__title">Draft payload</h3>
+                            </div>
+                            <div className="spp-panel-body spp-panel-body--scroll">
+                                <Stack gap={5}>
                                     <div className="spp-kv">
-                                        <span className="spp-kv__label">Lifts</span>
-                                        <span className="spp-kv__value">{numberOfLifts || '—'}</span>
+                                        <span className="spp-kv__label">Lot number</span>
+                                        <span className="spp-kv__value">{scanLotNumber}</span>
                                     </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Cavities</span>
-                                        <span className="spp-kv__value">{noOfRunningCavities || '—'}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Curing</span>
-                                        <span className="spp-kv__value">{curingTime ? `${curingTime}m` : '—'}</span>
-                                    </div>
-                                </div>
 
-                                {isInjectionMoulding && (
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Produced weight</span>
+                                        <span className="spp-kv__value">{weight || '0.000'} Kg</span>
+                                    </div>
+
                                     <div className="spp-field-row">
                                         <div className="spp-kv">
-                                            <span className="spp-kv__label">Purged</span>
-                                            <span className="spp-kv__value">{purgedCompound || '0.000'} Kg</span>
+                                            <span className="spp-kv__label">Lifts</span>
+                                            <span className="spp-kv__value">{numberOfLifts || '—'}</span>
                                         </div>
                                         <div className="spp-kv">
-                                            <span className="spp-kv__label">Leakage</span>
-                                            <span className="spp-kv__value">{compoundLeakage || '0.000'} Kg</span>
+                                            <span className="spp-kv__label">Cavities</span>
+                                            <span className="spp-kv__value">{noOfRunningCavities || '—'}</span>
+                                        </div>
+                                        <div className="spp-kv">
+                                            <span className="spp-kv__label">Curing</span>
+                                            <span className="spp-kv__value">{curingTime ? `${curingTime}m` : '—'}</span>
                                         </div>
                                     </div>
-                                )}
 
-                                <div className="spp-kv">
-                                    <span className="spp-kv__label">Balance bins</span>
-                                    <Tag type="blue" size="sm">{balanceBins.length}</Tag>
-                                </div>
-
-                                {balanceBins.length > 0 && (
-                                    <Stack gap={2}>
-                                        {balanceBins.map((bin) => (
-                                            <div key={bin.bin_code} className="spp-row spp-row--between">
-                                                <span className="spp-kv__value">{bin.bin_code}</span>
-                                                <span className="spp-text-secondary">{bin.net_weight?.toFixed(3)} Kg</span>
+                                    {isInjectionMoulding && (
+                                        <div className="spp-field-row">
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Purged</span>
+                                                <span className="spp-kv__value">{purgedCompound || '0.000'} Kg</span>
                                             </div>
-                                        ))}
-                                    </Stack>
-                                )}
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Leakage</span>
+                                                <span className="spp-kv__value">{compoundLeakage || '0.000'} Kg</span>
+                                            </div>
+                                        </div>
+                                    )}
 
-                                {noBalanceBin && (
-                                    <Tag type="gray" size="sm">No balance bin</Tag>
-                                )}
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Balance bins</span>
+                                        <Tag type="blue" size="sm">{balanceBins.length}</Tag>
+                                    </div>
 
-                                <div className="spp-kv">
-                                    <span className="spp-kv__label">Batches</span>
-                                    <Tag type="blue" size="sm">{batchDetails.length}</Tag>
-                                </div>
-                            </Stack>
+                                    {balanceBins.length > 0 && (
+                                        <Stack gap={2}>
+                                            {balanceBins.map((bin) => (
+                                                <div key={bin.bin_code} className="spp-row spp-row--between">
+                                                    <span className="spp-kv__value">{bin.bin_code}</span>
+                                                    <span className="spp-text-secondary">{bin.net_weight?.toFixed(3)} Kg</span>
+                                                </div>
+                                            ))}
+                                        </Stack>
+                                    )}
+
+                                    {noBalanceBin && (
+                                        <Tag type="gray" size="sm">No balance bin</Tag>
+                                    )}
+
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Batches</span>
+                                        <Tag type="blue" size="sm">{batchDetails.length}</Tag>
+                                    </div>
+                                </Stack>
+                            </div>
                         </Tile>
                     </div>
                 </div>

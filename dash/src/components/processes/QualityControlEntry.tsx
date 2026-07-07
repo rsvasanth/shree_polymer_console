@@ -2,12 +2,14 @@ import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     InlineNotification,
     Select,
     SelectItem,
     Tag,
     Tile,
+    Layer,
     Stack,
     InlineLoading,
 } from '@carbon/react'
@@ -132,7 +134,32 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
     const reset = () => { referenceIdRef.current = null; setPhase('scan'); setScan(''); setCtx(null); setOps([]); setFinalVisualOperator(''); setInspectedQty(''); setDefects([]); setDefectCatalog([]); setDone(null); setError(null) }
 
     return (
-        <ProcessScreen icon={Security} title="Final Visual Inspection" subtitle="QC + Finishing Operations" date={today} time={now} onCancel={onCancel}>
+        <ProcessScreen
+            icon={Security}
+            title="Final Visual Inspection"
+            subtitle="QC + Finishing Operations"
+            date={today}
+            time={now}
+            onCancel={onCancel}
+            footerActions={
+                phase === 'entry' && ctx && !done ? (
+                    <ButtonSet>
+                        <Button kind="secondary" size="lg" onClick={reset} disabled={submitting}>
+                            Reset
+                        </Button>
+                        <Button
+                            kind="primary"
+                            size="lg"
+                            renderIcon={submitting ? undefined : CheckmarkFilled}
+                            onClick={submit}
+                            disabled={submitting}
+                        >
+                            {submitting ? <InlineLoading description="Submitting…" /> : 'Submit Final Visual'}
+                        </Button>
+                    </ButtonSet>
+                ) : undefined
+            }
+        >
             <Stack gap={5}>
                 {error && (
                     <InlineNotification
@@ -145,32 +172,41 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
                 )}
 
                 {phase === 'scan' && (
-                    <Tile>
-                        <form onSubmit={handleScan}>
-                            <Stack gap={5}>
-                                <h3 className="spp-section-title">Scan lot / batch</h3>
-                                <TextInput
-                                    id="qc-scan"
-                                    ref={scanRef}
-                                    labelText="Lot or batch barcode"
-                                    value={scan}
-                                    onChange={e => setScan(e.target.value)}
-                                    placeholder="Scan the final batch…"
-                                />
-                                <div className="spp-actions-end">
-                                    <Button type="submit" renderIcon={Barcode} kind="primary" size="md">Fetch</Button>
-                                </div>
-                            </Stack>
-                        </form>
+                    <Tile className="spp-panel">
+                        <div className="spp-panel-header">
+                            <h3 className="spp-panel-header__title">Scan lot / batch</h3>
+                        </div>
+                        <div className="spp-panel-body spp-panel-body--scroll">
+                            <form onSubmit={handleScan}>
+                                <Stack gap={5}>
+                                    <Layer>
+                                        <TextInput
+                                            id="qc-scan"
+                                            ref={scanRef}
+                                            size="lg"
+                                            labelText="Lot or batch barcode"
+                                            value={scan}
+                                            onChange={e => setScan(e.target.value)}
+                                            placeholder="Scan the final batch…"
+                                        />
+                                    </Layer>
+                                    <div className="spp-actions-end">
+                                        <Button type="submit" renderIcon={Barcode} kind="primary" size="lg">Fetch</Button>
+                                    </div>
+                                </Stack>
+                            </form>
+                        </div>
                     </Tile>
                 )}
 
                 {phase === 'entry' && ctx && !done && (
                     <Stack gap={5}>
                         {/* Lot context summary */}
-                        <Tile>
-                            <Stack gap={3}>
-                                <h4 className="spp-section-title">Lot context</h4>
+                        <Tile className="spp-panel">
+                            <div className="spp-panel-header">
+                                <h3 className="spp-panel-header__title">Lot context</h3>
+                            </div>
+                            <div className="spp-panel-body spp-panel-body--scroll">
                                 <div className="spp-field-row">
                                     <div className="spp-kv">
                                         <span className="spp-kv__label">Item</span>
@@ -189,19 +225,22 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
                                         <span className="spp-kv__value">{ctx.available_qty}</span>
                                     </div>
                                 </div>
-                            </Stack>
+                            </div>
                         </Tile>
 
                         {/* Final Visual Operator */}
                         <Tile>
                             <Stack gap={4}>
-                                <TextInput
-                                    id="qc-fv-operator"
-                                    labelText="Final Visual Operator"
-                                    value={finalVisualOperator}
-                                    onChange={e => setFinalVisualOperator(e.target.value)}
-                                    placeholder="Scan the Final Visual operator badge…"
-                                />
+                                <Layer>
+                                    <TextInput
+                                        id="qc-fv-operator"
+                                        size="lg"
+                                        labelText="Final Visual Operator"
+                                        value={finalVisualOperator}
+                                        onChange={e => setFinalVisualOperator(e.target.value)}
+                                        placeholder="Scan the Final Visual operator badge…"
+                                    />
+                                </Layer>
                                 {ops.length > 0 && (
                                     <Stack gap={2}>
                                         <span className="spp-text-secondary">
@@ -218,99 +257,100 @@ export function QualityControlEntry({ onComplete, onCancel }: ProcessComponentPr
                         </Tile>
 
                         {/* Defects */}
-                        <Tile>
-                            <Stack gap={4}>
-                                <div className="spp-row spp-row--between">
-                                    <h4 className="spp-section-title">Defects / Rejection</h4>
-                                    <Button type="button" kind="ghost" size="sm" renderIcon={Add} onClick={addDefect}>
-                                        Add defect
-                                    </Button>
-                                </div>
-                                {defects.length === 0 && (
-                                    <p className="spp-text-secondary">No defects — leave empty if accepted clean.</p>
-                                )}
-                                {defects.map(row => (
-                                    <div key={row.id} className="spp-row">
-                                        <div className="spp-fill-column">
-                                            {defectCatalog.length > 0 ? (
-                                                <Select
-                                                    id={`defect-type-${row.id}`}
-                                                    labelText="Defect type"
-                                                    value={row.defect_type}
-                                                    onChange={e => updateDefect(row.id, 'defect_type', e.target.value)}
-                                                >
-                                                    <SelectItem value="" text="Select defect type…" />
-                                                    {defectCatalog.map(d => (
-                                                        <SelectItem key={d.defect_type} value={d.defect_type} text={d.defect_label || d.defect_type} />
-                                                    ))}
-                                                </Select>
-                                            ) : (
+                        <Tile className="spp-panel">
+                            <div className="spp-panel-header">
+                                <h3 className="spp-panel-header__title">Defects / Rejection</h3>
+                                <Button type="button" kind="ghost" size="sm" renderIcon={Add} onClick={addDefect}>
+                                    Add defect
+                                </Button>
+                            </div>
+                            <div className="spp-panel-body spp-panel-body--scroll">
+                                <Stack gap={4}>
+                                    {defects.length === 0 && (
+                                        <p className="spp-text-secondary">No defects — leave empty if accepted clean.</p>
+                                    )}
+                                    <Layer>
+                                        {defects.map(row => (
+                                            <div key={row.id} className="spp-row">
+                                                <div className="spp-fill-column">
+                                                    {defectCatalog.length > 0 ? (
+                                                        <Select
+                                                            id={`defect-type-${row.id}`}
+                                                            size="lg"
+                                                            labelText="Defect type"
+                                                            value={row.defect_type}
+                                                            onChange={e => updateDefect(row.id, 'defect_type', e.target.value)}
+                                                        >
+                                                            <SelectItem value="" text="Select defect type…" />
+                                                            {defectCatalog.map(d => (
+                                                                <SelectItem key={d.defect_type} value={d.defect_type} text={d.defect_label || d.defect_type} />
+                                                            ))}
+                                                        </Select>
+                                                    ) : (
+                                                        <TextInput
+                                                            id={`defect-type-text-${row.id}`}
+                                                            size="lg"
+                                                            labelText="Defect type"
+                                                            value={row.defect_type}
+                                                            onChange={e => updateDefect(row.id, 'defect_type', e.target.value)}
+                                                            placeholder="No defect template — type to enter"
+                                                        />
+                                                    )}
+                                                </div>
                                                 <TextInput
-                                                    id={`defect-type-text-${row.id}`}
-                                                    labelText="Defect type"
-                                                    value={row.defect_type}
-                                                    onChange={e => updateDefect(row.id, 'defect_type', e.target.value)}
-                                                    placeholder="No defect template — type to enter"
+                                                    id={`defect-nos-${row.id}`}
+                                                    size="lg"
+                                                    labelText="Nos"
+                                                    value={row.rejected_nos}
+                                                    onChange={e => updateDefect(row.id, 'rejected_nos', e.target.value)}
+                                                    placeholder="Nos"
                                                 />
-                                            )}
-                                        </div>
-                                        <TextInput
-                                            id={`defect-nos-${row.id}`}
-                                            labelText="Nos"
-                                            value={row.rejected_nos}
-                                            onChange={e => updateDefect(row.id, 'rejected_nos', e.target.value)}
-                                            placeholder="Nos"
-                                        />
-                                        <TextInput
-                                            id={`defect-kg-${row.id}`}
-                                            labelText="Kg"
-                                            value={row.rejected_kg}
-                                            onChange={e => updateDefect(row.id, 'rejected_kg', e.target.value)}
-                                            placeholder="Kg"
-                                        />
-                                        <Button
-                                            type="button"
-                                            kind="ghost"
-                                            size="sm"
-                                            hasIconOnly
-                                            renderIcon={TrashCan}
-                                            iconDescription="Remove defect"
-                                            onClick={() => removeDefect(row.id)}
-                                        />
-                                    </div>
-                                ))}
-                            </Stack>
+                                                <TextInput
+                                                    id={`defect-kg-${row.id}`}
+                                                    size="lg"
+                                                    labelText="Kg"
+                                                    value={row.rejected_kg}
+                                                    onChange={e => updateDefect(row.id, 'rejected_kg', e.target.value)}
+                                                    placeholder="Kg"
+                                                />
+                                                <Button
+                                                    type="button"
+                                                    kind="ghost"
+                                                    size="sm"
+                                                    hasIconOnly
+                                                    renderIcon={TrashCan}
+                                                    iconDescription="Remove defect"
+                                                    onClick={() => removeDefect(row.id)}
+                                                />
+                                            </div>
+                                        ))}
+                                    </Layer>
+                                </Stack>
+                            </div>
                         </Tile>
 
                         {/* Qty summary */}
                         <Tile>
-                            <div className="spp-field-row">
-                                <TextInput
-                                    id="qc-inspected-qty"
-                                    labelText="Inspected qty (Nos)"
-                                    value={inspectedQty}
-                                    onChange={e => setInspectedQty(e.target.value)}
-                                />
-                                <TextInput
-                                    id="qc-rejected-qty"
-                                    labelText="Rejected qty (Nos)"
-                                    value={String(rejectedTotal)}
-                                    readOnly
-                                    helperText="Auto-calculated from defect rows"
-                                />
-                            </div>
+                            <Layer>
+                                <div className="spp-field-row">
+                                    <TextInput
+                                        id="qc-inspected-qty"
+                                        size="lg"
+                                        labelText="Inspected qty (Nos)"
+                                        value={inspectedQty}
+                                        onChange={e => setInspectedQty(e.target.value)}
+                                    />
+                                    <TextInput
+                                        id="qc-rejected-qty"
+                                        size="lg"
+                                        labelText="Rejected qty (Nos)"
+                                        value={String(rejectedTotal)}
+                                        readOnly
+                                        helperText="Auto-calculated from defect rows"
+                                    />
+                                </div>
+                            </Layer>
                         </Tile>
-
-                        <div className="spp-actions-end">
-                            <Button
-                                kind="primary"
-                                disabled={submitting}
-                                onClick={submit}
-                                renderIcon={submitting ? undefined : CheckmarkFilled}
-                            >
-                                {submitting ? <InlineLoading description="Submitting…" /> : 'Submit Final Visual'}
-                            </Button>
-                        </div>
                     </Stack>
                 )}
 

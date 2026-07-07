@@ -149,6 +149,23 @@
     color: theme.$text-secondary;
   }
 
+  /*
+   * Anchored action bar — primary/secondary actions pinned below the body
+   * on layer-01, so the work-ending action never floats in dead canvas.
+   * The nested Carbon ButtonSet right-aligns itself.
+   */
+  .spp-process-footer-actions {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: flex-end;
+    background: theme.$layer-01;
+    border-block-start: 1px solid theme.$border-subtle-01;
+
+    .cds--btn-set {
+      flex: 0 0 auto;
+    }
+  }
+
   /* ── Generic layout ── */
   .spp-row {
     display: flex;
@@ -207,6 +224,55 @@
       flex-shrink: 0;
       inline-size: 24rem;
     }
+  }
+
+  /*
+   * Panel header/body split for Tiles used as scan/preview panels. Zeroes
+   * the Tile's own padding so a full-bleed header bar (on layer-02, one
+   * step up from the layer-01 Tile) can sit flush above the body — the
+   * "Bins received"-style title strip from the reference mockup. Compose
+   * with .spp-side-panel or .spp-panel--flex for sizing.
+   */
+  .spp-panel {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    min-block-size: 0;
+  }
+
+  .spp-panel--flex {
+    flex: 1 1 0;
+  }
+
+  .spp-panel-header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: spacing.$spacing-04;
+    padding: spacing.$spacing-04 spacing.$spacing-05;
+    background: theme.$layer-02;
+    border-block-end: 1px solid theme.$border-subtle-01;
+  }
+
+  .spp-panel-header__title {
+    @include type.type-style('heading-compact-02');
+    color: theme.$text-primary;
+  }
+
+  .spp-panel-header__meta {
+    @include type.type-style('label-01');
+    color: theme.$text-secondary;
+  }
+
+  .spp-panel-body {
+    flex: 1 1 0;
+    min-block-size: 0;
+    padding: spacing.$spacing-05;
+  }
+
+  .spp-panel-body--scroll {
+    overflow-y: auto;
   }
 
   .spp-fill-column {

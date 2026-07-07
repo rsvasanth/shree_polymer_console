@@ -2,10 +2,12 @@ import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     TextArea,
     InlineNotification,
     Tile,
+    Layer,
     InlineLoading,
     Modal,
     Stack,
@@ -133,53 +135,83 @@ export function PDIREntry({ onComplete, onCancel }: ProcessComponentProps) {
     const step = ctx ? 1 : 0
 
     return (
-        <ProcessScreen icon={Certificate} title="PDIR" subtitle="Pre-Dispatch Inspection — P → F" date={today} time={timeStr} onCancel={onCancel}>
+        <ProcessScreen
+            icon={Certificate}
+            title="PDIR"
+            subtitle="Pre-Dispatch Inspection — P → F"
+            date={today}
+            time={timeStr}
+            onCancel={onCancel}
+            footerActions={
+                <ButtonSet>
+                    <Button kind="secondary" size="lg" onClick={reset} disabled={isSubmitting || !ctx}>
+                        Reset
+                    </Button>
+                    <Button
+                        kind="primary"
+                        size="lg"
+                        renderIcon={Certificate}
+                        onClick={handleSubmit}
+                        disabled={isSubmitting}
+                    >
+                        {isSubmitting ? 'Submitting…' : 'Complete PDIR (P → F)'}
+                    </Button>
+                </ButtonSet>
+            }
+        >
             <div className="spp-columns">
                 {/* Scan panel */}
-                <Tile className="spp-side-panel">
-                    <Stack gap={6}>
-                        <h3 className="spp-section-title">Scan sequence</h3>
-                        <ScanSequence
-                            currentIndex={step}
-                            steps={[
-                                {
-                                    label: 'Lot / Batch',
-                                    secondaryLabel: ctx ? `${ctx.lot_number} · ${ctx.item}` : undefined,
-                                },
-                                { label: 'Inspection weights' },
-                            ]}
-                        />
+                <Tile className="spp-side-panel spp-panel">
+                    <div className="spp-panel-header">
+                        <h3 className="spp-panel-header__title">Scan sequence</h3>
+                    </div>
+                    <div className="spp-panel-body spp-panel-body--scroll">
+                        <Stack gap={6}>
+                            <ScanSequence
+                                currentIndex={step}
+                                steps={[
+                                    {
+                                        label: 'Lot / Batch',
+                                        secondaryLabel: ctx ? `${ctx.lot_number} · ${ctx.item}` : undefined,
+                                    },
+                                    { label: 'Inspection weights' },
+                                ]}
+                            />
 
-                        {!ctx && (
-                            <form onSubmit={handleLotScan}>
-                                <Stack gap={4}>
-                                    <TextInput
-                                        id="lot-scan"
-                                        ref={lotInputRef}
-                                        value={lotScan}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotScan(e.target.value)}
-                                        placeholder="Scan P-lot…"
-                                        labelText="Lot / batch barcode"
-                                    />
-                                    <Button
-                                        type="submit"
-                                        kind="primary"
-                                        size="md"
-                                        renderIcon={Search}
-                                        disabled={isValidating || !lotScan.trim()}
-                                    >
-                                        {isValidating ? 'Resolving…' : 'Resolve'}
-                                    </Button>
-                                </Stack>
-                            </form>
-                        )}
+                            {!ctx && (
+                                <Layer>
+                                    <form onSubmit={handleLotScan}>
+                                        <Stack gap={4}>
+                                            <TextInput
+                                                id="lot-scan"
+                                                ref={lotInputRef}
+                                                size="lg"
+                                                value={lotScan}
+                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotScan(e.target.value)}
+                                                placeholder="Scan P-lot…"
+                                                labelText="Lot / batch barcode"
+                                            />
+                                            <Button
+                                                type="submit"
+                                                kind="primary"
+                                                size="lg"
+                                                renderIcon={Search}
+                                                disabled={isValidating || !lotScan.trim()}
+                                            >
+                                                {isValidating ? 'Resolving…' : 'Resolve'}
+                                            </Button>
+                                        </Stack>
+                                    </form>
+                                </Layer>
+                            )}
 
-                        {ctx && (
-                            <Button kind="ghost" size="md" renderIcon={Reset} onClick={reset}>
-                                Rescan lot
-                            </Button>
-                        )}
-                    </Stack>
+                            {ctx && (
+                                <Button kind="ghost" size="lg" renderIcon={Reset} onClick={reset}>
+                                    Rescan lot
+                                </Button>
+                            )}
+                        </Stack>
+                    </div>
                 </Tile>
 
                 {/* Entry panel */}
@@ -227,52 +259,46 @@ export function PDIREntry({ onComplete, onCancel }: ProcessComponentProps) {
                                 </div>
 
                                 {/* Weights */}
-                                <div className="spp-field-row">
-                                    <TextInput
-                                        id="inspected-weight"
-                                        value={inspectedWeight}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInspectedWeight(e.target.value)}
-                                        placeholder="0.000"
-                                        type="number"
-                                        labelText="Inspected weight (Kg)"
-                                    />
-                                    <TextInput
-                                        id="rejected-weight"
-                                        value={rejectedWeight}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRejectedWeight(e.target.value)}
-                                        placeholder="0.000"
-                                        type="number"
-                                        labelText="Rejected weight (Kg)"
-                                    />
-                                </div>
+                                <Layer>
+                                    <div className="spp-field-row">
+                                        <TextInput
+                                            id="inspected-weight"
+                                            size="lg"
+                                            value={inspectedWeight}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInspectedWeight(e.target.value)}
+                                            placeholder="0.000"
+                                            type="number"
+                                            labelText="Inspected weight (Kg)"
+                                        />
+                                        <TextInput
+                                            id="rejected-weight"
+                                            size="lg"
+                                            value={rejectedWeight}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRejectedWeight(e.target.value)}
+                                            placeholder="0.000"
+                                            type="number"
+                                            labelText="Rejected weight (Kg)"
+                                        />
+                                    </div>
 
-                                {parseFloat(rejectedWeight) > 0 && (
-                                    <TextArea
-                                        id="rejection-reason"
-                                        value={rejectionReason}
-                                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRejectionReason(e.target.value)}
-                                        placeholder="Defect details…"
-                                        rows={2}
-                                        labelText="Rejection details"
-                                    />
-                                )}
+                                    {parseFloat(rejectedWeight) > 0 && (
+                                        <TextArea
+                                            id="rejection-reason"
+                                            size="lg"
+                                            value={rejectionReason}
+                                            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRejectionReason(e.target.value)}
+                                            placeholder="Defect details…"
+                                            rows={2}
+                                            labelText="Rejection details"
+                                        />
+                                    )}
+                                </Layer>
 
                                 {good > 0 && (
                                     <p className="spp-text-secondary">
                                         Good <strong>{good.toFixed(3)} Kg</strong> → {ctx.fg_batch} in F1-Store · Rejected → F1-Rejection
                                     </p>
                                 )}
-
-                                <div className="spp-actions-end">
-                                    <Button
-                                        kind="primary"
-                                        onClick={handleSubmit}
-                                        disabled={isSubmitting}
-                                        renderIcon={Certificate}
-                                    >
-                                        {isSubmitting ? 'Submitting…' : 'Complete PDIR (P → F)'}
-                                    </Button>
-                                </div>
                             </Stack>
                         </Tile>
                     )}

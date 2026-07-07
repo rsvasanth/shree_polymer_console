@@ -3,12 +3,14 @@ import { useFrappePostCall, useFrappeGetCall } from 'frappe-react-sdk'
 import { format } from 'date-fns'
 import {
     Button,
+    ButtonSet,
     TextInput,
     Select,
     SelectItem,
     Tag,
     InlineNotification,
     Tile,
+    Layer,
     Stack,
     Modal,
     InlineLoading,
@@ -365,6 +367,32 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
     ] as const)
         .filter(opt => !processCode || !['LINE_INSPECTION', 'PATROL_INSPECTION', 'LOT_INSPECTION', 'INCOMING_INSPECTION'].includes(processCode) || opt.value === processCode)
 
+    // ─── Footer actions (step-dependent) ─────────────────────────────────────
+
+    const footerActions =
+        step === 'defects' ? (
+            <ButtonSet>
+                <Button kind="primary" size="lg" onClick={handleReview} renderIcon={ArrowRight}>
+                    Review &amp; Submit
+                </Button>
+            </ButtonSet>
+        ) : step === 'review' ? (
+            <ButtonSet>
+                <Button kind="secondary" size="lg" onClick={() => setStep('defects')}>
+                    Back
+                </Button>
+                <Button
+                    kind="primary"
+                    size="lg"
+                    onClick={handleSubmit}
+                    disabled={isSubmitting}
+                    renderIcon={isSubmitting ? undefined : CheckmarkFilled}
+                >
+                    {isSubmitting ? <InlineLoading description="Syncing…" /> : 'Submit Inspection'}
+                </Button>
+            </ButtonSet>
+        ) : undefined
+
     // ─── Done screen ──────────────────────────────────────────────────────────
 
     if (step === 'done') {
@@ -375,6 +403,32 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                 subtitle={inspectionType ? INSPECTION_TYPE_LABELS[inspectionType] : 'Line, patrol, lot, and incoming inspection'}
                 onCancel={onCancel}
                 bodyScrollable
+                footerActions={
+                    <ButtonSet>
+                        <Button kind="secondary" size="lg" onClick={onCancel}>Close</Button>
+                        <Button
+                            kind="primary"
+                            size="lg"
+                            renderIcon={Renew}
+                            onClick={() => {
+                                referenceIdRef.current = null
+                                setStep('operator')
+                                setOperatorId('')
+                                setOperatorName('')
+                                setLotInput('')
+                                setLotContext(null)
+                                setInspectionType('')
+                                setDefects([])
+                                setInspectedQtyNos('')
+                                setStatus('Accepted')
+                                setRemarks('')
+                                setSuccessData(null)
+                            }}
+                        >
+                            New Inspection
+                        </Button>
+                    </ButtonSet>
+                }
             >
                 <div className="spp-empty-state">
                     <Stack gap={5}>
@@ -385,29 +439,6 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                             title="Inspection submitted"
                             subtitle={`Reference ID: ${successData?.reference_id}`}
                         />
-                        <div className="spp-actions-end">
-                            <Button kind="secondary" onClick={onCancel}>Close</Button>
-                            <Button
-                                kind="primary"
-                                renderIcon={Renew}
-                                onClick={() => {
-                                    referenceIdRef.current = null
-                                    setStep('operator')
-                                    setOperatorId('')
-                                    setOperatorName('')
-                                    setLotInput('')
-                                    setLotContext(null)
-                                    setInspectionType('')
-                                    setDefects([])
-                                    setInspectedQtyNos('')
-                                    setStatus('Accepted')
-                                    setRemarks('')
-                                    setSuccessData(null)
-                                }}
-                            >
-                                New Inspection
-                            </Button>
-                        </div>
                     </Stack>
                 </div>
             </ProcessScreen>
@@ -427,56 +458,60 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
             }
             onCancel={onCancel}
             bodyScrollable
+            footerActions={footerActions}
         >
             <div className="spp-columns">
                 {/* ── Left: scan sequence wizard ── */}
-                <Tile className="spp-side-panel">
-                    <Stack gap={6}>
-                        <h3 className="spp-section-title">Scan sequence</h3>
+                <Tile className="spp-side-panel spp-panel">
+                    <div className="spp-panel-header">
+                        <h3 className="spp-panel-header__title">Scan sequence</h3>
+                    </div>
+                    <div className="spp-panel-body spp-panel-body--scroll">
+                        <Stack gap={6}>
+                            <ScanSequence
+                                currentIndex={stepIndex}
+                                steps={[
+                                    {
+                                        label: 'Operator',
+                                        secondaryLabel: operatorName || undefined,
+                                    },
+                                    {
+                                        label: 'Production lot',
+                                        secondaryLabel: lotContext?.lot_no || undefined,
+                                    },
+                                    {
+                                        label: 'Inspection type',
+                                        secondaryLabel: inspectionType ? INSPECTION_TYPE_LABELS[inspectionType] : undefined,
+                                    },
+                                    {
+                                        label: 'Defect entry',
+                                        secondaryLabel: defects.length > 0 ? `${defects.length} row(s)` : undefined,
+                                    },
+                                    {
+                                        label: 'Review & submit',
+                                        secondaryLabel: step === 'review' ? status : undefined,
+                                    },
+                                ]}
+                            />
 
-                        <ScanSequence
-                            currentIndex={stepIndex}
-                            steps={[
-                                {
-                                    label: 'Operator',
-                                    secondaryLabel: operatorName || undefined,
-                                },
-                                {
-                                    label: 'Production lot',
-                                    secondaryLabel: lotContext?.lot_no || undefined,
-                                },
-                                {
-                                    label: 'Inspection type',
-                                    secondaryLabel: inspectionType ? INSPECTION_TYPE_LABELS[inspectionType] : undefined,
-                                },
-                                {
-                                    label: 'Defect entry',
-                                    secondaryLabel: defects.length > 0 ? `${defects.length} row(s)` : undefined,
-                                },
-                                {
-                                    label: 'Review & submit',
-                                    secondaryLabel: step === 'review' ? status : undefined,
-                                },
-                            ]}
-                        />
-
-                        {lotContext && (
-                            <Stack gap={2}>
-                                <div className="spp-kv">
-                                    <span className="spp-kv__label">Lot</span>
-                                    <Tag type="blue" size="sm">{lotContext.lot_no}</Tag>
-                                </div>
-                                <div className="spp-kv">
-                                    <span className="spp-kv__label">Item</span>
-                                    <span className="spp-kv__value">{lotContext.production_item || lotContext.item_code || '—'}</span>
-                                </div>
-                                <div className="spp-kv">
-                                    <span className="spp-kv__label">Workstation</span>
-                                    <span className="spp-kv__value">{lotContext.workstation || lotContext.operation || '—'}</span>
-                                </div>
-                            </Stack>
-                        )}
-                    </Stack>
+                            {lotContext && (
+                                <Stack gap={2}>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Lot</span>
+                                        <Tag type="blue" size="sm">{lotContext.lot_no}</Tag>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Item</span>
+                                        <span className="spp-kv__value">{lotContext.production_item || lotContext.item_code || '—'}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Workstation</span>
+                                        <span className="spp-kv__value">{lotContext.workstation || lotContext.operation || '—'}</span>
+                                    </div>
+                                </Stack>
+                            )}
+                        </Stack>
+                    </div>
                 </Tile>
 
                 {/* ── Right: active step content ── */}
@@ -484,29 +519,36 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
 
                     {/* Step: Operator */}
                     {step === 'operator' && (
-                        <Tile>
-                            <Stack gap={5}>
-                                <h4 className="spp-section-title">Scan employee ID</h4>
-                                <TextInput
-                                    id="operator-scan"
-                                    labelText="Employee ID"
-                                    placeholder="Scan or enter employee ID…"
-                                    value={operatorId}
-                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOperatorId(e.target.value)}
-                                    onKeyDown={handleOperatorScan}
-                                    autoFocus
-                                    helperText="Press Enter after scanning your employee ID card."
-                                />
-                                {operatorError && (
-                                    <InlineNotification
-                                        kind="error"
-                                        lowContrast
-                                        hideCloseButton
-                                        title="Cannot continue"
-                                        subtitle={operatorError}
-                                    />
-                                )}
-                            </Stack>
+                        <Tile className="spp-panel">
+                            <div className="spp-panel-header">
+                                <h3 className="spp-panel-header__title">Scan employee ID</h3>
+                            </div>
+                            <div className="spp-panel-body spp-panel-body--scroll">
+                                <Stack gap={5}>
+                                    <Layer>
+                                        <TextInput
+                                            id="operator-scan"
+                                            size="lg"
+                                            labelText="Employee ID"
+                                            placeholder="Scan or enter employee ID…"
+                                            value={operatorId}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOperatorId(e.target.value)}
+                                            onKeyDown={handleOperatorScan}
+                                            autoFocus
+                                            helperText="Press Enter after scanning your employee ID card."
+                                        />
+                                    </Layer>
+                                    {operatorError && (
+                                        <InlineNotification
+                                            kind="error"
+                                            lowContrast
+                                            hideCloseButton
+                                            title="Cannot continue"
+                                            subtitle={operatorError}
+                                        />
+                                    )}
+                                </Stack>
+                            </div>
                         </Tile>
                     )}
 
@@ -518,29 +560,36 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                                 <span className="spp-text-secondary">Operator: <strong>{operatorName}</strong></span>
                                 <Button kind="ghost" size="sm" onClick={() => setStep('operator')}>Change</Button>
                             </div>
-                            <Tile>
-                                <Stack gap={5}>
-                                    <h4 className="spp-section-title">Scan lot number</h4>
-                                    <TextInput
-                                        id="lot-input"
-                                        labelText="Lot number"
-                                        placeholder="Scan or enter lot number…"
-                                        value={lotInput}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotInput(e.target.value)}
-                                        onKeyDown={handleLotScan}
-                                        autoFocus
-                                        helperText="Lot number is printed on the job card or moulding label."
-                                    />
-                                    {lotError && (
-                                        <InlineNotification
-                                            kind="error"
-                                            lowContrast
-                                            hideCloseButton
-                                            title="Cannot continue"
-                                            subtitle={lotError}
-                                        />
-                                    )}
-                                </Stack>
+                            <Tile className="spp-panel">
+                                <div className="spp-panel-header">
+                                    <h3 className="spp-panel-header__title">Scan lot number</h3>
+                                </div>
+                                <div className="spp-panel-body spp-panel-body--scroll">
+                                    <Stack gap={5}>
+                                        <Layer>
+                                            <TextInput
+                                                id="lot-input"
+                                                size="lg"
+                                                labelText="Lot number"
+                                                placeholder="Scan or enter lot number…"
+                                                value={lotInput}
+                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotInput(e.target.value)}
+                                                onKeyDown={handleLotScan}
+                                                autoFocus
+                                                helperText="Lot number is printed on the job card or moulding label."
+                                            />
+                                        </Layer>
+                                        {lotError && (
+                                            <InlineNotification
+                                                kind="error"
+                                                lowContrast
+                                                hideCloseButton
+                                                title="Cannot continue"
+                                                subtitle={lotError}
+                                            />
+                                        )}
+                                    </Stack>
+                                </div>
                             </Tile>
                         </Stack>
                     )}
@@ -588,139 +637,151 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                             </div>
 
                             <Tile>
-                                <TextInput
-                                    id="inspected-qty-nos"
-                                    type="number"
-                                    min="0"
-                                    placeholder="e.g. 250"
-                                    value={inspectedQtyNos}
-                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInspectedQtyNos(e.target.value)}
-                                    labelText="Total Inspected Qty (Nos)"
-                                />
+                                <Layer>
+                                    <TextInput
+                                        id="inspected-qty-nos"
+                                        size="lg"
+                                        type="number"
+                                        min="0"
+                                        placeholder="e.g. 250"
+                                        value={inspectedQtyNos}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInspectedQtyNos(e.target.value)}
+                                        labelText="Total Inspected Qty (Nos)"
+                                    />
+                                </Layer>
                             </Tile>
 
-                            <Tile>
-                                <Stack gap={5}>
-                                    <div className="spp-row spp-row--between">
-                                        <h4 className="spp-section-title">Defect entries</h4>
-                                        <Button kind="secondary" size="sm" onClick={addDefectRow} renderIcon={Add}>Add</Button>
-                                    </div>
+                            <Tile className="spp-panel">
+                                <div className="spp-panel-header">
+                                    <h3 className="spp-panel-header__title">Defect entries</h3>
+                                    <Button kind="secondary" size="sm" onClick={addDefectRow} renderIcon={Add}>Add</Button>
+                                </div>
+                                <div className="spp-panel-body spp-panel-body--scroll">
+                                    <Stack gap={5}>
+                                        {defects.length === 0 && (
+                                            <p className="spp-text-secondary">No defects added yet. Click "Add" to enter defect rows.</p>
+                                        )}
+                                        {defects.length > 0 && (
+                                            <Layer>
+                                                <Stack gap={5}>
+                                                    {defects.map((row) => (
+                                                        <div key={row.id} className="spp-row">
+                                                            <div className="spp-fill-column">
+                                                                {defectCatalog.length > 0 ? (
+                                                                    <Select
+                                                                        id={`defect-type-${row.id}`}
+                                                                        size="lg"
+                                                                        labelText="Defect type"
+                                                                        value={row.defect_type}
+                                                                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => updateDefectRow(row.id, 'defect_type', e.target.value)}
+                                                                    >
+                                                                        <SelectItem value="" text="Select defect type…" />
+                                                                        {defectCatalog.map(d => (
+                                                                            <SelectItem key={d.defect_type} value={d.defect_type} text={d.defect_label || d.defect_type} />
+                                                                        ))}
+                                                                    </Select>
+                                                                ) : (
+                                                                    <TextInput
+                                                                        id={`defect-type-input-${row.id}`}
+                                                                        size="lg"
+                                                                        labelText="Defect type"
+                                                                        placeholder="No defect template configured — type to enter"
+                                                                        value={row.defect_type}
+                                                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'defect_type', e.target.value)}
+                                                                    />
+                                                                )}
+                                                            </div>
+                                                            <TextInput
+                                                                id={`rejected-nos-${row.id}`}
+                                                                size="lg"
+                                                                type="number"
+                                                                min="0"
+                                                                placeholder="0"
+                                                                value={row.rejected_nos}
+                                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'rejected_nos', e.target.value)}
+                                                                labelText="Nos"
+                                                            />
+                                                            <TextInput
+                                                                id={`rejected-kg-${row.id}`}
+                                                                size="lg"
+                                                                type="number"
+                                                                min="0"
+                                                                placeholder="0.000"
+                                                                value={row.rejected_kg}
+                                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'rejected_kg', e.target.value)}
+                                                                labelText="Kg"
+                                                            />
+                                                            <Button
+                                                                kind="ghost"
+                                                                size="sm"
+                                                                hasIconOnly
+                                                                iconDescription="Remove"
+                                                                onClick={() => removeDefectRow(row.id)}
+                                                                renderIcon={TrashCan}
+                                                            />
+                                                        </div>
+                                                    ))}
+                                                </Stack>
+                                            </Layer>
+                                        )}
 
-                                    {defects.length === 0 && (
-                                        <p className="spp-text-secondary">No defects added yet. Click "Add" to enter defect rows.</p>
-                                    )}
-
-                                    {defects.map((row) => (
-                                        <div key={row.id} className="spp-row">
-                                            <div className="spp-fill-column">
-                                                {defectCatalog.length > 0 ? (
-                                                    <Select
-                                                        id={`defect-type-${row.id}`}
-                                                        labelText="Defect type"
-                                                        value={row.defect_type}
-                                                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => updateDefectRow(row.id, 'defect_type', e.target.value)}
-                                                    >
-                                                        <SelectItem value="" text="Select defect type…" />
-                                                        {defectCatalog.map(d => (
-                                                            <SelectItem key={d.defect_type} value={d.defect_type} text={d.defect_label || d.defect_type} />
-                                                        ))}
-                                                    </Select>
-                                                ) : (
-                                                    <TextInput
-                                                        id={`defect-type-input-${row.id}`}
-                                                        labelText="Defect type"
-                                                        placeholder="No defect template configured — type to enter"
-                                                        value={row.defect_type}
-                                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'defect_type', e.target.value)}
-                                                    />
-                                                )}
-                                            </div>
-                                            <TextInput
-                                                id={`rejected-nos-${row.id}`}
-                                                type="number"
-                                                min="0"
-                                                placeholder="0"
-                                                value={row.rejected_nos}
-                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'rejected_nos', e.target.value)}
-                                                labelText="Nos"
+                                        {defectError && (
+                                            <InlineNotification
+                                                kind="error"
+                                                lowContrast
+                                                hideCloseButton
+                                                title="Cannot continue"
+                                                subtitle={defectError}
                                             />
-                                            <TextInput
-                                                id={`rejected-kg-${row.id}`}
-                                                type="number"
-                                                min="0"
-                                                placeholder="0.000"
-                                                value={row.rejected_kg}
-                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateDefectRow(row.id, 'rejected_kg', e.target.value)}
-                                                labelText="Kg"
-                                            />
-                                            <Button
-                                                kind="ghost"
-                                                size="sm"
-                                                hasIconOnly
-                                                iconDescription="Remove"
-                                                onClick={() => removeDefectRow(row.id)}
-                                                renderIcon={TrashCan}
-                                            />
-                                        </div>
-                                    ))}
-
-                                    {defectError && (
-                                        <InlineNotification
-                                            kind="error"
-                                            lowContrast
-                                            hideCloseButton
-                                            title="Cannot continue"
-                                            subtitle={defectError}
-                                        />
-                                    )}
-                                </Stack>
+                                        )}
+                                    </Stack>
+                                </div>
                             </Tile>
 
                             {lotContext && (
-                                <Tile>
-                                    <Stack gap={3}>
-                                        <h4 className="spp-section-title">Lot context</h4>
-                                        <div className="spp-field-row">
-                                            <div className="spp-kv">
-                                                <span className="spp-kv__label">Job card</span>
-                                                <span className="spp-kv__value">{lotContext.job_card}</span>
+                                <Tile className="spp-panel">
+                                    <div className="spp-panel-header">
+                                        <h3 className="spp-panel-header__title">Lot context</h3>
+                                    </div>
+                                    <div className="spp-panel-body spp-panel-body--scroll">
+                                        <Stack gap={3}>
+                                            <div className="spp-field-row">
+                                                <div className="spp-kv">
+                                                    <span className="spp-kv__label">Job card</span>
+                                                    <span className="spp-kv__value">{lotContext.job_card}</span>
+                                                </div>
+                                                <div className="spp-kv">
+                                                    <span className="spp-kv__label">Work order</span>
+                                                    <span className="spp-kv__value">{lotContext.work_order || '—'}</span>
+                                                </div>
+                                                <div className="spp-kv">
+                                                    <span className="spp-kv__label">Item</span>
+                                                    <span className="spp-kv__value">{lotContext.production_item || lotContext.item_code || '—'}</span>
+                                                </div>
+                                                <div className="spp-kv">
+                                                    <span className="spp-kv__label">Mould</span>
+                                                    <span className="spp-kv__value">{lotContext.mould || '—'}</span>
+                                                </div>
+                                                <div className="spp-kv">
+                                                    <span className="spp-kv__label">Workstation</span>
+                                                    <span className="spp-kv__value">{lotContext.workstation || '—'}</span>
+                                                </div>
                                             </div>
-                                            <div className="spp-kv">
-                                                <span className="spp-kv__label">Work order</span>
-                                                <span className="spp-kv__value">{lotContext.work_order || '—'}</span>
-                                            </div>
-                                            <div className="spp-kv">
-                                                <span className="spp-kv__label">Item</span>
-                                                <span className="spp-kv__value">{lotContext.production_item || lotContext.item_code || '—'}</span>
-                                            </div>
-                                            <div className="spp-kv">
-                                                <span className="spp-kv__label">Mould</span>
-                                                <span className="spp-kv__value">{lotContext.mould || '—'}</span>
-                                            </div>
-                                            <div className="spp-kv">
-                                                <span className="spp-kv__label">Workstation</span>
-                                                <span className="spp-kv__value">{lotContext.workstation || '—'}</span>
-                                            </div>
-                                        </div>
-                                    </Stack>
+                                        </Stack>
+                                    </div>
                                 </Tile>
                             )}
-
-                            <div className="spp-actions-end">
-                                <Button kind="primary" onClick={handleReview} renderIcon={ArrowRight} size="lg">
-                                    Review &amp; Submit
-                                </Button>
-                            </div>
                         </Stack>
                     )}
 
                     {/* Step: Review */}
                     {step === 'review' && (
-                        <Stack gap={5}>
-                            <Tile>
+                        <Tile className="spp-panel">
+                            <div className="spp-panel-header">
+                                <h3 className="spp-panel-header__title">Review inspection</h3>
+                            </div>
+                            <div className="spp-panel-body spp-panel-body--scroll">
                                 <Stack gap={5}>
-                                    <h4 className="spp-section-title">Review inspection</h4>
-
                                     <div className="spp-field-row">
                                         <div className="spp-kv">
                                             <span className="spp-kv__label">Operator</span>
@@ -765,13 +826,16 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                                         <Tag type={status === 'Rejected' ? 'red' : 'green'}>{status}</Tag>
                                     </div>
 
-                                    <TextInput
-                                        id="remarks"
-                                        labelText="Remarks (optional)"
-                                        placeholder="Any notes…"
-                                        value={remarks}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRemarks(e.target.value)}
-                                    />
+                                    <Layer>
+                                        <TextInput
+                                            id="remarks"
+                                            size="lg"
+                                            labelText="Remarks (optional)"
+                                            placeholder="Any notes…"
+                                            value={remarks}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRemarks(e.target.value)}
+                                        />
+                                    </Layer>
 
                                     {submitError && (
                                         <InlineNotification
@@ -783,23 +847,8 @@ export function InspectionEntryEntry({ processCode, onComplete, onCancel }: Proc
                                         />
                                     )}
                                 </Stack>
-                            </Tile>
-
-                            <div className="spp-actions-end">
-                                <Button kind="secondary" onClick={() => setStep('defects')}>
-                                    Back
-                                </Button>
-                                <Button
-                                    kind="primary"
-                                    onClick={handleSubmit}
-                                    disabled={isSubmitting}
-                                    renderIcon={isSubmitting ? undefined : CheckmarkFilled}
-                                    size="lg"
-                                >
-                                    {isSubmitting ? <InlineLoading description="Syncing…" /> : 'Submit Inspection'}
-                                </Button>
                             </div>
-                        </Stack>
+                        </Tile>
                     )}
                 </div>
             </div>

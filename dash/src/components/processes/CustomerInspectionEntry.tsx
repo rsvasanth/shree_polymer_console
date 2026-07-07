@@ -2,11 +2,13 @@ import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     TextArea,
     InlineNotification,
     Tag,
     Tile,
+    Layer,
     InlineLoading,
     Stack,
     StructuredListWrapper,
@@ -120,6 +122,36 @@ export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessCompone
             date={today}
             time={timeStr}
             onCancel={onCancel}
+            footerActions={
+                ctx && !allDone ? (
+                    <ButtonSet>
+                        <Button
+                            kind="danger"
+                            size="lg"
+                            renderIcon={Misuse}
+                            onClick={() => submit('Fail')}
+                            disabled={isSubmitting || !selectedOp}
+                        >
+                            Fail
+                        </Button>
+                        <Button
+                            kind="primary"
+                            size="lg"
+                            renderIcon={CheckmarkFilled}
+                            onClick={() => submit('Pass')}
+                            disabled={isSubmitting || !selectedOp}
+                        >
+                            {isSubmitting ? <InlineLoading description="Saving…" /> : `Pass for ${selectedOp || '—'}`}
+                        </Button>
+                    </ButtonSet>
+                ) : ctx && allDone ? (
+                    <ButtonSet>
+                        <Button kind="primary" size="lg" onClick={() => { reset(); onComplete?.() }}>
+                            Next Lot
+                        </Button>
+                    </ButtonSet>
+                ) : undefined
+            }
         >
             <Stack gap={5}>
                 {error && (
@@ -141,30 +173,33 @@ export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessCompone
                     />
                 )}
 
-                {/* Lot scan form */}
+                {/* Lot scan form — compact single-field bar, no panel-header split */}
                 <Tile>
                     <Stack gap={4}>
                         <form onSubmit={handleLotScan}>
                             <Stack gap={4}>
                                 <div className="spp-row">
                                     <div className="spp-fill-column">
-                                        <TextInput
-                                            id="lot-scan-input"
-                                            ref={lotInputRef}
-                                            labelText="Scan Lot / Batch"
-                                            value={lotScan}
-                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotScan(e.target.value)}
-                                            placeholder="Scan P-lot…"
-                                            disabled={!!ctx}
-                                        />
+                                        <Layer>
+                                            <TextInput
+                                                id="lot-scan-input"
+                                                ref={lotInputRef}
+                                                size="lg"
+                                                labelText="Scan Lot / Batch"
+                                                value={lotScan}
+                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotScan(e.target.value)}
+                                                placeholder="Scan P-lot…"
+                                                disabled={!!ctx}
+                                            />
+                                        </Layer>
                                     </div>
                                     {!ctx && (
-                                        <Button type="submit" kind="primary" renderIcon={Search} disabled={isValidating}>
+                                        <Button type="submit" kind="primary" size="lg" renderIcon={Search} disabled={isValidating}>
                                             {isValidating ? 'Resolving…' : 'Resolve'}
                                         </Button>
                                     )}
                                     {ctx && (
-                                        <Button type="button" kind="ghost" onClick={reset}>
+                                        <Button type="button" kind="ghost" size="lg" onClick={reset}>
                                             Reset
                                         </Button>
                                     )}
@@ -176,117 +211,103 @@ export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessCompone
 
                 {ctx && (
                     <Stack gap={5}>
-                        {/* Lot context summary */}
-                        <Tile>
-                            <Stack gap={4}>
-                                <div className="spp-field-row">
-                                    <span className="spp-kv">
-                                        <span className="spp-kv__label">Lot</span>
-                                        <span className="spp-kv__value">{ctx.lot_number}</span>
-                                    </span>
-                                    <span className="spp-kv">
-                                        <span className="spp-kv__label">Item</span>
-                                        <span className="spp-kv__value">{ctx.item}</span>
-                                    </span>
-                                    <span className="spp-kv">
-                                        <span className="spp-kv__label">Mould</span>
-                                        <span className="spp-kv__value">{ctx.mould}</span>
-                                    </span>
-                                </div>
+                        {/* Lot context panel — has spp-section-title sub-heading, gets panel-header split */}
+                        <Tile className="spp-panel">
+                            <div className="spp-panel-header">
+                                <h3 className="spp-panel-header__title">Lot context</h3>
+                            </div>
+                            <div className="spp-panel-body spp-panel-body--scroll">
+                                <Stack gap={4}>
+                                    <div className="spp-field-row">
+                                        <span className="spp-kv">
+                                            <span className="spp-kv__label">Lot</span>
+                                            <span className="spp-kv__value">{ctx.lot_number}</span>
+                                        </span>
+                                        <span className="spp-kv">
+                                            <span className="spp-kv__label">Item</span>
+                                            <span className="spp-kv__value">{ctx.item}</span>
+                                        </span>
+                                        <span className="spp-kv">
+                                            <span className="spp-kv__label">Mould</span>
+                                            <span className="spp-kv__value">{ctx.mould}</span>
+                                        </span>
+                                    </div>
 
-                                {/* Per-op status list */}
-                                <Stack gap={2}>
-                                    <h3 className="spp-section-title">
-                                        <Task size={16} /> Operations Requiring Customer Inspection
-                                    </h3>
-                                    <StructuredListWrapper>
-                                        <StructuredListBody>
-                                            {ctx.operations.map(op => (
-                                                <StructuredListRow
-                                                    key={op.operation}
-                                                    onClick={() => !op.gate_cleared && setSelectedOp(op.operation)}
-                                                    className={op.gate_cleared ? '' : (selectedOp === op.operation ? 'cds--tile--is-selected' : '')}
-                                                >
-                                                    <StructuredListCell>
-                                                        <div className="spp-row">
+                                    {/* Per-op status list */}
+                                    <Stack gap={2}>
+                                        <h3 className="spp-section-title">
+                                            <Task size={16} /> Operations Requiring Customer Inspection
+                                        </h3>
+                                        <StructuredListWrapper>
+                                            <StructuredListBody>
+                                                {ctx.operations.map(op => (
+                                                    <StructuredListRow
+                                                        key={op.operation}
+                                                        onClick={() => !op.gate_cleared && setSelectedOp(op.operation)}
+                                                        className={op.gate_cleared ? '' : (selectedOp === op.operation ? 'cds--tile--is-selected' : '')}
+                                                    >
+                                                        <StructuredListCell>
+                                                            <div className="spp-row">
+                                                                {op.gate_cleared
+                                                                    ? <CheckmarkFilled size={16} />
+                                                                    : <Security size={16} />
+                                                                }
+                                                                <span className="spp-kv__value">{op.operation}</span>
+                                                                {op.qc_template && (
+                                                                    <span className="spp-text-secondary">({op.qc_template})</span>
+                                                                )}
+                                                            </div>
+                                                        </StructuredListCell>
+                                                        <StructuredListCell>
                                                             {op.gate_cleared
-                                                                ? <CheckmarkFilled size={16} />
-                                                                : <Security size={16} />
+                                                                ? <Tag type="green">PASS</Tag>
+                                                                : op.already_result === 'Fail'
+                                                                    ? <Tag type="red">Fail — redo</Tag>
+                                                                    : <Tag type="warm-gray">PENDING</Tag>
                                                             }
-                                                            <span className="spp-kv__value">{op.operation}</span>
-                                                            {op.qc_template && (
-                                                                <span className="spp-text-secondary">({op.qc_template})</span>
-                                                            )}
-                                                        </div>
-                                                    </StructuredListCell>
-                                                    <StructuredListCell>
-                                                        {op.gate_cleared
-                                                            ? <Tag type="green">PASS</Tag>
-                                                            : op.already_result === 'Fail'
-                                                                ? <Tag type="red">Fail — redo</Tag>
-                                                                : <Tag type="warm-gray">PENDING</Tag>
-                                                        }
-                                                    </StructuredListCell>
-                                                </StructuredListRow>
-                                            ))}
-                                        </StructuredListBody>
-                                    </StructuredListWrapper>
+                                                        </StructuredListCell>
+                                                    </StructuredListRow>
+                                                ))}
+                                            </StructuredListBody>
+                                        </StructuredListWrapper>
+                                    </Stack>
                                 </Stack>
-                            </Stack>
+                            </div>
                         </Tile>
 
-                        {allDone ? (
-                            <Stack gap={4}>
-                                <InlineNotification
-                                    kind="success"
-                                    lowContrast
-                                    hideCloseButton
-                                    title="All inspections complete"
-                                    subtitle="All required customer inspections are Pass. Pickups can proceed."
-                                />
-                                <div className="spp-actions-end">
-                                    <Button kind="primary" onClick={() => { reset(); onComplete?.() }}>
-                                        Next Lot
-                                    </Button>
-                                </div>
-                            </Stack>
-                        ) : (
+                        {allDone && (
+                            <InlineNotification
+                                kind="success"
+                                lowContrast
+                                hideCloseButton
+                                title="All inspections complete"
+                                subtitle="All required customer inspections are Pass. Pickups can proceed."
+                            />
+                        )}
+
+                        {!allDone && (
                             <Tile>
-                                <Stack gap={5}>
-                                    <TextInput
-                                        id="employee-input"
-                                        labelText="Inspector (optional)"
-                                        value={employee}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmployee(e.target.value)}
-                                        placeholder="Scan inspector ID…"
-                                    />
-                                    <TextArea
-                                        id="notes-input"
-                                        labelText="Notes / Defects"
-                                        value={notes}
-                                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNotes(e.target.value)}
-                                        placeholder="Inspection notes…"
-                                        rows={3}
-                                    />
-                                    <div className="spp-field-row">
-                                        <Button
-                                            kind="primary"
-                                            onClick={() => submit('Pass')}
-                                            disabled={isSubmitting || !selectedOp}
-                                            renderIcon={CheckmarkFilled}
-                                        >
-                                            {isSubmitting ? <InlineLoading description="Saving…" /> : `Pass for ${selectedOp || '—'}`}
-                                        </Button>
-                                        <Button
-                                            kind="danger"
-                                            onClick={() => submit('Fail')}
-                                            disabled={isSubmitting || !selectedOp}
-                                            renderIcon={Misuse}
-                                        >
-                                            Fail
-                                        </Button>
-                                    </div>
-                                </Stack>
+                                <Layer>
+                                    <Stack gap={5}>
+                                        <TextInput
+                                            id="employee-input"
+                                            size="lg"
+                                            labelText="Inspector (optional)"
+                                            value={employee}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmployee(e.target.value)}
+                                            placeholder="Scan inspector ID…"
+                                        />
+                                        <TextArea
+                                            id="notes-input"
+                                            size="lg"
+                                            labelText="Notes / Defects"
+                                            value={notes}
+                                            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNotes(e.target.value)}
+                                            placeholder="Inspection notes…"
+                                            rows={3}
+                                        />
+                                    </Stack>
+                                </Layer>
                             </Tile>
                         )}
                     </Stack>

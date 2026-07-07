@@ -2,9 +2,11 @@ import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall, useFrappeGetCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     InlineNotification,
     InlineLoading,
+    Layer,
     Tag,
     Tile,
     ComboBox,
@@ -421,38 +423,65 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
             date={format(new Date(), 'yyyy-MM-dd')}
             time={format(new Date(), 'HH:mm')}
             onCancel={onCancel}
+            footerActions={
+                <ButtonSet>
+                    <Button
+                        kind="secondary"
+                        size="lg"
+                        onClick={reset}
+                        disabled={currentStep !== 'clip_tagging'}
+                    >
+                        Reset Process
+                    </Button>
+                    <Button
+                        kind="primary"
+                        size="lg"
+                        renderIcon={ArrowRight}
+                        onClick={handleSubmit}
+                        disabled={taggedClips.length === 0 || !totalQty || currentStep !== 'clip_tagging'}
+                    >
+                        {currentStep === 'submitting' ? 'Orchestrating Systems...' : 'Confirm Sheeting & Transfer'}
+                    </Button>
+                </ButtonSet>
+            }
         >
             {/* Context: operator + batch */}
             <Tile>
                 <div className="spp-field-row">
-                    <ComboBox
-                        id="sheeting-operator"
-                        titleText="System Operator"
-                        placeholder="Select operator..."
-                        items={employeeOptions}
-                        itemToString={(item) => item?.label || ''}
-                        selectedItem={employeeOptions.find((o: any) => o.value === operator) || null}
-                        onChange={({ selectedItem }: any) => {
-                            if (selectedItem) handleOperatorSelect(selectedItem.value)
-                        }}
-                        disabled={currentStep !== 'operator'}
-                        helperText={
-                            operatorListEmpty
-                                ? 'No operators found. Console Employee rows may be missing user_id, or Console User.roles missing "Mill Operator".'
-                                : currentStep !== 'operator' ? 'Locked once operator is selected' : undefined
-                        }
-                    />
-                    <Stack gap={3}>
-                        <TextInput
-                            id="sheeting-barcode"
-                            labelText="Compound Batch Barcode"
-                            placeholder={currentStep === 'operator' ? 'Select operator first...' : 'Scan batch barcode...'}
-                            value={mixBatchBarcode || (currentStep === 'mix_batch' ? barcodeInput : '')}
-                            onChange={(e) => setBarcodeInput(e.target.value)}
-                            disabled={currentStep !== 'mix_batch' && currentStep !== 'operator'}
-                            helperText={mixBatchBarcode && currentStep !== 'mix_batch' ? 'Batch locked' : undefined}
-                            onKeyDown={(e) => { if (e.key === 'Enter' && currentStep === 'mix_batch') { e.preventDefault(); handleGlobalScan(e as any) } }}
+                    <Layer>
+                        <ComboBox
+                            id="sheeting-operator"
+                            size="lg"
+                            titleText="System Operator"
+                            placeholder="Select operator..."
+                            items={employeeOptions}
+                            itemToString={(item) => item?.label || ''}
+                            selectedItem={employeeOptions.find((o: any) => o.value === operator) || null}
+                            onChange={({ selectedItem }: any) => {
+                                if (selectedItem) handleOperatorSelect(selectedItem.value)
+                            }}
+                            disabled={currentStep !== 'operator'}
+                            helperText={
+                                operatorListEmpty
+                                    ? 'No operators found. Console Employee rows may be missing user_id, or Console User.roles missing "Mill Operator".'
+                                    : currentStep !== 'operator' ? 'Locked once operator is selected' : undefined
+                            }
                         />
+                    </Layer>
+                    <Stack gap={3}>
+                        <Layer>
+                            <TextInput
+                                id="sheeting-barcode"
+                                size="lg"
+                                labelText="Compound Batch Barcode"
+                                placeholder={currentStep === 'operator' ? 'Select operator first...' : 'Scan batch barcode...'}
+                                value={mixBatchBarcode || (currentStep === 'mix_batch' ? barcodeInput : '')}
+                                onChange={(e) => setBarcodeInput(e.target.value)}
+                                disabled={currentStep !== 'mix_batch' && currentStep !== 'operator'}
+                                helperText={mixBatchBarcode && currentStep !== 'mix_batch' ? 'Batch locked' : undefined}
+                                onKeyDown={(e) => { if (e.key === 'Enter' && currentStep === 'mix_batch') { e.preventDefault(); handleGlobalScan(e as any) } }}
+                            />
+                        </Layer>
                         {currentStep === 'mix_batch' && (
                             <div className="spp-actions-end">
                                 <Button
@@ -489,98 +518,108 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
             {/* Wizard flow */}
             <div className="spp-columns">
                 {/* Left: progress indicator */}
-                <Tile className="spp-side-panel">
-                    <Stack gap={6}>
-                        <p className="spp-section-title">Process steps</p>
-                        <ScanSequence
-                            currentIndex={wizardStepIndex}
-                            steps={[
-                                {
-                                    label: 'Operator',
-                                    secondaryLabel: operator ? operatorName || operator : undefined,
-                                },
-                                {
-                                    label: 'Compound batch',
-                                    secondaryLabel: mixBatchBarcode || undefined,
-                                },
-                                {
-                                    label: 'Cut bit (optional)',
-                                    secondaryLabel: scannedItems.some(i => i.is_cut_bit)
-                                        ? `${scannedItems.find(i => i.is_cut_bit)?.barcode}`
-                                        : undefined,
-                                },
-                                {
-                                    label: 'Clip tagging',
-                                    secondaryLabel: taggedClips.length > 0 ? `${taggedClips.length} clip(s)` : undefined,
-                                },
-                            ]}
-                        />
+                <Tile className="spp-side-panel spp-panel">
+                    <div className="spp-panel-header">
+                        <h3 className="spp-panel-header__title">Process steps</h3>
+                    </div>
+                    <div className="spp-panel-body spp-panel-body--scroll">
+                        <Stack gap={6}>
+                            <ScanSequence
+                                currentIndex={wizardStepIndex}
+                                steps={[
+                                    {
+                                        label: 'Operator',
+                                        secondaryLabel: operator ? operatorName || operator : undefined,
+                                    },
+                                    {
+                                        label: 'Compound batch',
+                                        secondaryLabel: mixBatchBarcode || undefined,
+                                    },
+                                    {
+                                        label: 'Cut bit (optional)',
+                                        secondaryLabel: scannedItems.some(i => i.is_cut_bit)
+                                            ? `${scannedItems.find(i => i.is_cut_bit)?.barcode}`
+                                            : undefined,
+                                    },
+                                    {
+                                        label: 'Clip tagging',
+                                        secondaryLabel: taggedClips.length > 0 ? `${taggedClips.length} clip(s)` : undefined,
+                                    },
+                                ]}
+                            />
 
-                        {/* Cut bit step inline input */}
-                        {currentStep === 'cut_bit' && (
-                            <Stack gap={4}>
-                                <p className="spp-text-secondary">If reusing a cut bit for this batch, scan its barcode (CB_...) now. Otherwise, skip.</p>
-                                <form onSubmit={handleGlobalScan}>
-                                    <Stack gap={3}>
-                                        <TextInput
-                                            id="sheeting-cutbit"
-                                            labelText="Cut bit barcode"
-                                            placeholder="Scan cut bit (CB_...)..."
-                                            value={barcodeInput}
-                                            onChange={(e) => setBarcodeInput(e.target.value)}
-                                            autoFocus
-                                        />
-                                        <div className="spp-row">
-                                            <Button
-                                                type="submit"
-                                                kind="primary"
-                                                size="sm"
-                                                disabled={isScanning || !barcodeInput}
-                                            >
-                                                {isScanning ? 'Adding...' : 'Add cut bit'}
-                                            </Button>
-                                            <Button
-                                                kind="ghost"
-                                                size="sm"
-                                                renderIcon={ArrowRight}
-                                                onClick={() => { setCurrentStep('clip_tagging'); setBarcodeInput(''); setError(''); }}
-                                            >
-                                                Skip cut bit
-                                            </Button>
-                                        </div>
-                                    </Stack>
-                                </form>
-                            </Stack>
-                        )}
+                            {/* Cut bit step inline input */}
+                            {currentStep === 'cut_bit' && (
+                                <Stack gap={4}>
+                                    <p className="spp-text-secondary">If reusing a cut bit for this batch, scan its barcode (CB_...) now. Otherwise, skip.</p>
+                                    <Layer>
+                                        <form onSubmit={handleGlobalScan}>
+                                            <Stack gap={3}>
+                                                <TextInput
+                                                    id="sheeting-cutbit"
+                                                    size="lg"
+                                                    labelText="Cut bit barcode"
+                                                    placeholder="Scan cut bit (CB_...)..."
+                                                    value={barcodeInput}
+                                                    onChange={(e) => setBarcodeInput(e.target.value)}
+                                                    autoFocus
+                                                />
+                                                <div className="spp-row">
+                                                    <Button
+                                                        type="submit"
+                                                        kind="primary"
+                                                        size="sm"
+                                                        disabled={isScanning || !barcodeInput}
+                                                    >
+                                                        {isScanning ? 'Adding...' : 'Add cut bit'}
+                                                    </Button>
+                                                    <Button
+                                                        kind="ghost"
+                                                        size="sm"
+                                                        renderIcon={ArrowRight}
+                                                        onClick={() => { setCurrentStep('clip_tagging'); setBarcodeInput(''); setError(''); }}
+                                                    >
+                                                        Skip cut bit
+                                                    </Button>
+                                                </div>
+                                            </Stack>
+                                        </form>
+                                    </Layer>
+                                </Stack>
+                            )}
 
-                        {/* Clip tagging scan input */}
-                        {(currentStep === 'clip_tagging' || currentStep === 'submitting') && (
-                            <Stack gap={4}>
-                                <form onSubmit={handleGlobalScan}>
-                                    <Stack gap={3}>
-                                        <TextInput
-                                            id="sheeting-clip-scan"
-                                            labelText="Clip barcode"
-                                            placeholder="Scan clip barcode..."
-                                            value={barcodeInput}
-                                            onChange={(e) => setBarcodeInput(e.target.value)}
-                                            autoFocus
-                                        />
-                                        <Button
-                                            type="submit"
-                                            kind="primary"
-                                            size="sm"
-                                            renderIcon={Add}
-                                            disabled={isScanning || !barcodeInput}
-                                            iconDescription="Add clip"
-                                        >
-                                            {isScanning ? 'Adding...' : 'Add clip'}
-                                        </Button>
-                                    </Stack>
-                                </form>
-                            </Stack>
-                        )}
-                    </Stack>
+                            {/* Clip tagging scan input */}
+                            {(currentStep === 'clip_tagging' || currentStep === 'submitting') && (
+                                <Stack gap={4}>
+                                    <Layer>
+                                        <form onSubmit={handleGlobalScan}>
+                                            <Stack gap={3}>
+                                                <TextInput
+                                                    id="sheeting-clip-scan"
+                                                    size="lg"
+                                                    labelText="Clip barcode"
+                                                    placeholder="Scan clip barcode..."
+                                                    value={barcodeInput}
+                                                    onChange={(e) => setBarcodeInput(e.target.value)}
+                                                    autoFocus
+                                                />
+                                                <Button
+                                                    type="submit"
+                                                    kind="primary"
+                                                    size="sm"
+                                                    renderIcon={Add}
+                                                    disabled={isScanning || !barcodeInput}
+                                                    iconDescription="Add clip"
+                                                >
+                                                    {isScanning ? 'Adding...' : 'Add clip'}
+                                                </Button>
+                                            </Stack>
+                                        </form>
+                                    </Layer>
+                                </Stack>
+                            )}
+                        </Stack>
+                    </div>
                 </Tile>
 
                 {/* Right: content panel */}
@@ -682,21 +721,6 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                 emptyTitle="Scan clips to tag"
                                 emptyDescription="Use the scan input on the left to tag sheeting clips to this batch."
                             />
-
-                            {/* Footer actions */}
-                            <div className="spp-actions-end">
-                                <Button kind="secondary" onClick={reset} disabled={currentStep === 'submitting'}>
-                                    Reset Process
-                                </Button>
-                                <Button
-                                    kind="primary"
-                                    renderIcon={ArrowRight}
-                                    onClick={handleSubmit}
-                                    disabled={taggedClips.length === 0 || !totalQty || currentStep === 'submitting'}
-                                >
-                                    {currentStep === 'submitting' ? 'Orchestrating Systems...' : 'Confirm Sheeting & Transfer'}
-                                </Button>
-                            </div>
                         </Stack>
                     )}
                 </div>
@@ -731,9 +755,11 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     />
 
                     {/* Batch transfer summary */}
-                    <Tile>
-                        <Stack gap={3}>
-                            <p className="spp-section-title">Batch Transfer</p>
+                    <Tile className="spp-panel">
+                        <div className="spp-panel-header">
+                            <h3 className="spp-panel-header__title">Batch Transfer</h3>
+                        </div>
+                        <div className="spp-panel-body">
                             <div className="spp-field-row">
                                 <div className="spp-kv">
                                     <span className="spp-kv__label">Source batch</span>
@@ -744,7 +770,7 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                                     <span className="spp-kv__value">{mixBatchBarcode}-N</span>
                                 </div>
                             </div>
-                        </Stack>
+                        </div>
                     </Tile>
 
                     {/* Summary counts */}

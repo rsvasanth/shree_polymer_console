@@ -40,6 +40,7 @@ import {
     TabPanel,
     Stack,
     InlineNotification,
+    Layer,
 } from '@carbon/react'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 
@@ -116,32 +117,36 @@ export default function InspectionReview() {
         >
             {/* ── Filters ── */}
             <Tile>
-                <div className="spp-field-row">
-                    <TextInput
-                        id="search-batch"
-                        labelText="Filter by batch"
-                        placeholder="Batch number…"
-                        value={searchBatch}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                            setSearchBatch(e.target.value)
-                            setPage(1)
-                        }}
-                    />
-                    <Select
-                        id="status-filter"
-                        labelText="Sync status"
-                        value={statusFilter}
-                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
-                            setStatusFilter(e.target.value)
-                            setPage(1)
-                        }}
-                    >
-                        <SelectItem value="all" text="All entries" />
-                        <SelectItem value="Synced" text="Synced" />
-                        <SelectItem value="Pending" text="Pending" />
-                        <SelectItem value="Failed" text="Failed" />
-                    </Select>
-                </div>
+                <Layer>
+                    <div className="spp-field-row">
+                        <TextInput
+                            id="search-batch"
+                            size="lg"
+                            labelText="Filter by batch"
+                            placeholder="Batch number…"
+                            value={searchBatch}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                                setSearchBatch(e.target.value)
+                                setPage(1)
+                            }}
+                        />
+                        <Select
+                            id="status-filter"
+                            size="lg"
+                            labelText="Sync status"
+                            value={statusFilter}
+                            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+                                setStatusFilter(e.target.value)
+                                setPage(1)
+                            }}
+                        >
+                            <SelectItem value="all" text="All entries" />
+                            <SelectItem value="Synced" text="Synced" />
+                            <SelectItem value="Pending" text="Pending" />
+                            <SelectItem value="Failed" text="Failed" />
+                        </Select>
+                    </div>
+                </Layer>
                 <div className="spp-actions-end">
                     <Button
                         kind="ghost"
@@ -159,17 +164,16 @@ export default function InspectionReview() {
             </Tile>
 
             {/* ── Inspections table ── */}
-            <Tile>
-                <Stack gap={0}>
-                    <div className="spp-row spp-row--between">
-                        <h3 className="spp-section-title">Recent inspections</h3>
-                        <div className="spp-row">
-                            <Tag type="green" size="sm">Synced</Tag>
-                            <Tag type="warm-gray" size="sm">Pending</Tag>
-                            <Tag type="red" size="sm">Failed</Tag>
-                        </div>
+            <Tile className="spp-panel spp-panel--flex">
+                <div className="spp-panel-header">
+                    <h3 className="spp-panel-header__title">Recent inspections</h3>
+                    <div className="spp-panel-header__meta">
+                        <Tag type="green" size="sm">Synced</Tag>
+                        <Tag type="warm-gray" size="sm">Pending</Tag>
+                        <Tag type="red" size="sm">Failed</Tag>
                     </div>
-                    <div className="spp-scroll">
+                </div>
+                <div className="spp-panel-body spp-panel-body--scroll">
                         <Table size="sm">
                             <TableHead>
                                 <TableRow>
@@ -258,8 +262,7 @@ export default function InspectionReview() {
                                 )}
                             </TableBody>
                         </Table>
-                    </div>
-                </Stack>
+                </div>
             </Tile>
 
             {/* ── Pagination ── */}

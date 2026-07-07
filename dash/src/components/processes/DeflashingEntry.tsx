@@ -26,17 +26,21 @@ export function DeflashingEntry({ onCancel }: ProcessComponentProps) {
                 <Stack gap={6}>
                     <Tag type="blue">Under Construction</Tag>
 
-                    <Tile>
-                        <Stack gap={4}>
-                            <div className="spp-row">
-                                <Construction size={48} />
-                            </div>
-                            <h3 className="spp-section-title">Deflashing Ops Pending</h3>
-                            <p className="spp-text-secondary">
-                                This module orchestrates finished part flash removal. Design is mapped to legacy{' '}
-                                <strong>receive_deflashing_entry</strong>.
-                            </p>
-                        </Stack>
+                    <Tile className="spp-panel">
+                        <div className="spp-panel-header">
+                            <h3 className="spp-panel-header__title">Deflashing Ops Pending</h3>
+                        </div>
+                        <div className="spp-panel-body spp-panel-body--scroll">
+                            <Stack gap={4}>
+                                <div className="spp-row">
+                                    <Construction size={48} />
+                                </div>
+                                <p className="spp-text-secondary">
+                                    This module orchestrates finished part flash removal. Design is mapped to legacy{' '}
+                                    <strong>receive_deflashing_entry</strong>.
+                                </p>
+                            </Stack>
+                        </div>
                     </Tile>
 
                     <div className="spp-field-row">

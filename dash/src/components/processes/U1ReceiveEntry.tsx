@@ -2,9 +2,11 @@ import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     InlineNotification,
     InlineLoading,
+    Layer,
     Tile,
     Tag,
     Stack,
@@ -160,7 +162,29 @@ export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) 
     const reset = () => { setScan(''); setItems([]); setDone(null); setError(null); setTimeout(() => scanRef.current?.focus(), 50) }
 
     return (
-        <ProcessScreen icon={Package} title="U1 Receive" subtitle="Receive at Unit-1 (Complete Transit)" date={today} time={now} onCancel={onCancel}>
+        <ProcessScreen
+            icon={Package}
+            title="U1 Receive"
+            subtitle="Receive at Unit-1 (Complete Transit)"
+            date={today}
+            time={now}
+            onCancel={onCancel}
+            footerActions={
+                done ? (
+                    <ButtonSet>
+                        <Button kind="tertiary" size="lg" onClick={reset}>Another</Button>
+                        <Button kind="primary" size="lg" renderIcon={ArrowRight} onClick={() => { reset(); onComplete?.() }}>Done</Button>
+                    </ButtonSet>
+                ) : (
+                    <ButtonSet>
+                        <Button kind="secondary" size="lg" onClick={onCancel} disabled={submitting}>Abort process</Button>
+                        <Button type="button" kind="primary" size="lg" disabled={submitting || items.length === 0} renderIcon={submitting ? InProgress : Package} onClick={submit}>
+                            {submitting ? 'Processing…' : 'Receive All Items'}
+                        </Button>
+                    </ButtonSet>
+                )
+            }
+        >
 
             {!done && (
                 <>
@@ -185,9 +209,10 @@ export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) 
                                     onChange={e => setScan(e.target.value)}
                                     placeholder="Scan the lot to receive…"
                                     disabled={fetching}
+                                    size="lg"
                                 />
                             </div>
-                            <Button type="submit" disabled={fetching} renderIcon={fetching ? InProgress : Barcode} size="md">Add</Button>
+                            <Button type="submit" disabled={fetching} renderIcon={fetching ? InProgress : Barcode} size="lg">Add</Button>
                         </div>
                     </form>
 
@@ -216,18 +241,13 @@ export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) 
                                         </div>
                                         <Button type="button" kind="ghost" size="sm" hasIconOnly renderIcon={Close} iconDescription={`Remove ${ctx.lot_no || ctx.batch_no || 'item'}`} onClick={() => removeItem(idx)} />
                                     </div>
-                                    <TextInput id={`u1r-qty-${idx}`} labelText="Receive Qty (Nos)" value={ctx.receive_qty} onChange={e => updateQty(idx, e.target.value)} size="sm" />
+                                    <Layer>
+                                        <TextInput id={`u1r-qty-${idx}`} labelText="Receive Qty (Nos)" value={ctx.receive_qty} onChange={e => updateQty(idx, e.target.value)} size="lg" />
+                                    </Layer>
                                 </Tile>
                             ))}
                         </div>
                     )}
-
-                    <div className="spp-actions-end">
-                        <Button kind="secondary" onClick={onCancel} disabled={submitting}>Abort process</Button>
-                        <Button type="button" kind="primary" disabled={submitting || items.length === 0} renderIcon={submitting ? InProgress : Package} onClick={submit}>
-                            {submitting ? 'Processing…' : 'Receive All Items'}
-                        </Button>
-                    </div>
                 </>
             )}
 
@@ -254,10 +274,6 @@ export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) 
                             ))}
                         </Stack>
                     )}
-                    <div className="spp-actions-end">
-                        <Button kind="primary" renderIcon={ArrowRight} onClick={() => { reset(); onComplete?.() }}>Done</Button>
-                        <Button kind="tertiary" onClick={reset}>Another</Button>
-                    </div>
                 </Stack>
             )}
         </ProcessScreen>

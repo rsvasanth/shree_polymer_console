@@ -2,9 +2,11 @@ import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     InlineNotification,
     InlineLoading,
+    Layer,
     Tile,
     Tag,
     Stack,
@@ -165,7 +167,58 @@ export function U1DispatchEntry({ onComplete, onCancel }: ProcessComponentProps)
     const reset = () => { setScan(''); setItems([]); setDone(null); setError(null); setTimeout(() => scanRef.current?.focus(), 50) }
 
     return (
-        <ProcessScreen icon={DeliveryTruck} title="U1 Dispatch" subtitle="Dispatch to Unit-1 (In Transit)" date={today} time={now} onCancel={onCancel}>
+        <ProcessScreen
+            icon={DeliveryTruck}
+            title="U1 Dispatch"
+            subtitle="Dispatch to Unit-1 (In Transit)"
+            date={today}
+            time={now}
+            onCancel={onCancel}
+            footerActions={
+                done ? (
+                    <ButtonSet>
+                        <Button
+                            kind="secondary"
+                            size="lg"
+                            renderIcon={Printer}
+                            onClick={() => printLabel({
+                                title: 'DESPATCH TO U1',
+                                barcode: done.ref,
+                                lines: [
+                                    { label: 'Total Lots', value: items.length },
+                                    { label: 'Total Qty (Nos)', value: totalQty },
+                                    ...items.map(it => ({
+                                        label: it.lot_no || it.batch_no,
+                                        value: `${it.dispatch_qty} Nos`,
+                                    })),
+                                ],
+                                footer: done.ref,
+                            })}
+                        >
+                            Print Slip
+                        </Button>
+                        <Button kind="tertiary" size="lg" onClick={reset}>Another</Button>
+                        <Button kind="primary" size="lg" renderIcon={ArrowRight} onClick={() => { reset(); onComplete?.() }}>
+                            Done
+                        </Button>
+                    </ButtonSet>
+                ) : (
+                    <ButtonSet>
+                        <Button kind="secondary" size="lg" onClick={onCancel} disabled={submitting}>Abort process</Button>
+                        <Button
+                            type="button"
+                            kind="primary"
+                            size="lg"
+                            disabled={submitting || items.length === 0}
+                            renderIcon={submitting ? InProgress : DeliveryTruck}
+                            onClick={submit}
+                        >
+                            {submitting ? 'Processing…' : 'Dispatch All Items'}
+                        </Button>
+                    </ButtonSet>
+                )
+            }
+        >
 
             {!done && (
                 <div className="spp-process-body--scrollable">
@@ -182,6 +235,7 @@ export function U1DispatchEntry({ onComplete, onCancel }: ProcessComponentProps)
                     <form onSubmit={handleScan}>
                         <TextInput
                             id="u1d-vehicle"
+                            size="lg"
                             labelText="Vehicle No"
                             value={vehicle}
                             onChange={e => setVehicle(e.target.value)}
@@ -192,6 +246,7 @@ export function U1DispatchEntry({ onComplete, onCancel }: ProcessComponentProps)
                                 <TextInput
                                     id="u1d-scan"
                                     ref={scanRef}
+                                    size="lg"
                                     labelText="Scan Lot / Batch"
                                     value={scan}
                                     onChange={e => setScan(e.target.value)}
@@ -199,7 +254,7 @@ export function U1DispatchEntry({ onComplete, onCancel }: ProcessComponentProps)
                                     disabled={fetching}
                                 />
                             </div>
-                            <Button type="submit" disabled={fetching} renderIcon={fetching ? InProgress : Barcode} size="md">Add</Button>
+                            <Button type="submit" disabled={fetching} renderIcon={fetching ? InProgress : Barcode} size="lg">Add</Button>
                         </div>
                     </form>
 
@@ -228,18 +283,13 @@ export function U1DispatchEntry({ onComplete, onCancel }: ProcessComponentProps)
                                         </div>
                                         <Button type="button" kind="ghost" size="sm" hasIconOnly renderIcon={Close} iconDescription={`Remove ${ctx.lot_no || ctx.batch_no || 'item'}`} onClick={() => removeItem(idx)} />
                                     </div>
-                                    <TextInput id={`u1d-qty-${idx}`} labelText="Dispatch Qty (Nos)" value={ctx.dispatch_qty} onChange={e => updateQty(idx, e.target.value)} size="sm" />
+                                    <Layer>
+                                        <TextInput id={`u1d-qty-${idx}`} labelText="Dispatch Qty (Nos)" value={ctx.dispatch_qty} onChange={e => updateQty(idx, e.target.value)} size="lg" />
+                                    </Layer>
                                 </Tile>
                             ))}
                         </div>
                     )}
-
-                    <div className="spp-actions-end">
-                        <Button kind="secondary" onClick={onCancel} disabled={submitting}>Abort process</Button>
-                        <Button type="button" kind="primary" disabled={submitting || items.length === 0} renderIcon={submitting ? InProgress : DeliveryTruck} onClick={submit}>
-                            {submitting ? 'Processing…' : 'Dispatch All Items'}
-                        </Button>
-                    </div>
                 </div>
             )}
 
@@ -266,31 +316,6 @@ export function U1DispatchEntry({ onComplete, onCancel }: ProcessComponentProps)
                             ))}
                         </Stack>
                     )}
-                    <div className="spp-actions-end">
-                        <Button
-                            kind="secondary"
-                            renderIcon={Printer}
-                            onClick={() => printLabel({
-                                title: 'DESPATCH TO U1',
-                                barcode: done.ref,
-                                lines: [
-                                    { label: 'Total Lots', value: items.length },
-                                    { label: 'Total Qty (Nos)', value: totalQty },
-                                    ...items.map(it => ({
-                                        label: it.lot_no || it.batch_no,
-                                        value: `${it.dispatch_qty} Nos`,
-                                    })),
-                                ],
-                                footer: done.ref,
-                            })}
-                        >
-                            Print Slip
-                        </Button>
-                        <Button kind="primary" renderIcon={ArrowRight} onClick={() => { reset(); onComplete?.() }}>
-                            Done
-                        </Button>
-                        <Button kind="tertiary" onClick={reset}>Another</Button>
-                    </div>
                 </Stack>
             )}
         </ProcessScreen>

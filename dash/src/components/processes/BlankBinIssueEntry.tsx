@@ -2,10 +2,12 @@ import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     InlineNotification,
     Modal,
     Tile,
+    Layer,
     InlineLoading,
     Tag,
     Stack,
@@ -280,6 +282,22 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
             time={format(now, 'HH:mm')}
             onCancel={onCancel}
             bodyScrollable
+            footerActions={
+                <ButtonSet>
+                    <Button kind="secondary" size="lg" onClick={onCancel} disabled={isSubmitting}>
+                        Abort process
+                    </Button>
+                    <Button
+                        kind="primary"
+                        size="lg"
+                        renderIcon={ArrowRight}
+                        onClick={handleSubmit}
+                        disabled={draftItems.length === 0 || isSubmitting}
+                    >
+                        {isSubmitting ? 'Processing…' : 'Commit issue'}
+                    </Button>
+                </ButtonSet>
+            }
         >
             {error && (
                 <InlineNotification
@@ -293,154 +311,165 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
 
             <div className="spp-columns">
                 {/* Scan sequence panel */}
-                <Tile className="spp-side-panel">
-                    <Stack gap={6}>
-                        <h3 className="spp-section-title">Scan sequence</h3>
+                <Tile className="spp-side-panel spp-panel">
+                    <div className="spp-panel-header">
+                        <h3 className="spp-panel-header__title">Scan sequence</h3>
+                    </div>
+                    <div className="spp-panel-body spp-panel-body--scroll">
+                        <Stack gap={6}>
+                            <ScanSequence
+                                currentIndex={step}
+                                steps={[
+                                    {
+                                        label: 'Production lot',
+                                        secondaryLabel: activeJobCard
+                                            ? `${activeJobCard.name} · ${activeJobCard.production_item}`
+                                            : undefined,
+                                    },
+                                    {
+                                        label: 'Compound bin',
+                                        secondaryLabel: activeBinData
+                                            ? `${activeBinData.name} · ${activeBinData.compound}`
+                                            : undefined,
+                                    },
+                                    { label: 'Add to issue list' },
+                                ]}
+                            />
 
-                        <ScanSequence
-                            currentIndex={step}
-                            steps={[
-                                {
-                                    label: 'Production lot',
-                                    secondaryLabel: activeJobCard
-                                        ? `${activeJobCard.name} · ${activeJobCard.production_item}`
-                                        : undefined,
-                                },
-                                {
-                                    label: 'Compound bin',
-                                    secondaryLabel: activeBinData
-                                        ? `${activeBinData.name} · ${activeBinData.compound}`
-                                        : undefined,
-                                },
-                                { label: 'Add to issue list' },
-                            ]}
-                        />
+                            {step === 0 && (
+                                <Layer>
+                                    <Stack gap={4}>
+                                        <TextInput
+                                            id="bbi-lot-barcode"
+                                            ref={lotInputRef}
+                                            size="lg"
+                                            labelText="Production lot barcode"
+                                            placeholder="Scan production lot barcode"
+                                            value={productionLotBarcode}
+                                            onChange={e => setProductionLotBarcode(e.target.value)}
+                                            onKeyDown={e => { if (e.key === 'Enter') handleLotScan() }}
+                                            disabled={!!activeJobCard}
+                                        />
+                                        <Button
+                                            kind="primary"
+                                            size="lg"
+                                            onClick={handleLotScan}
+                                            disabled={!productionLotBarcode || isValidating || !!activeJobCard}
+                                        >
+                                            {isValidating ? 'Validating…' : 'Lookup lot'}
+                                        </Button>
+                                    </Stack>
+                                </Layer>
+                            )}
 
-                        {step === 0 && (
-                            <Stack gap={4}>
-                                <TextInput
-                                    id="bbi-lot-barcode"
-                                    ref={lotInputRef}
-                                    labelText="Production lot barcode"
-                                    placeholder="Scan production lot barcode"
-                                    value={productionLotBarcode}
-                                    onChange={e => setProductionLotBarcode(e.target.value)}
-                                    onKeyDown={e => { if (e.key === 'Enter') handleLotScan() }}
-                                    disabled={!!activeJobCard}
-                                />
-                                <Button
-                                    kind="primary"
-                                    size="md"
-                                    onClick={handleLotScan}
-                                    disabled={!productionLotBarcode || isValidating || !!activeJobCard}
-                                >
-                                    {isValidating ? 'Validating…' : 'Lookup lot'}
-                                </Button>
-                            </Stack>
-                        )}
+                            {step === 1 && activeJobCard && (
+                                <Layer>
+                                    <Stack gap={4}>
+                                        <Stack gap={3}>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Job Card</span>
+                                                <span className="spp-kv__value">{activeJobCard.name}</span>
+                                            </div>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Item</span>
+                                                <span className="spp-kv__value">{activeJobCard.production_item}</span>
+                                            </div>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Target Qty</span>
+                                                <span className="spp-kv__value">{activeJobCard.for_quantity} Nos</span>
+                                            </div>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Press</span>
+                                                <span className="spp-kv__value">{activeJobCard.workstation}</span>
+                                            </div>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Mould</span>
+                                                <span className="spp-kv__value">{activeJobCard.mould_reference || 'N/A'}</span>
+                                            </div>
+                                        </Stack>
 
-                        {step === 1 && activeJobCard && (
-                            <Stack gap={4}>
-                                <Stack gap={3}>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Job Card</span>
-                                        <span className="spp-kv__value">{activeJobCard.name}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Item</span>
-                                        <span className="spp-kv__value">{activeJobCard.production_item}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Target Qty</span>
-                                        <span className="spp-kv__value">{activeJobCard.for_quantity} Nos</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Press</span>
-                                        <span className="spp-kv__value">{activeJobCard.workstation}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Mould</span>
-                                        <span className="spp-kv__value">{activeJobCard.mould_reference || 'N/A'}</span>
-                                    </div>
-                                </Stack>
+                                        <TextInput
+                                            id="bbi-bin-barcode"
+                                            ref={binInputRef}
+                                            size="lg"
+                                            labelText="Compound bin barcode"
+                                            placeholder="Scan compound bin barcode"
+                                            value={binBarcode}
+                                            onChange={e => setBinBarcode(e.target.value)}
+                                            onKeyDown={e => { if (e.key === 'Enter') handleBinScan() }}
+                                            disabled={!activeJobCard || !!activeBinData}
+                                        />
+                                        <div className="spp-row">
+                                            <Button
+                                                kind="primary"
+                                                size="lg"
+                                                onClick={handleBinScan}
+                                                disabled={!binBarcode || isValidating || !activeJobCard || !!activeBinData}
+                                            >
+                                                {isValidating ? 'Validating…' : 'Validate bin'}
+                                            </Button>
+                                            <Button
+                                                kind="ghost"
+                                                size="lg"
+                                                renderIcon={TrashCan}
+                                                onClick={() => { setActiveJobCard(null); setActiveBinData(null) }}
+                                            >
+                                                Rescan lot
+                                            </Button>
+                                        </div>
+                                    </Stack>
+                                </Layer>
+                            )}
 
-                                <TextInput
-                                    id="bbi-bin-barcode"
-                                    ref={binInputRef}
-                                    labelText="Compound bin barcode"
-                                    placeholder="Scan compound bin barcode"
-                                    value={binBarcode}
-                                    onChange={e => setBinBarcode(e.target.value)}
-                                    onKeyDown={e => { if (e.key === 'Enter') handleBinScan() }}
-                                    disabled={!activeJobCard || !!activeBinData}
-                                />
-                                <div className="spp-row">
-                                    <Button
-                                        kind="primary"
-                                        size="md"
-                                        onClick={handleBinScan}
-                                        disabled={!binBarcode || isValidating || !activeJobCard || !!activeBinData}
-                                    >
-                                        {isValidating ? 'Validating…' : 'Validate bin'}
-                                    </Button>
-                                    <Button
-                                        kind="ghost"
-                                        size="md"
-                                        renderIcon={TrashCan}
-                                        onClick={() => { setActiveJobCard(null); setActiveBinData(null) }}
-                                    >
-                                        Rescan lot
-                                    </Button>
-                                </div>
-                            </Stack>
-                        )}
-
-                        {step === 2 && activeJobCard && activeBinData && (
-                            <Stack gap={4}>
-                                <Stack gap={3}>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Bin</span>
-                                        <span className="spp-kv__value">{activeBinData.name}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Compound</span>
-                                        <span className="spp-kv__value">{activeBinData.compound}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">SPP Batch</span>
-                                        <span className="spp-kv__value">{activeBinData.spp_batch_number}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Net Weight</span>
-                                        <span className="spp-kv__value">{activeBinData.bin_weight} kg</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Qty</span>
-                                        <span className="spp-kv__value">{activeBinData.qty}</span>
-                                    </div>
-                                </Stack>
-                                <div className="spp-row">
-                                    <Button
-                                        kind="primary"
-                                        size="md"
-                                        renderIcon={AddFilled}
-                                        onClick={handleAddDraft}
-                                        disabled={!activeJobCard || !activeBinData}
-                                    >
-                                        Add bin to issue list
-                                    </Button>
-                                    <Button
-                                        kind="ghost"
-                                        size="md"
-                                        renderIcon={TrashCan}
-                                        onClick={() => setActiveBinData(null)}
-                                    >
-                                        Rescan bin
-                                    </Button>
-                                </div>
-                            </Stack>
-                        )}
-                    </Stack>
+                            {step === 2 && activeJobCard && activeBinData && (
+                                <Layer>
+                                    <Stack gap={4}>
+                                        <Stack gap={3}>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Bin</span>
+                                                <span className="spp-kv__value">{activeBinData.name}</span>
+                                            </div>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Compound</span>
+                                                <span className="spp-kv__value">{activeBinData.compound}</span>
+                                            </div>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">SPP Batch</span>
+                                                <span className="spp-kv__value">{activeBinData.spp_batch_number}</span>
+                                            </div>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Net Weight</span>
+                                                <span className="spp-kv__value">{activeBinData.bin_weight} kg</span>
+                                            </div>
+                                            <div className="spp-kv">
+                                                <span className="spp-kv__label">Qty</span>
+                                                <span className="spp-kv__value">{activeBinData.qty}</span>
+                                            </div>
+                                        </Stack>
+                                        <div className="spp-row">
+                                            <Button
+                                                kind="primary"
+                                                size="lg"
+                                                renderIcon={AddFilled}
+                                                onClick={handleAddDraft}
+                                                disabled={!activeJobCard || !activeBinData}
+                                            >
+                                                Add bin to issue list
+                                            </Button>
+                                            <Button
+                                                kind="ghost"
+                                                size="lg"
+                                                renderIcon={TrashCan}
+                                                onClick={() => setActiveBinData(null)}
+                                            >
+                                                Rescan bin
+                                            </Button>
+                                        </div>
+                                    </Stack>
+                                </Layer>
+                            )}
+                        </Stack>
+                    </div>
                 </Tile>
 
                 {/* Draft payload */}
@@ -472,20 +501,6 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                         emptyTitle="No bins issued"
                         emptyDescription="Scan a production lot and compound bin to build the issue manifest."
                     />
-
-                    <div className="spp-actions-end">
-                        <Button kind="secondary" onClick={onCancel} disabled={isSubmitting}>
-                            Abort process
-                        </Button>
-                        <Button
-                            kind="primary"
-                            renderIcon={ArrowRight}
-                            onClick={handleSubmit}
-                            disabled={draftItems.length === 0 || isSubmitting}
-                        >
-                            {isSubmitting ? 'Processing…' : 'Commit issue'}
-                        </Button>
-                    </div>
                 </div>
             </div>
 
