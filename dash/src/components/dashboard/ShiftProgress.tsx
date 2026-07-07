@@ -1,6 +1,6 @@
 import { useFrappeGetCall } from "frappe-react-sdk"
-import { Tile, ProgressBar } from "@carbon/react"
-import { Target, ArrowUp } from "@carbon/icons-react"
+import { Tile, ProgressBar, Stack, Tag } from "@carbon/react"
+import { Target } from "@carbon/icons-react"
 
 export function ShiftProgress() {
     const today = new Date().toISOString().split('T')[0]
@@ -21,35 +21,33 @@ export function ShiftProgress() {
     const percentage = Math.min(Math.round((count / target) * 100), 100)
 
     return (
-        <Tile className="bg-background/50 p-0">
-            <div className="border-b-2 border-primary/10 py-3 px-4">
-                <div className="text-sm font-semibold uppercase tracking-widest flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <Target size={16} className="text-purple-500" />
-                        Shift Progress
+        <Tile>
+            <Stack gap={5}>
+                <div className="spp-row spp-row--between">
+                    <div className="spp-row">
+                        <Target size={16} />
+                        <span className="spp-section-title">Shift Progress</span>
                     </div>
-                    <span className="text-xs font-semibold text-purple-500">{percentage}%</span>
+                    <Tag type="blue">{percentage}%</Tag>
                 </div>
-            </div>
-            <div className="p-4">
-                <div className="flex items-center justify-between mb-4">
-                    <div className="flex flex-col">
-                        <span className="text-3xl font-semibold tabular-nums">{count}</span>
-                        <span className="text-mini font-bold uppercase opacity-60">Actual Batches</span>
-                    </div>
-                    <ArrowUp size={32} className="text-primary/20" />
-                    <div className="flex flex-col items-end">
-                        <span className="text-3xl font-semibold tabular-nums">{target}</span>
-                        <span className="text-mini font-bold uppercase opacity-60">Daily Target</span>
-                    </div>
+
+                <div className="spp-row spp-row--between">
+                    <Stack gap={1}>
+                        <span className="spp-section-title">{count}</span>
+                        <span className="spp-kv__label">Actual Batches</span>
+                    </Stack>
+                    <Stack gap={1}>
+                        <span className="spp-section-title">{target}</span>
+                        <span className="spp-kv__label">Daily Target</span>
+                    </Stack>
                 </div>
+
                 <ProgressBar
                     value={percentage}
                     label="Shift progress"
                     hideLabel
-                    className="h-6 rounded-none border-2 border-primary/20 bg-primary/5"
                 />
-            </div>
+            </Stack>
         </Tile>
     )
 }

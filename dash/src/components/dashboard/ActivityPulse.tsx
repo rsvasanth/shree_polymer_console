@@ -1,6 +1,15 @@
 import { useFrappeGetCall } from "frappe-react-sdk"
-import { CheckmarkFilled, Misuse, Time, Activity, Notification } from "@carbon/icons-react"
-import { Tile } from "@carbon/react"
+import { Activity, Notification } from "@carbon/icons-react"
+import {
+    Tile,
+    Tag,
+    Stack,
+    InlineLoading,
+    StructuredListWrapper,
+    StructuredListBody,
+    StructuredListRow,
+    StructuredListCell,
+} from "@carbon/react"
 import { formatDistanceToNow } from "date-fns"
 import { EmptyState } from "@/components/shared/EmptyState"
 
@@ -30,17 +39,22 @@ export function ActivityPulse() {
         return formatDistanceToNow(d, { addSuffix: true })
     }
 
+    const statusTagType = (status: string): "green" | "red" | "warm-gray" => {
+        if (status === 'Success') return 'green'
+        if (status === 'Failed') return 'red'
+        return 'warm-gray'
+    }
+
     return (
-        <Tile className="flex-1 flex flex-col bg-background/50 p-0">
-            <div className="border-b-2 border-primary/10 py-3 px-4">
-                <div className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
-                    <Activity size={16} className="text-emerald-500" />
-                    Live Activity Pulse
+        <Tile>
+            <Stack gap={4}>
+                <div className="spp-row">
+                    <Activity size={16} />
+                    <span className="spp-section-title">Live Activity Pulse</span>
                 </div>
-            </div>
-            <div className="p-0 flex-1 overflow-auto custom-scrollbar">
+
                 {isLoading && !logs.length ? (
-                    <div className="p-4 text-xs animate-pulse">Syncing pulse...</div>
+                    <InlineLoading description="Syncing pulse..." />
                 ) : error ? (
                     <EmptyState
                         icon={Notification}
@@ -50,39 +64,36 @@ export function ActivityPulse() {
                 ) : logs.length === 0 ? (
                     <EmptyState icon={Notification} title="No recent activities" />
                 ) : (
-                    <div className="flex flex-col">
-                        {logs.map((log: any, idx: number) => (
-                            <div
-                                key={log.name}
-                                className={`p-3 border-b border-primary/5 flex items-start gap-3 transition-colors hover:bg-primary/5 ${idx === 0 ? 'bg-primary/5' : ''}`}
-                            >
-                                <div className="mt-1">
-                                    {log.status === 'Success' ? (
-                                        <CheckmarkFilled size={16} className="text-emerald-500" />
-                                    ) : log.status === 'Failed' ? (
-                                        <Misuse size={16} className="text-rose-500" />
-                                    ) : (
-                                        <Time size={16} className="text-amber-500" />
-                                    )}
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex justify-between items-start">
-                                        <span className="text-xs font-semibold uppercase truncate">
-                                            {(log.process_code || '').replace(/_/g, ' ')}
-                                        </span>
-                                        <span className="text-mini font-bold opacity-60 tabular-nums whitespace-nowrap ml-2">
+                    <StructuredListWrapper>
+                        <StructuredListBody>
+                            {logs.map((log: any) => (
+                                <StructuredListRow key={log.name}>
+                                    <StructuredListCell>
+                                        <Tag type={statusTagType(log.status)} size="sm">
+                                            {log.status}
+                                        </Tag>
+                                    </StructuredListCell>
+                                    <StructuredListCell>
+                                        <Stack gap={1}>
+                                            <span className="spp-kv__value">
+                                                {(log.process_code || '').replace(/_/g, ' ')}
+                                            </span>
+                                            <span className="spp-text-secondary">
+                                                REF: {log.reference_id}
+                                            </span>
+                                        </Stack>
+                                    </StructuredListCell>
+                                    <StructuredListCell>
+                                        <span className="spp-text-secondary">
                                             {safeFormatRelative(log.submission_time)}
                                         </span>
-                                    </div>
-                                    <div className="text-mini font-bold opacity-80 truncate uppercase tracking-tight">
-                                        REF: {log.reference_id}
-                                    </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
+                                    </StructuredListCell>
+                                </StructuredListRow>
+                            ))}
+                        </StructuredListBody>
+                    </StructuredListWrapper>
                 )}
-            </div>
+            </Stack>
         </Tile>
     )
 }

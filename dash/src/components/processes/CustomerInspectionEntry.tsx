@@ -1,7 +1,21 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Button, TextInput, TextArea, InlineNotification, Tag, Tile, InlineLoading } from '@carbon/react'
-import { CheckmarkFilled, WarningFilled, Barcode, Security, Misuse, Task } from '@carbon/icons-react'
+import {
+    Button,
+    TextInput,
+    TextArea,
+    InlineNotification,
+    Tag,
+    Tile,
+    InlineLoading,
+    Stack,
+    StructuredListWrapper,
+    StructuredListHead,
+    StructuredListRow,
+    StructuredListCell,
+    StructuredListBody,
+} from '@carbon/react'
+import { CheckmarkFilled, WarningFilled, Barcode, Security, Misuse, Task, Search } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
@@ -99,14 +113,21 @@ export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessCompone
     const allDone = ctx && ctx.operations.every(o => o.gate_cleared)
 
     return (
-        <ProcessScreen icon={Security} title="Customer Inspection" subtitle="Per-operation gate" date={today} time={timeStr} onCancel={onCancel}>
-            <div className="flex flex-col gap-4 max-w-3xl">
+        <ProcessScreen
+            icon={Security}
+            title="Customer Inspection"
+            subtitle="Per-operation gate"
+            date={today}
+            time={timeStr}
+            onCancel={onCancel}
+        >
+            <Stack gap={5}>
                 {error && (
                     <InlineNotification
                         kind="error"
                         lowContrast
                         hideCloseButton
-                        title="Error"
+                        title="Cannot continue"
                         subtitle={error}
                     />
                 )}
@@ -115,122 +136,162 @@ export function CustomerInspectionEntry({ onComplete, onCancel }: ProcessCompone
                         kind="success"
                         lowContrast
                         hideCloseButton
-                        title=""
-                        subtitle={`Recorded ${recap.result} for ${recap.operation} · ${recap.name}`}
+                        title="Recorded"
+                        subtitle={`${recap.result} for ${recap.operation} · ${recap.name}`}
                     />
                 )}
 
-                <form onSubmit={handleLotScan} className="flex gap-2 items-end">
-                    <div className="flex-1">
-                        <span className="text-xs uppercase tracking-wide opacity-70 block mb-1">Scan Lot / Batch</span>
-                        <div className="relative">
-                            <Barcode className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 opacity-50" />
-                            <TextInput
-                                id="lot-scan-input"
-                                labelText=""
-                                ref={lotInputRef}
-                                value={lotScan}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotScan(e.target.value)}
-                                placeholder="Scan P-lot…"
-                                className="pl-8 font-mono"
-                                disabled={!!ctx}
-                            />
-                        </div>
-                    </div>
-                    {!ctx && (
-                        <Button type="submit" kind="primary" disabled={isValidating}>
-                            {isValidating ? <InlineLoading description="Resolving…" /> : 'Resolve'}
-                        </Button>
-                    )}
-                    {ctx && <Button type="button" kind="ghost" onClick={reset}>Reset</Button>}
-                </form>
+                {/* Lot scan form */}
+                <Tile>
+                    <Stack gap={4}>
+                        <form onSubmit={handleLotScan}>
+                            <Stack gap={4}>
+                                <div className="spp-row">
+                                    <div className="spp-fill-column">
+                                        <TextInput
+                                            id="lot-scan-input"
+                                            ref={lotInputRef}
+                                            labelText="Scan Lot / Batch"
+                                            value={lotScan}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLotScan(e.target.value)}
+                                            placeholder="Scan P-lot…"
+                                            disabled={!!ctx}
+                                        />
+                                    </div>
+                                    {!ctx && (
+                                        <Button type="submit" kind="primary" renderIcon={Search} disabled={isValidating}>
+                                            {isValidating ? 'Resolving…' : 'Resolve'}
+                                        </Button>
+                                    )}
+                                    {ctx && (
+                                        <Button type="button" kind="ghost" onClick={reset}>
+                                            Reset
+                                        </Button>
+                                    )}
+                                </div>
+                            </Stack>
+                        </form>
+                    </Stack>
+                </Tile>
 
                 {ctx && (
-                    <Tile>
-                        <div className="pt-6 flex flex-col gap-4">
-                            <div className="grid grid-cols-3 gap-3 text-sm">
-                                <div><span className="opacity-60">Lot</span><p className="font-mono font-semibold">{ctx.lot_number}</p></div>
-                                <div><span className="opacity-60">Item</span><p className="font-mono font-semibold">{ctx.item}</p></div>
-                                <div><span className="opacity-60">Mould</span><p className="font-mono font-semibold">{ctx.mould}</p></div>
-                            </div>
+                    <Stack gap={5}>
+                        {/* Lot context summary */}
+                        <Tile>
+                            <Stack gap={4}>
+                                <div className="spp-field-row">
+                                    <span className="spp-kv">
+                                        <span className="spp-kv__label">Lot</span>
+                                        <span className="spp-kv__value">{ctx.lot_number}</span>
+                                    </span>
+                                    <span className="spp-kv">
+                                        <span className="spp-kv__label">Item</span>
+                                        <span className="spp-kv__value">{ctx.item}</span>
+                                    </span>
+                                    <span className="spp-kv">
+                                        <span className="spp-kv__label">Mould</span>
+                                        <span className="spp-kv__value">{ctx.mould}</span>
+                                    </span>
+                                </div>
 
-                            {/* Per-op status list */}
-                            <div className="border rounded">
-                                <div className="px-3 py-2 text-xs uppercase tracking-wide opacity-60 border-b flex items-center gap-2"><Task size={12} /> Operations Requiring Customer Inspection</div>
-                                {ctx.operations.map(op => (
-                                    <button
-                                        key={op.operation}
-                                        type="button"
-                                        onClick={() => !op.gate_cleared && setSelectedOp(op.operation)}
-                                        disabled={!!op.gate_cleared}
-                                        className={`w-full flex items-center justify-between px-3 py-2 text-sm border-b last:border-b-0 ${
-                                            op.gate_cleared
-                                                ? 'bg-green-50 text-green-700 cursor-default'
-                                                : selectedOp === op.operation ? 'bg-blue-50' : 'hover:bg-muted/50'
-                                        }`}
-                                    >
-                                        <div className="flex items-center gap-2">
-                                            {op.gate_cleared ? <CheckmarkFilled size={16} className="text-green-600" /> : <Security size={16} className="opacity-50" />}
-                                            <span className="font-medium">{op.operation}</span>
-                                            {op.qc_template && <span className="text-xs opacity-60 font-mono">({op.qc_template})</span>}
-                                        </div>
-                                        <span className="text-xs font-semibold uppercase">
-                                            {op.gate_cleared ? 'PASS' : op.already_result === 'Fail' ? 'Fail — redo' : 'PENDING'}
-                                        </span>
-                                    </button>
-                                ))}
-                            </div>
+                                {/* Per-op status list */}
+                                <Stack gap={2}>
+                                    <h3 className="spp-section-title">
+                                        <Task size={16} /> Operations Requiring Customer Inspection
+                                    </h3>
+                                    <StructuredListWrapper>
+                                        <StructuredListBody>
+                                            {ctx.operations.map(op => (
+                                                <StructuredListRow
+                                                    key={op.operation}
+                                                    onClick={() => !op.gate_cleared && setSelectedOp(op.operation)}
+                                                    className={op.gate_cleared ? '' : (selectedOp === op.operation ? 'cds--tile--is-selected' : '')}
+                                                >
+                                                    <StructuredListCell>
+                                                        <div className="spp-row">
+                                                            {op.gate_cleared
+                                                                ? <CheckmarkFilled size={16} />
+                                                                : <Security size={16} />
+                                                            }
+                                                            <span className="spp-kv__value">{op.operation}</span>
+                                                            {op.qc_template && (
+                                                                <span className="spp-text-secondary">({op.qc_template})</span>
+                                                            )}
+                                                        </div>
+                                                    </StructuredListCell>
+                                                    <StructuredListCell>
+                                                        {op.gate_cleared
+                                                            ? <Tag type="green">PASS</Tag>
+                                                            : op.already_result === 'Fail'
+                                                                ? <Tag type="red">Fail — redo</Tag>
+                                                                : <Tag type="warm-gray">PENDING</Tag>
+                                                        }
+                                                    </StructuredListCell>
+                                                </StructuredListRow>
+                                            ))}
+                                        </StructuredListBody>
+                                    </StructuredListWrapper>
+                                </Stack>
+                            </Stack>
+                        </Tile>
 
-                            {allDone ? (
+                        {allDone ? (
+                            <Stack gap={4}>
                                 <InlineNotification
                                     kind="success"
                                     lowContrast
                                     hideCloseButton
-                                    title=""
+                                    title="All inspections complete"
                                     subtitle="All required customer inspections are Pass. Pickups can proceed."
                                 />
-                            ) : (
-                                <>
-                                    <div>
-                                        <span className="text-xs uppercase tracking-wide opacity-70 block mb-1">Inspector (optional)</span>
-                                        <TextInput
-                                            id="employee-input"
-                                            labelText=""
-                                            value={employee}
-                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmployee(e.target.value)}
-                                            placeholder="Scan inspector ID…"
-                                            className="font-mono"
-                                        />
-                                    </div>
-                                    <div>
-                                        <span className="text-xs uppercase tracking-wide opacity-70 block mb-1">Notes / Defects</span>
-                                        <TextArea
-                                            id="notes-input"
-                                            labelText=""
-                                            value={notes}
-                                            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNotes(e.target.value)}
-                                            placeholder="Inspection notes…"
-                                            rows={3}
-                                        />
-                                    </div>
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <Button kind="primary" onClick={() => submit('Pass')} disabled={isSubmitting || !selectedOp} className="bg-green-600 hover:bg-green-700" renderIcon={CheckmarkFilled}>
+                                <div className="spp-actions-end">
+                                    <Button kind="primary" onClick={() => { reset(); onComplete?.() }}>
+                                        Next Lot
+                                    </Button>
+                                </div>
+                            </Stack>
+                        ) : (
+                            <Tile>
+                                <Stack gap={5}>
+                                    <TextInput
+                                        id="employee-input"
+                                        labelText="Inspector (optional)"
+                                        value={employee}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmployee(e.target.value)}
+                                        placeholder="Scan inspector ID…"
+                                    />
+                                    <TextArea
+                                        id="notes-input"
+                                        labelText="Notes / Defects"
+                                        value={notes}
+                                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNotes(e.target.value)}
+                                        placeholder="Inspection notes…"
+                                        rows={3}
+                                    />
+                                    <div className="spp-field-row">
+                                        <Button
+                                            kind="primary"
+                                            onClick={() => submit('Pass')}
+                                            disabled={isSubmitting || !selectedOp}
+                                            renderIcon={CheckmarkFilled}
+                                        >
                                             {isSubmitting ? <InlineLoading description="Saving…" /> : `Pass for ${selectedOp || '—'}`}
                                         </Button>
-                                        <Button kind="danger" onClick={() => submit('Fail')} disabled={isSubmitting || !selectedOp} renderIcon={Misuse}>
+                                        <Button
+                                            kind="danger"
+                                            onClick={() => submit('Fail')}
+                                            disabled={isSubmitting || !selectedOp}
+                                            renderIcon={Misuse}
+                                        >
                                             Fail
                                         </Button>
                                     </div>
-                                </>
-                            )}
-
-                            {allDone && (
-                                <Button kind="primary" className="mt-1 w-full" onClick={() => { reset(); onComplete?.() }}>Next Lot</Button>
-                            )}
-                        </div>
-                    </Tile>
+                                </Stack>
+                            </Tile>
+                        )}
+                    </Stack>
                 )}
-            </div>
+            </Stack>
         </ProcessScreen>
     )
 }

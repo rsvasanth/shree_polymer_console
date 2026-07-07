@@ -1,10 +1,15 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
-import { Button } from '@carbon/react'
-import { TextInput } from '@carbon/react'
-import { InlineNotification } from '@carbon/react'
-import { Tile } from '@carbon/react'
-import { InlineLoading } from '@carbon/react'
+import {
+    Button,
+    TextInput,
+    InlineNotification,
+    Tile,
+    InlineLoading,
+    Modal,
+    Tag,
+    Stack,
+} from '@carbon/react'
 import { CheckmarkFilled, Package, ArrowRight, Printer, Barcode } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
@@ -83,34 +88,62 @@ export function PackingEntry({ onComplete, onCancel }: ProcessComponentProps) {
 
     return (
         <ProcessScreen icon={Package} title="Finished Goods Packing" subtitle="Pack Carton & Label" date={today} time={now} onCancel={onCancel}>
-            <div className="p-4 space-y-4">
-                {error && <InlineNotification kind="error" title="" subtitle={error} lowContrast hideCloseButton />}
+            <Stack gap={5}>
+                {error && (
+                    <InlineNotification
+                        kind="error"
+                        lowContrast
+                        hideCloseButton
+                        title="Cannot continue"
+                        subtitle={error}
+                    />
+                )}
 
                 {phase === 'scan' && (
-                    <form onSubmit={handleScan} className="space-y-3">
-                        <div className="text-sm font-medium mb-1">Scan Finished Lot</div>
-                        <div className="flex gap-2">
-                            <TextInput
-                                id="scan-lot"
-                                ref={scanRef}
-                                value={scan}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setScan(e.target.value)}
-                                placeholder="Scan the finished lot to pack…"
-                                labelText=""
-                            />
-                            <Button type="submit" kind="primary" renderIcon={Barcode}>Fetch</Button>
-                        </div>
-                    </form>
+                    <Tile>
+                        <Stack gap={4}>
+                            <h3 className="spp-section-title">Scan Finished Lot</h3>
+                            <form onSubmit={handleScan}>
+                                <Stack gap={4}>
+                                    <TextInput
+                                        id="scan-lot"
+                                        ref={scanRef}
+                                        value={scan}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setScan(e.target.value)}
+                                        labelText="Finished lot barcode"
+                                        placeholder="Scan the finished lot to pack…"
+                                    />
+                                    <div className="spp-actions-end">
+                                        <Button type="submit" kind="primary" renderIcon={Barcode}>
+                                            Fetch
+                                        </Button>
+                                    </div>
+                                </Stack>
+                            </form>
+                        </Stack>
+                    </Tile>
                 )}
 
                 {phase === 'entry' && ctx && !done && (
-                    <div className="space-y-4">
+                    <Stack gap={5}>
                         <Tile>
-                            <div className="text-sm grid grid-cols-2 gap-3">
-                                <div><span className="text-gray-500 text-xs">Lot Item</span><div className="font-semibold">{ctx.item_code}</div></div>
-                                <div><span className="text-gray-500 text-xs">Batch</span><div className="font-semibold">{ctx.batch_no}</div></div>
-                                <div><span className="text-gray-500 text-xs">Warehouse</span><div className="font-semibold">{ctx.warehouse}</div></div>
-                                <div><span className="text-gray-500 text-xs">Available</span><div className="font-semibold">{ctx.available_qty}</div></div>
+                            <div className="spp-field-row">
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Lot Item</span>
+                                    <span className="spp-kv__value">{ctx.item_code}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Batch</span>
+                                    <span className="spp-kv__value">{ctx.batch_no}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Warehouse</span>
+                                    <span className="spp-kv__value">{ctx.warehouse}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Available</span>
+                                    <span className="spp-kv__value">{ctx.available_qty}</span>
+                                </div>
                             </div>
                         </Tile>
                         <TextInput
@@ -126,42 +159,73 @@ export function PackingEntry({ onComplete, onCancel }: ProcessComponentProps) {
                             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQty(e.target.value)}
                             labelText="Pack Qty (Nos)"
                         />
-                        <Button kind="primary" className="w-full" disabled={submitting} onClick={submit} renderIcon={Package}>
-                            {submitting ? 'Packing…' : 'Pack & Print Label'}
-                        </Button>
-                    </div>
+                        <div className="spp-actions-end">
+                            <Button kind="secondary" onClick={reset} disabled={submitting}>
+                                Rescan lot
+                            </Button>
+                            <Button
+                                kind="primary"
+                                disabled={submitting}
+                                onClick={submit}
+                                renderIcon={Package}
+                            >
+                                {submitting ? 'Packing…' : 'Pack & Print Label'}
+                            </Button>
+                        </div>
+                    </Stack>
                 )}
 
                 {done && (
-                    <div className="space-y-3 text-center p-6">
-                        <CheckmarkFilled size={48} className="text-emerald-500 mx-auto" />
-                        <h3 className="text-xl font-semibold">Carton Packed</h3>
-                        <div className="text-sm text-gray-500">Carton: {done.barcode}</div>
-                        <div className="text-left text-xs space-y-1 max-w-sm mx-auto">
-                            {done.results.map((r: any, i: number) => (
-                                <div key={i}>{r.target}: <span className={r.status === 'Success' ? 'text-emerald-600' : 'text-red-600'}>{r.status}</span>{r.message && r.status !== 'Success' ? ` — ${String(r.message).slice(0, 80)}` : ''}</div>
-                            ))}
-                        </div>
-                        <div className="flex gap-2 justify-center flex-wrap">
-                            <Button kind="secondary" onClick={() => printLabel({
-                                title: 'PACKING CARTON',
-                                barcode: done.barcode,
-                                lines: [
-                                    { label: 'Lot Item', value: ctx?.item_code },
-                                    { label: 'Batch', value: ctx?.batch_no },
-                                    { label: 'Packed Item', value: packedItem },
-                                    { label: 'Qty (Nos)', value: qty },
-                                ],
-                                footer: done.ref,
-                            })} renderIcon={Printer}>
-                                Print Label
-                            </Button>
-                            <Button kind="primary" onClick={() => { reset(); onComplete?.() }} renderIcon={ArrowRight}>Done</Button>
-                            <Button kind="ghost" onClick={reset}>Another</Button>
-                        </div>
-                    </div>
+                    <Modal
+                        open
+                        onRequestClose={() => { reset(); onComplete?.() }}
+                        primaryButtonText="Done"
+                        secondaryButtonText="Pack Another"
+                        onRequestSubmit={() => { reset(); onComplete?.() }}
+                        onSecondarySubmit={reset}
+                        modalHeading="Carton Packed"
+                    >
+                        <Stack gap={5}>
+                            <InlineNotification
+                                kind="success"
+                                lowContrast
+                                hideCloseButton
+                                title="Carton packed"
+                                subtitle={`Carton: ${done.barcode}`}
+                            />
+                            <Stack gap={3}>
+                                {done.results.map((r: any, i: number) => (
+                                    <div key={i} className="spp-row spp-row--between">
+                                        <span>{r.target}</span>
+                                        <Tag type={r.status === 'Success' ? 'green' : 'red'}>
+                                            {r.status}
+                                        </Tag>
+                                    </div>
+                                ))}
+                            </Stack>
+                            <div className="spp-row">
+                                <Button
+                                    kind="secondary"
+                                    onClick={() => printLabel({
+                                        title: 'PACKING CARTON',
+                                        barcode: done.barcode,
+                                        lines: [
+                                            { label: 'Lot Item', value: ctx?.item_code },
+                                            { label: 'Batch', value: ctx?.batch_no },
+                                            { label: 'Packed Item', value: packedItem },
+                                            { label: 'Qty (Nos)', value: qty },
+                                        ],
+                                        footer: done.ref,
+                                    })}
+                                    renderIcon={Printer}
+                                >
+                                    Print Label
+                                </Button>
+                            </div>
+                        </Stack>
+                    </Modal>
                 )}
-            </div>
+            </Stack>
         </ProcessScreen>
     )
 }

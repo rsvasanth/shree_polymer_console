@@ -8,23 +8,18 @@ import {
     Tile,
     InlineLoading,
     Tag,
+    Stack,
 } from '@carbon/react'
-import { IconButton } from '@/components/shared/IconButton'
 import {
-    CheckmarkFilled,
-    WarningFilled,
-    Barcode,
     TrashCan,
     Package,
     ArrowRight,
-    Box,
     AddFilled,
-    Grid,
-    Scales,
-    Location,
 } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
+import { ScanSequence } from '@/components/carbon/process/ScanSequence'
+import { PayloadTable } from '@/components/carbon/process/PayloadTable'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 interface BBIDraftItem {
@@ -272,6 +267,10 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
     }
 
     const totalBinWeight = draftItems.reduce((sum, item) => sum + (item.bin_weight || 0), 0)
+
+    // Scan step: 0 = scan lot, 1 = scan bin, 2 = ready to add
+    const step = activeBinData ? 2 : activeJobCard ? 1 : 0
+
     return (
         <ProcessScreen
             icon={Package}
@@ -282,280 +281,213 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
             onCancel={onCancel}
             bodyScrollable
         >
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full min-h-0 items-stretch flex-1">
-                {/* Left Column: Form & Scans (takes 7 cols) */}
-                <div className="lg:col-span-7 flex flex-col gap-5 bg-white p-6 border border-slate-200/60 rounded-sm shadow-sm">
-                    {/* Header */}
-                    <div className="flex flex-col gap-1">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">Process Sequence</span>
-                        <h2 className="text-base font-extrabold text-slate-900 leading-tight">Bin Scanning</h2>
-                    </div>
-
-                    <hr className="border-border" />
-
-                    {/* Lot Scan (operator defaults to the logged-in user) */}
-                    <div className="space-y-3 transition-all duration-200">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            01. Scan Production Lot Barcode
-                        </label>
-                        <div className="flex gap-2">
-                            <div className="relative flex-1">
-                                <Barcode size={16} className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                                <TextInput
-                                    id="bbi-lot-barcode"
-                                    ref={lotInputRef}
-                                    value={productionLotBarcode}
-                                    onChange={e => setProductionLotBarcode(e.target.value)}
-                                    placeholder="Enter or scan production lot lot..."
-                                    labelText=""
-                                    className="pl-10 h-11 font-mono text-sm font-bold text-primary border-slate-200 focus:border-primary bg-slate-50/50 hover:bg-slate-50 transition-all rounded-sm uppercase"
-                                    onKeyDown={e => { if (e.key === 'Enter') handleLotScan() }}
-                                    disabled={!!activeJobCard}
-                                />
-                            </div>
-                            <Button
-                                kind="primary"
-                                onClick={handleLotScan}
-                                disabled={!productionLotBarcode || isValidating || !!activeJobCard}
-                                className="h-11 px-6 bg-primary hover:bg-primary/90 text-primary-foreground font-bold uppercase tracking-wider text-[10px] rounded-sm transition-all"
-                            >
-                                {isValidating ? <InlineLoading /> : 'Lookup'}
-                            </Button>
-                        </div>
-
-                        {activeJobCard && (
-                            <div className="bg-success-soft/30 border border-success/20 rounded-sm p-4 space-y-3 relative animate-in fade-in duration-200">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <div className="h-2 w-2 rounded-full bg-success animate-pulse" />
-                                        <span className="font-mono text-xs font-bold text-success select-all">Job Card: {activeJobCard.name}</span>
-                                    </div>
-                                    <Tag type="green" size="sm" className="font-bold uppercase">Valid</Tag>
-                                </div>
-                                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] font-semibold text-slate-600">
-                                    <div>
-                                        <span className="text-[9px] font-bold text-slate-400 uppercase block tracking-wider leading-none mb-1">Item to Manufacture</span>
-                                        <span className="text-slate-800 font-bold select-all uppercase">{activeJobCard.production_item}</span>
-                                    </div>
-                                    <div>
-                                        <span className="text-[9px] font-bold text-slate-400 uppercase block tracking-wider leading-none mb-1">Target Qty</span>
-                                        <span className="text-slate-800 font-bold select-all">{activeJobCard.for_quantity} <span className="text-slate-400 font-medium">Nos</span></span>
-                                    </div>
-                                    <div className="col-span-2 border-t border-slate-100 pt-2 grid grid-cols-2 gap-2 mt-1">
-                                        <div>
-                                            <span className="text-[9px] font-bold text-slate-400 uppercase block tracking-wider leading-none mb-1">Press / Workstation</span>
-                                            <span className="text-slate-700 select-all font-semibold uppercase">{activeJobCard.workstation}</span>
-                                        </div>
-                                        <div>
-                                            <span className="text-[9px] font-bold text-slate-400 uppercase block tracking-wider leading-none mb-1">Mould Reference</span>
-                                            <span className="text-slate-700 select-all font-semibold uppercase">{activeJobCard.mould_reference || 'N/A'}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <IconButton
-                                    aria-label="Clear job card"
-                                    variant="ghost"
-                                    onClick={() => { setActiveJobCard(null); setActiveBinData(null); }}
-                                    className="h-8 w-8 text-slate-400 hover:text-danger hover:bg-danger-soft/20 absolute top-2 right-2 rounded-sm"
-                                >
-                                    <TrashCan size={16} className="w-4 h-4" />
-                                </IconButton>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Step 3: Bin Scan */}
-                    <div className={`space-y-3 transition-all duration-200 ${activeJobCard ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            03. Scan Compound Bin Barcode
-                        </label>
-                        <div className="flex gap-2">
-                            <div className="relative flex-1">
-                                <Box size={16} className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                                <TextInput
-                                    id="bbi-bin-barcode"
-                                    ref={binInputRef}
-                                    value={binBarcode}
-                                    onChange={e => setBinBarcode(e.target.value)}
-                                    placeholder="Enter or scan compound bin barcode..."
-                                    labelText=""
-                                    className="pl-10 h-11 font-mono text-sm font-bold text-primary border-slate-200 focus:border-primary bg-slate-50/50 hover:bg-slate-50 transition-all rounded-sm uppercase"
-                                    onKeyDown={e => { if (e.key === 'Enter') handleBinScan() }}
-                                    disabled={!activeJobCard || !!activeBinData}
-                                />
-                            </div>
-                            <Button
-                                kind="primary"
-                                onClick={handleBinScan}
-                                disabled={!binBarcode || isValidating || !activeJobCard || !!activeBinData}
-                                className="h-11 px-6 bg-primary hover:bg-primary/90 text-primary-foreground font-bold uppercase tracking-wider text-[10px] rounded-sm transition-all"
-                            >
-                                {isValidating ? <InlineLoading /> : 'Validate'}
-                            </Button>
-                        </div>
-
-                        {activeBinData && (
-                            <div className="bg-success-soft/30 border border-success/20 rounded-sm p-4 space-y-3 relative animate-in fade-in duration-200">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <div className="h-2 w-2 rounded-full bg-success animate-pulse" />
-                                        <span className="font-mono text-xs font-bold text-success select-all">Bin: {activeBinData.name}</span>
-                                    </div>
-                                    <Tag type="green" size="sm" className="font-bold uppercase">Valid</Tag>
-                                </div>
-                                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] font-semibold text-slate-600">
-                                    <div>
-                                        <span className="text-[9px] font-bold text-slate-400 uppercase block tracking-wider leading-none mb-1">Compound Code</span>
-                                        <span className="text-slate-800 font-bold select-all uppercase">{activeBinData.compound}</span>
-                                    </div>
-                                    <div>
-                                        <span className="text-[9px] font-bold text-slate-400 uppercase block tracking-wider leading-none mb-1">SPP Batch Number</span>
-                                        <span className="text-primary font-mono font-bold select-all">{activeBinData.spp_batch_number}</span>
-                                    </div>
-                                    <div className="col-span-2 border-t border-slate-100 pt-2 grid grid-cols-2 gap-2 mt-1">
-                                        <div>
-                                            <span className="text-[9px] font-bold text-slate-400 uppercase block tracking-wider leading-none mb-1">Bin Net Weight</span>
-                                            <span className="text-slate-800 font-black tabular-nums">{activeBinData.bin_weight} <span className="text-slate-400 font-medium">Kg</span></span>
-                                        </div>
-                                        <div>
-                                            <span className="text-[9px] font-bold text-slate-400 uppercase block tracking-wider leading-none mb-1">Bin Qty</span>
-                                            <span className="text-slate-700 font-semibold">{activeBinData.qty}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <IconButton
-                                    aria-label="Clear bin"
-                                    variant="ghost"
-                                    onClick={() => setActiveBinData(null)}
-                                    className="h-8 w-8 text-slate-400 hover:text-danger hover:bg-danger-soft/20 absolute top-2 right-2 rounded-sm"
-                                >
-                                    <TrashCan size={16} className="w-4 h-4" />
-                                </IconButton>
-                            </div>
-                        )}
-                    </div>
-
-                    <hr className="border-border my-1" />
-
-                    {/* Add to Issue List Button */}
-                    <Button
-                        kind="primary"
-                        onClick={handleAddDraft}
-                        disabled={!activeJobCard || !activeBinData}
-                        renderIcon={AddFilled}
-                        className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-extrabold uppercase tracking-widest text-[11px] rounded-sm transition-all"
-                    >
-                        Add Bin to Issue List
-                    </Button>
-                </div>
-
-                {/* Right Column: Draft Table & Actions (takes 5 cols) */}
-                <div className="lg:col-span-5 flex flex-col bg-white border border-slate-200/60 rounded-sm shadow-sm overflow-hidden">
-                    {/* Header */}
-                    <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
-                        <div className="flex items-center gap-2">
-                            <Grid size={16} className="w-4 h-4 text-primary" />
-                            <span className="font-extrabold uppercase tracking-wider text-xs text-slate-700">Draft Issue</span>
-                            <Tag type="blue" size="sm" className="font-bold ml-1">{draftItems.length}</Tag>
-                        </div>
-                        <div className="flex items-center gap-3">
-                            <span className="text-[9px] font-bold uppercase text-slate-400 tracking-wider">Total Weight</span>
-                            <div className="bg-success-soft px-2.5 py-1 rounded-sm text-success font-bold font-mono text-xs border border-success/15">
-                                {totalBinWeight.toFixed(2)} Kgs
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Content List Area */}
-                    <div className="flex-1 overflow-auto bg-slate-50/30">
-                        {draftItems.length === 0 ? (
-                            <div className="h-full flex flex-col items-center justify-center p-8 text-center space-y-4">
-                                <div className="relative">
-                                    <div className="absolute inset-0 bg-primary/5 blur-3xl rounded-full scale-150 animate-pulse" />
-                                    <div className="relative h-20 w-20 rounded-sm bg-white border border-slate-200/60 flex items-center justify-center transform -rotate-3 shadow-sm">
-                                        <Box size={32} className="h-8 w-8 text-slate-300" />
-                                    </div>
-                                </div>
-                                <div className="space-y-1.5 max-w-xs">
-                                    <h4 className="text-xs font-bold uppercase text-slate-800">No Bins Issued</h4>
-                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-relaxed">
-                                        Scan production lot and bin to build your issue manifest.
-                                    </p>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-slate-100">
-                                {draftItems.map((asset, index) => (
-                                    <div key={asset.id} className="p-4 hover:bg-white transition-all group flex items-center justify-between gap-4">
-                                        <div className="flex items-center gap-3 min-w-0">
-                                            <div className="h-8 w-8 rounded-sm bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-xs shrink-0 border border-slate-200">
-                                                #{draftItems.length - index}
-                                            </div>
-                                            <div className="space-y-1 min-w-0">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="font-extrabold text-slate-800 uppercase tracking-tight text-sm truncate">{asset.bin}</span>
-                                                </div>
-                                                <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400 truncate max-w-[160px]">
-                                                    {asset.compound}
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-4 shrink-0">
-                                            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-right font-semibold">
-                                                <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Batch</span>
-                                                <span className="text-[11px] font-mono text-slate-700 font-bold">{asset.spp_batch_number}</span>
-                                                <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Weight</span>
-                                                <span className="text-[11px] text-slate-700 font-extrabold tabular">{asset.bin_weight} Kg</span>
-                                            </div>
-                                            <IconButton
-                                                aria-label="Remove item"
-                                                variant="destructive"
-                                                onClick={() => handleRemoveAsset(asset.id)}
-                                                className="opacity-0 group-hover:opacity-100 transition-all rounded-sm h-8 w-8 bg-danger-soft text-danger border-none hover:bg-danger hover:text-white"
-                                            >
-                                                <TrashCan size={14} className="w-3.5 h-3.5" />
-                                            </IconButton>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Footer Actions */}
-                    <div className="p-4 bg-white border-t border-slate-200 flex items-center justify-between gap-4 shrink-0">
-                        <Button
-                            kind="ghost"
-                            onClick={onCancel}
-                            disabled={isSubmitting}
-                            className="font-bold uppercase tracking-wider text-[10px] text-slate-400 hover:text-slate-700 hover:bg-slate-50 h-11 px-4 rounded-sm"
-                        >
-                            Abort Process
-                        </Button>
-
-                        <Button
-                            kind="primary"
-                            className="h-11 px-6 bg-primary hover:bg-primary/90 text-primary-foreground font-extrabold uppercase tracking-widest text-[11px] rounded-sm flex items-center gap-2 transition-all active:scale-[0.98]"
-                            onClick={handleSubmit}
-                            disabled={draftItems.length === 0 || isSubmitting}
-                            renderIcon={isSubmitting ? InlineLoading : ArrowRight}
-                        >
-                            {isSubmitting ? 'Processing...' : 'Commit Issue'}
-                        </Button>
-                    </div>
-                </div>
-            </div>
-
             {error && (
                 <InlineNotification
                     kind="error"
                     lowContrast
                     hideCloseButton
+                    title="Cannot continue"
                     subtitle={error}
-                    className="rounded-sm shrink-0"
                 />
             )}
+
+            <div className="spp-columns">
+                {/* Scan sequence panel */}
+                <Tile className="spp-side-panel">
+                    <Stack gap={6}>
+                        <h3 className="spp-section-title">Scan sequence</h3>
+
+                        <ScanSequence
+                            currentIndex={step}
+                            steps={[
+                                {
+                                    label: 'Production lot',
+                                    secondaryLabel: activeJobCard
+                                        ? `${activeJobCard.name} · ${activeJobCard.production_item}`
+                                        : undefined,
+                                },
+                                {
+                                    label: 'Compound bin',
+                                    secondaryLabel: activeBinData
+                                        ? `${activeBinData.name} · ${activeBinData.compound}`
+                                        : undefined,
+                                },
+                                { label: 'Add to issue list' },
+                            ]}
+                        />
+
+                        {step === 0 && (
+                            <Stack gap={4}>
+                                <TextInput
+                                    id="bbi-lot-barcode"
+                                    ref={lotInputRef}
+                                    labelText="Production lot barcode"
+                                    placeholder="Scan production lot barcode"
+                                    value={productionLotBarcode}
+                                    onChange={e => setProductionLotBarcode(e.target.value)}
+                                    onKeyDown={e => { if (e.key === 'Enter') handleLotScan() }}
+                                    disabled={!!activeJobCard}
+                                />
+                                <Button
+                                    kind="primary"
+                                    size="md"
+                                    onClick={handleLotScan}
+                                    disabled={!productionLotBarcode || isValidating || !!activeJobCard}
+                                >
+                                    {isValidating ? 'Validating…' : 'Lookup lot'}
+                                </Button>
+                            </Stack>
+                        )}
+
+                        {step === 1 && activeJobCard && (
+                            <Stack gap={4}>
+                                <Stack gap={3}>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Job Card</span>
+                                        <span className="spp-kv__value">{activeJobCard.name}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Item</span>
+                                        <span className="spp-kv__value">{activeJobCard.production_item}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Target Qty</span>
+                                        <span className="spp-kv__value">{activeJobCard.for_quantity} Nos</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Press</span>
+                                        <span className="spp-kv__value">{activeJobCard.workstation}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Mould</span>
+                                        <span className="spp-kv__value">{activeJobCard.mould_reference || 'N/A'}</span>
+                                    </div>
+                                </Stack>
+
+                                <TextInput
+                                    id="bbi-bin-barcode"
+                                    ref={binInputRef}
+                                    labelText="Compound bin barcode"
+                                    placeholder="Scan compound bin barcode"
+                                    value={binBarcode}
+                                    onChange={e => setBinBarcode(e.target.value)}
+                                    onKeyDown={e => { if (e.key === 'Enter') handleBinScan() }}
+                                    disabled={!activeJobCard || !!activeBinData}
+                                />
+                                <div className="spp-row">
+                                    <Button
+                                        kind="primary"
+                                        size="md"
+                                        onClick={handleBinScan}
+                                        disabled={!binBarcode || isValidating || !activeJobCard || !!activeBinData}
+                                    >
+                                        {isValidating ? 'Validating…' : 'Validate bin'}
+                                    </Button>
+                                    <Button
+                                        kind="ghost"
+                                        size="md"
+                                        renderIcon={TrashCan}
+                                        onClick={() => { setActiveJobCard(null); setActiveBinData(null) }}
+                                    >
+                                        Rescan lot
+                                    </Button>
+                                </div>
+                            </Stack>
+                        )}
+
+                        {step === 2 && activeJobCard && activeBinData && (
+                            <Stack gap={4}>
+                                <Stack gap={3}>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Bin</span>
+                                        <span className="spp-kv__value">{activeBinData.name}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Compound</span>
+                                        <span className="spp-kv__value">{activeBinData.compound}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">SPP Batch</span>
+                                        <span className="spp-kv__value">{activeBinData.spp_batch_number}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Net Weight</span>
+                                        <span className="spp-kv__value">{activeBinData.bin_weight} kg</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Qty</span>
+                                        <span className="spp-kv__value">{activeBinData.qty}</span>
+                                    </div>
+                                </Stack>
+                                <div className="spp-row">
+                                    <Button
+                                        kind="primary"
+                                        size="md"
+                                        renderIcon={AddFilled}
+                                        onClick={handleAddDraft}
+                                        disabled={!activeJobCard || !activeBinData}
+                                    >
+                                        Add bin to issue list
+                                    </Button>
+                                    <Button
+                                        kind="ghost"
+                                        size="md"
+                                        renderIcon={TrashCan}
+                                        onClick={() => setActiveBinData(null)}
+                                    >
+                                        Rescan bin
+                                    </Button>
+                                </div>
+                            </Stack>
+                        )}
+                    </Stack>
+                </Tile>
+
+                {/* Draft payload */}
+                <div className="spp-fill-column">
+                    <PayloadTable
+                        title="Draft issue"
+                        meta={`Total bin weight ${totalBinWeight.toFixed(2)} kg`}
+                        columns={[
+                            { key: 'seq', header: '#' },
+                            { key: 'bin', header: 'Bin' },
+                            { key: 'compound', header: 'Compound' },
+                            { key: 'batch', header: 'Batch' },
+                            { key: 'weight', header: 'Weight (kg)' },
+                            { key: 'qty', header: 'Qty' },
+                        ]}
+                        rows={draftItems.map((item, index) => ({
+                            id: item.id,
+                            cells: {
+                                seq: draftItems.length - index,
+                                bin: item.bin,
+                                compound: item.compound,
+                                batch: item.spp_batch_number,
+                                weight: item.bin_weight.toFixed(2),
+                                qty: item.qty,
+                            },
+                        }))}
+                        onRemove={handleRemoveAsset}
+                        removeLabel="Remove draft row"
+                        emptyTitle="No bins issued"
+                        emptyDescription="Scan a production lot and compound bin to build the issue manifest."
+                    />
+
+                    <div className="spp-actions-end">
+                        <Button kind="secondary" onClick={onCancel} disabled={isSubmitting}>
+                            Abort process
+                        </Button>
+                        <Button
+                            kind="primary"
+                            renderIcon={ArrowRight}
+                            onClick={handleSubmit}
+                            disabled={draftItems.length === 0 || isSubmitting}
+                        >
+                            {isSubmitting ? 'Processing…' : 'Commit issue'}
+                        </Button>
+                    </div>
+                </div>
+            </div>
 
             {/* Success Modal */}
             <Modal
@@ -565,20 +497,29 @@ export function BlankBinIssueEntry({ onComplete, onCancel }: ProcessComponentPro
                 onRequestSubmit={handleSuccessClose}
                 modalHeading="Bin Issue Committed"
             >
-                <div className="flex flex-col items-center justify-center p-8 text-center space-y-6">
-                    <div className="relative">
-                        <div className="absolute inset-0 bg-emerald-500/20 blur-3xl rounded-full scale-150 animate-pulse" />
-                        <div className="relative h-20 w-20 rounded-full bg-emerald-500 flex items-center justify-center/20">
-                            <CheckmarkFilled size={40} className="w-10 h-10 text-white" />
-                        </div>
-                    </div>
-                    <div className="space-y-2">
-                        <h3 className="text-2xl font-semibold uppercase tracking-tighter leading-none">Bin Issue Committed</h3>
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest opacity-70 leading-relaxed max-w-[200px]">
-                            Bin reservation queued for Ops synchronization.
-                        </p>
-                    </div>
-                </div>
+                <Stack gap={5}>
+                    <InlineNotification
+                        kind="success"
+                        lowContrast
+                        hideCloseButton
+                        title="Bin issue committed"
+                        subtitle={`Reference ${submissionResult?.reference_id ?? ''} — bin reservation queued for synchronization.`}
+                    />
+                    {submissionResult?.results && (
+                        <Stack gap={3}>
+                            {submissionResult.results.map((r: any) => (
+                                <div key={r.target} className="spp-row spp-row--between">
+                                    <span>{r.target}</span>
+                                    {r.status === 'Pending' || r.status === 'Processing' ? (
+                                        <InlineLoading description={r.status} />
+                                    ) : (
+                                        <Tag type={r.status === 'Success' ? 'green' : 'red'}>{r.status}</Tag>
+                                    )}
+                                </div>
+                            ))}
+                        </Stack>
+                    )}
+                </Stack>
             </Modal>
         </ProcessScreen>
     )

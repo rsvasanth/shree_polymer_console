@@ -4,11 +4,13 @@ import {
     Button,
     TextInput,
     InlineNotification,
+    InlineLoading,
     Tile,
+    Tag,
+    Stack,
 } from '@carbon/react'
 import {
     Barcode,
-    CheckmarkFilled,
     Package,
     ArrowRight,
     Close,
@@ -159,110 +161,105 @@ export function U1ReceiveEntry({ onComplete, onCancel }: ProcessComponentProps) 
 
     return (
         <ProcessScreen icon={Package} title="U1 Receive" subtitle="Receive at Unit-1 (Complete Transit)" date={today} time={now} onCancel={onCancel}>
-            <div className="p-4 space-y-4">
-                {error && (
-                    <InlineNotification
-                        kind="error"
-                        lowContrast
-                        title="Error"
-                        subtitle={error}
-                        onCloseButtonClick={() => setError(null)}
-                    />
-                )}
 
-                {!done && (
-                    <>
-                        <form onSubmit={handleScan} className="space-y-3">
-                            <div className="flex gap-2 items-end">
-                                <div className="flex-1">
-                                    <TextInput
-                                        id="u1r-scan"
-                                        ref={scanRef}
-                                        labelText="Scan In-Transit Lot"
-                                        value={scan}
-                                        onChange={e => setScan(e.target.value)}
-                                        placeholder="Scan the lot to receive…"
-                                        disabled={fetching}
-                                    />
-                                </div>
-                                <Button type="submit" disabled={fetching} renderIcon={fetching ? InProgress : Barcode} size="md">Add</Button>
-                            </div>
-                        </form>
+            {!done && (
+                <>
+                    {error && (
+                        <InlineNotification
+                            kind="error"
+                            lowContrast
+                            title="Cannot continue"
+                            subtitle={error}
+                            onCloseButtonClick={() => setError(null)}
+                        />
+                    )}
 
-                        <div className="space-y-3 mt-6">
-                            <div className="flex items-center justify-between">
-                                <span className="text-sm font-medium">Items to Receive ({items.length})</span>
-                                <span className="text-xs text-muted-foreground">Scan lot, Add row, then receive all rows</span>
+                    <form onSubmit={handleScan}>
+                        <div className="spp-row">
+                            <div className="spp-fill-column">
+                                <TextInput
+                                    id="u1r-scan"
+                                    ref={scanRef}
+                                    labelText="Scan In-Transit Lot"
+                                    value={scan}
+                                    onChange={e => setScan(e.target.value)}
+                                    placeholder="Scan the lot to receive…"
+                                    disabled={fetching}
+                                />
                             </div>
-                            <div className="grid grid-cols-2 gap-3">
-                                <div className="rounded-sm border border-border bg-card p-3">
-                                    <span className="text-xs text-muted-foreground">Total Lots</span>
-                                    <div className="text-lg font-semibold tabular-nums">{items.length}</div>
-                                </div>
-                                <div className="rounded-sm border border-border bg-card p-3">
-                                    <span className="text-xs text-muted-foreground">Total Qty (Nos)</span>
-                                    <div className="text-lg font-semibold tabular-nums">{totalQty}</div>
-                                </div>
-                            </div>
-                            {items.length === 0 ? (
-                                <div className="rounded-sm border border-dashed border-border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
-                                    No items added yet. Scan an in-transit lot, then choose Add.
-                                </div>
-                            ) : (
-                                <div className="space-y-3">
-                                    {items.map((ctx, idx) => (
-                                        <Tile key={idx} className="relative overflow-hidden">
-                                            <div className="absolute top-2 right-2">
-                                                <Button type="button" kind="ghost" size="sm" hasIconOnly renderIcon={Close} iconDescription={`Remove ${ctx.lot_no || ctx.batch_no || 'item'}`} onClick={() => removeItem(idx)} />
-                                            </div>
-                                            <div className="text-sm pt-3">
-                                                <div className="grid grid-cols-2 gap-3 mb-3">
-                                                    <div><span className="text-muted-foreground text-xs">Item</span><div className="font-semibold">{ctx.item_code}</div></div>
-                                                    <div><span className="text-muted-foreground text-xs">Batch</span><div className="font-semibold">{ctx.batch_no}</div></div>
-                                                    <div><span className="text-muted-foreground text-xs">In Transit At</span><div className="font-semibold">{ctx.warehouse}</div></div>
-                                                    <div>
-                                                        <span className="text-muted-foreground text-xs">Available</span>
-                                                        <div className="font-semibold">
-                                                            {ctx.available_qty} Nos
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <TextInput
-                                                    id={`u1r-qty-${idx}`}
-                                                    labelText="Receive Qty (Nos)"
-                                                    value={ctx.receive_qty}
-                                                    onChange={e => updateQty(idx, e.target.value)}
-                                                    size="sm"
-                                                />
-                                            </div>
-                                        </Tile>
-                                    ))}
-                                </div>
-                            )}
-                            <Button type="button" kind="primary" className="w-full mt-4" disabled={submitting || items.length === 0} renderIcon={submitting ? InProgress : Package} onClick={submit}>
-                                Receive All Items
-                            </Button>
+                            <Button type="submit" disabled={fetching} renderIcon={fetching ? InProgress : Barcode} size="md">Add</Button>
                         </div>
-                    </>
-                )}
+                    </form>
 
-                {done && (
-                    <div className="space-y-3 text-center p-6">
-                        <CheckmarkFilled size={48} className="text-emerald-500 mx-auto" />
-                        <h3 className="text-xl font-semibold">Received at Unit-1</h3>
-                        <div className="text-sm text-muted-foreground">{done.ref}</div>
-                        <div className="text-left text-xs space-y-1 max-w-sm mx-auto">
-                            {done.results.map((r, i: number) => (
-                                <div key={i}>{r.target}: <span className={r.status === 'Success' ? 'text-emerald-600' : 'text-red-600'}>{r.status}</span>{r.message && r.status !== 'Success' ? ` — ${String(r.message).slice(0, 80)}` : ''}</div>
-                            ))}
-                        </div>
-                        <div className="flex gap-2 justify-center">
-                            <Button type="button" kind="primary" renderIcon={ArrowRight} onClick={() => { reset(); onComplete?.() }}>Done</Button>
-                            <Button type="button" kind="tertiary" onClick={reset}>Another</Button>
+                    <div className="spp-row spp-row--between">
+                        <span className="spp-section-title">Items to Receive ({items.length})</span>
+                        <div className="spp-kv">
+                            <span className="spp-kv__label">Total Qty (Nos)</span>
+                            <span className="spp-kv__value">{totalQty}</span>
                         </div>
                     </div>
-                )}
-            </div>
+
+                    {items.length === 0 ? (
+                        <div className="spp-empty-state">
+                            <p className="spp-text-secondary">No items added yet. Scan an in-transit lot, then choose Add.</p>
+                        </div>
+                    ) : (
+                        <div>
+                            {items.map((ctx, idx) => (
+                                <Tile key={idx}>
+                                    <div className="spp-row spp-row--between">
+                                        <div>
+                                            <div className="spp-kv"><span className="spp-kv__label">Item</span><span className="spp-kv__value">{ctx.item_code}</span></div>
+                                            <div className="spp-kv"><span className="spp-kv__label">Batch</span><span className="spp-kv__value">{ctx.batch_no}</span></div>
+                                            <div className="spp-kv"><span className="spp-kv__label">In Transit At</span><span className="spp-kv__value">{ctx.warehouse}</span></div>
+                                            <div className="spp-kv"><span className="spp-kv__label">Available</span><span className="spp-kv__value">{ctx.available_qty} Nos</span></div>
+                                        </div>
+                                        <Button type="button" kind="ghost" size="sm" hasIconOnly renderIcon={Close} iconDescription={`Remove ${ctx.lot_no || ctx.batch_no || 'item'}`} onClick={() => removeItem(idx)} />
+                                    </div>
+                                    <TextInput id={`u1r-qty-${idx}`} labelText="Receive Qty (Nos)" value={ctx.receive_qty} onChange={e => updateQty(idx, e.target.value)} size="sm" />
+                                </Tile>
+                            ))}
+                        </div>
+                    )}
+
+                    <div className="spp-actions-end">
+                        <Button kind="secondary" onClick={onCancel} disabled={submitting}>Abort process</Button>
+                        <Button type="button" kind="primary" disabled={submitting || items.length === 0} renderIcon={submitting ? InProgress : Package} onClick={submit}>
+                            {submitting ? 'Processing…' : 'Receive All Items'}
+                        </Button>
+                    </div>
+                </>
+            )}
+
+            {done && (
+                <Stack gap={5}>
+                    <InlineNotification
+                        kind="success"
+                        lowContrast
+                        hideCloseButton
+                        title="Received at Unit-1"
+                        subtitle={`Reference ${done.ref} — transit items received.`}
+                    />
+                    {done.results.length > 0 && (
+                        <Stack gap={3}>
+                            {done.results.map((r, i: number) => (
+                                <div key={i} className="spp-row spp-row--between">
+                                    <span>{r.target}</span>
+                                    {r.status === 'Pending' || r.status === 'Processing' ? (
+                                        <InlineLoading description={r.status} />
+                                    ) : (
+                                        <Tag type={r.status === 'Success' ? 'green' : 'red'}>{r.status}</Tag>
+                                    )}
+                                </div>
+                            ))}
+                        </Stack>
+                    )}
+                    <div className="spp-actions-end">
+                        <Button kind="primary" renderIcon={ArrowRight} onClick={() => { reset(); onComplete?.() }}>Done</Button>
+                        <Button kind="tertiary" onClick={reset}>Another</Button>
+                    </div>
+                </Stack>
+            )}
         </ProcessScreen>
     )
 }

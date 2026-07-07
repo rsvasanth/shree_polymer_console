@@ -4,28 +4,30 @@ import {
     Button,
     TextInput,
     InlineNotification,
+    InlineLoading,
     Tag,
     Tile,
     ComboBox,
     Modal,
+    Stack,
 } from '@carbon/react'
 import {
     CheckmarkFilled,
-    WarningFilled,
     Barcode,
     DataBase,
     Package,
     ArrowRight,
-    TrashCan,
-    Grid,
     Search,
-    User,
     Layers,
+    Grid,
     Add,
+    TrashCan,
 } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import { IconButton } from '@/components/shared/IconButton'
+import { ScanSequence } from '@/components/carbon/process/ScanSequence'
+import { PayloadTable } from '@/components/carbon/process/PayloadTable'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 interface TaggedClip {
@@ -355,23 +357,26 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
 
     if (isLoading) {
         return (
-            <div className="flex items-center justify-center h-full">
-                <p className="text-muted-foreground animate-pulse font-semibold uppercase tracking-widest text-mini">Loading template...</p>
+            <div className="spp-empty-state">
+                <InlineLoading description="Loading template..." />
             </div>
         )
     }
 
     if (!template) {
         return (
-            <div className="p-6 text-center">
+            <Stack gap={5} className="spp-process-body">
                 <InlineNotification
                     kind="error"
+                    lowContrast
+                    hideCloseButton
                     title="Template Error"
                     subtitle={`Failed to load process template for ${processCode}`}
-                    className="mb-4"
                 />
-                <Button kind="tertiary" onClick={onCancel}>Back to Dashboard</Button>
-            </div>
+                <div className="spp-actions-end">
+                    <Button kind="secondary" onClick={onCancel}>Back to Dashboard</Button>
+                </div>
+            </Stack>
         )
     }
 
@@ -401,6 +406,13 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
         setError('')
     }
 
+    // Derive wizard step index for ScanSequence
+    const wizardStepIndex =
+        currentStep === 'operator' ? 0
+        : currentStep === 'mix_batch' ? 1
+        : currentStep === 'cut_bit' ? 2
+        : 3  // clip_tagging or submitting
+
     return (
         <ProcessScreen
             icon={Grid}
@@ -410,243 +422,282 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
             time={format(new Date(), 'HH:mm')}
             onCancel={onCancel}
         >
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                        <div className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1">
-                            <User size={12} /> System Operator
-                        </div>
-                        <ComboBox
-                            id="sheeting-operator"
-                            titleText=""
-                            placeholder="SELECT OPERATOR..."
-                            items={employeeOptions}
-                            itemToString={(item) => item?.label || ''}
-                            selectedItem={employeeOptions.find((o: any) => o.value === operator) || null}
-                            onChange={({ selectedItem }: any) => {
-                                if (selectedItem) handleOperatorSelect(selectedItem.value)
-                            }}
-                            disabled={currentStep !== 'operator'}
-                            className="h-12 bg-slate-800 text-white font-bold border-slate-700"
+            {/* Context: operator + batch */}
+            <Tile>
+                <div className="spp-field-row">
+                    <ComboBox
+                        id="sheeting-operator"
+                        titleText="System Operator"
+                        placeholder="Select operator..."
+                        items={employeeOptions}
+                        itemToString={(item) => item?.label || ''}
+                        selectedItem={employeeOptions.find((o: any) => o.value === operator) || null}
+                        onChange={({ selectedItem }: any) => {
+                            if (selectedItem) handleOperatorSelect(selectedItem.value)
+                        }}
+                        disabled={currentStep !== 'operator'}
+                        helperText={
+                            operatorListEmpty
+                                ? 'No operators found. Console Employee rows may be missing user_id, or Console User.roles missing "Mill Operator".'
+                                : currentStep !== 'operator' ? 'Locked once operator is selected' : undefined
+                        }
+                    />
+                    <Stack gap={3}>
+                        <TextInput
+                            id="sheeting-barcode"
+                            labelText="Compound Batch Barcode"
+                            placeholder={currentStep === 'operator' ? 'Select operator first...' : 'Scan batch barcode...'}
+                            value={mixBatchBarcode || (currentStep === 'mix_batch' ? barcodeInput : '')}
+                            onChange={(e) => setBarcodeInput(e.target.value)}
+                            disabled={currentStep !== 'mix_batch' && currentStep !== 'operator'}
+                            helperText={mixBatchBarcode && currentStep !== 'mix_batch' ? 'Batch locked' : undefined}
+                            onKeyDown={(e) => { if (e.key === 'Enter' && currentStep === 'mix_batch') { e.preventDefault(); handleGlobalScan(e as any) } }}
                         />
-                        {operatorListEmpty ? (
-                            <p className="text-[10px] text-amber-300 mt-1">
-                                No operators found. Likely cause: Console Employee rows
-                                without <code>user_id</code> set, or Console User.roles
-                                missing &quot;Mill Operator&quot;. Ask admin to fix
-                                Console Employee &lt;-&gt; Console User mapping.
-                            </p>
-                        ) : null}
-                    </div>
-                    <div className="space-y-2">
-                        <div className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1">
-                            <Barcode size={12} /> Compound Batch Barcode
-                        </div>
-                        <form onSubmit={handleGlobalScan} className="flex gap-2">
-                            <TextInput
-                                id="sheeting-barcode"
-                                labelText=""
-                                placeholder={currentStep === 'operator' ? 'SELECT OPERATOR FIRST...' : 'SCAN BATCH BARCODE...'}
-                                value={mixBatchBarcode || (currentStep === 'mix_batch' ? barcodeInput : '')}
-                                onChange={(e) => setBarcodeInput(e.target.value)}
-                                disabled={currentStep !== 'mix_batch' && currentStep !== 'operator'}
-                                className="h-12 bg-slate-800 text-white font-bold border-slate-700 px-4"
-                            />
-                            {currentStep === 'mix_batch' && (
-                                <Button type="submit" kind="primary" className="h-12 bg-blue-600 hover:bg-blue-700 text-white px-6 font-bold">
-                                    {isScanning ? 'CHECKING...' : 'VALIDATE'}
+                        {currentStep === 'mix_batch' && (
+                            <div className="spp-actions-end">
+                                <Button
+                                    kind="primary"
+                                    size="sm"
+                                    renderIcon={Search}
+                                    onClick={() => handleMixBatchScan(barcodeInput.trim())}
+                                    disabled={isScanning || !barcodeInput.trim()}
+                                >
+                                    {isScanning ? 'Checking...' : 'Validate'}
                                 </Button>
-                            )}
-                            {mixBatchBarcode && currentStep !== 'mix_batch' && (
-                                <div className="h-12 w-12 flex items-center justify-center bg-green-500 text-white rounded-sm">
-                                    <CheckmarkFilled size={24} />
-                                </div>
-                            )}
-                        </form>
-                    </div>
+                            </div>
+                        )}
+                        {mixBatchBarcode && currentStep !== 'mix_batch' && (
+                            <div className="spp-row">
+                                <Tag type="green"><CheckmarkFilled size={12} /> Validated</Tag>
+                            </div>
+                        )}
+                    </Stack>
                 </div>
+            </Tile>
 
             {error && (
                 <InlineNotification
                     kind="error"
-                    title="Error"
+                    lowContrast
+                    hideCloseButton
+                    title="Cannot continue"
                     subtitle={error}
                     onCloseButtonClick={() => setError('')}
-                    className="animate-in zoom-in-95 duration-200"
                 />
             )}
 
-            <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-0 overflow-hidden">
-                <div className="lg:col-span-12 flex flex-col gap-4 overflow-hidden">
-                    {currentStep === 'operator' && (
-                        <Tile className="flex-1 border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60">
-                            <div className="h-max p-4 rounded-full bg-muted mb-4">
-                                <User size={48} className="text-muted-foreground" />
-                            </div>
-                            <h3 className="text-xl font-semibold mb-2 uppercase">Operator Identification Required</h3>
-                            <p className="max-w-[300px] text-sm text-muted-foreground">
-                                Please select or scan your operator identity in the header to unlock the sheeting process.
-                            </p>
-                        </Tile>
-                    )}
+            {/* Wizard flow */}
+            <div className="spp-columns">
+                {/* Left: progress indicator */}
+                <Tile className="spp-side-panel">
+                    <Stack gap={6}>
+                        <p className="spp-section-title">Process steps</p>
+                        <ScanSequence
+                            currentIndex={wizardStepIndex}
+                            steps={[
+                                {
+                                    label: 'Operator',
+                                    secondaryLabel: operator ? operatorName || operator : undefined,
+                                },
+                                {
+                                    label: 'Compound batch',
+                                    secondaryLabel: mixBatchBarcode || undefined,
+                                },
+                                {
+                                    label: 'Cut bit (optional)',
+                                    secondaryLabel: scannedItems.some(i => i.is_cut_bit)
+                                        ? `${scannedItems.find(i => i.is_cut_bit)?.barcode}`
+                                        : undefined,
+                                },
+                                {
+                                    label: 'Clip tagging',
+                                    secondaryLabel: taggedClips.length > 0 ? `${taggedClips.length} clip(s)` : undefined,
+                                },
+                            ]}
+                        />
 
-                    {currentStep === 'mix_batch' && (
-                        <Tile className="flex-1 border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60">
-                            <div className="h-max p-4 rounded-full bg-muted mb-4 text-blue-600">
-                                <Barcode size={48} />
-                            </div>
-                            <h3 className="text-xl font-semibold mb-2 uppercase">Scan Compound Batch</h3>
-                            <p className="max-w-[300px] text-sm text-muted-foreground">
-                                Ensure the batch is currently located in the [U3-Store] before scanning.
-                            </p>
-                        </Tile>
-                    )}
-
-                    {currentStep === 'cut_bit' && (
-                        <Tile className="flex-1 border-dashed flex flex-col items-center justify-center p-12 text-center">
-                            <div className="h-max p-4 rounded-full bg-orange-100 mb-4 text-orange-600">
-                                <Layers size={48} />
-                            </div>
-                            <h3 className="text-xl font-semibold mb-2 uppercase">Add Cut Bit (Optional)</h3>
-                            <p className="max-w-[300px] text-sm text-muted-foreground mb-6">
-                                If reusing a cut bit for this batch, scan its barcode (CB_...) now. Otherwise, continue to clip tagging.
-                            </p>
-
-                            <form onSubmit={handleGlobalScan} className="flex gap-2 w-full max-w-sm mb-6">
-                                <TextInput
-                                    id="sheeting-cutbit"
-                                    labelText=""
-                                    placeholder="SCAN CUT BIT (CB_)..."
-                                    value={barcodeInput}
-                                    onChange={(e) => setBarcodeInput(e.target.value)}
-                                    className="h-12 text-center font-mono font-bold"
-                                    autoFocus
-                                />
-                                <Button type="submit" kind="primary" disabled={isScanning || !barcodeInput} className="h-12 bg-orange-500 hover:bg-orange-600 font-bold px-6">
-                                    {isScanning ? '...' : 'ADD'}
-                                </Button>
-                            </form>
-
-                            <Button
-                                kind="tertiary"
-                                onClick={() => { setCurrentStep('clip_tagging'); setBarcodeInput(''); setError(''); }}
-                                className="h-12 px-8 font-semibold uppercase tracking-widest border-2"
-                                renderIcon={ArrowRight}
-                            >
-                                Skip Cut Bit
-                            </Button>
-                        </Tile>
-                    )}
-
-                    {(currentStep === 'clip_tagging' || currentStep === 'submitting') && (
-                        <div className="flex-1 flex flex-col gap-4 animate-in fade-in slide-in-from-right-4 overflow-hidden">
-                            {/* Scanned Items Section */}
-                            <div className="border rounded-sm overflow-hidden bg-white shadow-sm border-slate-200">
-                                <div className="bg-table-header px-4 py-2 border-b border-slate-100 flex items-center justify-between">
-                                    <span className="text-mini font-semibold uppercase tracking-[0.15em] text-slate-400">Scanned Items</span>
-                                    <span className="text-mini font-semibold uppercase text-blue-600">Total: {totalQty} Kg</span>
-                                </div>
-                                <div className="divide-y divide-slate-50">
-                                    {scannedItems.map(item => (
-                                        <div key={item.barcode} className="flex items-center gap-4 p-3">
-                                            <Tag type={item.is_cut_bit ? 'warm-gray' : 'blue'} size="sm" className="font-semibold uppercase">
-                                                {item.is_cut_bit ? 'Cut Bit' : 'Compound'}
-                                            </Tag>
-                                            <div className="flex-1">
-                                                <span className="font-bold text-sm">{item.item_code}</span>
-                                                <span className="text-mini text-slate-400 ml-2 font-mono">{item.barcode}</span>
-                                            </div>
-                                            <div className="flex items-center gap-2">
-                                                <TextInput
-                                                    id={`sheeting-item-qty-${item.barcode}`}
-                                                    labelText=""
-                                                    type="number"
-                                                    step="0.001"
-                                                    min="0.001"
-                                                    max={item.available_qty}
-                                                    value={item.qty}
-                                                    onChange={(e) => handleItemQtyChange(item.barcode, e.target.value)}
-                                                    className="w-28 text-sm font-semibold text-blue-600 text-right bg-blue-50 border-blue-200"
-                                                />
-                                                <span className="text-mini text-slate-400 font-bold">/ {item.available_qty} Kg</span>
-                                                {item.is_cut_bit && (
-                                                    <IconButton aria-label="Remove item" variant="ghost" onClick={() => removeItem(item.barcode)} className="h-7 w-7 text-slate-300 hover:text-red-500">
-                                                        <TrashCan size={14} />
-                                                    </IconButton>
-                                                )}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Scan input for clips or cut bit */}
-                            <div className="flex gap-4">
-                                <div className="flex-1 p-3 rounded-sm bg-card border-2 border-dashed border-primary/20">
-                                    <form onSubmit={handleGlobalScan} className="flex gap-2">
+                        {/* Cut bit step inline input */}
+                        {currentStep === 'cut_bit' && (
+                            <Stack gap={4}>
+                                <p className="spp-text-secondary">If reusing a cut bit for this batch, scan its barcode (CB_...) now. Otherwise, skip.</p>
+                                <form onSubmit={handleGlobalScan}>
+                                    <Stack gap={3}>
                                         <TextInput
-                                            id="sheeting-clip-scan"
-                                            labelText=""
-                                            placeholder="SCAN CLIP BARCODE..."
+                                            id="sheeting-cutbit"
+                                            labelText="Cut bit barcode"
+                                            placeholder="Scan cut bit (CB_...)..."
                                             value={barcodeInput}
                                             onChange={(e) => setBarcodeInput(e.target.value)}
-                                            className="h-10 text-xs font-semibold border-primary/20 bg-primary/5"
                                             autoFocus
                                         />
-                                        <Button size="sm" type="submit" kind="primary" disabled={isScanning} renderIcon={Add} iconDescription="Add clip">
-                                            {isScanning ? '...' : ''}
+                                        <div className="spp-row">
+                                            <Button
+                                                type="submit"
+                                                kind="primary"
+                                                size="sm"
+                                                disabled={isScanning || !barcodeInput}
+                                            >
+                                                {isScanning ? 'Adding...' : 'Add cut bit'}
+                                            </Button>
+                                            <Button
+                                                kind="ghost"
+                                                size="sm"
+                                                renderIcon={ArrowRight}
+                                                onClick={() => { setCurrentStep('clip_tagging'); setBarcodeInput(''); setError(''); }}
+                                            >
+                                                Skip cut bit
+                                            </Button>
+                                        </div>
+                                    </Stack>
+                                </form>
+                            </Stack>
+                        )}
+
+                        {/* Clip tagging scan input */}
+                        {(currentStep === 'clip_tagging' || currentStep === 'submitting') && (
+                            <Stack gap={4}>
+                                <form onSubmit={handleGlobalScan}>
+                                    <Stack gap={3}>
+                                        <TextInput
+                                            id="sheeting-clip-scan"
+                                            labelText="Clip barcode"
+                                            placeholder="Scan clip barcode..."
+                                            value={barcodeInput}
+                                            onChange={(e) => setBarcodeInput(e.target.value)}
+                                            autoFocus
+                                        />
+                                        <Button
+                                            type="submit"
+                                            kind="primary"
+                                            size="sm"
+                                            renderIcon={Add}
+                                            disabled={isScanning || !barcodeInput}
+                                            iconDescription="Add clip"
+                                        >
+                                            {isScanning ? 'Adding...' : 'Add clip'}
                                         </Button>
-                                    </form>
-                                </div>
-                            </div>
+                                    </Stack>
+                                </form>
+                            </Stack>
+                        )}
+                    </Stack>
+                </Tile>
 
-                            {/* Clips Table */}
-                            <div className="flex-1 border rounded-sm overflow-hidden bg-white shadow-sm flex flex-col border-slate-200">
-                                <div className="overflow-auto flex-1">
-                                    <table className="w-full text-xs">
-                                        <thead className="bg-table-header border-b-2 border-slate-100 sticky top-0 z-10">
-                                            <tr>
-                                                <th className="text-left p-4 font-semibold uppercase text-mini text-slate-400 tracking-[0.1em]">Clip Name</th>
-                                                <th className="text-left p-4 font-semibold uppercase text-mini text-slate-400 tracking-[0.1em]">Parent Batch</th>
-                                                <th className="w-10"></th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-slate-50">
-                                            {taggedClips.length === 0 ? (
-                                                <tr>
-                                                    <td colSpan={3} className="p-16 text-center text-slate-300">
-                                                        <div className="flex flex-col items-center opacity-40">
-                                                            <Search size={40} className="mb-2" />
-                                                            <p className="font-semibold uppercase text-mini tracking-widest">Scan clips to tag</p>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            ) : (
-                                                taggedClips.map(clip => (
-                                                    <tr key={clip.sheeting_clip} className="hover:bg-blue-50/30 transition-colors group">
-                                                        <td className="p-4 font-semibold text-sm text-blue-900 tracking-tight">{clip.clip_no}</td>
-                                                        <td className="p-4 font-mono text-slate-500 font-bold">{mixBatchBarcode}</td>
-                                                        <td className="p-4">
-                                                            <IconButton aria-label="Remove clip" variant="ghost" size="icon-sm" onClick={() => removeClip(clip.sheeting_clip)} className="text-slate-300 hover:text-red-500 hover:bg-red-50">
-                                                                <TrashCan size={16} />
-                                                            </IconButton>
-                                                        </td>
-                                                    </tr>
-                                                ))
-                                            )}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
+                {/* Right: content panel */}
+                <div className="spp-fill-column">
 
-                            <Button
-                                kind="primary"
-                                onClick={handleSubmit}
-                                className="w-full h-16 text-xl font-semibold uppercase tracking-[0.2em] mt-2"
-                                disabled={taggedClips.length === 0 || !totalQty || currentStep === 'submitting'}
-                            >
-                                {currentStep === 'submitting' ? 'Orchestrating Systems...' : 'Confirm Sheeting & Transfer'}
-                            </Button>
+                    {/* Waiting for operator */}
+                    {currentStep === 'operator' && (
+                        <div className="spp-empty-state">
+                            <Package size={48} />
+                            <p className="spp-section-title">Operator Identification Required</p>
+                            <p className="spp-text-secondary">Select your operator identity above to unlock the sheeting process.</p>
                         </div>
+                    )}
+
+                    {/* Waiting for batch */}
+                    {currentStep === 'mix_batch' && (
+                        <div className="spp-empty-state">
+                            <Barcode size={48} />
+                            <p className="spp-section-title">Scan Compound Batch</p>
+                            <p className="spp-text-secondary">Ensure the batch is currently located in the [U3-Store] before scanning.</p>
+                        </div>
+                    )}
+
+                    {/* Cut bit step empty */}
+                    {currentStep === 'cut_bit' && (
+                        <div className="spp-empty-state">
+                            <Layers size={48} />
+                            <p className="spp-section-title">Add Cut Bit (Optional)</p>
+                            <p className="spp-text-secondary">Scan a cut bit barcode (CB_...) on the left, or skip to proceed to clip tagging.</p>
+                        </div>
+                    )}
+
+                    {/* Clip tagging active: scanned items + clips table */}
+                    {(currentStep === 'clip_tagging' || currentStep === 'submitting') && (
+                        <Stack gap={5}>
+                            {/* Scanned items */}
+                            <PayloadTable
+                                title="Scanned items"
+                                meta={`Total: ${totalQty} Kg`}
+                                columns={[
+                                    { key: 'type', header: 'Type' },
+                                    { key: 'item', header: 'Item' },
+                                    { key: 'barcode', header: 'Barcode' },
+                                    { key: 'qty', header: 'Qty (Kg)' },
+                                    { key: 'avail', header: 'Available' },
+                                ]}
+                                rows={scannedItems.map(item => ({
+                                    id: item.barcode,
+                                    cells: {
+                                        type: (
+                                            <Tag type={item.is_cut_bit ? 'warm-gray' : 'blue'} size="sm">
+                                                {item.is_cut_bit ? 'Cut Bit' : 'Compound'}
+                                            </Tag>
+                                        ),
+                                        item: item.item_code,
+                                        barcode: item.barcode,
+                                        qty: (
+                                            <TextInput
+                                                id={`sheeting-item-qty-${item.barcode}`}
+                                                labelText=""
+                                                type="number"
+                                                step="0.001"
+                                                min="0.001"
+                                                max={item.available_qty}
+                                                value={item.qty}
+                                                onChange={(e) => handleItemQtyChange(item.barcode, e.target.value)}
+                                                size="sm"
+                                            />
+                                        ),
+                                        avail: `${item.available_qty} Kg`,
+                                    },
+                                }))}
+                                onRemove={(id) => {
+                                    const item = scannedItems.find(i => i.barcode === id)
+                                    if (item?.is_cut_bit) removeItem(id)
+                                }}
+                                removeLabel="Remove cut bit"
+                                emptyTitle="No items scanned"
+                                emptyDescription="Scan a compound batch to begin."
+                            />
+
+                            {/* Tagged clips */}
+                            <PayloadTable
+                                title="Tagged clips"
+                                meta={`${taggedClips.length} clip(s) linked to batch ${mixBatchBarcode}`}
+                                columns={[
+                                    { key: 'clip', header: 'Clip Name' },
+                                    { key: 'batch', header: 'Parent Batch' },
+                                ]}
+                                rows={taggedClips.map(clip => ({
+                                    id: clip.sheeting_clip,
+                                    cells: {
+                                        clip: clip.clip_no,
+                                        batch: mixBatchBarcode,
+                                    },
+                                }))}
+                                onRemove={(id) => removeClip(id)}
+                                removeLabel="Remove clip"
+                                emptyTitle="Scan clips to tag"
+                                emptyDescription="Use the scan input on the left to tag sheeting clips to this batch."
+                            />
+
+                            {/* Footer actions */}
+                            <div className="spp-actions-end">
+                                <Button kind="secondary" onClick={reset} disabled={currentStep === 'submitting'}>
+                                    Reset Process
+                                </Button>
+                                <Button
+                                    kind="primary"
+                                    renderIcon={ArrowRight}
+                                    onClick={handleSubmit}
+                                    disabled={taggedClips.length === 0 || !totalQty || currentStep === 'submitting'}
+                                >
+                                    {currentStep === 'submitting' ? 'Orchestrating Systems...' : 'Confirm Sheeting & Transfer'}
+                                </Button>
+                            </div>
+                        </Stack>
                     )}
                 </div>
             </div>
@@ -670,79 +721,59 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                 }}
                 size="sm"
             >
-                <div className="space-y-4 py-4">
-                    <div className="flex justify-center mb-4">
-                        <CheckmarkFilled size={48} className="text-green-500" />
-                    </div>
-                    <p className="text-center font-bold text-slate-500">
-                        The material has been securely moved to maturation and systems are in sync.
-                    </p>
+                <Stack gap={5}>
+                    <InlineNotification
+                        kind="success"
+                        lowContrast
+                        hideCloseButton
+                        title="Transfer complete"
+                        subtitle="The material has been securely moved to maturation and systems are in sync."
+                    />
 
-                    {/* Batch Transfer Info */}
-                    <div className="bg-slate-900 text-white p-4 rounded-sm space-y-2">
-                        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
-                            <Layers size={12} />
-                            Batch Transfer
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-1">
-                                <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Source Batch</span>
-                                <p className="font-mono font-semibold text-green-400 text-lg">{mixBatchInfo?.batch_no || mixBatchBarcode}</p>
-                            </div>
-                            <div className="space-y-1 text-right border-l-2 border-slate-700 pl-4">
-                                <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Warming Batch</span>
-                                <p className="font-mono font-semibold text-amber-400 text-lg">{mixBatchBarcode}-N <span className="text-xs text-slate-500 font-bold">(generated on Legacy)</span></p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Summary */}
-                    <div className="grid grid-cols-2 gap-4 text-xs bg-table-header p-5 rounded-sm border border-slate-100">
-                        <div className="space-y-1">
-                            <span className="text-slate-400 font-semibold uppercase tracking-widest text-tiny">Clips Linked</span>
-                            <p className="font-semibold text-blue-600 text-lg">{taggedClips.length} <span className="text-mini text-slate-400 uppercase tracking-tighter font-bold">Units</span></p>
-                        </div>
-                        <div className="space-y-1 text-right">
-                            <span className="text-slate-400 font-semibold uppercase tracking-widest text-tiny">Consolidated Wt</span>
-                            <p className="font-semibold text-blue-600 text-lg">{totalQty} <span className="text-mini text-slate-400 uppercase tracking-tighter font-bold">Kg</span></p>
-                        </div>
-                    </div>
-
-                    {/* Orchestration Status */}
-                    <div className="space-y-2 pt-2">
-                        <div className="text-mini font-semibold uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
-                            <Search size={12} />
-                            Orchestration Status
-                        </div>
-                        <div className="space-y-1.5">
-                            {(submissionResult?.results || []).map((res: any, idx: number) => (
-                                <div key={idx} className={`flex items-center justify-between p-4 rounded-sm border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' :
-                                    res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' :
-                                        res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'
-                                    }`}>
-                                    <div className="flex items-center gap-4">
-                                        <div className={`h-10 w-10 rounded-sm flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' :
-                                            res.status === 'Processing' ? 'bg-orange-500/10 border-orange-500/20 text-orange-600' :
-                                                res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'
-                                            }`}>
-                                            {res.target === 'Legacy' ? <DataBase size={20} /> :
-                                                <Package size={20} />}
-                                        </div>
-                                        <div>
-                                            <div className="text-xs font-semibold uppercase tracking-tight">{res.target} System</div>
-                                            <div className="text-mini text-muted-foreground font-semibold uppercase tracking-tighter opacity-60">
-                                                {res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <Tag type={res.status === 'Success' ? 'green' : 'red'} size="sm" className="font-semibold uppercase">
-                                        {res.status}
-                                    </Tag>
+                    {/* Batch transfer summary */}
+                    <Tile>
+                        <Stack gap={3}>
+                            <p className="spp-section-title">Batch Transfer</p>
+                            <div className="spp-field-row">
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Source batch</span>
+                                    <span className="spp-kv__value">{mixBatchInfo?.batch_no || mixBatchBarcode}</span>
                                 </div>
-                            ))}
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Warming batch</span>
+                                    <span className="spp-kv__value">{mixBatchBarcode}-N</span>
+                                </div>
+                            </div>
+                        </Stack>
+                    </Tile>
+
+                    {/* Summary counts */}
+                    <div className="spp-field-row">
+                        <div className="spp-kv">
+                            <span className="spp-kv__label">Clips linked</span>
+                            <span className="spp-kv__value">{taggedClips.length}</span>
+                        </div>
+                        <div className="spp-kv">
+                            <span className="spp-kv__label">Consolidated weight</span>
+                            <span className="spp-kv__value">{totalQty} Kg</span>
                         </div>
                     </div>
-                </div>
+
+                    {/* Orchestration status */}
+                    <Stack gap={3}>
+                        <p className="spp-section-title">Orchestration Status</p>
+                        {(submissionResult?.results || []).map((res: any, idx: number) => (
+                            <div key={idx} className="spp-row spp-row--between">
+                                <span className="spp-text-secondary">{res.target} System</span>
+                                {res.status === 'Pending' || res.status === 'Processing' ? (
+                                    <InlineLoading description={res.status} />
+                                ) : (
+                                    <Tag type={res.status === 'Success' ? 'green' : 'red'}>{res.status}</Tag>
+                                )}
+                            </div>
+                        ))}
+                    </Stack>
+                </Stack>
             </Modal>
         </ProcessScreen>
     )

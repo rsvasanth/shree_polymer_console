@@ -1,28 +1,24 @@
 import * as React from "react"
 import { Wifi, WifiOff } from "@carbon/icons-react"
-import { cn } from "@/lib/utils"
 
 export type SubmissionMode = "Direct" | "Queued"
 
 interface ModeStyle {
-    surface: string
-    text: string
-    Icon: React.ComponentType<{ size?: number; 'data-testid'?: string; 'aria-hidden'?: boolean | 'true' | 'false'; className?: string }>
+    type: string
+    Icon: React.ComponentType<{ size?: number; 'data-testid'?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>
     iconTestId: string
 }
 
 const MODE_STYLES: Record<SubmissionMode, ModeStyle> = {
     Direct: {
-        surface: "bg-info-soft",
-        text: "text-info",
+        type: 'blue',
         Icon: Wifi,
-        iconTestId: "mode-icon-direct",
+        iconTestId: 'mode-icon-direct',
     },
     Queued: {
-        surface: "bg-warning-soft",
-        text: "text-warning",
+        type: 'teal',
         Icon: WifiOff,
-        iconTestId: "mode-icon-queued",
+        iconTestId: 'mode-icon-queued',
     },
 }
 
@@ -34,21 +30,13 @@ interface ModeBadgeProps extends React.ComponentProps<"span"> {
 export function ModeBadge({ mode, size = "md", className, ...rest }: ModeBadgeProps) {
     const resolved: SubmissionMode = mode ?? "Direct"
     const style = MODE_STYLES[resolved] ?? MODE_STYLES.Direct
-    const sizeClasses =
-        size === "sm"
-            ? "text-tiny px-1.5 py-0.5 gap-1"
-            : "text-xs px-2 py-0.5 gap-1.5"
-    const iconSize = size === "sm" ? 10 : 12
+    const sizeClass = size === 'sm' ? ' cds--tag--sm' : ''
+    const iconSize = size === 'sm' ? 10 : 12
+    const extraClass = className ? ` ${className}` : ''
 
     return (
         <span
-            className={cn(
-                "inline-flex items-center rounded-full font-medium whitespace-nowrap",
-                style.surface,
-                style.text,
-                sizeClasses,
-                className,
-            )}
+            className={`cds--tag cds--tag--${style.type}${sizeClass}${extraClass}`}
             {...rest}
         >
             <style.Icon

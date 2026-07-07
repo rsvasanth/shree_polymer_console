@@ -8,14 +8,15 @@ import {
     Select,
     SelectItem,
     InlineLoading,
+    Stack,
+    Tag,
+    Modal,
 } from '@carbon/react'
 import {
-    CheckmarkFilled,
-    ErrorFilled,
     Barcode,
     ArrowRight,
-    ShieldAlert,
     Box,
+    Search,
 } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
@@ -210,60 +211,95 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
 
     return (
         <ProcessScreen icon={Box} title="Product Pickup" subtitle="Issue P-material into Finishing" date={today} time={timeStr} onCancel={onCancel}>
-            <div className="flex flex-col gap-4 max-w-2xl">
+            <Stack gap={5}>
                 {error && (
                     <InlineNotification
                         kind="error"
-                        title={error}
                         lowContrast
                         hideCloseButton
+                        title="Cannot continue"
+                        subtitle={error}
                     />
                 )}
 
-                {/* Scan lot */}
-                <form onSubmit={handleLotScan} className="flex gap-2 items-end">
-                    <div className="flex-1">
-                        <label className="text-xs uppercase tracking-wide opacity-70 block mb-1">Scan Lot / Batch</label>
-                        <div className="relative">
-                            <Barcode size={16} className="absolute left-2 top-1/2 -translate-y-1/2 opacity-50" />
-                            <TextInput
-                                id="lot-scan"
-                                labelText=""
-                                ref={lotInputRef}
-                                value={lotScan}
-                                onChange={e => setLotScan(e.target.value)}
-                                placeholder="Scan P-lot…"
-                                className="pl-8 font-mono"
-                                disabled={!!ctx}
-                            />
-                        </div>
-                    </div>
-                    {!ctx && (
-                        <Button type="submit" disabled={isValidating} kind="primary">
-                            {isValidating ? <InlineLoading /> : 'Resolve'}
-                        </Button>
-                    )}
-                    {ctx && <Button type="button" kind="secondary" onClick={reset}>Reset</Button>}
-                </form>
+                {/* Lot scan */}
+                <Tile>
+                    <Stack gap={4}>
+                        <form onSubmit={handleLotScan}>
+                            <Stack gap={4}>
+                                <TextInput
+                                    id="lot-scan"
+                                    labelText="Scan Lot / Batch"
+                                    ref={lotInputRef}
+                                    value={lotScan}
+                                    onChange={e => setLotScan(e.target.value)}
+                                    placeholder="Scan P-lot…"
+                                    disabled={!!ctx}
+                                />
+                                <div className="spp-row">
+                                    {!ctx && (
+                                        <Button
+                                            type="submit"
+                                            kind="primary"
+                                            size="md"
+                                            renderIcon={isValidating ? undefined : Search}
+                                            disabled={isValidating || !lotScan.trim()}
+                                        >
+                                            {isValidating ? <InlineLoading description="Resolving…" /> : 'Resolve'}
+                                        </Button>
+                                    )}
+                                    {ctx && (
+                                        <Button type="button" kind="secondary" size="md" onClick={reset}>
+                                            Reset
+                                        </Button>
+                                    )}
+                                </div>
+                            </Stack>
+                        </form>
+                    </Stack>
+                </Tile>
 
                 {ctx && (
                     <Tile>
-                        <div className="flex flex-col gap-4 pt-2">
+                        <Stack gap={5}>
                             {/* Resolved context */}
-                            <div className="grid grid-cols-2 gap-3 text-sm">
-                                <div><span className="opacity-60">Item</span><p className="font-mono font-semibold">{ctx.item}</p></div>
-                                <div><span className="opacity-60">Mould</span><p className="font-mono font-semibold">{ctx.mould}</p></div>
-                                <div><span className="opacity-60">Batch</span><p className="font-mono font-semibold">{ctx.batch_no}</p></div>
-                                <div><span className="opacity-60">Available</span><p className="font-mono font-semibold">{Number(ctx.available_qty ?? 0).toFixed(3)} {ctx.stock_uom || 'Kg'}</p></div>
-                                <div className="col-span-2"><span className="opacity-60">Stage</span><p className="font-semibold">{ctx.is_first_pickup ? 'First pickup (F1-Store → F1-Finishing)' : `Re-tag (after ${ctx.previous_operation})`}</p></div>
+                            <div className="spp-field-row">
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Item</span>
+                                    <span className="spp-kv__value">{ctx.item}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Mould</span>
+                                    <span className="spp-kv__value">{ctx.mould}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Batch</span>
+                                    <span className="spp-kv__value">{ctx.batch_no}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Available</span>
+                                    <span className="spp-kv__value">{Number(ctx.available_qty ?? 0).toFixed(3)} {ctx.stock_uom || 'Kg'}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Stage</span>
+                                    <span className="spp-kv__value">{ctx.is_first_pickup ? 'First pickup (F1-Store → F1-Finishing)' : `Re-tag (after ${ctx.previous_operation})`}</span>
+                                </div>
                             </div>
 
                             {/* Operation route progress */}
-                            <div className="flex flex-wrap gap-1 items-center text-xs">
+                            <div className="spp-row">
                                 {ctx.operations.map((op, i) => (
-                                    <span key={op} className="flex items-center gap-1">
-                                        <span className={`px-2 py-0.5 rounded ${ctx.operations_done.includes(op) ? 'bg-green-100 text-green-700' : op === operation ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>{op}</span>
-                                        {i < ctx.operations.length - 1 && <ArrowRight size={12} className="opacity-40" />}
+                                    <span key={op} className="spp-row">
+                                        <Tag
+                                            type={
+                                                ctx.operations_done.includes(op) ? 'green'
+                                                    : op === operation ? 'blue'
+                                                        : 'gray'
+                                            }
+                                        >
+                                            {op}
+                                        </Tag>
+                                        {i < ctx.operations.length - 1 && <ArrowRight size={12} />}
                                     </span>
                                 ))}
                             </div>
@@ -271,81 +307,110 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
                             {ctx.has_pending_customer_inspection ? (
                                 <InlineNotification
                                     kind="warning"
-                                    title="One or more operations on this lot require an SPP QC inspection. Open Customer Inspection to clear the gate before picking those ops."
                                     lowContrast
                                     hideCloseButton
+                                    title="Inspection gate"
+                                    subtitle="One or more operations on this lot require an SPP QC inspection. Open Customer Inspection to clear the gate before picking those ops."
                                 />
                             ) : null}
-                            <div>
-                                <label className="text-xs uppercase tracking-wide opacity-70 block mb-1">Operation</label>
-                                <Select
-                                    id="operation-select"
-                                    labelText=""
-                                    value={operation}
-                                    onChange={e => setOperation(e.target.value)}
-                                >
-                                    <SelectItem value="" text="Select operation" />
-                                    {ctx.operations.map(op => (
-                                        <SelectItem
-                                            key={op}
-                                            value={op}
-                                            text={op}
-                                            disabled={ctx.operations_done.includes(op)}
-                                        />
-                                    ))}
-                                </Select>
-                            </div>
-                            <div>
-                                <TextInput
-                                    id="employee-input"
-                                    labelText="Issued To (Employee)"
-                                    ref={empInputRef}
-                                    value={employee}
-                                    onChange={e => setEmployee(e.target.value)}
-                                    placeholder="Scan employee ID…"
-                                    className="font-mono"
-                                />
-                            </div>
-                            <div>
-                                <TextInput
-                                    id="weight-input"
-                                    labelText="Issued Weight (Kg)"
-                                    value={weight}
-                                    onChange={e => setWeight(e.target.value)}
-                                    placeholder="0.000"
-                                    type="number"
-                                    step="0.001"
-                                    className="font-mono"
-                                />
-                            </div>
-                            <Button onClick={handleSubmit} disabled={isSubmitting} kind="primary" className="mt-2">
-                                {isSubmitting ? <InlineLoading description="Issuing..." /> : 'Issue to Finishing'}
-                            </Button>
-                        </div>
-                    </Tile>
-                )}
 
-                {showResultModal && submissionResult && (
-                    <Tile>
-                        <div>
-                            <div className="flex items-center gap-2 mb-3">
-                                {submissionResult.status === 'Success' ? <CheckmarkFilled size={20} className="text-green-600" /> : <InlineLoading />}
-                                <span className="font-semibold">{submissionResult.status}</span>
-                                <span className="font-mono text-xs opacity-60">{submissionResult.reference_id}</span>
+                            <Select
+                                id="operation-select"
+                                labelText="Operation"
+                                value={operation}
+                                onChange={e => setOperation(e.target.value)}
+                            >
+                                <SelectItem value="" text="Select operation" />
+                                {ctx.operations.map(op => (
+                                    <SelectItem
+                                        key={op}
+                                        value={op}
+                                        text={op}
+                                        disabled={ctx.operations_done.includes(op)}
+                                    />
+                                ))}
+                            </Select>
+
+                            <TextInput
+                                id="employee-input"
+                                labelText="Issued To (Employee)"
+                                ref={empInputRef}
+                                value={employee}
+                                onChange={e => setEmployee(e.target.value)}
+                                placeholder="Scan employee ID…"
+                            />
+
+                            <TextInput
+                                id="weight-input"
+                                labelText="Issued Weight (Kg)"
+                                value={weight}
+                                onChange={e => setWeight(e.target.value)}
+                                placeholder="0.000"
+                                type="number"
+                                step="0.001"
+                            />
+
+                            <div className="spp-actions-end">
+                                <Button
+                                    kind="primary"
+                                    onClick={handleSubmit}
+                                    disabled={isSubmitting}
+                                    renderIcon={Barcode}
+                                >
+                                    {isSubmitting ? 'Processing…' : 'Issue to Finishing'}
+                                </Button>
                             </div>
-                            {submissionResult.results.map((r: any) => (
-                                <div key={r.target} className="flex items-center justify-between text-sm py-1">
-                                    <span>{r.target}</span>
-                                    <span className={r.status === 'Success' ? 'text-green-600' : r.status === 'Failed' ? 'text-red-600' : 'opacity-60'}>{r.status}</span>
-                                </div>
-                            ))}
-                            {submissionResult.status === 'Success' && (
-                                <Button kind="primary" className="mt-3 w-full" onClick={() => { setShowResultModal(false); reset(); onComplete?.() }}>Next Lot</Button>
-                            )}
-                        </div>
+                        </Stack>
                     </Tile>
                 )}
-            </div>
+            </Stack>
+
+            {/* Submission result modal */}
+            <Modal
+                open={showResultModal}
+                onRequestClose={() => { setShowResultModal(false); reset(); onComplete?.() }}
+                primaryButtonText="Next Lot"
+                onRequestSubmit={() => { setShowResultModal(false); reset(); onComplete?.() }}
+                modalHeading="Pickup Issued"
+            >
+                <Stack gap={5}>
+                    {submissionResult && (
+                        <>
+                            {submissionResult.status === 'Success' ? (
+                                <InlineNotification
+                                    kind="success"
+                                    lowContrast
+                                    hideCloseButton
+                                    title="Pickup issued"
+                                    subtitle={`Reference ${submissionResult.reference_id}`}
+                                />
+                            ) : (
+                                <InlineNotification
+                                    kind="info"
+                                    lowContrast
+                                    hideCloseButton
+                                    title={submissionResult.status}
+                                    subtitle={`Reference ${submissionResult.reference_id}`}
+                                />
+                            )}
+                            <Stack gap={3}>
+                                {submissionResult.results.map((r: any) => (
+                                    <div key={r.target} className="spp-row spp-row--between">
+                                        <span>{r.target}</span>
+                                        {r.status === 'Pending' || r.status === 'Processing' ? (
+                                            <InlineLoading description={r.status} />
+                                        ) : (
+                                            <Tag type={r.status === 'Success' ? 'green' : r.status === 'Failed' ? 'red' : 'gray'}>
+                                                {r.status}
+                                            </Tag>
+                                        )}
+                                    </div>
+                                ))}
+                            </Stack>
+                        </>
+                    )}
+                </Stack>
+            </Modal>
         </ProcessScreen>
     )
 }

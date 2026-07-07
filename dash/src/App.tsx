@@ -1,4 +1,5 @@
 import { FrappeProvider, useFrappeAuth } from 'frappe-react-sdk'
+import { Grid, Column, Stack, Tile, InlineLoading, InlineNotification } from '@carbon/react'
 import { AppShell } from "@/components/carbon/AppShell"
 import { LoginPage } from "@/pages/LoginPage"
 import SettingsPage from "@/pages/SettingsPage"
@@ -46,11 +47,11 @@ function ProcessComponentLoader({ processCode, onComplete, onCancel }: ProcessCo
   )
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-full">Loading process...</div>
+    return <div className="spp-empty-state"><InlineLoading description="Loading process…" /></div>
   }
 
   if (error) {
-    return <div className="flex items-center justify-center h-full text-red-500">Error loading process: {error.message}</div>
+    return <div className="spp-empty-state"><InlineNotification kind="error" lowContrast hideCloseButton title="Error loading process" subtitle={error.message} /></div>
   }
 
   // Try component_name first (e.g. "MasterBatchMixingEntry"), fall back to processCode (e.g. "MASTER_BATCH_MIXING")
@@ -68,47 +69,43 @@ function ProcessComponentLoader({ processCode, onComplete, onCancel }: ProcessCo
 
 function DashboardContent({ onNavigate }: { onNavigate: (page: Page, processCode?: string) => void }) {
   return (
-    <main className="h-full overflow-auto p-4 lg:p-6 bg-muted/30 custom-scrollbar">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-[1600px] mx-auto">
-
-        {/* Left Column: Awareness & Pulse (8/12) */}
-        <div className="lg:col-span-8 flex flex-col gap-6">
-
-          {/* Top Row: Numeric Stats (Live Data) */}
-          <DashboardStats />
-
-          {/* Middle Row: Live Pulse & Shift Progress */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <ActivityPulse />
-            <div className="flex flex-col gap-6">
-              <ShiftProgress />
-              <div className="flex-1 p-6 border-4 border-primary/10 bg-primary/5 flex flex-col justify-center">
-                <h3 className="text-lg font-semibold uppercase tracking-tighter mb-2">Industrial Policy</h3>
-                <p className="text-[11px] font-bold opacity-70 leading-relaxed uppercase">
-                  All shopfloor transitions must be logged in real-time. Scan barcodes for 100% accuracy. Zero-shadow mode active for visibility.
-                </p>
-              </div>
+    <main className="spp-process-body spp-process-body--scrollable">
+      <Grid fullWidth>
+        {/* Left Column: Awareness & Pulse */}
+        <Column sm={4} md={8} lg={11}>
+          <Stack gap={6}>
+            <DashboardStats />
+            <div className="spp-field-row">
+              <ActivityPulse />
+              <Stack gap={6}>
+                <ShiftProgress />
+                <Tile>
+                  <Stack gap={3}>
+                    <h3 className="spp-section-title">Industrial Policy</h3>
+                    <p className="spp-text-secondary">
+                      All shopfloor transitions must be logged in real-time. Scan barcodes for 100% accuracy. Zero-shadow mode active for visibility.
+                    </p>
+                  </Stack>
+                </Tile>
+              </Stack>
             </div>
-          </div>
-        </div>
+          </Stack>
+        </Column>
 
-        {/* Right Column: Actions & Alerts (4/12) */}
-        <div className="lg:col-span-4 flex flex-col gap-6">
-
-          {/* Quick Actions Grid */}
-          <section className="flex flex-col gap-3">
-            <h4 className="text-mini font-bold uppercase tracking-[0.2em] opacity-50 ml-1">Quick Start Commands</h4>
-            <QuickActions onNavigate={onNavigate} />
-          </section>
-
-          {/* Critical Alerts */}
-          <MaterialWatch />
-
-          {/* System Pulse */}
-          <SyncHealth />
-
-        </div>
-      </div>
+        {/* Right Column: Actions & Alerts */}
+        <Column sm={4} md={8} lg={5}>
+          <Stack gap={6}>
+            <section>
+              <Stack gap={3}>
+                <h4 className="spp-section-title">Quick Start Commands</h4>
+                <QuickActions onNavigate={onNavigate} />
+              </Stack>
+            </section>
+            <MaterialWatch />
+            <SyncHealth />
+          </Stack>
+        </Column>
+      </Grid>
     </main>
   )
 }
@@ -157,8 +154,8 @@ function App() {
   // Show loading state
   if (isLoading || !authChecked) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-muted">
-        <div className="text-lg">Loading...</div>
+      <div className="spp-centered-page">
+        <InlineLoading description="Loading…" />
       </div>
     )
   }

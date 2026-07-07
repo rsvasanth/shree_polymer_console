@@ -1,6 +1,6 @@
 import { useFrappeGetDoc } from "frappe-react-sdk"
-import { Activity, CheckmarkFilled, ShieldAlert, Chip } from "@carbon/icons-react"
-import { Tile } from "@carbon/react"
+import { Chip } from "@carbon/icons-react"
+import { Tile, Tag, Stack } from "@carbon/react"
 import { formatDistanceToNow } from "date-fns"
 
 // Guard: a malformed last_health_check (e.g. "0000-00-00 00:00:00" from MySQL,
@@ -20,41 +20,41 @@ export function SyncHealth() {
     const isOnline = settings.connection_status === 'Online'
 
     return (
-        <Tile className="bg-background/50 p-0">
-            <div className="border-b-2 border-primary/10 py-3 px-4">
-                <div className="text-sm font-semibold uppercase tracking-widest flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <Chip size={16} className="text-blue-500" />
-                        System Health
+        <Tile>
+            <Stack gap={5}>
+                <div className="spp-row spp-row--between">
+                    <div className="spp-row">
+                        <Chip size={16} />
+                        <span className="spp-section-title">System Health</span>
                     </div>
-                    {isOnline ? (
-                        <CheckmarkFilled size={16} className="text-emerald-500" />
-                    ) : (
-                        <ShieldAlert size={16} className="text-rose-500" />
-                    )}
-                </div>
-            </div>
-            <div className="p-4 space-y-4">
-                <div className="flex items-center justify-between">
-                    <span className="text-mini font-bold uppercase opacity-60">Connection</span>
-                    <span className={`text-xs font-semibold uppercase ${isOnline ? 'text-emerald-500' : 'text-rose-500'}`}>
+                    <Tag type={isOnline ? 'green' : 'red'}>
                         {settings.connection_status || 'Unknown'}
-                    </span>
+                    </Tag>
                 </div>
-                <div className="flex items-center justify-between">
-                    <span className="text-mini font-bold uppercase opacity-60">Last Pulse</span>
-                    <span className="text-xs font-semibold uppercase tabular-nums">
-                        {safeFormatRelative(settings.last_health_check)}
-                    </span>
-                </div>
-                <div className="flex flex-col gap-1 border-t border-primary/5 pt-3">
-                    <span className="text-mini font-bold uppercase opacity-60">Engine Status</span>
-                    <div className="flex items-center gap-2">
-                        <div className={`h-2 w-2 rounded-full ${settings.auto_sync_enabled ? 'bg-emerald-500 animate-pulse' : 'bg-slate-500'}`} />
-                        <span className="text-mini font-semibold uppercase truncate">{settings.background_sync_status || 'IDLE'}</span>
+
+                <Stack gap={3}>
+                    <div className="spp-row spp-row--between">
+                        <span className="spp-kv__label">Connection</span>
+                        <span className="spp-kv__value">
+                            {settings.connection_status || 'Unknown'}
+                        </span>
                     </div>
-                </div>
-            </div>
+
+                    <div className="spp-row spp-row--between">
+                        <span className="spp-kv__label">Last Pulse</span>
+                        <span className="spp-kv__value">
+                            {safeFormatRelative(settings.last_health_check)}
+                        </span>
+                    </div>
+
+                    <div className="spp-row spp-row--between">
+                        <span className="spp-kv__label">Engine Status</span>
+                        <Tag type={settings.auto_sync_enabled ? 'green' : 'gray'}>
+                            {settings.background_sync_status || 'IDLE'}
+                        </Tag>
+                    </div>
+                </Stack>
+            </Stack>
         </Tile>
     )
 }

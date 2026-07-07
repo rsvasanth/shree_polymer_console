@@ -1,7 +1,7 @@
 import * as React from "react"
 import type { ComponentType } from 'react'
-type IconComponent = ComponentType<{ size?: number | string; className?: string }>
-import { cn } from "@/lib/utils"
+
+type IconComponent = ComponentType<{ size?: number | string }>
 
 export interface ProcessHeaderProps {
   icon: IconComponent
@@ -24,13 +24,11 @@ export function ProcessHeaderTimestamp({
   value,
 }: ProcessHeaderTimestampProps) {
   return (
-    <div className="flex flex-col items-end gap-0.5">
-      <label className="text-mini text-muted-foreground flex items-center gap-1">
-        <Icon className="h-3 w-3" aria-hidden="true" /> {label}
-      </label>
-      <span className="font-medium text-sm text-foreground tabular">
-        {value}
+    <div className="spp-kv">
+      <span className="spp-kv__label">
+        <Icon size={12} aria-hidden="true" /> {label}
       </span>
+      <span className="spp-kv__value">{value}</span>
     </div>
   )
 }
@@ -41,34 +39,24 @@ export function ProcessHeader({
   subtitle,
   actions,
   children,
-  className,
 }: ProcessHeaderProps) {
   return (
-    <header
-      className={cn(
-        "px-4 py-3 bg-card border-b border-border space-y-3",
-        className
-      )}
-    >
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="size-9 flex items-center justify-center bg-primary text-primary-foreground rounded-sm shrink-0">
-            <Icon className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div className="space-y-0.5">
-            <h2 className="text-base font-semibold leading-tight text-foreground">
-              {title}
-            </h2>
-            {subtitle && (
-              <div className="text-mini text-muted-foreground">
-                {subtitle}
-              </div>
-            )}
-          </div>
+    <header className="spp-process-header">
+      <div className="spp-process-header__title-block">
+        <span className="spp-process-header__icon">
+          <Icon size={20} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="spp-process-header__title">{title}</h2>
+          {subtitle && (
+            <p className="spp-process-header__subtitle">{subtitle}</p>
+          )}
         </div>
-        {actions && <div className="flex items-center gap-2">{actions}</div>}
       </div>
-      {children}
+      {actions && (
+        <div className="spp-process-header__actions">{actions}</div>
+      )}
+      {children && <div>{children}</div>}
     </header>
   )
 }

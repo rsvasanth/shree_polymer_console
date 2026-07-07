@@ -2,11 +2,26 @@ import { useState, useEffect, useRef } from 'react'
 import { useFrappePostCall, useFrappeAuth } from 'frappe-react-sdk'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import { useUserInfo } from '@/hooks/useUserInfo'
-import { Button, Tag, InlineNotification, TextInput, TextArea, Tile, Modal, InlineLoading } from '@carbon/react'
+import {
+    Button,
+    Tag,
+    InlineNotification,
+    TextInput,
+    TextArea,
+    Tile,
+    Modal,
+    InlineLoading,
+    Stack,
+    StructuredListWrapper,
+    StructuredListHead,
+    StructuredListRow,
+    StructuredListCell,
+    StructuredListBody,
+} from '@carbon/react'
 import {
     User, Chemistry, Scales, CheckmarkFilled,
-    WarningFilled, Search, Package, DataBase, Time,
-    WarningAlt, RecentlyViewed, Printer, Document, ChevronRight, Security, UserFollow
+    Search, Package, Time,
+    WarningAlt, RecentlyViewed, Printer, Document,
 } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
@@ -569,80 +584,81 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
     if (isLoading) {
         return (
-            <div className="flex items-center justify-center h-full">
-                <p className="text-muted-foreground animate-pulse">Loading process template...</p>
-            </div>
+            <Tile>
+                <InlineLoading description="Loading process template..." />
+            </Tile>
         )
     }
 
     if (!template) {
         return (
-            <div className="p-6 text-center">
+            <Stack gap={5}>
                 <InlineNotification
                     kind="error"
                     lowContrast
                     hideCloseButton
                     title="Error"
                     subtitle={`Failed to load process template for ${processCode}`}
-                    className="mb-4"
                 />
                 <Button kind="ghost" onClick={onCancel}>Back to Dashboard</Button>
-            </div>
+            </Stack>
         )
     }
 
-    // ─── Render ────────────────────────────────────────────────────────────────
-
-    // History panel — fixed right-side panel replacing Sheet
+    // ─── History panel ────────────────────────────────────────────────────────
+    // Gap report: no spp-* helper exists for a fixed-position side drawer.
+    // Approximated as an inline tile section that appears in the body when open.
     const historyPanel = isHistoryOpen && (
-        <div className="fixed inset-y-0 right-0 z-50 w-[450px] sm:w-[540px] bg-slate-50 border-l-4 border-blue-600 flex flex-col shadow-xl">
-            <div className="p-6 bg-blue-600 text-white flex items-center justify-between">
-                <div className="font-semibold uppercase tracking-tighter flex items-center gap-2">
-                    <RecentlyViewed size={20} /> Recent Inspections
+        <Tile>
+            <Stack gap={4}>
+                <div className="spp-row spp-row--between">
+                    <h3 className="spp-section-title">
+                        <RecentlyViewed size={20} /> Recent Inspections
+                    </h3>
+                    <Button kind="ghost" size="sm" onClick={() => setIsHistoryOpen(false)}>
+                        Close
+                    </Button>
                 </div>
-                <button onClick={() => setIsHistoryOpen(false)} className="text-white/70 hover:text-white text-xl font-bold">×</button>
-            </div>
-            <div className="p-4 space-y-3 overflow-y-auto flex-1">
-                {history.length === 0 ? (
-                    <div className="text-center py-20 text-slate-400">
-                        <Document size={48} className="mx-auto mb-4 opacity-20" />
-                        <p className="font-bold">No recent inspections found</p>
-                    </div>
-                ) : (
-                    history.map((entry, idx) => (
-                        <div key={idx} className="bg-white p-4 rounded-sm border-2 border-slate-200 shadow-sm hover:border-blue-600 transition-all group">
-                            <div className="flex justify-between items-start mb-3">
-                                <div>
-                                    <div className="text-mini font-semibold text-blue-600 uppercase tracking-widest mb-0.5">{entry.name}</div>
-                                    <div className="text-sm font-semibold text-slate-800 leading-tight">{entry.item_name}</div>
-                                    <div className="text-tiny font-bold text-slate-400 uppercase">{entry.item_code}</div>
-                                </div>
-                                <Tag className={entry.status === 'Accepted' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}>
-                                    {entry.status}
-                                </Tag>
+                <div className="spp-scroll">
+                    <Stack gap={3}>
+                        {history.length === 0 ? (
+                            <div className="spp-empty-state">
+                                <Document size={48} />
+                                <p className="spp-text-secondary">No recent inspections found</p>
                             </div>
-                            <hr className="border-border my-2 opacity-50" />
-                            <div className="grid grid-cols-2 gap-2 text-mini text-slate-500 font-bold mb-3">
-                                <div className="flex items-center gap-1"><Time size={12} /> {format(new Date(entry.inspected_at), 'dd MMM, HH:mm')}</div>
-                                <div className="flex items-center gap-1 justify-end"><User size={12} /> {entry.operator_id}</div>
-                                <div className="flex items-center gap-1"><Package size={12} /> {entry.spp_batch_no}</div>
-                                <div className="flex items-center gap-1 justify-end"><Scales size={12} /> {entry.transfer_qty?.toFixed(3)} Kg</div>
-                            </div>
-                            <Button
-                                kind="ghost"
-                                size="sm"
-                                className="w-full font-semibold uppercase text-mini h-8 gap-2 border-2 hover:bg-slate-50 rounded-lg"
-                                onClick={() => handleReprint(entry)}
-                                renderIcon={Printer}
-                            >
-                                Reprint Barcode
-                            </Button>
-                        </div>
-                    ))
-                )}
-            </div>
-        </div>
+                        ) : (
+                            history.map((entry, idx) => (
+                                <Tile key={idx}>
+                                    <Stack gap={3}>
+                                        <div className="spp-row spp-row--between">
+                                            <span className="spp-section-title">{entry.name}</span>
+                                            <Tag type={entry.status === 'Accepted' ? 'green' : 'red'}>{entry.status}</Tag>
+                                        </div>
+                                        <span className="spp-text-secondary">{entry.item_name}</span>
+                                        <div className="spp-row">
+                                            <span className="spp-kv">
+                                                <span className="spp-kv__label">Inspector</span>
+                                                <span className="spp-kv__value">{entry.operator_id}</span>
+                                            </span>
+                                            <span className="spp-kv">
+                                                <span className="spp-kv__label">Transfer</span>
+                                                <span className="spp-kv__value">{entry.transfer_qty?.toFixed(3)} Kg</span>
+                                            </span>
+                                        </div>
+                                        <Button kind="ghost" size="sm" renderIcon={Printer} onClick={() => handleReprint(entry)}>
+                                            Reprint Barcode
+                                        </Button>
+                                    </Stack>
+                                </Tile>
+                            ))
+                        )}
+                    </Stack>
+                </div>
+            </Stack>
+        </Tile>
     )
+
+    // ─── Render ────────────────────────────────────────────────────────────────
 
     return (
         <ProcessScreen
@@ -659,15 +675,14 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                     size="sm"
                     kind="ghost"
                     onClick={() => setIsHistoryOpen(true)}
-                    className="h-9 px-4 bg-transparent text-white border-slate-600 hover:bg-slate-800 hover:text-white gap-2"
                     renderIcon={RecentlyViewed}
                 >
-                    <span className="text-xs font-semibold uppercase tracking-widest">History</span>
+                    History
                 </Button>
             }
             onCancel={onCancel}
             primaryAction={{
-                label: 'Submit',
+                label: isSubmitting ? 'Processing…' : 'Submit',
                 onClick: handleSubmit,
                 disabled: isSubmitting || !compoundInfo || !operatorName || readings.some(r => r.observed === '') || (compoundInfo?.is_retest && !retestReason.trim()) || (noEnoughAging && !approverName),
                 loading: isSubmitting,
@@ -679,9 +694,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         <span>Sample {sampleWeight || '—'}g</span>
                         <span>Transfer {transferQty.toFixed(3)} Kg</span>
                         {status && (
-                            <Tag className={`text-[10px] font-semibold px-2 py-0 h-4 ${status === 'Accepted' ? 'bg-emerald-600' : 'bg-rose-600'} text-white`}>
-                                {status}
-                            </Tag>
+                            <Tag type={status === 'Accepted' ? 'green' : 'red'}>{status}</Tag>
                         )}
                     </>
                 ),
@@ -689,7 +702,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             } : undefined}
             bodyScrollable
         >
-
             {/* History panel */}
             {historyPanel}
 
@@ -705,88 +717,70 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 size="lg"
                 passiveModal
             >
-                <div className="space-y-6 py-4">
-                    <div className="flex items-center gap-3 mb-2">
-                        <div className={`h-10 w-10 rounded-full flex items-center justify-center ${submissionResult?.status === 'Failed' ? 'bg-orange-500/10' : 'bg-green-500/10'}`}>
-                            {submissionResult?.status === 'Failed'
-                                ? <WarningFilled size={24} className="text-orange-600" />
-                                : <CheckmarkFilled size={24} className="text-green-600" />}
-                        </div>
-                        <p className="text-sm text-muted-foreground">Reference ID: <span className="font-mono font-bold text-primary">{submissionResult?.reference_id}</span></p>
-                    </div>
+                <Stack gap={5}>
+                    <InlineNotification
+                        kind={submissionResult?.status === 'Failed' ? 'warning' : 'success'}
+                        lowContrast
+                        hideCloseButton
+                        title={submissionResult?.status === 'Failed' ? 'Submission failed' : 'Inspection submitted'}
+                        subtitle={`Reference ID: ${submissionResult?.reference_id ?? ''}`}
+                    />
 
-                    {/* Summary grid */}
-                    <div className="grid grid-cols-3 gap-4">
-                        <div className="p-4 rounded-sm bg-muted/30 border">
-                            <span className="text-mini uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Item</span>
-                            <div className="font-semibold text-sm truncate">{compoundInfo?.item_code}</div>
-                            <div className="text-mini text-muted-foreground mt-1">{compoundInfo?.batch_no}</div>
-                        </div>
-                        <div className="p-4 rounded-sm bg-muted/30 border">
-                            <span className="text-mini uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Sample Wt.</span>
-                            <div className="text-2xl font-semibold">{sampleWeight}<span className="text-sm font-bold text-muted-foreground ml-1">g</span></div>
-                        </div>
-                        <div className="p-4 rounded-sm bg-muted/30 border">
-                            <span className="text-mini uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Result</span>
-                            <Tag className={`text-sm font-semibold ${status === 'Accepted' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>{status || '–'}</Tag>
-                            {status === 'Accepted' && <div className="text-mini text-muted-foreground mt-1">→ {opsTargetWarehouse}</div>}
-                        </div>
+                    {/* Summary */}
+                    <div className="spp-field-row">
+                        <Tile>
+                            <Stack gap={2}>
+                                <span className="spp-kv__label">Item</span>
+                                <span className="spp-kv__value">{compoundInfo?.item_code}</span>
+                                <span className="spp-text-secondary">{compoundInfo?.batch_no}</span>
+                            </Stack>
+                        </Tile>
+                        <Tile>
+                            <Stack gap={2}>
+                                <span className="spp-kv__label">Sample Weight</span>
+                                <span className="spp-kv__value">{sampleWeight} g</span>
+                            </Stack>
+                        </Tile>
+                        <Tile>
+                            <Stack gap={2}>
+                                <span className="spp-kv__label">Result</span>
+                                {status && <Tag type={status === 'Accepted' ? 'green' : 'red'}>{status}</Tag>}
+                                {status === 'Accepted' && <span className="spp-text-secondary">→ {opsTargetWarehouse}</span>}
+                            </Stack>
+                        </Tile>
                     </div>
 
                     {submissionResult?.name && (
-                        <div className="flex flex-col items-center justify-center p-8 bg-blue-50/50 rounded-sm border-2 border-dashed border-blue-200">
-                            <div className="text-mini font-semibold text-blue-600 uppercase tracking-widest mb-1">Unique Reference ID</div>
-                            <div className="text-2xl font-semibold text-blue-900 font-mono tracking-tighter">
-                                {submissionResult.name}
-                            </div>
-                        </div>
+                        <Tile>
+                            <Stack gap={2}>
+                                <span className="spp-kv__label">Unique Reference ID</span>
+                                <span className="spp-section-title">{submissionResult.name}</span>
+                            </Stack>
+                        </Tile>
                     )}
 
                     {/* Per-target sync status */}
-                    <div className="space-y-3">
-                        <span className="text-mini font-semibold uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
-                            <Search size={12} />
-                            Orchestration Status
-                        </span>
+                    <Stack gap={3}>
+                        <span className="spp-kv__label">Orchestration Status</span>
                         {(submissionResult?.results || []).map((res: any, idx: number) => (
-                            <div key={idx} className={`flex items-center justify-between p-4 rounded-sm border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' :
-                                res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' :
-                                res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'
-                                }`}>
-                                <div className="flex items-center gap-4">
-                                    <div className={`h-10 w-10 rounded-sm flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' :
-                                        res.status === 'Processing' ? 'bg-orange-500/10 border-orange-500/20 text-orange-600' :
-                                        res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'
-                                        }`}>
-                                        {res.target === 'Legacy' ? <DataBase size={20} /> : <Package size={20} />}
-                                    </div>
-                                    <div>
-                                        <div className="text-xs font-semibold uppercase tracking-tight">{res.target} System</div>
-                                        <div className="text-mini font-semibold text-muted-foreground uppercase opacity-60 tracking-tighter">
-                                            {res.status === 'Processing' ? 'Synchronizing payload...' :
-                                                res.status === 'Pending' ? 'Queued for delivery' :
-                                                res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}
-                                        </div>
-                                    </div>
-                                </div>
-                                <Tag className={`font-semibold uppercase tracking-tighter text-tiny h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' :
-                                    res.status === 'Processing' ? 'bg-orange-500 text-white animate-pulse' :
-                                        res.status === 'Pending' ? 'bg-slate-500 text-white' : 'bg-red-500 text-white'
-                                    }`}>
-                                    {res.status}
-                                </Tag>
+                            <div key={idx} className="spp-row spp-row--between">
+                                <span className="spp-kv__value">{res.target} System</span>
+                                {res.status === 'Pending' || res.status === 'Processing' ? (
+                                    <InlineLoading description={res.status} />
+                                ) : (
+                                    <Tag type={res.status === 'Success' ? 'green' : 'red'}>{res.status}</Tag>
+                                )}
                             </div>
                         ))}
-                    </div>
+                    </Stack>
 
-                    <div className="flex gap-2 justify-between">
-                        <Button kind="ghost" className="font-bold border-2" onClick={() => { setShowResultModal(false); onComplete?.(submissionResult) }}>
+                    <div className="spp-row spp-row--between">
+                        <Button kind="ghost" onClick={() => { setShowResultModal(false); onComplete?.(submissionResult) }}>
                             Close
                         </Button>
-                        <div className="flex gap-2">
+                        <div className="spp-row">
                             {submissionResult?.status === 'Success' && (
-                                <Button kind="primary" className="bg-blue-600 hover:bg-blue-700 font-bold uppercase tracking-wide gap-2"
-                                    renderIcon={Printer}
+                                <Button kind="secondary" renderIcon={Printer}
                                     onClick={() => handleReprint({
                                         item_name: compoundInfo?.item_name,
                                         item_code: compoundInfo?.item_code,
@@ -800,110 +794,13 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                     Reprint Label
                                 </Button>
                             )}
-                            <Button kind="primary" className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8"
-                                onClick={() => { setShowResultModal(false); onComplete?.(submissionResult) }}>
+                            <Button kind="primary" onClick={() => { setShowResultModal(false); onComplete?.(submissionResult) }}>
                                 Continue
                             </Button>
                         </div>
                     </div>
-                </div>
+                </Stack>
             </Modal>
-
-            {/* ── Submitting overlay ── */}
-            {isSubmitting && (
-                <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">
-                    <div className="flex flex-col items-center gap-6 p-8 rounded-sm bg-card border">
-                        <div className="relative">
-                            <div className="h-16 w-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-                            <Chemistry className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-6 w-6 text-primary animate-pulse" />
-                        </div>
-                        <div className="text-center space-y-2">
-                            <h3 className="text-lg font-bold tracking-tight">Recording Inspection</h3>
-                            <p className="text-sm text-muted-foreground max-w-[200px]">Syncing with Legacy and Ops ERP...</p>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* ─── Body ─── */}
-            <>
-
-                {/* Scan Zone — Inspector + Barcode */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    {/* Operator */}
-                    <div className="space-y-2">
-                        <span className="text-mini uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-1">
-                            <User size={12} /> Compound Inspector
-                        </span>
-                        <div className="flex flex-col sm:flex-row gap-2">
-                            <div className="flex-1 flex gap-2">
-                                <TextInput
-                                    id="operator-input"
-                                    labelText=""
-                                    placeholder="Scan Inspector ID..."
-                                    value={operatorId}
-                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOperatorId(e.target.value)}
-                                    onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleOperatorScan()}
-                                    disabled={!!operatorName}
-                                    className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-sm shadow-none transition-all"
-                                />
-                                <Button
-                                    kind="ghost"
-                                    onClick={handleOperatorScan}
-                                    disabled={!!operatorName}
-                                    className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-sm transition-all"
-                                    renderIcon={operatorName ? CheckmarkFilled : Search}
-                                    iconDescription="Scan operator"
-                                    hasIconOnly
-                                />
-                            </div>
-                            {operatorName && (
-                                <Tag className="h-12 px-4 text-sm font-bold bg-green-500 text-white border-0 rounded-sm flex items-center gap-2 shrink-0 max-w-[240px]">
-                                    <CheckmarkFilled size={16} className="shrink-0" />
-                                    <span className="truncate">{operatorName}</span>
-                                </Tag>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Compound Barcode */}
-                    <div className="space-y-2">
-                        <span className="text-mini uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-1">
-                            <Chemistry size={12} /> Compound Barcode
-                        </span>
-                        <div className="flex flex-col sm:flex-row gap-2">
-                            <div className="flex-1 flex gap-2">
-                                <TextInput
-                                    id="barcode-input"
-                                    labelText=""
-                                    placeholder="Scan barcode..."
-                                    value={barcodeInput}
-                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBarcodeInput(e.target.value)}
-                                    onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleBarcodeScan()}
-                                    disabled={!!compoundInfo || !operatorName}
-                                    className="h-12 font-bold bg-slate-800 border-slate-700 focus:border-blue-500 text-white placeholder:text-slate-500 rounded-sm shadow-none transition-all"
-                                />
-                                <Button
-                                    kind="ghost"
-                                    onClick={handleBarcodeScan}
-                                    disabled={!!compoundInfo || !operatorName}
-                                    className="h-12 w-12 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 rounded-sm transition-all"
-                                    renderIcon={compoundInfo ? CheckmarkFilled : Search}
-                                    iconDescription="Scan barcode"
-                                    hasIconOnly
-                                />
-                            </div>
-                            {compoundInfo && (
-                                <Tag className="h-12 px-6 text-base font-semibold bg-blue-600 text-white border-0 rounded-sm flex items-center gap-3 shrink-0 max-w-[400px] animate-in slide-in-from-right-2 duration-300">
-                                    <div className="p-1 bg-white/20 rounded-lg">
-                                        <CheckmarkFilled size={20} className="text-white" />
-                                    </div>
-                                    <span className="truncate tracking-tight">{compoundInfo.batch_no}</span>
-                                </Tag>
-                            )}
-                        </div>
-                    </div>
-                </div>
 
             {/* ── Error banner ── */}
             {error && (
@@ -911,59 +808,140 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                     kind="error"
                     lowContrast
                     hideCloseButton
-                    title="Error"
+                    title="Cannot continue"
                     subtitle={error}
-                    className="animate-in zoom-in-95 duration-200"
                 />
             )}
 
+            {/* ── Scan Zone: Inspector + Barcode ── */}
+            <Tile>
+                <div className="spp-field-row">
+                    {/* Operator */}
+                    <Stack gap={3}>
+                        <span className="spp-kv__label">
+                            <User size={12} /> Compound Inspector
+                        </span>
+                        <div className="spp-row">
+                            <div className="spp-fill-column">
+                                <TextInput
+                                    id="operator-input"
+                                    labelText="Inspector ID"
+                                    placeholder="Scan Inspector ID..."
+                                    value={operatorId}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOperatorId(e.target.value)}
+                                    onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleOperatorScan()}
+                                    disabled={!!operatorName}
+                                />
+                            </div>
+                            <Button
+                                kind="ghost"
+                                onClick={handleOperatorScan}
+                                disabled={!!operatorName}
+                                renderIcon={operatorName ? CheckmarkFilled : Search}
+                                iconDescription="Scan operator"
+                                hasIconOnly
+                            />
+                        </div>
+                        {operatorName && (
+                            <Tag type="green">
+                                <CheckmarkFilled size={16} /> {operatorName}
+                            </Tag>
+                        )}
+                    </Stack>
+
+                    {/* Compound Barcode */}
+                    <Stack gap={3}>
+                        <span className="spp-kv__label">
+                            <Chemistry size={12} /> Compound Barcode
+                        </span>
+                        <div className="spp-row">
+                            <div className="spp-fill-column">
+                                <TextInput
+                                    id="barcode-input"
+                                    labelText="Compound barcode"
+                                    placeholder="Scan barcode..."
+                                    value={barcodeInput}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBarcodeInput(e.target.value)}
+                                    onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleBarcodeScan()}
+                                    disabled={!!compoundInfo || !operatorName}
+                                />
+                            </div>
+                            <Button
+                                kind="ghost"
+                                onClick={handleBarcodeScan}
+                                disabled={!!compoundInfo || !operatorName}
+                                renderIcon={compoundInfo ? CheckmarkFilled : Search}
+                                iconDescription="Scan barcode"
+                                hasIconOnly
+                            />
+                        </div>
+                        {compoundInfo && (
+                            <Tag type="blue">
+                                <CheckmarkFilled size={16} /> {compoundInfo.batch_no}
+                            </Tag>
+                        )}
+                    </Stack>
+                </div>
+            </Tile>
+
             {/* ── Body ── */}
             {!compoundInfo ? (
-                <Tile className="border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60 min-h-[300px]">
-                    <div className="h-max p-4 rounded-full bg-muted mb-4">
-                        <Chemistry size={48} className="text-muted-foreground" />
+                <Tile>
+                    <div className="spp-empty-state">
+                        <Chemistry size={48} />
+                        <h3 className="spp-section-title">Ready for Compound Inspection</h3>
+                        <p className="spp-text-secondary">
+                            Scan your Employee ID then scan the compound barcode to begin QC entry.
+                        </p>
                     </div>
-                    <h3 className="text-xl font-semibold mb-2">Ready for Compound Inspection</h3>
-                    <p className="max-w-[300px] text-sm text-muted-foreground">
-                        Scan your Employee ID then scan the compound barcode to begin QC entry.
-                    </p>
                 </Tile>
             ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="spp-columns">
 
                     {/* ── Left column ── */}
-                    <div className="lg:col-span-7 space-y-4">
+                    <div className="spp-fill-column">
 
                         {/* Compound details */}
                         <Tile>
-                            <div className="pb-3">
-                                <div className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
-                                    <Chemistry size={16} className="text-primary" />
-                                    Compound Details
+                            <Stack gap={4}>
+                                <h3 className="spp-section-title">
+                                    <Chemistry size={16} /> Compound Details
+                                </h3>
+                                <div className="spp-field-row">
+                                    <span className="spp-kv">
+                                        <span className="spp-kv__label">Item Code</span>
+                                        <span className="spp-kv__value">{compoundInfo.item_code}</span>
+                                    </span>
+                                    <span className="spp-kv">
+                                        <span className="spp-kv__label">Batch No.</span>
+                                        <span className="spp-kv__value">{compoundInfo.batch_no}</span>
+                                    </span>
                                 </div>
-                            </div>
-                            <div>
-                                <div className="grid grid-cols-2 gap-4 text-sm">
-                                    <div><span className="text-mini uppercase tracking-widest text-muted-foreground font-bold">Item Code</span><div className="font-semibold mt-0.5">{compoundInfo.item_code}</div></div>
-                                    <div><span className="text-mini uppercase tracking-widest text-muted-foreground font-bold">Batch No.</span><div className="font-mono font-bold mt-0.5">{compoundInfo.batch_no}</div></div>
 
-                                    <div className="col-span-2 my-2 p-4 bg-slate-50 border-2 border-blue-100 rounded-sm relative overflow-hidden group">
-                                        <div className="absolute top-0 right-0 p-2 opacity-10 group-hover:opacity-20 transition-opacity">
-                                            <Chemistry size={48} className="text-blue-900" />
-                                        </div>
-                                        <span className="text-mini uppercase tracking-[0.3em] text-blue-600 font-semibold flex items-center gap-2">
-                                            <div className="h-1.5 w-1.5 rounded-full bg-blue-600 animate-pulse" />
-                                            SPP Batch No. / Mix Barcode
-                                        </span>
-                                        <div className="font-mono text-3xl tracking-tighter text-blue-900 font-semibold mt-2 break-all leading-none selection:bg-blue-200">
-                                            {compoundInfo.spp_batch_no || compoundInfo.mix_barcode || '—'}
-                                        </div>
-                                    </div>
+                                <Tile>
+                                    <Stack gap={2}>
+                                        <span className="spp-kv__label">SPP Batch No. / Mix Barcode</span>
+                                        <span className="spp-section-title">{compoundInfo.spp_batch_no || compoundInfo.mix_barcode || '—'}</span>
+                                    </Stack>
+                                </Tile>
 
-                                    <div><span className="text-mini uppercase tracking-widest text-muted-foreground font-bold">Batch Qty</span><div className="font-semibold mt-0.5">{compoundInfo.qty} Kg</div></div>
-                                    <div><span className="text-mini uppercase tracking-widest text-muted-foreground font-bold">Warehouse</span><div className="font-medium text-xs mt-0.5 truncate">{compoundInfo.warehouse}</div></div>
-                                    <div><span className="text-mini uppercase tracking-widest text-muted-foreground font-bold">DC Receipt</span><div className="font-mono text-xs mt-0.5">{compoundInfo.dc_receipt_id || '—'}</div></div>
-                                    <div><span className="text-mini uppercase tracking-widest text-muted-foreground font-bold">QC Template</span><div className="font-mono text-xs mt-0.5">{compoundInfo.qc_template || '—'}</div></div>
+                                <div className="spp-field-row">
+                                    <span className="spp-kv">
+                                        <span className="spp-kv__label">Batch Qty</span>
+                                        <span className="spp-kv__value">{compoundInfo.qty} Kg</span>
+                                    </span>
+                                    <span className="spp-kv">
+                                        <span className="spp-kv__label">Warehouse</span>
+                                        <span className="spp-kv__value">{compoundInfo.warehouse}</span>
+                                    </span>
+                                    <span className="spp-kv">
+                                        <span className="spp-kv__label">DC Receipt</span>
+                                        <span className="spp-kv__value">{compoundInfo.dc_receipt_id || '—'}</span>
+                                    </span>
+                                    <span className="spp-kv">
+                                        <span className="spp-kv__label">QC Template</span>
+                                        <span className="spp-kv__value">{compoundInfo.qc_template || '—'}</span>
+                                    </span>
                                 </div>
 
                                 {/* Aging alert */}
@@ -974,255 +952,220 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                         hideCloseButton
                                         title="Aging insufficient"
                                         subtitle="Maturation Approver required"
-                                        className="mt-4"
                                     />
                                 )}
-                            </div>
+                            </Stack>
                         </Tile>
 
                         {/* Sample Weight + Cavity + Transfer Qty */}
                         <Tile>
-                            <div className="pb-3">
-                                <div className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
-                                    <Scales size={16} className="text-primary" />
-                                    Sample &amp; Cavity
-                                </div>
-                            </div>
-                            <div>
-                                <div className="grid grid-cols-3 gap-4">
-                                    <div className="space-y-1.5">
-                                        <span className="text-mini uppercase tracking-widest font-bold text-muted-foreground">
-                                            Sample Weight (g) <span className="text-red-500">*</span>
-                                        </span>
-                                        <TextInput
-                                            id="sample-weight-input"
-                                            labelText=""
-                                            type="number"
-                                            min="0"
-                                            max="100"
-                                            step="0.1"
-                                            placeholder="0.0"
-                                            value={sampleWeight}
-                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                                                const val = e.target.value;
-                                                if (parseFloat(val) > 100) {
-                                                    setSampleWeight('100');
-                                                } else {
-                                                    setSampleWeight(val);
-                                                }
-                                            }}
-                                            className="h-10 font-bold"
-                                            invalid={parseFloat(sampleWeight) > 100}
-                                            invalidText="Max 100g allowed"
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <span className="text-mini uppercase tracking-widest font-bold text-muted-foreground">
-                                            Cavity No. <span className="text-red-500">*</span>
-                                        </span>
-                                        <TextInput
-                                            id="cavity-no-input"
-                                            labelText=""
-                                            type="number"
-                                            min="1"
-                                            step="1"
-                                            placeholder="1"
-                                            value={cavityNo}
-                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCavityNo(e.target.value)}
-                                            className="h-10 font-bold"
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <span className="text-mini uppercase tracking-widest font-bold text-muted-foreground">Transfer Qty</span>
-                                        <div className="h-10 flex items-center px-3 bg-muted/50 rounded-md border">
-                                            <span className="font-semibold text-primary">{transferQty.toFixed(3)}</span>
-                                            <span className="text-xs text-muted-foreground ml-1">Kg</span>
-                                        </div>
-                                        <p className="text-mini text-muted-foreground">Batch − Sample</p>
+                            <Stack gap={4}>
+                                <h3 className="spp-section-title">
+                                    <Scales size={16} /> Sample &amp; Cavity
+                                </h3>
+                                <div className="spp-field-row">
+                                    <TextInput
+                                        id="sample-weight-input"
+                                        labelText="Sample Weight (g)"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        step="0.1"
+                                        placeholder="0.0"
+                                        value={sampleWeight}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                                            const val = e.target.value;
+                                            if (parseFloat(val) > 100) {
+                                                setSampleWeight('100');
+                                            } else {
+                                                setSampleWeight(val);
+                                            }
+                                        }}
+                                        invalid={parseFloat(sampleWeight) > 100}
+                                        invalidText="Max 100g allowed"
+                                    />
+                                    <TextInput
+                                        id="cavity-no-input"
+                                        labelText="Cavity No."
+                                        type="number"
+                                        min="1"
+                                        step="1"
+                                        placeholder="1"
+                                        value={cavityNo}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCavityNo(e.target.value)}
+                                    />
+                                    <div>
+                                        <span className="spp-kv__label">Transfer Qty</span>
+                                        <p className="spp-kv__value">{transferQty.toFixed(3)} Kg</p>
+                                        <span className="spp-text-secondary">Batch − Sample</span>
                                     </div>
                                 </div>
-                            </div>
+                            </Stack>
                         </Tile>
 
                         {/* Maturation Approver (conditional) */}
                         {agingChecked && noEnoughAging && (
-                            <Tile className="border-2 border-orange-200 bg-orange-50/20 backdrop-blur-sm shadow-sm rounded-sm overflow-hidden">
-                                <div className="pb-3 bg-orange-50 border-b-2 border-orange-100">
-                                    <div className="text-sm font-semibold uppercase tracking-widest text-orange-700 flex items-center gap-2">
-                                        <WarningAlt size={16} />
-                                        Maturation Approver
-                                    </div>
-                                </div>
-                                <div className="pt-4 space-y-4">
-                                    <p className="text-xs text-orange-800 font-bold leading-relaxed">
-                                        This batch has not completed its required maturation period. A Quality Manager must approve this use.
-                                    </p>
-                                    <div className="flex flex-col gap-2">
-                                        <div className="flex gap-2">
+                            <Tile>
+                                <Stack gap={4}>
+                                    <h3 className="spp-section-title">
+                                        <WarningAlt size={16} /> Maturation Approver
+                                    </h3>
+                                    <InlineNotification
+                                        kind="warning"
+                                        lowContrast
+                                        hideCloseButton
+                                        title="Maturation required"
+                                        subtitle="This batch has not completed its required maturation period. A Quality Manager must approve this use."
+                                    />
+                                    <div className="spp-row">
+                                        <div className="spp-fill-column">
                                             <TextInput
                                                 id="approver-input"
-                                                labelText=""
+                                                labelText="Approver ID"
                                                 placeholder="Scan Approver ID..."
                                                 value={approverId}
                                                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setApproverId(e.target.value)}
                                                 onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleApproverScan()}
                                                 disabled={!!approverName}
-                                                className="h-12 font-bold bg-white border-2 border-orange-200 focus:border-orange-500 text-slate-900 placeholder:text-slate-300 rounded-sm shadow-none transition-all"
-                                            />
-                                            <Button
-                                                kind="ghost"
-                                                onClick={handleApproverScan}
-                                                disabled={!!approverName}
-                                                className="h-12 w-12 bg-white hover:bg-orange-50 text-orange-400 border-2 border-orange-200 rounded-sm transition-all"
-                                                renderIcon={approverName ? CheckmarkFilled : Search}
-                                                iconDescription="Scan approver"
-                                                hasIconOnly
                                             />
                                         </div>
-                                        {approverName && (
-                                            <Tag className="h-12 px-4 text-sm font-bold bg-green-500 text-white border-0 rounded-sm flex items-center gap-2 shrink-0 w-full overflow-hidden">
-                                                <CheckmarkFilled size={16} className="shrink-0" />
-                                                <span className="truncate">{approverName}</span>
-                                            </Tag>
-                                        )}
+                                        <Button
+                                            kind="ghost"
+                                            onClick={handleApproverScan}
+                                            disabled={!!approverName}
+                                            renderIcon={approverName ? CheckmarkFilled : Search}
+                                            iconDescription="Scan approver"
+                                            hasIconOnly
+                                        />
                                     </div>
-                                </div>
+                                    {approverName && (
+                                        <Tag type="green">
+                                            <CheckmarkFilled size={16} /> {approverName}
+                                        </Tag>
+                                    )}
+                                </Stack>
                             </Tile>
                         )}
                     </div>
 
                     {/* ── Right column: QC Readings + Actions ── */}
-                    <div className="lg:col-span-5 space-y-4">
-                        {/* ── Retest Reason Section ── */}
+                    <div className="spp-fill-column">
+
+                        {/* Retest Reason Section */}
                         {compoundInfo.is_retest && (
-                            <Tile className="border-2 border-dashed border-orange-200 bg-orange-50/30 overflow-hidden shadow-sm">
-                                <div className="pb-2 bg-orange-100/50 border-b border-orange-200">
-                                    <div className="text-mini uppercase tracking-widest text-orange-700 font-semibold flex items-center gap-2">
-                                        <WarningAlt size={16} />
-                                        Mandatory Retest Reason
-                                    </div>
-                                </div>
-                                <div className="space-y-3 pt-3">
-                                    <div className="text-[11px] text-orange-900 font-bold leading-relaxed p-2 bg-white/50 rounded-lg">
-                                        Previously REJECTED on {format(new Date(compoundInfo.previous_rejection_date!), 'dd MMM, HH:mm')}.
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <span className="text-tiny uppercase tracking-widest text-orange-700 font-semibold ml-1">Rationale</span>
-                                        <TextInput
-                                            id="retest-reason-input"
-                                            labelText=""
-                                            placeholder="Why is this being re-tested?"
-                                            value={retestReason}
-                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRetestReason(e.target.value)}
-                                            className="bg-white border-orange-200 focus:border-orange-500 font-bold h-10 shadow-none text-slate-900"
-                                        />
-                                    </div>
-                                </div>
+                            <Tile>
+                                <Stack gap={3}>
+                                    <h3 className="spp-section-title">
+                                        <WarningAlt size={16} /> Mandatory Retest Reason
+                                    </h3>
+                                    <InlineNotification
+                                        kind="warning"
+                                        lowContrast
+                                        hideCloseButton
+                                        title="Previously rejected"
+                                        subtitle={`Rejected on ${format(new Date(compoundInfo.previous_rejection_date!), 'dd MMM, HH:mm')}`}
+                                    />
+                                    <TextInput
+                                        id="retest-reason-input"
+                                        labelText="Rationale"
+                                        placeholder="Why is this being re-tested?"
+                                        value={retestReason}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRetestReason(e.target.value)}
+                                    />
+                                </Stack>
                             </Tile>
                         )}
 
                         {/* QC Readings */}
                         <Tile>
-                            <div className="pb-3">
-                                <div className="flex items-center justify-between">
-                                    <div className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2">
-                                        <Time size={16} className="text-primary" />
-                                        QC Readings
-                                    </div>
+                            <Stack gap={4}>
+                                <div className="spp-row spp-row--between">
+                                    <h3 className="spp-section-title">
+                                        <Time size={16} /> QC Readings
+                                    </h3>
                                     {status && (
-                                        <Tag className={`font-semibold text-sm px-3 ${status === 'Accepted' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>
-                                            {status}
-                                        </Tag>
+                                        <Tag type={status === 'Accepted' ? 'green' : 'red'}>{status}</Tag>
                                     )}
                                 </div>
-                            </div>
-                            <div className="space-y-3">
                                 {readings.length === 0 && (
-                                    <p className="text-sm text-muted-foreground text-center py-4">No QC parameters configured for this compound.</p>
+                                    <p className="spp-text-secondary">No QC parameters configured for this compound.</p>
                                 )}
-                                {readings.map((r, idx) => {
-                                    const oor = isOOR(r.observed, r.min_value, r.max_value)
-                                    return (
-                                        <div key={idx} className={`p-3 rounded-lg border ${oor ? 'border-red-300 bg-red-50/30' : r.observed ? 'border-green-300 bg-green-50/30' : 'border-border bg-muted/10'}`}>
-                                            <div className="flex items-center justify-between mb-2">
-                                                <span className="text-xs font-semibold uppercase tracking-tight">{r.specification}</span>
-                                                <div className="flex items-center gap-2">
-                                                    {r.numeric === 1 && (
-                                                        <span className="text-mini text-muted-foreground font-mono">
-                                                            [{r.min_value}–{r.max_value}{r.unit ? ' ' + r.unit : ''}]
-                                                        </span>
-                                                    )}
-                                                    {r.observed && (
-                                                        r.numeric === 1 ? (
-                                                            oor
-                                                                ? <Tag className="bg-red-600 text-white text-tiny px-1.5 py-0">OUT</Tag>
-                                                                : <Tag className="bg-green-600 text-white text-tiny px-1.5 py-0">OK</Tag>
-                                                        ) : (
-                                                            <Tag className="bg-blue-600 text-white text-tiny px-1.5 py-0">TEXT</Tag>
-                                                        )
-                                                    )}
+                                <Stack gap={4}>
+                                    {readings.map((r, idx) => {
+                                        const oor = isOOR(r.observed, r.min_value, r.max_value)
+                                        return (
+                                            <div key={idx}>
+                                                <div className="spp-row spp-row--between">
+                                                    <span className="spp-kv__label">{r.specification}</span>
+                                                    <div className="spp-row">
+                                                        {r.numeric === 1 && (
+                                                            <span className="spp-text-secondary">
+                                                                [{r.min_value}–{r.max_value}{r.unit ? ' ' + r.unit : ''}]
+                                                            </span>
+                                                        )}
+                                                        {r.observed && (
+                                                            r.numeric === 1 ? (
+                                                                oor
+                                                                    ? <Tag type="red">OUT</Tag>
+                                                                    : <Tag type="green">OK</Tag>
+                                                            ) : (
+                                                                <Tag type="blue">TEXT</Tag>
+                                                            )
+                                                        )}
+                                                    </div>
                                                 </div>
+                                                <TextInput
+                                                    id={`qc-reading-${idx}`}
+                                                    labelText=""
+                                                    type={r.numeric === 1 ? "number" : "text"}
+                                                    step={r.numeric === 1 ? "0.01" : undefined}
+                                                    placeholder={r.numeric === 1 ? "Enter observed value..." : "Enter text observation..."}
+                                                    value={r.observed}
+                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateReading(idx, e.target.value)}
+                                                    invalid={oor}
+                                                    invalidText="Out of range"
+                                                />
                                             </div>
-                                            <TextInput
-                                                id={`qc-reading-${idx}`}
-                                                labelText=""
-                                                type={r.numeric === 1 ? "number" : "text"}
-                                                step={r.numeric === 1 ? "0.01" : undefined}
-                                                placeholder={r.numeric === 1 ? "Enter observed value..." : "Enter text observation..."}
-                                                value={r.observed}
-                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateReading(idx, e.target.value)}
-                                                className={`h-9 font-bold ${oor ? 'border-red-400 focus-visible:ring-red-400' : ''}`}
-                                                invalid={oor}
-                                                invalidText="Out of range"
-                                            />
-                                        </div>
-                                    )
-                                })}
-                            </div>
+                                        )
+                                    })}
+                                </Stack>
+                            </Stack>
                         </Tile>
 
                         {/* Attachments Section */}
                         <Tile>
-                            <div className="pb-2">
-                                <div className="text-mini font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                                    <Package size={16} />
-                                    Attachments
-                                </div>
-                            </div>
-                            <div>
+                            <Stack gap={3}>
+                                <h3 className="spp-section-title">
+                                    <Package size={16} /> Attachments
+                                </h3>
                                 <AttachmentSection
                                     urls={attachments}
                                     onAdd={(url) => setAttachments(prev => [...prev, url])}
                                     onRemove={(url) => setAttachments(prev => prev.filter(u => u !== url))}
                                     disabled={isSubmitting}
                                 />
-                            </div>
+                            </Stack>
                         </Tile>
 
                         {/* Additional Remarks Section */}
                         <Tile>
-                            <div className="pb-2">
-                                <div className="text-mini font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                                    <Document size={16} />
-                                    Additional Remarks
-                                </div>
-                            </div>
-                            <div>
+                            <Stack gap={3}>
+                                <h3 className="spp-section-title">
+                                    <Document size={16} /> Additional Remarks
+                                </h3>
                                 <TextArea
                                     id="remarks-input"
-                                    labelText=""
+                                    labelText="Remarks"
                                     placeholder="Enter any additional observations or notes..."
                                     value={remarks}
                                     onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRemarks(e.target.value)}
-                                    className="font-medium min-h-[80px] shadow-none"
                                 />
-                            </div>
+                            </Stack>
                         </Tile>
 
                     </div>
                 </div>
             )}
-            </>
         </ProcessScreen>
     )
 }

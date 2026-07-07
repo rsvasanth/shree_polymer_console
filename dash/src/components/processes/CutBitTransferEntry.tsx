@@ -7,22 +7,21 @@ import {
     InlineNotification,
     Modal,
     ComboBox,
+    Stack,
+    Tile,
+    InlineLoading,
 } from '@carbon/react'
 import {
-    CheckmarkFilled,
-    ErrorFilled,
-    Barcode,
     TrashCan,
     DataBase,
     Package,
     ArrowRight,
     Search,
-    User,
     Grid,
 } from '@carbon/icons-react'
 import { format } from 'date-fns'
-import { IconButton } from '@/components/shared/IconButton'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
+import { PayloadTable } from '@/components/carbon/process/PayloadTable'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 interface ScannedAsset {
@@ -211,6 +210,47 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
         setTimeout(() => inputRef.current?.focus(), 100)
     }
 
+    const employeeItems = employeesList.map((emp: any) => ({
+        id: emp.employee_id,
+        label: `${emp.employee_name} (${emp.employee_id})`,
+    }))
+
+    // Build rows with editable qty cell
+    const tableRows = scannedAssets.map(asset => ({
+        id: asset.asset_id,
+        cells: {
+            asset: (
+                <Stack gap={1}>
+                    <span>{asset.asset_id}</span>
+                    <Tag type="blue" size="sm">{asset.asset_type}</Tag>
+                </Stack>
+            ),
+            material: (
+                <Stack gap={1}>
+                    <span>{asset.item_name}</span>
+                    <span className="spp-text-secondary">{asset.spp_batch_number}</span>
+                </Stack>
+            ),
+            source: <Tag type="outline">{asset.source_warehouse}</Tag>,
+            qty: (
+                <div className="spp-row">
+                    <TextInput
+                        id={`qty-${asset.asset_id}`}
+                        labelText=""
+                        type="number"
+                        min={0.001}
+                        max={asset.available_qty}
+                        step="any"
+                        value={String(asset.qty)}
+                        onChange={(e) => updateAssetQty(asset.asset_id, e.target.value)}
+                        size="sm"
+                    />
+                    <span className="spp-text-secondary">/ {asset.available_qty}</span>
+                </div>
+            ),
+        },
+    }))
+
     return (
         <ProcessScreen
             icon={Grid}
@@ -220,240 +260,141 @@ export function CutBitTransferEntry({ onComplete, onCancel }: ProcessComponentPr
             time={format(now, 'HH:mm')}
             onCancel={onCancel}
         >
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1">
-                            <User size={12} /> Process Operator
-                        </label>
-                        <ComboBox
-                            id="operator-select"
-                            titleText=""
-                            placeholder="SELECT OPERATOR..."
-                            items={employeesList.map((emp: any) => ({
-                                value: emp.employee_id,
-                                label: `${emp.employee_name} (${emp.employee_id})`
-                            }))}
-                            itemToString={(item) => item?.label ?? ''}
-                            selectedItem={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` })).find((o: any) => o.value === operator) ?? null}
-                            onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.value ?? '')}
-                            className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-sm shadow-none placeholder:text-slate-500"
-                        />
-                        {operatorListEmpty ? (
-                            <p className="text-[10px] text-amber-300 mt-1">
-                                No operators found. Likely cause: Console Employee rows
-                                without <code>user_id</code> set, or Console User.roles
-                                missing &quot;Blanker&quot;. Ask admin to fix Console
-                                Employee &lt;-&gt; Console User mapping.
-                            </p>
-                        ) : null}
-                    </div>
-                    <div className="space-y-2">
-                        <label className="text-mini uppercase font-semibold text-slate-400 tracking-widest flex items-center gap-1">
-                            <Barcode size={12} /> Scan Asset Barcode
-                        </label>
-                        <form onSubmit={handleScan} className="flex gap-2">
-                            <div className="relative flex-1">
-                                <TextInput
-                                    id="barcode-input"
-                                    ref={inputRef}
-                                    labelText=""
-                                    placeholder={!operator ? 'SELECT OPERATOR FIRST...' : 'SCAN CLIP / BIN BARCODE...'}
-                                    value={barcodeInput}
-                                    onChange={(e) => {
-                                        setBarcodeInput(e.target.value)
-                                        if (error) setError('')
-                                    }}
-                                    disabled={!operator || isValidating}
-                                    className="font-bold"
-                                    autoFocus
-                                />
-                            </div>
-                            <Button type="submit" size="md" disabled={isValidating || !operator} kind="primary" className="font-semibold">
-                                {isValidating ? 'CHECKING...' : 'ADD ASSET'}
+            <Tile>
+                <div className="spp-field-row">
+                    <ComboBox
+                        id="operator-select"
+                        titleText="Process Operator"
+                        placeholder="Select operator"
+                        items={employeeItems}
+                        itemToString={(item) => item?.label ?? ''}
+                        selectedItem={employeeItems.find((o: any) => o.id === operator) ?? null}
+                        onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.id ?? '')}
+                        helperText={
+                            operatorListEmpty
+                                ? 'No operators found. Ensure Console Employee rows have user_id set and the "Blanker" role is assigned.'
+                                : undefined
+                        }
+                    />
+
+                    <form onSubmit={handleScan}>
+                        <Stack gap={4}>
+                            <TextInput
+                                id="barcode-input"
+                                ref={inputRef}
+                                labelText="Scan asset barcode"
+                                placeholder={!operator ? 'Select operator first' : 'Scan clip / bin barcode'}
+                                value={barcodeInput}
+                                onChange={(e) => {
+                                    setBarcodeInput(e.target.value)
+                                    if (error) setError('')
+                                }}
+                                disabled={!operator || isValidating}
+                                autoFocus
+                            />
+                            <Button
+                                type="submit"
+                                kind="primary"
+                                size="md"
+                                renderIcon={Search}
+                                disabled={isValidating || !operator || !barcodeInput.trim()}
+                            >
+                                {isValidating ? 'Checking…' : 'Add asset'}
                             </Button>
-                        </form>
-                    </div>
+                        </Stack>
+                    </form>
                 </div>
+            </Tile>
 
             {error && (
                 <InlineNotification
                     kind="error"
-                    title={error}
                     lowContrast
                     hideCloseButton
+                    title="Cannot continue"
+                    subtitle={error}
                 />
             )}
 
-            <div className="flex-1 overflow-hidden flex flex-col gap-4">
-                <div className="flex justify-between items-center px-2">
-                    <label className="text-mini font-semibold text-slate-400 uppercase tracking-[0.2em]">
-                        Assets Ready for Transfer ({scannedAssets.length})
-                    </label>
-                    {scannedAssets.length > 0 && (
-                        <button
-                            onClick={() => setScannedAssets([])}
-                            className="text-mini text-destructive hover:underline font-semibold uppercase tracking-tighter"
-                        >
-                            Clear Entire Batch
-                        </button>
-                    )}
-                </div>
+            <div className="spp-fill-column">
+                <PayloadTable
+                    title={`Assets ready for transfer`}
+                    meta={`${scannedAssets.length} asset${scannedAssets.length !== 1 ? 's' : ''} queued`}
+                    columns={[
+                        { key: 'asset', header: 'Asset / Type' },
+                        { key: 'material', header: 'Material / Batch' },
+                        { key: 'source', header: 'Source WH' },
+                        { key: 'qty', header: 'Transfer Qty (kg)' },
+                    ]}
+                    rows={tableRows}
+                    onRemove={removeAsset}
+                    removeLabel="Remove asset"
+                    emptyTitle="Awaiting asset scan"
+                    emptyDescription="Select an operator, then scan clip or bin barcodes to build the transfer batch."
+                />
 
-                <div className="flex-1 border rounded-sm overflow-hidden bg-white shadow-sm flex flex-col border-slate-200">
-                    <div className="overflow-auto flex-1">
-                        <table className="w-full text-xs">
-                            <thead className="bg-table-header border-b-2 border-slate-100 sticky top-0 z-10">
-                                <tr>
-                                    <th className="text-left p-4 font-semibold uppercase text-mini text-slate-400 tracking-[0.1em]">Asset / Type</th>
-                                    <th className="text-left p-4 font-semibold uppercase text-mini text-slate-400 tracking-[0.1em]">Material / Batch</th>
-                                    <th className="text-left p-4 font-semibold uppercase text-mini text-slate-400 tracking-[0.1em]">Source WH</th>
-                                    <th className="text-right p-4 font-semibold uppercase text-mini text-slate-400 tracking-[0.1em]">Transfer Qty (Kg)</th>
-                                    <th className="w-10"></th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-50">
-                                {scannedAssets.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={5} className="p-24 text-center">
-                                            <div className="flex flex-col items-center opacity-30">
-                                                <Search size={64} className="mb-4 text-slate-400" />
-                                                <p className="font-semibold uppercase tracking-widest text-xs">Awaiting Asset Scan</p>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    scannedAssets.map((asset) => (
-                                        <tr key={asset.asset_id} className="hover:bg-blue-50/30 transition-colors group">
-                                            <td className="p-4 font-semibold text-sm text-slate-900 tracking-tight">
-                                                <div className="flex flex-col">
-                                                    <span>{asset.asset_id}</span>
-                                                    <span className="text-tiny text-blue-500 font-bold uppercase">{asset.asset_type}</span>
-                                                </div>
-                                            </td>
-                                            <td className="p-4">
-                                                <div className="flex flex-col">
-                                                    <span className="font-bold text-slate-700">{asset.item_name}</span>
-                                                    <span className="text-tiny font-mono text-slate-400 uppercase font-semibold">{asset.spp_batch_number}</span>
-                                                </div>
-                                            </td>
-                                            <td className="p-4">
-                                                <Tag type="outline" className="text-tiny font-semibold uppercase">{asset.source_warehouse}</Tag>
-                                            </td>
-                                            <td className="p-4 text-right">
-                                                <div className="flex items-center justify-end gap-2">
-                                                    <TextInput
-                                                        id={`qty-${asset.asset_id}`}
-                                                        labelText=""
-                                                        type="number"
-                                                        min={0.001}
-                                                        max={asset.available_qty}
-                                                        step="any"
-                                                        value={String(asset.qty)}
-                                                        onChange={(e) => updateAssetQty(asset.asset_id, e.target.value)}
-                                                        className="w-24 text-right font-semibold"
-                                                    />
-                                                    <span className="text-mini text-slate-400 font-bold">/ {asset.available_qty}</span>
-                                                </div>
-                                            </td>
-                                            <td className="p-4">
-                                                <IconButton
-                                                    aria-label="Remove asset"
-                                                    variant="ghost"
-                                                    size="icon-sm"
-                                                    onClick={() => removeAsset(asset.asset_id)}
-                                                    className="text-slate-300 hover:text-red-500 hover:bg-red-50 transition-colors"
-                                                >
-                                                    <TrashCan size={16} />
-                                                </IconButton>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div className="pt-2 flex gap-4">
-                    <Button kind="secondary" size="lg" className="flex-1 h-16 text-lg font-semibold uppercase tracking-widest" onClick={() => onCancel?.()}>
+                <div className="spp-actions-end">
+                    <Button kind="secondary" onClick={() => onCancel?.()} disabled={isSubmitting}>
                         Exit
                     </Button>
+                    {scannedAssets.length > 0 && (
+                        <Button
+                            kind="ghost"
+                            onClick={() => setScannedAssets([])}
+                            disabled={isSubmitting}
+                        >
+                            Clear batch
+                        </Button>
+                    )}
                     <Button
-                        size="lg"
                         kind="primary"
-                        className="flex-[2] h-16 text-xl font-semibold uppercase tracking-[0.2em]"
+                        renderIcon={ArrowRight}
                         disabled={scannedAssets.length === 0 || isSubmitting || !operator}
                         onClick={handleSubmit}
                     >
-                        {isSubmitting ? 'ORCHESTRATING...' : 'Consolidate & Transfer'}
+                        {isSubmitting ? 'Processing…' : 'Consolidate & transfer'}
                     </Button>
                 </div>
             </div>
 
-            {/* Orchestration Status Modal */}
+            {/* Orchestration result modal */}
             <Modal
                 open={showSuccessModal}
                 onRequestClose={handleCloseSuccessModal}
                 modalHeading="Consolidation Successful"
-                primaryButtonText="Start Next Batch"
+                primaryButtonText="Start next batch"
                 secondaryButtonText="Done"
                 onRequestSubmit={handleStartNextBatch}
                 onSecondarySubmit={handleCloseSuccessModal}
                 size="sm"
             >
-                <div className="space-y-4 py-2">
-                    <div className="flex justify-center mb-4">
-                        <div className="h-20 w-20 bg-green-500/10 rounded-full flex items-center justify-center border-4 border-green-500/20">
-                            <CheckmarkFilled size={48} className="text-green-500" />
-                        </div>
-                    </div>
-                    <p className="text-center font-bold text-slate-500">
-                        Assets have been successfully moved to the consolidated warehouse.
-                    </p>
+                <Stack gap={5}>
+                    <InlineNotification
+                        kind="success"
+                        lowContrast
+                        hideCloseButton
+                        title="Transfer complete"
+                        subtitle={`${completedAssetCount} asset${completedAssetCount !== 1 ? 's' : ''} moved to the consolidated warehouse.`}
+                    />
 
-                    <div className="bg-table-header p-6 rounded-sm border border-slate-100 flex items-center justify-between">
-                        <div className="space-y-1">
-                            <label className="text-mini font-semibold uppercase tracking-widest text-slate-400 block mb-1">Transfer Metric</label>
-                            <p className="font-semibold text-2xl text-blue-600 leading-none">{completedAssetCount} <span className="text-xs text-slate-400 uppercase tracking-tighter ml-1">Assets Moved</span></p>
-                        </div>
-                        <div className="h-12 w-12 bg-blue-500/10 rounded-sm flex items-center justify-center text-blue-600 border border-blue-500/20">
-                            <Package size={24} />
-                        </div>
-                    </div>
-
-                    <div className="space-y-3 pt-2">
-                        <label className="text-mini font-semibold uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2">
-                            <Search size={12} />
-                            Orchestration Status
-                        </label>
-                        <div className="space-y-1.5">
-                            {(submissionResult?.results || []).map((res: any, idx: number) => (
-                                <div key={idx} className={`flex items-center justify-between p-4 rounded-sm border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' :
-                                    res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' :
-                                    res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'
-                                    }`}>
-                                    <div className="flex items-center gap-4">
-                                        <div className={`h-10 w-10 rounded-sm flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' :
-                                            res.status === 'Processing' ? 'bg-orange-500/10 border-orange-500/20 text-orange-600' :
-                                            res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'
-                                            }`}>
-                                            {res.target === 'Legacy' ? <DataBase size={20} /> : <Package size={20} />}
-                                        </div>
-                                        <div>
-                                            <div className="text-xs font-semibold uppercase tracking-tight">{res.target} System</div>
-                                            <div className="text-mini text-muted-foreground font-semibold uppercase tracking-tighter opacity-60">
-                                                {res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}
-                                            </div>
-                                        </div>
+                    {(submissionResult?.results || []).length > 0 && (
+                        <Stack gap={3}>
+                            {(submissionResult.results).map((res: any) => (
+                                <div key={res.target} className="spp-row spp-row--between">
+                                    <div className="spp-row">
+                                        {res.target === 'Legacy' ? <DataBase size={16} /> : <Package size={16} />}
+                                        <span>{res.target} System</span>
                                     </div>
-                                    <Tag type={res.status === 'Success' ? 'green' : 'red'} className="font-semibold uppercase">
-                                        {res.status}
-                                    </Tag>
+                                    {res.status === 'Pending' || res.status === 'Processing' ? (
+                                        <InlineLoading description={res.status} />
+                                    ) : (
+                                        <Tag type={res.status === 'Success' ? 'green' : 'red'}>{res.status}</Tag>
+                                    )}
                                 </div>
                             ))}
-                        </div>
-                    </div>
-                </div>
+                        </Stack>
+                    )}
+                </Stack>
             </Modal>
         </ProcessScreen>
     )

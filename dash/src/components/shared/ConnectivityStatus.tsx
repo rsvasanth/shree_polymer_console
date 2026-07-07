@@ -8,17 +8,14 @@ export function ConnectivityStatus() {
     });
 
     if (isLoading) {
-        return <InlineLoading className="mr-4 text-muted-foreground" />;
+        return <InlineLoading />;
     }
 
     const isOnline = settings?.connection_status === 'Online';
 
     return (
-        <div className="flex items-center gap-2 mr-4">
-            <div className={`w-2 h-2 rounded-full ${isOnline ? 'bg-green-500' : 'bg-red-500'} animate-pulse`} />
-            <span className={`text-mini font-semibold uppercase tracking-tighter ${isOnline ? 'text-green-500' : 'text-red-500'}`}>
-                {isOnline ? 'Live' : 'Offline'}
-            </span>
-        </div>
+        <Tag type={isOnline ? 'green' : 'red'}>
+            {isOnline ? 'Live' : 'Offline'}
+        </Tag>
     );
 }

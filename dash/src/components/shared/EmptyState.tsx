@@ -1,14 +1,13 @@
 import * as React from "react"
 import type { ComponentType } from 'react'
-type IconComponent = ComponentType<{ size?: number | string; className?: string }>
-import { cn } from "@/lib/utils"
+
+type IconComponent = ComponentType<{ size?: number | string }>
 
 export interface EmptyStateProps {
   icon: IconComponent
   title: string
   description?: string
   action?: React.ReactNode
-  className?: string
 }
 
 export function EmptyState({
@@ -16,26 +15,15 @@ export function EmptyState({
   title,
   description,
   action,
-  className,
 }: EmptyStateProps) {
   return (
-    <div
-      role="status"
-      className={cn(
-        "flex flex-col items-center justify-center text-center p-8 text-muted-foreground",
-        className
-      )}
-    >
-      <Icon className="h-10 w-10 mb-3 opacity-30" aria-hidden="true" />
-      <span className="font-bold uppercase tracking-widest text-sm">
-        {title}
-      </span>
+    <div role="status" className="spp-empty-state">
+      <Icon size={40} aria-hidden="true" />
+      <p className="spp-section-title">{title}</p>
       {description && (
-        <p className="mt-1 text-xs font-medium opacity-70 max-w-sm">
-          {description}
-        </p>
+        <p className="spp-text-secondary">{description}</p>
       )}
-      {action && <div className="mt-4">{action}</div>}
+      {action && <div>{action}</div>}
     </div>
   )
 }

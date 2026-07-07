@@ -41,13 +41,13 @@ export interface ProcessComponentProps {
 // Fallback component for processes without specialized UI
 const FallbackComponent = ({ processCode }: ProcessComponentProps) => {
     return (
-        <div className="flex items-center justify-center h-full flex-col gap-4">
-            <div className="text-xl font-semibold text-red-600">
+        <div className="spp-empty-state">
+            <h4 className="spp-section-title">
                 No specialized component registered for process: {processCode}
-            </div>
-            <div className="text-sm text-muted-foreground">
+            </h4>
+            <p className="spp-text-secondary">
                 Please create a component in src/components/processes/ and register it in processRegistry.tsx
-            </div>
+            </p>
         </div>
     );
 };

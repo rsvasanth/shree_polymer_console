@@ -7,9 +7,8 @@ import {
     Layers,
     Package,
     Printer,
-    Scan,
+    Search,
     Split,
-    User,
 } from '@carbon/icons-react'
 import {
     Button,
@@ -18,8 +17,13 @@ import {
     Tag,
     Tile,
     ComboBox,
+    Stack,
+    Modal,
+    Checkbox,
+    InlineLoading,
 } from '@carbon/react'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
+import { ScanSequence } from '@/components/carbon/process/ScanSequence'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 
 interface SourceLot {
@@ -62,6 +66,7 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
     const [isValidating, setIsValidating] = useState(false)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [submitResult, setSubmitResult] = useState<any>(null)
+    const [showResultModal, setShowResultModal] = useState(false)
     const [printedLabel, setPrintedLabel] = useState<any>(null)
     const [barcodeImageUrl, setBarcodeImageUrl] = useState<string>('')
     const labelRef = useRef<HTMLDivElement>(null)
@@ -91,7 +96,8 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
         value: emp.employee_id || emp.name || '',
     })).filter(option => option.value), [employees])
 
-    const currentStep = !sourceLot ? 1 : !subLotQty ? 2 : 3
+    // Step index for ScanSequence: 0=lot, 1=qty, 2=operations
+    const currentStep = !sourceLot ? 0 : !subLotQty ? 1 : 2
 
     const handleOperatorSelect = (value: string) => {
         setOperator(value)
@@ -217,7 +223,9 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
             }))
 
             const failed = results.find(result => result.status !== 'Success')
-            setSubmitResult({ reference_id: init.reference_id, results })
+            const resultData = { reference_id: init.reference_id, results }
+            setSubmitResult(resultData)
+            setShowResultModal(true)
 
             if (failed) {
                 setError(`${failed.target} failed: ${failed.message || failed.status}`)
@@ -322,6 +330,10 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
         }
     }
 
+    const handleResultClose = () => {
+        setShowResultModal(false)
+    }
+
     return (
         <ProcessScreen
             icon={Split}
@@ -339,172 +351,247 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
             }}
             bodyScrollable
         >
-            <div className="grid grid-cols-1 xl:grid-cols-[420px_1fr] gap-4 min-h-0">
-                <Tile className="rounded-sm shadow-none">
-                    <div className="border-b py-3 mb-3">
-                        <div className="text-sm font-semibold flex items-center justify-between">
-                            <span className="flex items-center gap-2">
-                                <Scan size={16} className="text-primary" />
-                                Scan Sequence
-                            </span>
-                            <Tag type="gray" size="sm">Step {currentStep} / 3</Tag>
-                        </div>
-                    </div>
-                    <div className="space-y-4">
-                        <div className="space-y-2">
-                            <div className="text-mini uppercase tracking-widest text-muted-foreground flex items-center gap-1">
-                                <User size={14} /> Finishing Operator
-                            </div>
-                            <ComboBox
-                                id="sublot-operator"
-                                titleText=""
-                                placeholder="Select operator"
-                                items={employeeOptions}
-                                itemToString={(item) => item?.label || ''}
-                                selectedItem={employeeOptions.find(o => o.value === operator) || null}
-                                onChange={({ selectedItem }) => {
-                                    if (selectedItem) handleOperatorSelect(selectedItem.value)
-                                }}
-                            />
-                        </div>
+            <div className="spp-columns">
+                {/* Left: Operator + Scan sequence */}
+                <Tile className="spp-side-panel">
+                    <Stack gap={6}>
+                        <h3 className="spp-section-title">Setup</h3>
 
-                        <form onSubmit={handleLotScan} className="space-y-2">
-                            <div className="text-mini uppercase tracking-widest text-muted-foreground flex items-center gap-1">
-                                <Package size={14} /> 01. Source Lot
-                            </div>
-                            <div className="flex gap-2 items-end">
-                                <div className="flex-1">
+                        <ComboBox
+                            id="sublot-operator"
+                            titleText="Finishing Operator"
+                            placeholder="Select operator"
+                            items={employeeOptions}
+                            itemToString={(item) => item?.label || ''}
+                            selectedItem={employeeOptions.find(o => o.value === operator) || null}
+                            onChange={({ selectedItem }) => {
+                                if (selectedItem) handleOperatorSelect(selectedItem.value)
+                            }}
+                        />
+
+                        <ScanSequence
+                            currentIndex={currentStep}
+                            steps={[
+                                {
+                                    label: 'Source Lot',
+                                    secondaryLabel: sourceLot
+                                        ? `${sourceLot.item_code} · ${sourceLot.available_qty.toFixed(3)} ${sourceLot.uom || ''}`
+                                        : undefined,
+                                },
+                                {
+                                    label: 'Sub Lot Qty',
+                                    secondaryLabel: subLotQty
+                                        ? `${totalQty.toFixed(3)} ${sourceLot?.uom || ''}`
+                                        : undefined,
+                                },
+                                {
+                                    label: 'Operations',
+                                    secondaryLabel: selectedOperations.length
+                                        ? `${selectedOperations.length} selected`
+                                        : undefined,
+                                },
+                            ]}
+                        />
+
+                        {/* Step 0: scan source lot */}
+                        {currentStep === 0 && (
+                            <form onSubmit={handleLotScan}>
+                                <Stack gap={4}>
                                     <TextInput
                                         id="sublot-source-barcode"
-                                        labelText=""
+                                        labelText="Source lot barcode"
                                         value={sourceBarcode}
                                         onChange={(event) => setSourceBarcode(event.target.value)}
                                         placeholder="Scan moulded lot barcode"
+                                        disabled={isValidating}
                                     />
+                                    <Button
+                                        type="submit"
+                                        kind="primary"
+                                        size="md"
+                                        renderIcon={Search}
+                                        disabled={!sourceBarcode || isValidating}
+                                    >
+                                        {isValidating ? 'Validating…' : 'Validate lot'}
+                                    </Button>
+                                </Stack>
+                            </form>
+                        )}
+
+                        {/* Step 1: sub lot qty */}
+                        {currentStep === 1 && (
+                            <Stack gap={4}>
+                                <TextInput
+                                    id="sublot-qty"
+                                    labelText="Sub Lot Qty"
+                                    type="number"
+                                    min="0"
+                                    step="0.001"
+                                    value={subLotQty}
+                                    onChange={(event) => setSubLotQty(event.target.value)}
+                                    placeholder="Enter sub-lot quantity"
+                                    helperText={sourceLot ? `Available: ${sourceLot.available_qty.toFixed(3)} ${sourceLot.uom || ''}` : undefined}
+                                />
+                                <div className="spp-row">
+                                    <Button
+                                        kind="ghost"
+                                        size="md"
+                                        onClick={() => { setSourceLot(null); setSourceBarcode(''); setSubLotQty('') }}
+                                    >
+                                        Rescan lot
+                                    </Button>
                                 </div>
-                                <Button type="submit" size="md" hasIconOnly renderIcon={isValidating ? Scan : Scan} iconDescription="Scan" disabled={isValidating} />
-                            </div>
-                        </form>
+                            </Stack>
+                        )}
 
-                        <div className="space-y-2">
-                            <div className="text-mini uppercase tracking-widest text-muted-foreground">02. Sub Lot Qty</div>
-                            <TextInput
-                                id="sublot-qty"
-                                labelText=""
-                                type="number"
-                                min="0"
-                                step="0.001"
-                                value={subLotQty}
-                                onChange={(event) => setSubLotQty(event.target.value)}
-                                placeholder="Enter sub-lot quantity"
-                                disabled={!sourceLot}
-                            />
-                        </div>
-
-                        <div className="space-y-2">
-                            <div className="text-mini uppercase tracking-widest text-muted-foreground">03. Operations</div>
-                            <div className="grid grid-cols-1 gap-2">
-                                {operationOptions.map(operation => {
-                                    const active = selectedOperations.includes(operation.value)
-                                    return (
-                                        <Button
-                                            key={operation.value}
-                                            type="button"
-                                            kind={active ? 'primary' : 'tertiary'}
-                                            className="justify-start rounded-sm"
-                                            onClick={() => toggleOperation(operation.value)}
-                                            disabled={!sourceLot}
-                                            renderIcon={Layers}
-                                        >
-                                            {operation.label}
-                                        </Button>
-                                    )
-                                })}
-                            </div>
-                        </div>
-                    </div>
+                        {/* Step 2: operations */}
+                        {currentStep === 2 && (
+                            <Stack gap={4}>
+                                <h4 className="spp-section-title">Operations</h4>
+                                {operationOptions.map(operation => (
+                                    <Checkbox
+                                        key={operation.value}
+                                        id={`op-${operation.value}`}
+                                        labelText={operation.label}
+                                        checked={selectedOperations.includes(operation.value)}
+                                        onChange={() => toggleOperation(operation.value)}
+                                        disabled={!sourceLot}
+                                    />
+                                ))}
+                                <div className="spp-row">
+                                    <Button
+                                        kind="ghost"
+                                        size="md"
+                                        onClick={() => { setSubLotQty('') }}
+                                    >
+                                        Back to qty
+                                    </Button>
+                                </div>
+                            </Stack>
+                        )}
+                    </Stack>
                 </Tile>
 
-                <Tile className="rounded-sm shadow-none min-h-[420px]">
-                    <div className="border-b py-3 mb-3">
-                        <div className="text-sm font-semibold flex items-center justify-between">
-                            <span className="flex items-center gap-2">
-                                <Layers size={16} className="text-primary" />
-                                Draft Payload
-                            </span>
-                            <Tag type="gray" size="sm">
-                                {sourceLot ? `${totalQty.toFixed(3)} ${sourceLot.uom || ''}` : 'No lot'}
-                            </Tag>
-                        </div>
-                    </div>
-                    <div className="space-y-4">
-                        {error && (
-                            <InlineNotification
-                                kind="error"
-                                lowContrast
-                                title="Error"
-                                subtitle={error}
-                                onCloseButtonClick={() => setError('')}
-                            />
-                        )}
+                {/* Right: Payload summary */}
+                <div className="spp-fill-column">
+                    <Tile>
+                        <Stack gap={5}>
+                            <div className="spp-row spp-row--between">
+                                <h3 className="spp-section-title">Draft Payload</h3>
+                                <Tag type="gray">
+                                    {sourceLot ? `${totalQty.toFixed(3)} ${sourceLot.uom || ''}` : 'No lot'}
+                                </Tag>
+                            </div>
 
-                        {!sourceLot ? (
-                            <div className="h-72 flex flex-col items-center justify-center text-center text-muted-foreground gap-3">
-                                <Package size={48} className="opacity-30" />
-                                <div className="font-semibold text-foreground">No Source Lot Loaded</div>
-                                <div className="text-xs uppercase tracking-widest max-w-sm">
-                                    Scan an available moulded lot to prepare the Smart Screen Sub Lot Process payload.
+                            {error && (
+                                <InlineNotification
+                                    kind="error"
+                                    lowContrast
+                                    hideCloseButton
+                                    title="Cannot continue"
+                                    subtitle={error}
+                                />
+                            )}
+
+                            {!sourceLot ? (
+                                <div className="spp-empty-state">
+                                    <Package size={48} />
+                                    <h4 className="spp-section-title">No Source Lot Loaded</h4>
+                                    <p className="spp-text-secondary">
+                                        Scan an available moulded lot to prepare the Smart Screen Sub Lot Process payload.
+                                    </p>
                                 </div>
-                            </div>
-                        ) : (
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                                <Info label="Item" value={`${sourceLot.item_code} ${sourceLot.item_name || ''}`} />
-                                <Info label="Warehouse" value={sourceLot.warehouse} />
-                                <Info label="Batch" value={sourceLot.batch_no || sourceLot.spp_batch_no || sourceLot.mix_barcode || '—'} />
-                                <Info label="Available" value={`${sourceLot.available_qty.toFixed(3)} ${sourceLot.uom || ''}`} />
-                                <Info label="Sub Lot Qty" value={totalQty ? totalQty.toFixed(3) : 'Pending'} />
-                                <Info label="Operations" value={`${selectedOperations.length}`} />
-                            </div>
-                        )}
+                            ) : (
+                                <div className="spp-field-row">
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Item</span>
+                                        <span className="spp-kv__value">{sourceLot.item_code} {sourceLot.item_name || ''}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Warehouse</span>
+                                        <span className="spp-kv__value">{sourceLot.warehouse}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Batch</span>
+                                        <span className="spp-kv__value">{sourceLot.batch_no || sourceLot.spp_batch_no || sourceLot.mix_barcode || '—'}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Available</span>
+                                        <span className="spp-kv__value">{sourceLot.available_qty.toFixed(3)} {sourceLot.uom || ''}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Sub Lot Qty</span>
+                                        <span className="spp-kv__value">{totalQty ? totalQty.toFixed(3) : 'Pending'}</span>
+                                    </div>
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Operations</span>
+                                        <span className="spp-kv__value">{selectedOperations.length}</span>
+                                    </div>
+                                </div>
+                            )}
 
-                        {submitResult && (
-                            <div className="border rounded-sm p-3 space-y-2">
-                                <div className="text-sm font-semibold">Reference {submitResult.reference_id}</div>
+                            {sourceLot && (
+                                <div className="spp-row">
+                                    <span className="spp-text-secondary">{sourceLot.warehouse}</span>
+                                    <ArrowRight size={16} />
+                                    <span className="spp-text-secondary">Sub Lot Process</span>
+                                    <ArrowRight size={16} />
+                                    <span className="spp-text-secondary">Smart Screen Hook</span>
+                                </div>
+                            )}
+                        </Stack>
+                    </Tile>
+                </div>
+            </div>
+
+            {/* Result modal */}
+            <Modal
+                open={showResultModal}
+                onRequestClose={handleResultClose}
+                primaryButtonText="Close"
+                onRequestSubmit={handleResultClose}
+                modalHeading="Sub Lot Committed"
+            >
+                <Stack gap={5}>
+                    {submitResult && (
+                        <>
+                            <InlineNotification
+                                kind="success"
+                                lowContrast
+                                hideCloseButton
+                                title="Sub lot committed"
+                                subtitle={`Reference ${submitResult.reference_id}`}
+                            />
+                            <Stack gap={3}>
                                 {(submitResult.results || []).map((result: any) => (
-                                    <div key={result.target} className="flex items-center justify-between text-sm">
+                                    <div key={result.target} className="spp-row spp-row--between">
                                         <span>{result.target}</span>
-                                        <Tag type={result.status === 'Success' ? 'green' : 'red'} size="sm">
-                                            {result.status}
-                                        </Tag>
+                                        {result.status === 'Pending' || result.status === 'Processing' ? (
+                                            <InlineLoading description={result.status} />
+                                        ) : (
+                                            <Tag type={result.status === 'Success' ? 'green' : 'red'}>
+                                                {result.status}
+                                            </Tag>
+                                        )}
                                     </div>
                                 ))}
-                                {printedLabel && (
-                                    <Button kind="tertiary" renderIcon={Printer} className="w-full mt-2" onClick={handlePrint}>
-                                        Print Sub Lot Label
-                                    </Button>
-                                )}
-                            </div>
-                        )}
+                            </Stack>
+                            {printedLabel && (
+                                <Button kind="tertiary" renderIcon={Printer} onClick={handlePrint}>
+                                    Print Sub Lot Label
+                                </Button>
+                            )}
+                        </>
+                    )}
+                </Stack>
+            </Modal>
 
-                        {sourceLot && (
-                            <div className="flex items-center gap-3 text-xs uppercase tracking-widest text-muted-foreground pt-3 border-t">
-                                <span>{sourceLot.warehouse}</span>
-                                <ArrowRight size={16} />
-                                <span>Sub Lot Process</span>
-                                <ArrowRight size={16} />
-                                <span>Smart Screen Hook</span>
-                            </div>
-                        )}
-                    </div>
-                </Tile>
-
-                {/* Hidden printable label — its innerHTML is copied into the print window. */}
-                <div style={{ position: 'absolute', left: '-9999px', top: 0 }}>
-                    <div ref={labelRef}>
-                        {printedLabel && (
-                            <SubLotLabel data={{ ...printedLabel, barcode_image: barcodeImageUrl }} />
-                        )}
-                    </div>
+            {/* Hidden printable label — its innerHTML is copied into the print window. */}
+            <div style={{ position: 'absolute', left: '-9999px', top: 0 }}>
+                <div ref={labelRef}>
+                    {printedLabel && (
+                        <SubLotLabel data={{ ...printedLabel, barcode_image: barcodeImageUrl }} />
+                    )}
                 </div>
             </div>
         </ProcessScreen>
@@ -542,46 +629,37 @@ const SubLotLabel = ({ data }: { data: SubLotLabelData }) => {
         ? Number((Number(data.qty) * pieceKg).toFixed(3))
         : null
     return (
-        <div className="w-[75mm] h-[75mm] bg-white text-black p-4 border-2 border-black flex flex-col justify-between overflow-hidden">
-            <div className="border-b-2 border-black pb-1 flex justify-between items-center text-mini font-semibold tracking-tighter">
+        <div style={{ width: '75mm', height: '75mm', background: 'white', color: 'black', padding: '4mm', border: '2px solid black', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', overflow: 'hidden' }}>
+            <div style={{ borderBottom: '2px solid black', paddingBottom: '1mm', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '8px', fontWeight: 600 }}>
                 <span>SUB LOT</span>
                 <span>{data.date || format(new Date(), 'dd-MM-yyyy')}</span>
             </div>
-            <div className="flex flex-col items-center justify-center py-2 flex-1">
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2mm 0', flex: 1 }}>
                 {data.barcode_image ? (
                     <img
                         src={data.barcode_image.startsWith('http') ? data.barcode_image : `${window.location.origin}${data.barcode_image}`}
                         alt="Barcode"
-                        className="w-full h-auto object-contain max-h-[25mm]"
+                        style={{ width: '100%', height: 'auto', objectFit: 'contain', maxHeight: '25mm' }}
                     />
                 ) : (
-                    <div className="w-full border-2 border-black p-2 text-center text-xl font-semibold font-mono">{data.sub_lot_number}</div>
+                    <div style={{ width: '100%', border: '2px solid black', padding: '2mm', textAlign: 'center', fontSize: '16px', fontWeight: 600, fontFamily: 'monospace' }}>{data.sub_lot_number}</div>
                 )}
-                <div className="text-center text-base font-bold font-mono mt-1">{data.sub_lot_number}</div>
+                <div style={{ textAlign: 'center', fontSize: '14px', fontWeight: 700, fontFamily: 'monospace', marginTop: '1mm' }}>{data.sub_lot_number}</div>
             </div>
-            <div className="space-y-1 py-2 border-t-2 border-black">
-                <div className="flex items-baseline leading-none"><span className="w-16 font-semibold text-tiny uppercase tracking-tight">Item</span><span className="text-[11px] font-bold">: {data.item_code} {data.item_name || ''}</span></div>
-                <div className="flex items-baseline leading-none">
-                    <span className="w-16 font-semibold text-tiny uppercase tracking-tight">Qty</span>
-                    <span className="text-[11px] font-bold">
+            <div style={{ paddingTop: '2mm', borderTop: '2px solid black' }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', lineHeight: 1, marginBottom: '1mm' }}><span style={{ width: '16mm', fontWeight: 600, fontSize: '7px', textTransform: 'uppercase' }}>Item</span><span style={{ fontSize: '11px', fontWeight: 700 }}>: {data.item_code} {data.item_name || ''}</span></div>
+                <div style={{ display: 'flex', alignItems: 'baseline', lineHeight: 1, marginBottom: '1mm' }}>
+                    <span style={{ width: '16mm', fontWeight: 600, fontSize: '7px', textTransform: 'uppercase' }}>Qty</span>
+                    <span style={{ fontSize: '11px', fontWeight: 700 }}>
                         : {data.qty ?? ''} {uom}
                         {totalKg !== null && (
-                            <span className="ml-1 font-mono opacity-80">({totalKg} Kg)</span>
+                            <span style={{ marginLeft: '1mm', fontFamily: 'monospace', opacity: 0.8 }}>({totalKg} Kg)</span>
                         )}
                     </span>
                 </div>
-                <div className="flex items-baseline leading-none"><span className="w-16 font-semibold text-tiny uppercase tracking-tight">Store</span><span className="text-[11px] font-bold">: {data.warehouse || ''}</span></div>
-                <div className="flex items-baseline leading-none"><span className="w-16 font-semibold text-tiny uppercase tracking-tight">Ref</span><span className="text-[10px] font-mono">: {data.reference_id || ''}</span></div>
+                <div style={{ display: 'flex', alignItems: 'baseline', lineHeight: 1, marginBottom: '1mm' }}><span style={{ width: '16mm', fontWeight: 600, fontSize: '7px', textTransform: 'uppercase' }}>Store</span><span style={{ fontSize: '11px', fontWeight: 700 }}>: {data.warehouse || ''}</span></div>
+                <div style={{ display: 'flex', alignItems: 'baseline', lineHeight: 1 }}><span style={{ width: '16mm', fontWeight: 600, fontSize: '7px', textTransform: 'uppercase' }}>Ref</span><span style={{ fontSize: '10px', fontFamily: 'monospace' }}>: {data.reference_id || ''}</span></div>
             </div>
-        </div>
-    )
-}
-
-function Info({ label, value }: { label: string; value: string }) {
-    return (
-        <div className="rounded-sm border bg-muted/20 p-3">
-            <div className="text-mini uppercase tracking-widest text-muted-foreground">{label}</div>
-            <div className="text-sm font-semibold text-foreground mt-1 break-words">{value}</div>
         </div>
     )
 }
