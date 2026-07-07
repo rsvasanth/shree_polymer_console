@@ -9,16 +9,30 @@
  * prefers-color-scheme. All --cds-* custom properties flip with the zone,
  * and src/index.css maps the legacy shadcn/Tailwind tokens onto them so
  * not-yet-migrated screens inherit the Carbon palette too.
+ *
+ * Everything is emitted inside Tailwind's `components` cascade layer:
+ * unlayered Carbon would beat Tailwind's layered utilities (its global
+ * reset zeroes padding/margin, killing every spacing utility → "squeezed"
+ * UI), while a layer below `base` would lose Carbon's component styles to
+ * Tailwind preflight (transparent buttons/inputs). Sitting in `components`,
+ * Carbon wins over preflight but stays overridable by utilities.
+ * The @layer statement below pins the global order before Tailwind loads.
  */
-@use '@carbon/react';
+@use 'sass:meta';
 @use '@carbon/react/scss/theme';
 @use '@carbon/react/scss/themes';
 
-:root {
-  @include theme.theme(themes.$white);
-}
+@layer theme, base, components, utilities;
 
-[data-carbon-theme='g100'] {
-  @include theme.theme(themes.$g100);
-  color-scheme: dark;
+@layer components {
+  @include meta.load-css('@carbon/react');
+
+  :root {
+    @include theme.theme(themes.$white);
+  }
+
+  [data-carbon-theme='g100'] {
+    @include theme.theme(themes.$g100);
+    color-scheme: dark;
+  }
 }
