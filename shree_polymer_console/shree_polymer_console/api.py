@@ -8942,11 +8942,15 @@ def _cache_row_for_scan(scan, warehouse=None):
         order_by="available_qty desc, modified desc", limit=1,
     )
     if not rows:
-        fallback_filters = {}
-        if warehouse:
-            fallback_filters["warehouse"] = warehouse
+        # Fallback: the lot's stock may sit in a DIFFERENT warehouse than the
+        # process's expected Source — e.g. MR-origin FG lives in an F1 plant
+        # warehouse (F1 - Store - SPP) rather than Unit-2 Store. Drop the
+        # warehouse filter and take the most-available row anywhere;
+        # get_lot_stock_context is location-aware and returns the actual
+        # location. (Previously this fallback kept the warehouse and only
+        # dropped the qty guard, so cross-warehouse stock was never found.)
         rows = frappe.get_all(
-            "Console Stock Cache", filters=fallback_filters, 
+            "Console Stock Cache", filters={"available_qty": [">", 0]},
             or_filters=or_filters, fields=flds,
             order_by="available_qty desc, modified desc", limit=1,
         )
