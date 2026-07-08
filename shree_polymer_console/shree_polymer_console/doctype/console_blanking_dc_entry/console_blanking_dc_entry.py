@@ -105,7 +105,7 @@ class ConsoleBlankingDCEntry(Document):
     def _write_bin_mappings(self):
         """Write Console Item Bin Mapping rows immediately on submit."""
         for row in self.items:
-            if not row.blanking_bin or not row.spp_batch_number:
+            if not row.bin_code or not row.spp_batch_number:
                 continue
             compound = row.compound or (
                 frappe.db.get_value("Console Item Clip Mapping",
@@ -116,7 +116,7 @@ class ConsoleBlankingDCEntry(Document):
                 continue
             existing = frappe.db.get_value(
                 "Console Item Bin Mapping",
-                {"blanking__bin": row.blanking_bin, "is_retired": 0},
+                {"blanking__bin": row.bin_code, "is_retired": 0},
                 "name",
             )
             if existing:
@@ -126,7 +126,7 @@ class ConsoleBlankingDCEntry(Document):
                 "doctype": "Console Item Bin Mapping",
                 "compound": compound,
                 "spp_batch_number": row.spp_batch_number,
-                "blanking__bin": row.blanking_bin,
+                "blanking__bin": row.bin_code,
                 "qty": flt(row.net_weight),
                 "is_retired": 0,
                 "ops_reference": None,

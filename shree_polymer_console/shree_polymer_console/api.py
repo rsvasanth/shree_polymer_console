@@ -7541,7 +7541,7 @@ def create_local_deflash_dispatch_entry(payload, reference_id):
         "Console Deflash Dispatch Entry",
         {
             "entry_date": posting_date or nowdate(),
-            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "operator_id": _pick(ctx, "operator", "operator_id", "run_as", "submitted_by", "metadata.run_as"),
             "scan_deflashing_vendor": _pick(ctx, "scan_deflashing_vendor", "vendor_warehouse_id"),
             "vendor_warehouse": _pick(ctx, "vendor_warehouse"),
             "vendor_warehouse_id": _pick(ctx, "vendor_warehouse_id", "scan_deflashing_vendor"),
@@ -7777,7 +7777,7 @@ def create_local_finishing_pickup_entry(payload, reference_id):
         "Console Finishing Pickup Entry",
         {
             "entry_date": posting_date or nowdate(),
-            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "operator_id": _pick(ctx, "operator", "operator_id", "run_as", "submitted_by", "metadata.run_as"),
             "operator_name": _pick(ctx, "operator_name"),
             "scan_lot_number": _pick(ctx, "scan_lot_number", "lot_number"),
             "lot_number": _pick(ctx, "lot_number", "scan_lot_number"),
@@ -7812,7 +7812,7 @@ def create_local_finishing_process_entry(payload, reference_id):
         {
             "entry_date": posting_date or nowdate(),
             "pickup_reference": _pick(ctx, "pickup_reference"),
-            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "operator_id": _pick(ctx, "operator", "operator_id", "run_as", "submitted_by", "metadata.run_as"),
             "operator_name": _pick(ctx, "operator_name"),
             "scan_lot_number": _pick(ctx, "scan_lot_number", "lot_number"),
             "lot_number": _pick(ctx, "lot_number", "scan_lot_number"),
@@ -7850,7 +7850,7 @@ def create_local_customer_inspection_entry(payload, reference_id):
         "Console Customer Inspection Entry",
         {
             "entry_date": posting_date or nowdate(),
-            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "operator_id": _pick(ctx, "operator", "operator_id", "run_as", "submitted_by", "metadata.run_as"),
             "operator_name": _pick(ctx, "operator_name"),
             "scan_lot_number": _pick(ctx, "scan_lot_number", "lot_number"),
             "lot_number": _pick(ctx, "lot_number", "scan_lot_number"),
@@ -7877,7 +7877,7 @@ def create_local_pdir_entry(payload, reference_id):
         "Console PDIR Entry",
         {
             "entry_date": posting_date or nowdate(),
-            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "operator_id": _pick(ctx, "operator", "operator_id", "run_as", "submitted_by", "metadata.run_as"),
             "operator_name": _pick(ctx, "operator_name"),
             "scan_lot_number": _pick(ctx, "scan_lot_number", "lot_number"),
             "lot_number": _pick(ctx, "lot_number", "scan_lot_number"),
@@ -7924,7 +7924,7 @@ def create_local_deflash_receiving_entry(payload, reference_id):
         "Console Deflash Receiving Entry",
         {
             "entry_date": posting_date or nowdate(),
-            "operator_id": _pick(ctx, "operator", "operator_id", "metadata.run_as"),
+            "operator_id": _pick(ctx, "operator", "operator_id", "run_as", "submitted_by", "metadata.run_as"),
             "scan_deflashing_vendor": _pick(ctx, "scan_deflashing_vendor", "vendor_warehouse_id"),
             "vendor_warehouse": _pick(ctx, "vendor_warehouse"),
             "vendor_warehouse_id": _pick(ctx, "vendor_warehouse_id", "scan_deflashing_vendor"),
