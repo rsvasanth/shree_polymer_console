@@ -429,7 +429,7 @@ export default function WeightMismatchTrackerPage() {
                                         <TableHeader>Observed Wt</TableHeader>
                                         <TableHeader>Diff</TableHeader>
                                         <TableHeader>Status</TableHeader>
-                                        <TableHeader>Actions</TableHeader>
+                                        <TableHeader className="spp-col-fit">Actions</TableHeader>
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>

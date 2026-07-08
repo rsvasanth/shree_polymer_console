@@ -79,7 +79,7 @@ export function PayloadTable({
                                 {columns.map((col) => (
                                     <TableHeader key={col.key}>{col.header}</TableHeader>
                                 ))}
-                                {onRemove && <TableHeader aria-label="Row actions" />}
+                                {onRemove && <TableHeader className="spp-col-fit" aria-label="Row actions" />}
                             </TableRow>
                         </TableHead>
                         <TableBody>

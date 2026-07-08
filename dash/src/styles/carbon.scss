@@ -310,6 +310,29 @@
     gap: spacing.$spacing-04;
   }
 
+  /*
+   * Shrink-to-fit table column. Carbon's Table uses table-layout: auto,
+   * which sizes each column to its WIDEST cell across every row. An
+   * "Actions" column with variable button combinations (e.g. "View +
+   * Synced" vs "Edit + Create Work Orders + Cancel Plan") gets sized to
+   * its widest row, leaving a large dead-space gap after the buttons on
+   * every narrower row. inline-size: 1% hints the browser's auto-layout
+   * algorithm to treat this column as flexible/minimal; white-space:
+   * nowrap keeps its content from wrapping so it still sizes to fit.
+   *
+   * Carbon ships its own `.cds--data-table th:last-of-type { inline-size:
+   * auto }` — the Actions column is always the last one, and that rule's
+   * specificity (0,2,1: one class + one pseudo-class + one type) beats a
+   * bare `.spp-col-fit` class (0,1,0), silently discarding this hint. The
+   * compound selector below matches Carbon's own specificity so this
+   * rule's later position in the same @layer wins the tie.
+   */
+  .cds--data-table th.spp-col-fit,
+  .cds--data-table td.spp-col-fit {
+    inline-size: 1%;
+    white-space: nowrap;
+  }
+
   /* Main content region under the fixed UI Shell header ($spacing-09 = 3rem). */
   .spp-app-content {
     block-size: calc(100vh - #{spacing.$spacing-09});
