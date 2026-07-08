@@ -4,6 +4,7 @@ import {
   Header,
   HeaderName,
   HeaderGlobalBar,
+  HeaderGlobalAction,
   HeaderMenuButton,
   SideNav,
   SideNavItems,
@@ -28,9 +29,25 @@ import {
   Scales,
   Growth,
   Package,
+  Sun,
+  Moon,
+  Contrast,
 } from "@carbon/icons-react"
 import { ConnectivityStatus } from "@/components/shared/ConnectivityStatus"
 import { UserBadge } from "@/components/shared/UserBadge"
+import { useCarbonTheme, type ThemeMode } from "@/components/carbon/ThemeProvider"
+
+const THEME_MODE_ICON: Record<ThemeMode, React.ComponentType<{ size?: number }>> = {
+  system: Contrast,
+  light: Sun,
+  dark: Moon,
+}
+
+const THEME_MODE_LABEL: Record<ThemeMode, string> = {
+  system: "Theme: following system",
+  light: "Theme: light",
+  dark: "Theme: dark",
+}
 
 type Page = "dashboard" | "process" | "settings" | "history" | "review" | "stock" | "wmt"
 
@@ -70,6 +87,8 @@ export interface AppShellProps {
 
 export function AppShell({ onNavigate, children }: AppShellProps) {
   const [sideNavExpanded, setSideNavExpanded] = useState(true)
+  const { mode, cycleMode } = useCarbonTheme()
+  const ThemeModeIcon = THEME_MODE_ICON[mode]
 
   const { data, isLoading } = useFrappeGetCall<any>(
     "shree_polymer_console.shree_polymer_console.api.get_active_processes",
@@ -99,6 +118,13 @@ export function AppShell({ onNavigate, children }: AppShellProps) {
             <ConnectivityStatus />
             <UserBadge />
           </div>
+          <HeaderGlobalAction
+            aria-label={`${THEME_MODE_LABEL[mode]} — click to change`}
+            tooltipAlignment="end"
+            onClick={cycleMode}
+          >
+            <ThemeModeIcon size={20} />
+          </HeaderGlobalAction>
         </HeaderGlobalBar>
       </Header>
 
