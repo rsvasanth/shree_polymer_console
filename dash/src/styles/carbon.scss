@@ -266,7 +266,21 @@
   }
 
   .spp-panel-body {
-    flex: 1 1 0;
+    /*
+     * flex-basis: auto (not 0) is deliberate. A flex item's default
+     * min-height is 'auto' (floor = its content size); min-block-size: 0
+     * below removes that floor so the body can shrink to scroll inside a
+     * stretched, definite-height panel (e.g. a side-by-side spp-columns
+     * pair). But with flex-basis: 0 and no min-height floor, a panel that
+     * ISN'T stretched by a flex-row ancestor — sized by its own content,
+     * like a standalone Row-editor Tile in a plain vertical Stack — has no
+     * "extra space" to grow into, so it collapsed to just its padding
+     * (~32px), scrolling all its fields out of view. flex-basis: auto
+     * seeds the initial size from content instead, so the body still
+     * grows/shrinks correctly when stretched, but never collapses below
+     * its content when it isn't.
+     */
+    flex: 1 1 auto;
     min-block-size: 0;
     padding: spacing.$spacing-05;
   }
