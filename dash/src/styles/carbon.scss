@@ -1,0 +1,409 @@
+/*
+ * Carbon Design System entry point.
+ *
+ * Emits the full @carbon/react styles plus two theme zones:
+ *  - :root                        → white (light)
+ *  - [data-carbon-theme='g100']   → g100 (dark)
+ *
+ * The active zone is toggled on <html> by ThemeProvider, following
+ * prefers-color-scheme. All --cds-* custom properties flip with the zone.
+ *
+ * Everything is emitted inside Tailwind's `components` cascade layer:
+ * unlayered Carbon would beat Tailwind's layered utilities (its global
+ * reset zeroes padding/margin, killing every spacing utility → "squeezed"
+ * UI), while a layer below `base` would lose Carbon's component styles to
+ * Tailwind preflight (transparent buttons/inputs). Sitting in `components`,
+ * Carbon wins over preflight but stays overridable by utilities.
+ * The @layer statement below pins the global order before Tailwind loads.
+ */
+@use 'sass:meta';
+@use '@carbon/react/scss/theme';
+@use '@carbon/react/scss/themes';
+@use '@carbon/react/scss/type';
+@use '@carbon/react/scss/spacing';
+@use '@carbon/react/scss/breakpoint';
+
+@layer theme, base, components, utilities;
+
+@layer components {
+  @include meta.load-css('@carbon/react');
+
+  :root {
+    @include theme.theme(themes.$white);
+  }
+
+  [data-carbon-theme='g100'] {
+    @include theme.theme(themes.$g100);
+    color-scheme: dark;
+  }
+
+  /*
+   * Desktop-collapsible side nav. Carbon's persistent SideNav is always
+   * 16rem wide at >=lg — `expanded` only drives the mobile overlay — so
+   * toggling it off shrinks the content margin (3rem) while the nav stays
+   * full width, overlapping the page. Make the collapsed state real:
+   * zero the nav and the content offset together.
+   */
+  .cds--side-nav--ux:not(.cds--side-nav--expanded) {
+    inline-size: 0;
+  }
+
+  .cds--side-nav--ux:not(.cds--side-nav--expanded) ~ .cds--content {
+    margin-inline-start: 0;
+  }
+
+  /*
+   * Semantic type helpers for the process-screen kit. Carbon v11 ships no
+   * type utility classes; these expose two blessed styles so screens never
+   * hand-roll font sizes or letter-spacing. Colors stay on theme tokens.
+   */
+  .spp-section-title {
+    @include type.type-style('heading-compact-02');
+    color: theme.$text-primary;
+  }
+
+  .spp-text-secondary {
+    @include type.type-style('body-compact-01');
+    color: theme.$text-secondary;
+  }
+
+  /*
+   * Layout helpers for the process-screen kit. Strict-Carbon policy: no
+   * Tailwind utilities in rebuilt screens, so structural layout lives here,
+   * built exclusively from Carbon spacing tokens, theme tokens, type styles
+   * and breakpoint mixins.
+   */
+
+  /* ── Process-screen chrome ── */
+  .spp-process-screen {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    overflow: hidden;
+    background: theme.$background;
+  }
+
+  .spp-process-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: spacing.$spacing-05;
+    padding: spacing.$spacing-03 spacing.$spacing-05;
+    background: theme.$layer-01;
+    border-block-end: 1px solid theme.$border-subtle-01;
+  }
+
+  .spp-process-header__title-block {
+    display: flex;
+    align-items: center;
+    gap: spacing.$spacing-04;
+  }
+
+  .spp-process-header__icon {
+    display: flex;
+    color: theme.$icon-primary;
+  }
+
+  .spp-process-header__title {
+    @include type.type-style('heading-compact-02');
+    color: theme.$text-primary;
+  }
+
+  .spp-process-header__subtitle {
+    @include type.type-style('label-01');
+    color: theme.$text-secondary;
+  }
+
+  .spp-process-header__meta,
+  .spp-process-header__actions {
+    display: flex;
+    align-items: center;
+    gap: spacing.$spacing-04;
+  }
+
+  .spp-process-body {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: spacing.$spacing-05;
+    min-block-size: 0;
+    padding: spacing.$spacing-05;
+    overflow: hidden;
+  }
+
+  .spp-process-body--scrollable {
+    overflow-y: auto;
+  }
+
+  .spp-process-footer {
+    @include type.type-style('label-01');
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: spacing.$spacing-05;
+    padding: spacing.$spacing-02 spacing.$spacing-05;
+    background: theme.$layer-01;
+    border-block-start: 1px solid theme.$border-subtle-01;
+    color: theme.$text-secondary;
+  }
+
+  /*
+   * Anchored action bar — primary/secondary actions pinned below the body
+   * on layer-01, so the work-ending action never floats in dead canvas.
+   * The nested Carbon ButtonSet right-aligns itself.
+   */
+  .spp-process-footer-actions {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: flex-end;
+    background: theme.$layer-01;
+    border-block-start: 1px solid theme.$border-subtle-01;
+
+    .cds--btn-set {
+      flex: 0 0 auto;
+    }
+  }
+
+  /*
+   * For a footerActions bar that also needs leading content (e.g. a
+   * validation warning) alongside the anchored ButtonSet. flex: 1 1 auto
+   * lets this row claim the full footer width from its flex-end parent,
+   * so space-between can push the leading content left and the actions
+   * right — a bare child of .spp-process-footer-actions has no width of
+   * its own to distribute space-between across.
+   */
+  .spp-footer-actions-row {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: spacing.$spacing-04;
+    padding-inline: spacing.$spacing-05;
+  }
+
+  /* ── Generic layout ── */
+  .spp-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: spacing.$spacing-03;
+  }
+
+  .spp-row--between {
+    justify-content: space-between;
+  }
+
+  .spp-kv {
+    display: flex;
+    align-items: baseline;
+    gap: spacing.$spacing-03;
+  }
+
+  .spp-kv__label {
+    @include type.type-style('label-01');
+    color: theme.$text-secondary;
+  }
+
+  .spp-kv__value {
+    @include type.type-style('body-compact-01');
+    color: theme.$text-primary;
+  }
+
+  .spp-field-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: spacing.$spacing-06;
+
+    @include breakpoint.breakpoint(md) {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .spp-columns {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: spacing.$spacing-05;
+    min-block-size: 0;
+
+    @include breakpoint.breakpoint(md) {
+      flex-direction: row;
+    }
+  }
+
+  .spp-side-panel {
+    inline-size: 100%;
+    overflow-y: auto;
+
+    @include breakpoint.breakpoint(md) {
+      flex-shrink: 0;
+      inline-size: 24rem;
+    }
+  }
+
+  /*
+   * Panel header/body split for Tiles used as scan/preview panels. Zeroes
+   * the Tile's own padding so a full-bleed header bar (on layer-02, one
+   * step up from the layer-01 Tile) can sit flush above the body — the
+   * "Bins received"-style title strip from the reference mockup. Compose
+   * with .spp-side-panel or .spp-panel--flex for sizing.
+   */
+  .spp-panel {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    min-block-size: 0;
+  }
+
+  .spp-panel--flex {
+    flex: 1 1 0;
+  }
+
+  .spp-panel-header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: spacing.$spacing-04;
+    padding: spacing.$spacing-04 spacing.$spacing-05;
+    background: theme.$layer-02;
+    border-block-end: 1px solid theme.$border-subtle-01;
+  }
+
+  .spp-panel-header__title {
+    @include type.type-style('heading-compact-02');
+    color: theme.$text-primary;
+  }
+
+  .spp-panel-header__meta {
+    @include type.type-style('label-01');
+    color: theme.$text-secondary;
+  }
+
+  .spp-panel-body {
+    /*
+     * flex-basis: auto (not 0) is deliberate. A flex item's default
+     * min-height is 'auto' (floor = its content size); min-block-size: 0
+     * below removes that floor so the body can shrink to scroll inside a
+     * stretched, definite-height panel (e.g. a side-by-side spp-columns
+     * pair). But with flex-basis: 0 and no min-height floor, a panel that
+     * ISN'T stretched by a flex-row ancestor — sized by its own content,
+     * like a standalone Row-editor Tile in a plain vertical Stack — has no
+     * "extra space" to grow into, so it collapsed to just its padding
+     * (~32px), scrolling all its fields out of view. flex-basis: auto
+     * seeds the initial size from content instead, so the body still
+     * grows/shrinks correctly when stretched, but never collapses below
+     * its content when it isn't.
+     */
+    flex: 1 1 auto;
+    min-block-size: 0;
+    padding: spacing.$spacing-05;
+  }
+
+  .spp-panel-body--scroll {
+    overflow-y: auto;
+  }
+
+  .spp-fill-column {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: spacing.$spacing-05;
+    min-block-size: 0;
+  }
+
+  .spp-scroll {
+    flex: 1 1 0;
+    min-block-size: 0;
+    overflow: auto;
+  }
+
+  .spp-actions-end {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: flex-end;
+    gap: spacing.$spacing-04;
+  }
+
+  /*
+   * Shrink-to-fit table column. Carbon's Table uses table-layout: auto,
+   * which sizes each column to its WIDEST cell across every row. An
+   * "Actions" column with variable button combinations (e.g. "View +
+   * Synced" vs "Edit + Create Work Orders + Cancel Plan") gets sized to
+   * its widest row, leaving a large dead-space gap after the buttons on
+   * every narrower row. inline-size: 1% hints the browser's auto-layout
+   * algorithm to treat this column as flexible/minimal; white-space:
+   * nowrap keeps its content from wrapping so it still sizes to fit.
+   *
+   * Carbon ships its own `.cds--data-table th:last-of-type { inline-size:
+   * auto }` — the Actions column is always the last one, and that rule's
+   * specificity (0,2,1: one class + one pseudo-class + one type) beats a
+   * bare `.spp-col-fit` class (0,1,0), silently discarding this hint. The
+   * compound selector below matches Carbon's own specificity so this
+   * rule's later position in the same @layer wins the tie.
+   */
+  .cds--data-table th.spp-col-fit,
+  .cds--data-table td.spp-col-fit {
+    inline-size: 1%;
+    white-space: nowrap;
+  }
+
+  /* Main content region under the fixed UI Shell header ($spacing-09 = 3rem). */
+  .spp-app-content {
+    block-size: calc(100vh - #{spacing.$spacing-09});
+    padding: 0;
+    overflow: hidden;
+  }
+
+  /* Full-viewport centering for auth/standalone pages. */
+  .spp-centered-page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: spacing.$spacing-06;
+    min-block-size: 100vh;
+    padding: spacing.$spacing-05;
+    background: theme.$background;
+  }
+
+  .spp-field-row--3 {
+    @include breakpoint.breakpoint(md) {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+  }
+
+  .spp-button-fluid {
+    inline-size: 100%;
+    max-inline-size: none;
+  }
+
+  .spp-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: spacing.$spacing-03;
+    block-size: 100%;
+    padding: spacing.$spacing-07;
+    text-align: center;
+  }
+
+  /*
+   * Compact variant: for a .spp-empty-state placed as ONE OF SEVERAL
+   * siblings in a flex column (e.g. a "no rows yet" placeholder sitting
+   * before an always-rendered panel like BOMPanel), rather than as the
+   * sole content of its container. block-size: 100% there claims nearly
+   * all of the shared parent's height (since it has no flex-grow of its
+   * own, height:100% is used as its flex-basis), leaving a flex:1 1 auto
+   * sibling with ~0px to grow into — sibling renders but is invisible.
+   * This variant sizes to its own content instead, so siblings get their
+   * fair share of the remaining space.
+   */
+  .spp-empty-state--compact {
+    block-size: auto;
+    padding: spacing.$spacing-05;
+  }
+}

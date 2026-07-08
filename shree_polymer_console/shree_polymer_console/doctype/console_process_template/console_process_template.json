@@ -9,22 +9,17 @@
  "field_order": [
   "process_code",
   "template_name",
+  "process_category",
   "description",
   "icon",
   "is_active",
   "config_section",
-  "source_warehouse",
-  "ops_default_source_warehouse",
-  "target_warehouse",
-  "master_batch_target_warehouse",
-  "final_batch_target_warehouse",
-  "wip_warehouse",
-  "ops_wip_warehouse",
   "operation",
   "workstation",
   "column_break_config",
   "company",
   "naming_series_prefix",
+  "custom_config",
   "warehouses",
   "steps",
   "actions",
@@ -60,6 +55,20 @@
    "reqd": 1
   },
   {
+   "default": "0",
+   "description": "Order of appearance in the sidebar within its category",
+   "fieldname": "sequence",
+   "fieldtype": "Int",
+   "label": "Sequence"
+  },
+  {
+   "fieldname": "process_category",
+   "fieldtype": "Data",
+   "label": "Process Category",
+   "in_list_view": 1,
+   "description": "Used to group processes in the React Dash sidebar (e.g., 'Compounding', 'Moulding', 'Packing')"
+  },
+  {
    "fieldname": "description",
    "fieldtype": "Text",
    "label": "Description"
@@ -79,41 +88,6 @@
    "fieldname": "config_section",
    "fieldtype": "Section Break",
    "label": "Configuration"
-  },
-  {
-   "fieldname": "source_warehouse",
-   "fieldtype": "Data",
-   "label": "Legacy Source Warehouse"
-  },
-  {
-   "fieldname": "ops_default_source_warehouse",
-   "fieldtype": "Data",
-   "label": "Ops Default Source Warehouse"
-  },
-  {
-   "fieldname": "target_warehouse",
-   "fieldtype": "Data",
-   "label": "Legacy Target Warehouse"
-  },
-  {
-   "fieldname": "master_batch_target_warehouse",
-   "fieldtype": "Data",
-   "label": "Ops Master Batch Target Warehouse"
-  },
-  {
-   "fieldname": "final_batch_target_warehouse",
-   "fieldtype": "Data",
-   "label": "Ops Final Batch Target Warehouse"
-  },
-  {
-   "fieldname": "wip_warehouse",
-   "fieldtype": "Data",
-   "label": "Legacy WIP Warehouse"
-  },
-  {
-   "fieldname": "ops_wip_warehouse",
-   "fieldtype": "Data",
-   "label": "Ops WIP Warehouse"
   },
   {
    "fieldname": "operation",
@@ -140,6 +114,12 @@
    "fieldtype": "Data",
    "label": "Naming Series Prefix",
    "description": "E.g., MFG-WO- or MAT-STE-"
+  },
+  {
+   "fieldname": "custom_config",
+   "fieldtype": "Code",
+   "label": "Custom Configuration",
+   "options": "JSON"
   },
   {
    "fieldname": "warehouses",
@@ -297,6 +277,18 @@
    "read": 1,
    "role": "Mixing Operator",
    "select": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 0,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Console Operator",
+   "share": 0,
+   "write": 0
   }
  ],
  "row_format": "Dynamic",

@@ -1,5 +1,6 @@
 import { useFrappeAuth, useFrappeGetDoc } from "frappe-react-sdk"
-import { User, ShieldCheck, ShieldAlert } from "lucide-react"
+import { Tag } from '@carbon/react'
+import { Security, ShieldAlert } from "@carbon/icons-react"
 
 export function UserBadge() {
     const { currentUser } = useFrappeAuth()
@@ -15,24 +16,15 @@ export function UserBadge() {
     const isOnline = settings?.connection_status === 'Online'
 
     return (
-        <div className="flex items-center gap-3 pl-4 border-l-2 border-primary/10">
-            <div className="flex flex-col items-end">
-                <span className="text-mini font-black uppercase tracking-tighter opacity-60">Session Active</span>
-                <span className="text-xs font-black uppercase tracking-tight truncate max-w-[120px]">
-                    {userName}
-                </span>
+        <div className="spp-row">
+            <div>
+                <p className="spp-kv__label">Session Active</p>
+                <p className="spp-kv__value">{userName}</p>
             </div>
-
-            <div className={`flex items-center gap-1.5 px-2 py-1 border-2 ${isOnline ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-rose-500/50 bg-rose-500/10'} rounded-none`}>
-                {isOnline ? (
-                    <ShieldCheck className="h-3 w-3 text-emerald-500" />
-                ) : (
-                    <ShieldAlert className="h-3 w-3 text-rose-500" />
-                )}
-                <span className={`text-mini font-black uppercase ${isOnline ? 'text-emerald-500' : 'text-rose-500'}`}>
-                    ERP
-                </span>
-            </div>
+            <Tag type={isOnline ? 'green' : 'red'}>
+                {isOnline ? <Security size={12} /> : <ShieldAlert size={12} />}
+                {' '}ERP
+            </Tag>
         </div>
     )
 }

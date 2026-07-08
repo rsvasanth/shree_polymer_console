@@ -1,11 +1,10 @@
 import * as React from "react"
-import { type LucideIcon } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
-import { Label } from "@/components/ui/label"
+import type { ComponentType } from 'react'
+
+type IconComponent = ComponentType<{ size?: number | string }>
 
 export interface ProcessHeaderProps {
-  icon: LucideIcon
+  icon: IconComponent
   title: string
   subtitle?: string
   actions?: React.ReactNode
@@ -14,7 +13,7 @@ export interface ProcessHeaderProps {
 }
 
 export interface ProcessHeaderTimestampProps {
-  icon: LucideIcon
+  icon: IconComponent
   label: string
   value: string
 }
@@ -25,16 +24,11 @@ export function ProcessHeaderTimestamp({
   value,
 }: ProcessHeaderTimestampProps) {
   return (
-    <div className="flex flex-col items-end gap-1 text-slate-400">
-      <Label className="text-mini uppercase font-black tracking-widest flex items-center gap-1 opacity-70">
-        <Icon className="h-3 w-3" aria-hidden="true" /> {label}
-      </Label>
-      <Badge
-        variant="outline"
-        className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg border-0"
-      >
-        {value}
-      </Badge>
+    <div className="spp-kv">
+      <span className="spp-kv__label">
+        <Icon size={12} aria-hidden="true" /> {label}
+      </span>
+      <span className="spp-kv__value">{value}</span>
     </div>
   )
 }
@@ -45,34 +39,24 @@ export function ProcessHeader({
   subtitle,
   actions,
   children,
-  className,
 }: ProcessHeaderProps) {
   return (
-    <header
-      className={cn(
-        "p-6 rounded-2xl bg-process-header shadow-xl border-b-4 border-blue-900/30 space-y-6",
-        className
-      )}
-    >
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-blue-600 rounded-xl shadow-lg shadow-blue-900/20 text-white">
-              <Icon className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <h2 className="text-2xl font-black uppercase tracking-tight text-white italic">
-              {title}
-            </h2>
-          </div>
+    <header className="spp-process-header">
+      <div className="spp-process-header__title-block">
+        <span className="spp-process-header__icon">
+          <Icon size={20} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="spp-process-header__title">{title}</h2>
           {subtitle && (
-            <div className="text-mini text-slate-400 font-bold uppercase tracking-widest pl-14">
-              {subtitle}
-            </div>
+            <p className="spp-process-header__subtitle">{subtitle}</p>
           )}
         </div>
-        {actions && <div className="flex items-center gap-3">{actions}</div>}
       </div>
-      {children}
+      {actions && (
+        <div className="spp-process-header__actions">{actions}</div>
+      )}
+      {children && <div>{children}</div>}
     </header>
   )
 }

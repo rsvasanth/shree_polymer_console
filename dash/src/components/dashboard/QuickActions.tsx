@@ -1,5 +1,5 @@
-import { Play, ClipboardCheck, Search, LogOut } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Play, Search, Logout } from "@carbon/icons-react"
+import { ClickableTile, Stack } from "@carbon/react"
 
 interface QuickActionsProps {
     onNavigate: (page: any, processCode?: string) => void
@@ -9,35 +9,30 @@ export function QuickActions({ onNavigate }: QuickActionsProps) {
     const actions = [
         {
             label: "Start Mixing",
-            icon: Play,
-            color: "bg-emerald-600 hover:bg-emerald-700",
+            Icon: Play,
             onClick: () => onNavigate('process', 'MIXING_PROCESS')
         },
         {
             label: "Stock Inquiry",
-            icon: Search,
-            color: "bg-purple-600 hover:bg-purple-700",
-            onClick: () => onNavigate('settings') // For now, cache is in settings
+            Icon: Search,
+            onClick: () => onNavigate('stock')
         },
         {
             label: "Exit Console",
-            icon: LogOut,
-            color: "bg-slate-700 hover:bg-slate-800",
+            Icon: Logout,
             onClick: () => window.location.href = '/'
         }
     ]
 
     return (
-        <div className="grid grid-cols-2 gap-4">
+        <div className="spp-field-row spp-field-row--3">
             {actions.map((action) => (
-                <Button
-                    key={action.label}
-                    onClick={action.onClick}
-                    className={`${action.color} h-24 flex flex-col items-center justify-center gap-2 rounded-none border-4 border-white/10 text-white transition-all hover:scale-[1.02] shadow-none`}
-                >
-                    <action.icon className="h-6 w-6" />
-                    <span className="font-black uppercase tracking-tighter text-xs">{action.label}</span>
-                </Button>
+                <ClickableTile key={action.label} onClick={action.onClick}>
+                    <Stack gap={3}>
+                        <action.Icon size={20} />
+                        <span className="spp-kv__value">{action.label}</span>
+                    </Stack>
+                </ClickableTile>
             ))}
         </div>
     )

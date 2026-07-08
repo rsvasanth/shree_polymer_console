@@ -359,7 +359,8 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                     "name", "item_code", "item_name", "item_group", "warehouse", "batch_no",
                     "actual_qty", "reserved_qty", "available_qty", "projected_qty",
                     "valuation_rate", "stock_uom", "has_batch_no", "spp_batch_no",
-                    "mix_barcode", "batch_expiry", "batch_manufacturing_date", "synced_at",
+                    "mix_barcode", "batch_expiry", "batch_manufacturing_date",
+                    "deflashing_vendor", "synced_at",
                     "creation", "modified", "owner", "modified_by", "docstatus"
                 ]
 
@@ -395,7 +396,8 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                             "spp_batch_no": record.get("spp_batch_no"),
                             "mix_barcode": record.get("mix_barcode") or record.get("barcode") or batch_no,
                             "batch_expiry": record.get("batch_expiry"),
-                            "batch_manufacturing_date": record.get("batch_manufacturing_date")
+                            "batch_manufacturing_date": record.get("batch_manufacturing_date"),
+                            "deflashing_vendor": record.get("to_deflashing_vendor") or "",
                         }
                     else:
                         # Merge quantities and preserve non-null metadata
@@ -422,7 +424,8 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                         v["actual_qty"], v["reserved_qty"], v["available_qty"], v["projected_qty"],
                         v["valuation_rate"], v["stock_uom"], v["has_batch_no"], v["spp_batch_no"],
                         v["mix_barcode"], v["batch_expiry"], v["batch_manufacturing_date"],
-                        sync_timestamp, current_now, current_now, "Administrator", "Administrator", 0
+                        v.get("deflashing_vendor", ""), sync_timestamp,
+                        current_now, current_now, "Administrator", "Administrator", 0
                     ])
 
                 prep_ms = round((time.time() - t_prep) * 1000)
@@ -600,6 +603,10 @@ def sync_stock_deltas(trigger_type="Background"):
                     if mix_barcode:
                         update_vals["mix_barcode"] = mix_barcode
 
+                    # Track vendor dimension for deflashing stock (Ops returns to_deflashing_vendor)
+                    if event.get("to_deflashing_vendor"):
+                        update_vals["deflashing_vendor"] = event.get("to_deflashing_vendor")
+
                     # SAFETY GUARD: If the cache record was updated within the last 2 seconds 
                     # (likely by a Proactive Sync), skip this background update to avoid race conditions.
                     last_synced_at = frappe.db.get_value("Console Stock Cache", cache_name, "synced_at")
@@ -629,6 +636,7 @@ def sync_stock_deltas(trigger_type="Background"):
                         "batch_expiry": event.get("batch_expiry"),
                         "batch_manufacturing_date": event.get("batch_manufacturing_date"),
                         "mix_barcode": event.get("mix_barcode") or event.get("barcode") or batch_suffix,
+                        "deflashing_vendor": event.get("to_deflashing_vendor") or "",
                         "synced_at": now()
                     }).insert(ignore_permissions=True, ignore_mandatory=True)
                     inserted_count += 1

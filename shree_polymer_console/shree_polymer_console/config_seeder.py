@@ -31,6 +31,22 @@ def seed_sync_configurations():
         {"doctype": "Quality Inspection Template", "priority": 50},
         {"doctype": "Quality Template Parameter", "priority": 45},
         {"doctype": "Batch", "priority": 40},
+        {"doctype": "Shift Type", "priority": 35},
+        {"doctype": "Asset", "priority": 30},
+        {"doctype": "Blanking Bin", "priority": 28},
+        {"doctype": "Mould Specification", "priority": 25},
+        {"doctype": "Product Mould Definition", "priority": 24},
+        {"doctype": "Press Mould Specification", "priority": 23},
+        {"doctype": "Deflashing Vendor", "priority": 22},
+        {"doctype": "Work Plan Item Target", "priority": 20},
+        # SPP QC masters
+        {"doctype": "SPP Defect Type", "priority": 54},
+        {"doctype": "SPP Inspection Template", "priority": 53},
+        {"doctype": "SPP Inspection Template Defect", "priority": 52},
+        {"doctype": "Sheeting Clip", "priority": 38},
+        # Transaction-like mirrors — sync after masters
+        {"doctype": "Quality Inspection", "priority": 18},
+        {"doctype": "SPP Material Receipt", "priority": 16},
     ]
     
     existing_doctypes = [d.sync_doctype for d in settings.sync_configurations]

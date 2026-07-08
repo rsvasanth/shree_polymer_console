@@ -16,7 +16,8 @@ class TestConsoleBlankingDCEntry(FrappeTestCase):
             frappe.get_doc({
                 "doctype": "Console Item",
                 "item_code": "Test MAT-1",
-                "item_name": "Test MAT-1"
+                "item_name": "Test MAT-1",
+                "item_group": "Mat",
             }).insert()
             
         # Create a test compound
@@ -26,6 +27,25 @@ class TestConsoleBlankingDCEntry(FrappeTestCase):
                 "item_code": "Test Compound",
                 "item_name": "Test Compound"
             }).insert()
+
+        if not frappe.db.exists("Console BOM", "TEST-BLANKING-DC-BOM"):
+            frappe.get_doc({
+                "doctype": "Console BOM",
+                "ops_name": "TEST-BLANKING-DC-BOM",
+                "item": "Test MAT-1",
+                "is_active": 1,
+                "is_active_bom": 1,
+            }).insert(ignore_permissions=True, ignore_links=True)
+        frappe.db.delete("Console BOM Item", {"parent": "TEST-BLANKING-DC-BOM"})
+        frappe.get_doc({
+            "doctype": "Console BOM Item",
+            "parent": "TEST-BLANKING-DC-BOM",
+            "parenttype": "Console BOM",
+            "parentfield": "bom_items",
+            "item_code": "Test Compound",
+            "qty": 1,
+            "uom": "Kg",
+        }).insert(ignore_permissions=True, ignore_links=True)
             
         # Create a Sheeting Clip
         self.clip_barcode = "CL-TEST-123"

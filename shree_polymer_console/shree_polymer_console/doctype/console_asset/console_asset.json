@@ -9,6 +9,13 @@
  "field_order": [
   "asset_name",
   "barcode_text",
+  "asset_category",
+  "item_code",
+  "item_name",
+  "bin_weight",
+  "location",
+  "status",
+  "company",
   "synced_at",
   "ops_name",
   "last_synced",
@@ -25,6 +32,18 @@
    "unique": 1
   },
   {
+   "fieldname": "item_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Item Code"
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Item Name"
+  },
+  {
    "fieldname": "barcode_text",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -36,6 +55,28 @@
    "label": "Bin Weight (Kgs)"
   },
   {
+   "fieldname": "asset_category",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Asset Category"
+  },
+  {
+   "fieldname": "location",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Location"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Data",
+   "label": "Status"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Data",
+   "label": "Company"
+  },
+  {
    "fieldname": "synced_at",
    "fieldtype": "Datetime",
    "label": "Synced At"
@@ -44,8 +85,7 @@
    "fieldname": "ops_name",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Original Name (Ops)",
-   "unique": 1
+   "label": "Original Name (Ops)"
   },
   {
    "fieldname": "last_synced",
@@ -85,6 +125,18 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 0,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Console Operator",
+   "share": 0,
+   "write": 0
   }
  ],
  "quick_entry": 1,

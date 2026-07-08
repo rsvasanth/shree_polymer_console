@@ -8,7 +8,7 @@ import frappe
 import json
 import hashlib
 import time
-from frappe.utils import now, get_url, flt
+from frappe.utils import now, get_url, flt, cint
 from frappe.integrations.utils import make_get_request, make_post_request
 
 @frappe.whitelist()
@@ -303,6 +303,11 @@ def _log_progress(msg, status="info", progress=None, total=None):
 def sync_master_data(is_background=False, force=False):
 	"""Main entry point for pulling master data via HTTP."""
 	settings = frappe.get_single("Console Device Settings")
+	
+	# Failsafe: Ensure sync configurations exist
+	_ensure_qi_sync_config(settings)
+	settings = frappe.get_doc("Console Device Settings", "Console Device Settings")
+	
 	status_label = "Background" if is_background else ("Forced" if force else "Manual")
 	_log_progress(f"🔄 Starting {status_label} Master Data Sync (Target: {settings.ops_site_url or 'Not Set'})", "info")
 	
@@ -393,15 +398,25 @@ def sync_master_data(is_background=False, force=False):
 			"Operation": _sync_operations,
 			"BOM": lambda d: _sync_boms(d, data.get("bom_items", [])),
 			"Employee": _sync_employees,
+			"Deflashing Vendor": _sync_deflashing_vendors,
 			"User": _sync_users,
 			"Quality Parameter": _sync_quality_config_params,
 			"Quality Inspection Template": _sync_quality_config_templates,
 			"Quality Template Parameter": _sync_quality_config_template_params,
+			"SPP Defect Type": _sync_spp_defect_types,
+			"SPP Inspection Template": _sync_spp_inspection_templates,
+			"SPP Inspection Template Defect": _sync_spp_inspection_template_defects,
 			"Batch": _sync_batches,
 			"Sheeting Clip": _sync_sheeting_clips,
 			"Blanking Bin": _sync_blanking_bins,
 			"Mould Specification": _sync_mould_specifications,
-			"Quality Inspection": lambda d: _sync_quality_inspections(d, data.get("quality_inspection_readings", []))
+			"Product Mould Definition": _sync_product_mould_definitions,
+			"SPP Material Receipt": _sync_spp_material_receipts,
+			"Asset": _sync_assets,
+			"Press Mould Specification": _sync_press_mould_specifications,
+			"Quality Inspection": lambda d: _sync_quality_inspections(d, data.get("quality_inspection_readings", [])),
+			"Shift Type": _sync_shift_types,
+			"Work Plan Item Target": _sync_work_plan_item_targets
 		}
 		
 		for config in sync_configs:
@@ -599,6 +614,18 @@ def _sync_employees(employees):
             "user_id": emp.get("user_id"),
             "role": emp.get("designation"),
             "status": "Active"
+        })
+
+def _sync_deflashing_vendors(vendors):
+    print(f"- Deflashing Vendors ({len(vendors)})")
+    for v in vendors:
+        # name == the DFxxx code (Console Deflashing Vendor autonames by `code`);
+        # the same code is the Ops Supplier / inventory-dimension value.
+        _upsert_doc("Console Deflashing Vendor", v["name"], {
+            "code": v["name"],
+            "vendor_name": v.get("supplier_name") or v["name"],
+            "supplier": v["name"],
+            "ops_name": v["name"],
         })
 
 def _sync_users(users):
@@ -806,6 +833,154 @@ def _sync_quality_config_template_params(template_params):
 			print(f"   ❌ Error syncing parameters for {template_name}: {str(e)}")
 			frappe.log_error(title="QI Template Parameters Sync Error", message=f"Template: {template_name}\nError: {str(e)}")
 
+
+def _sync_spp_defect_types(defects):
+	"""Mirror Ops SPP Defect Type → Console SPP Defect Type (read-only cache).
+
+	Replaces the pre-realign _sync_spp_qc_parameters function which targeted
+	the deprecated Console SPP QC Parameter doctype.
+	"""
+	print(f"- SPP Defect Types ({len(defects)})")
+	for d in defects:
+		_upsert_doc("Console SPP Defect Type", d["name"], {
+			"defect_code": d["defect_code"],
+			"defect_label": d["defect_label"],
+			"defect_alias": d.get("defect_alias"),
+			"defect_category": d.get("defect_category"),
+			"is_active": cint(d.get("is_active", 1)),
+			"description": d.get("description"),
+			"ops_name": d["name"],
+			"last_synced": now(),
+		})
+
+
+def _sync_spp_inspection_templates(templates):
+	"""Mirror Ops SPP Inspection Template → Console SPP Inspection Template.
+
+	Ops uses native Item links; Console mirrors to Console Item. If a
+	template references an item not yet synced to Console, the link is
+	written through as-is (will resolve once Item sync catches up).
+	"""
+	print(f"- SPP Inspection Templates ({len(templates)})")
+	for t in templates:
+		_upsert_doc("Console SPP Inspection Template", t["name"], {
+			"template_name": t["template_name"],
+			"inspection_type": t["inspection_type"],
+			"item_code": t.get("item_code"),
+			"is_active": cint(t.get("is_active", 1)),
+			"is_default_for_inspection_type": cint(t.get("is_default_for_inspection_type", 0)),
+			"id_target": flt(t.get("id_target") or 0),
+			"id_tolerance": flt(t.get("id_tolerance") or 0),
+			"od_target": flt(t.get("od_target") or 0),
+			"od_tolerance": flt(t.get("od_tolerance") or 0),
+			"hardness_target": t.get("hardness_target"),
+			"thickness_target": flt(t.get("thickness_target") or 0),
+			"ops_name": t["name"],
+			"last_synced": now(),
+		})
+
+
+def _sync_spp_inspection_template_defects(template_defects):
+	"""Sync child rows for SPP Inspection Template defects.
+
+	Groups by parent template, clears existing children for that template,
+	then re-inserts in the order received. Skips rows referencing a defect
+	type not yet present in Console master (will get picked up on next sync).
+	"""
+	print(f"- SPP Inspection Template Defects ({len(template_defects)})")
+	t_map = {}
+	for td in template_defects:
+		parent = td.get("parent")
+		if not parent:
+			continue
+		t_map.setdefault(parent, []).append(td)
+
+	for template_name, rows in t_map.items():
+		if not frappe.db.exists("Console SPP Inspection Template", template_name):
+			print(f"   ⚠️  Parent {template_name!r} not synced yet — skipping defect rows")
+			continue
+
+		try:
+			frappe.db.delete(
+				"Console SPP Inspection Template Defect",
+				{"parent": template_name},
+			)
+
+			for idx, row in enumerate(sorted(rows, key=lambda r: r.get("display_order") or 0)):
+				defect_code = row.get("defect_type")
+				if not defect_code:
+					continue
+				if not frappe.db.exists("Console SPP Defect Type", defect_code):
+					print(f"   ⚠️  Defect {defect_code!r} not in Console master — skipping for {template_name}")
+					continue
+
+				frappe.get_doc({
+					"doctype": "Console SPP Inspection Template Defect",
+					"parent": template_name,
+					"parenttype": "Console SPP Inspection Template",
+					"parentfield": "defects",
+					"idx": idx + 1,
+					"defect_type": defect_code,
+					"defect_label": row.get("defect_label"),
+					"display_order": cint(row.get("display_order") or 0),
+				}).insert(ignore_permissions=True)
+		except Exception as e:
+			print(f"   ❌ Error syncing defects for {template_name}: {e}")
+			frappe.log_error(
+				title="SPP Inspection Template Defects Sync Error",
+				message=f"Template: {template_name}\nError: {e}",
+			)
+
+
+def _sync_assets(assets):
+	"""Upsert physical Asset records (Blanking Bins + Moulds) from Ops.
+
+	Replaces the lazy-stub Console Asset rows that were created with empty
+	bin_weight/location fields. Enables Console to validate BDE bin scans
+	(tare weight, location) and emit Asset Movement source_location
+	declaratively from Console Process Template actions.
+
+	Naming contract:
+	- `Console Asset.autoname = field:asset_name`, so the doc name follows
+	  the Ops Asset.asset_name (e.g. "BLB-00330", "MLD-2006-A"). This is the
+	  human-readable identifier the rest of Console scans against.
+	- The original Ops Asset.name (e.g. "ACC-ASS-2021-00168") is stored
+	  separately in `ops_name`. `_upsert_doc` uses this to rename existing
+	  stub rows (created by the old lazy-stub path that used Ops name as
+	  the Console Asset name) to the canonical asset_name-based key.
+	"""
+	print(f"- Assets ({len(assets)})")
+	skipped_no_name = 0
+	for a in assets:
+		# Console Asset.autoname = field:asset_name, so a row without an
+		# asset_name from Ops can't be keyed safely. Falling back to the Ops
+		# autoname (ACC-ASS-XXXXX) would rename existing canonically-named
+		# rows backwards (e.g. an MLD-* row created by Mould Specification
+		# sync would get renamed to ACC-ASS-*).
+		asset_name = a.get("asset_name")
+		if not asset_name:
+			skipped_no_name += 1
+			continue
+		_upsert_doc("Console Asset", asset_name, {
+			"asset_name": asset_name,
+			"item_code": a.get("item_code"),
+			"item_name": a.get("item_name"),
+			"barcode_text": a.get("barcode_text"),
+			"bin_weight": flt(a.get("bin_weight") or 0),
+			"location": a.get("location"),
+			"status": a.get("status"),
+			"company": a.get("company"),
+			"asset_category": a.get("asset_category"),
+			"ops_name": a["name"],
+			"synced_at": now(),
+		})
+	if skipped_no_name:
+		frappe.log_error(
+			f"_sync_assets skipped {skipped_no_name} Ops Asset rows with empty asset_name",
+			"_sync_assets",
+		)
+
+
 def _sync_blanking_bins(bins):
 	print(f"- Blanking Bins ({len(bins)})")
 	for b in bins:
@@ -827,7 +1002,8 @@ def _sync_mould_specifications(specs):
 			"compound_code": s["compound_code"],
 			"spp_ref": s["spp_ref"],
 			"mould_status": s["mould_status"],
-			"noof_cavities": s["noof_cavities"],
+			"noof_cavities": s.get("noof_cavities"),
+			"cure_time": s.get("cure_time"),
 			"no_of_piece": s["no_of_piece"],
 			"no_of_cavity_per_blank": flt(s["no_of_cavity_per_blank"]),
 			"shell_weight": flt(s["shell_weight"]),
@@ -838,6 +1014,18 @@ def _sync_mould_specifications(specs):
 			"ops_name": s["name"],
 			"synced_at": now()
 		})
+
+		# Also ensure the mould exists as a Console Asset so it appears in dropdowns
+		# Use spp_ref as item_code so moulds can be filtered by the production item they produce
+		if s.get("mould_ref"):
+			_upsert_doc("Console Asset", s["mould_ref"], {
+				"asset_name": s["mould_ref"],
+				"item_code": s.get("spp_ref"),  # spp_ref = production item this mould produces
+				"item_name": s.get("asset_item_name"),
+				"is_active": 1 if s.get("mould_status") == "ACTIVE" else 0,
+				"ops_name": s["mould_ref"],
+				"synced_at": now()
+			})
 		
 		# Sync child table: Blank Specifications
 		blank_specs = s.get("blank_specifications", [])
@@ -864,6 +1052,129 @@ def _sync_mould_specifications(specs):
 					"wtlift_avg_gms": flt(row.get("wtlift_avg_gms"))
 				}).insert(ignore_permissions=True)
 
+def _sync_product_mould_definitions(defs):
+	"""Mirror Ops Product Mould Definition -> Console Product Mould Definition.
+
+	Keyed by mould_ref (both sides autoincrement their names, so the stable
+	business key is the mould). Replaces the operations + blank-spec children
+	on each sync.
+
+	The customer-inspection gate is PER OPERATION (carried on each child row:
+	requires_customer_inspection + qc_template). Parent-level customer fields
+	were removed.
+	"""
+	print(f"- Product Mould Definitions ({len(defs)})")
+	for d in defs:
+		mould_ref = d.get("mould_ref")
+		if not mould_ref:
+			continue
+
+		values = {
+			"mould_ref": mould_ref,
+			"mould_item_name": d.get("mould_item_name"),
+			"spp_ref": d.get("spp_ref"),
+			"compound": d.get("compound"),
+			"mould_status": d.get("mould_status"),
+			"mould_type": d.get("mould_type"),
+			"mould_size": d.get("mould_size"),
+			"release_spray": d.get("release_spray"),
+			"naming_id": d.get("naming_id"),
+			"is_active": cint(d.get("is_active")),
+			"noof_cavities": d.get("noof_cavities"),
+			"cure_time": cint(d.get("cure_time")),
+			"no_of_piece": d.get("no_of_piece"),
+			"no_of_cavity_per_blank": flt(d.get("no_of_cavity_per_blank")),
+			"pot_residue": flt(d.get("pot_residue")),
+			"avg_blank_wtproduct_gms": flt(d.get("avg_blank_wtproduct_gms")),
+			"avg_product_wt": flt(d.get("avg_product_wt")),
+			"avg_mat_wt": flt(d.get("avg_mat_wt")),
+			"one_no_qty_equal_kgs": flt(d.get("one_no_qty_equal_kgs")),
+			"wtpiece_avg_gms": flt(d.get("wtpiece_avg_gms")),
+			"wtlift_avg_gms": flt(d.get("wtlift_avg_gms")),
+			"ops_name": d.get("name"),
+		}
+
+		existing = frappe.db.get_value(
+			"Console Product Mould Definition", {"mould_ref": mould_ref}, "name"
+		)
+		if existing:
+			doc = frappe.get_doc("Console Product Mould Definition", existing)
+			doc.update(values)
+		else:
+			doc = frappe.get_doc({"doctype": "Console Product Mould Definition", **values})
+
+		doc.last_synced = now()
+		doc.sync_hash = _calculate_hash(values)
+
+		# Replace finishing operations (ordered) — carries the per-op gate fields.
+		doc.set("operations", [])
+		for op in (d.get("operations") or []):
+			doc.append("operations", {
+				"operation": op.get("operation"),
+				"is_mandatory": cint(op.get("is_mandatory")),
+				"notes": op.get("notes"),
+				"requires_customer_inspection": cint(op.get("requires_customer_inspection")),
+				"qc_template": op.get("qc_template"),
+			})
+
+		# Replace blank/preform specifications
+		doc.set("blank_specifications", [])
+		for row in (d.get("blank_specifications") or []):
+			doc.append("blank_specifications", {
+				"blank_type": row.get("blank_type"),
+				"blank_width_mm": flt(row.get("blank_width_mm")),
+				"blank_length_mm": flt(row.get("blank_length_mm")),
+				"blank_thickness_mm": flt(row.get("blank_thickness_mm")),
+				"no_of_piece": flt(row.get("no_of_piece")),
+				"wtpiece_min_gms": flt(row.get("wtpiece_min_gms")),
+				"wtpiece_max_gms": flt(row.get("wtpiece_max_gms")),
+				"wtpiece_avg_gms": flt(row.get("wtpiece_avg_gms")),
+				"wtlift_min_gms": flt(row.get("wtlift_min_gms")),
+				"wtlift_max_gms": flt(row.get("wtlift_max_gms")),
+				"wtlift_avg_gms": flt(row.get("wtlift_avg_gms")),
+			})
+
+		# Replace Production Items (compound + shell raw materials)
+		doc.set("production_items", [])
+		for row in (d.get("production_items") or []):
+			doc.append("production_items", {
+				"item": row.get("item"),
+				"item_group": row.get("item_group"),
+			})
+
+		# Replace Insert Specification (shell + other inserts, per-piece weight)
+		doc.set("insert_specifications", [])
+		for row in (d.get("insert_specifications") or []):
+			doc.append("insert_specifications", {
+				"item_code": row.get("item_code"),
+				"item_group": row.get("item_group"),
+				"weight": flt(row.get("weight")),
+				"no_of_piece": cint(row.get("no_of_piece")),
+			})
+
+		# Replace Required Certifications
+		doc.set("required_certifications", [])
+		for row in (d.get("required_certifications") or []):
+			doc.append("required_certifications", {
+				"certification": row.get("certification"),
+				"notes": row.get("notes"),
+			})
+
+		# Replace Fixture Ref (Asset names) + Allowed Work Stations
+		doc.set("fixture_ref", [])
+		for row in (d.get("fixture_ref") or []):
+			doc.append("fixture_ref", {"fixture": row.get("fixture")})
+		doc.set("allowed_workstations", [])
+		for row in (d.get("allowed_workstations") or []):
+			doc.append("allowed_workstations", {"workstation": row.get("workstation")})
+
+		doc.flags.ignore_links = True
+		# Trusted Ops mirror — skip Console-side business guards (F-BOM/terminal/
+		# unique) so a single PMD can never abort the whole master sync.
+		doc.flags.from_sync = True
+		doc.save(ignore_permissions=True)
+
+
 # Removed _update_config_timestamps as it is now integrated into sync_master_data to prevent conflicts
 
 def _upsert_doc(doctype, name, values):
@@ -885,7 +1196,7 @@ def _upsert_doc(doctype, name, values):
             doc = frappe.get_doc(doctype, name)
 
     if doc:
-        if doc.sync_hash != sync_hash:
+        if getattr(doc, 'sync_hash', None) != sync_hash:
             doc.update(values)
             doc.flags.ignore_links = True
             doc.save(ignore_permissions=True)
@@ -899,7 +1210,7 @@ def _upsert_doc(doctype, name, values):
         except frappe.DuplicateEntryError:
             # Race condition recovery: If it was created between check and insert, update it
             doc = frappe.get_doc(doctype, name)
-            if doc.sync_hash != sync_hash:
+            if getattr(doc, 'sync_hash', None) != sync_hash:
                 doc.update(values)
                 doc.save(ignore_permissions=True)
             return doc
@@ -910,14 +1221,152 @@ def _calculate_hash(data_dict):
     return hashlib.md5(data_str).hexdigest()
 
 def _ensure_qi_sync_config(settings):
-	"""Automatically adds Quality Inspection to sync configs if missing."""
+	"""Maintain Device Settings sync_configurations for QI + SPP QC masters.
+
+	- Adds 'Quality Inspection' if missing.
+	- Adds the new SPP QC masters (Defect Type / Inspection Template / *Defect)
+	  if missing.
+	- Removes deprecated 'SPP QC Parameter / Template / Template Parameter'
+	  entries left over from the pre-realign sync config (their target
+	  doctypes no longer exist on Console).
+	"""
+	deprecated = {"SPP QC Parameter", "SPP QC Template", "SPP QC Template Parameter"}
+	to_keep = []
+	removed = []
+	for c in settings.sync_configurations:
+		if c.sync_doctype in deprecated:
+			removed.append(c.sync_doctype)
+			continue
+		to_keep.append(c)
+
+	updated = False
+	if removed:
+		settings.sync_configurations = to_keep
+		updated = True
+		for dt in removed:
+			print(f"🧹 [SYNC] Removed deprecated '{dt}' from Device Settings")
+
 	existing = [c.sync_doctype for c in settings.sync_configurations]
-	if "Quality Inspection" not in existing:
-		settings.append("sync_configurations", {
-			"sync_doctype": "Quality Inspection",
-			"is_enabled": 1,
-			"sync_priority": 0
-		})
+
+	required = [
+		("Quality Inspection", 0),
+		("SPP Defect Type", 0),
+		("SPP Inspection Template", 0),
+		("SPP Inspection Template Defect", 0),
+		("Blanking Bin", 28),
+		("Work Plan Item Target", 30),
+	]
+	for dt, priority in required:
+		row = next((c for c in settings.sync_configurations if c.sync_doctype == dt), None)
+		if not row:
+			settings.append("sync_configurations", {
+				"sync_doctype": dt,
+				"is_enabled": 1,
+				"sync_priority": priority
+			})
+			updated = True
+			print(f"✅ [SYNC] Auto-added '{dt}' to Device Settings")
+		elif not row.is_enabled:
+			row.is_enabled = 1
+			updated = True
+			print(f"✅ [SYNC] Re-enabled '{dt}' in Device Settings")
+
+	if updated:
 		settings.save(ignore_permissions=True)
 		frappe.db.commit()
-		print("✅ [SYNC] Auto-added 'Quality Inspection' to Device Settings")
+
+def _sync_shift_types(shift_types):
+	print(f"- Shift Types ({len(shift_types)})")
+	for s in shift_types:
+		_upsert_doc("Console Shift Type", s["name"], {
+			"ops_name": s["name"],
+			"start_time": s.get("start_time"),
+			"end_time": s.get("end_time"),
+			"shift_series": s.get("shift_series"),
+			"is_active": 1
+		})
+
+def _sync_press_mould_specifications(specs):
+	print(f"- Press Mould Specifications ({len(specs)})")
+	for s in specs:
+		_upsert_doc("Console Press Mould Specification", s["name"], {
+			"ops_name": s["name"],
+			"press": s.get("press"),
+			"mould": s.get("mould"),
+			"bottom_plate_temp": s.get("bottom_plate_temp"),
+			"top_plate_temp": s.get("top_plate_temp"),
+			"low_pressure_setting": s.get("low_pressure_setting"),
+			"high_pressure_setting": s.get("high_pressure_setting")
+		})
+
+
+def _sync_work_plan_item_targets(targets):
+	"""
+	Sync Work Plan Item Target records from Ops into the local
+	Console Work Plan Item Target cache.
+	Each record is keyed by its ops name (e.g. 'WPIT-0001').
+	The Work Planning screen queries this cache to auto-fill Planned Qty.
+	"""
+	print(f"- Work Plan Item Targets ({len(targets)})")
+	for t in targets:
+		values = {
+			"ops_name": t["name"],
+			"item": t.get("item"),
+			"target_qty": t.get("target_qty") or 0.0
+		}
+		# Ops currently stores these targets without their shift-length tag
+		# (shift_type = the duration, e.g. "8:00:00"). Only overwrite when Ops
+		# actually sends a value — otherwise preserve the locally-backfilled tag
+		# so a re-sync doesn't blank out the Planned-Qty lookup key.
+		if t.get("shift_type"):
+			values["shift_type"] = t.get("shift_type")
+		if t.get("shift_series"):
+			values["shift_series"] = t.get("shift_series")
+		_upsert_doc("Console Work Plan Item Target", t["name"], values)
+
+
+def _sync_spp_material_receipts(receipts):
+	"""Mirror Ops SPP Material Receipt -> Console SPP Material Receipt.
+
+	Keyed by ops_name (the Ops doc name). Replaces child items on each sync.
+	"""
+	print(f"- SPP Material Receipts ({len(receipts)})")
+	for r in receipts:
+		ops_name = r.get("name")
+		if not ops_name:
+			continue
+
+		values = {
+			"ops_name": ops_name,
+			"stock_entry": r.get("stock_entry"),
+			"receipt_date": r.get("receipt_date"),
+			"company": r.get("company"),
+			"remarks": r.get("remarks"),
+		}
+
+		existing = frappe.db.get_value(
+			"Console SPP Material Receipt", {"ops_name": ops_name}, "name"
+		)
+		if existing:
+			doc = frappe.get_doc("Console SPP Material Receipt", existing)
+			doc.update(values)
+		else:
+			doc = frappe.get_doc({"doctype": "Console SPP Material Receipt", **values})
+
+		doc.set("items", [])
+		for item in (r.get("items") or []):
+			doc.append("items", {
+				"item_code": item.get("item_code"),
+				"item_name": item.get("item_name"),
+				"batch_no": item.get("batch_no"),
+				"mix_barcode": item.get("mix_barcode"),
+				"spp_batch_no": item.get("spp_batch_no"),
+				"product_mould_definition": item.get("product_mould_definition"),
+				"one_no_qty_equal_kgs": flt(item.get("one_no_qty_equal_kgs")),
+				"qty": flt(item.get("qty")),
+				"uom": item.get("uom"),
+				"warehouse": item.get("warehouse"),
+			})
+
+		doc.flags.ignore_links = True
+		doc.save(ignore_permissions=True)

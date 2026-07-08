@@ -22,6 +22,11 @@ class ConsoleBlankingDCEntry(Document):
                 self.submitted_by = user
 
     def validate(self):
+        # Ops-confirmed mirror / bridge audit-trail writes skip strict validation
+        # (Ops is the system of record; re-validating local state that is still
+        # syncing strands the mirror at docstatus=0).
+        if self.flags.get("from_local_cache"):
+            return
         if not self.items:
             frappe.throw("Please scan and add at least one clip-bin pair.")
         for row in self.items:
@@ -33,25 +38,64 @@ class ConsoleBlankingDCEntry(Document):
         self._write_bin_mappings()
         self._emit_transaction_log()
 
-    def apply_bridge_result(self, intent, target, status, payload):
+    def apply_bridge_result(self, target, status, remote_name=None, error=None, *args, **kwargs):
         """
-        Standard intent-aware aggregator — called by the Bridge callback.
+        Standard 5-arg callback — called by Bridge after each leg completes.
         Updates ops_sync_status / legacy_sync_status and backfills references.
         """
-        if target == "Ops":
-            self.ops_sync_status = status
-            if status == "Success":
-                self.ops_reference = payload.get("doc_name") or payload.get("name", "")
-            else:
-                self.ops_error_message = str(payload.get("message", ""))[:200]
-        elif target == "Legacy":
-            self.legacy_sync_status = status
-            if status == "Success":
-                self.legacy_reference = payload.get("doc_name") or payload.get("name", "")
-            else:
-                self.legacy_error_message = str(payload.get("message", ""))[:200]
+        field_prefix = 'ops' if target == 'Ops' else 'legacy'
+        leg_status = 'Success' if status == 'Success' else 'Failed'
 
-        self.save(ignore_permissions=True)
+        frappe.db.set_value(self.doctype, self.name, {
+            f'{field_prefix}_sync_status': leg_status,
+            f'{field_prefix}_reference': remote_name,
+            f'{field_prefix}_error_message': error,
+        }, update_modified=False)
+
+        # Re-read both legs for aggregate
+        row = frappe.db.get_value(
+            self.doctype, self.name,
+            ['ops_sync_status', 'legacy_sync_status'],
+            as_dict=True
+        ) or {}
+        ops_st = row.get('ops_sync_status')
+        legacy_st = row.get('legacy_sync_status')
+
+        if ops_st == 'Success' and legacy_st == 'Success':
+            new_sync = 'Success'
+        elif ops_st == 'Failed':
+            new_sync = 'Failed'
+        elif ops_st == 'Success' or legacy_st == 'Success':
+            new_sync = 'Partial'
+        else:
+            new_sync = 'Pending'
+
+        set_payload = {}
+        if self.meta.has_field('sync_status'):
+            set_payload['sync_status'] = new_sync
+        if error:
+            set_payload['error_log_summary'] = str(error).split('\n')[0][:140]
+        if set_payload:
+            frappe.db.set_value(self.doctype, self.name, set_payload, update_modified=False)
+
+        # Step 4 — self-heal residual race: re-read final state and correct
+        # if a concurrent callback raced the aggregate write.
+        final = frappe.db.get_value(
+            self.doctype, self.name,
+            ['ops_sync_status', 'legacy_sync_status', 'sync_status', 'docstatus'],
+            as_dict=True,
+        ) or {}
+        if (final.get('ops_sync_status') == 'Success'
+                and final.get('legacy_sync_status') == 'Success'
+                and final.get('sync_status') != 'Success'):
+            frappe.db.set_value(self.doctype, self.name, 'sync_status', 'Success', update_modified=False)
+            final['sync_status'] = 'Success'
+
+        # Step 5 — auto-submit as soon as the Ops leg succeeds; legacy
+        # failures are recorded for manual review but must NOT block submission.
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)
+
         frappe.db.commit()
 
     # ------------------------------------------------------------------

@@ -1,0 +1,279 @@
+{
+ "actions": [],
+ "autoname": "WP-.YYYY.-.#####",
+ "creation": "2026-05-12 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "type_section",
+  "inspection_type",
+  "process_code",
+  "inspection_family",
+  "column_break_type",
+  "reference_id",
+  "identity_section",
+  "date",
+  "shift_type",
+  "shift_series",
+  "shift_time",
+  "column_break_identity",
+  "scan_supervisor",
+  "supervisor_id",
+  "supervisor_name",
+  "items_section",
+  "items",
+  "job_card_wo",
+  "is_add_on",
+  "sync_section",
+  "sync_status",
+  "target_system",
+  "submitted_by",
+  "ops_sync_status",
+  "ops_reference",
+  "ops_error_message",
+  "column_break_sync",
+  "legacy_sync_status",
+  "legacy_reference",
+  "legacy_error_message",
+  "submit_error"
+ ],
+ "fields": [
+  {
+   "fieldname": "type_section",
+   "fieldtype": "Section Break",
+   "label": "Type"
+  },
+  {
+   "fieldname": "inspection_type",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Process Type",
+   "options": "Console Process Template",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "inspection_type.process_code",
+   "fieldname": "process_code",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Process Code",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "inspection_type.inspection_family",
+   "fieldname": "inspection_family",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Family",
+   "options": "\nCompound\nProduction\nOther",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_type",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reference_id",
+   "fieldtype": "Data",
+   "label": "Reference ID",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "identity_section",
+   "fieldtype": "Section Break",
+   "label": "Shift Identity"
+  },
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "shift_type",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Shift Type",
+   "options": "Console Shift Type",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "shift_type.shift_series",
+   "fieldname": "shift_series",
+   "fieldtype": "Data",
+   "label": "Shift Series",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "shift_type.start_time",
+   "fieldname": "shift_time",
+   "fieldtype": "Time",
+   "label": "Shift Time",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_identity",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "scan_supervisor",
+   "fieldtype": "Data",
+   "label": "Scan Supervisor",
+   "reqd": 1
+  },
+  {
+   "fieldname": "supervisor_id",
+   "fieldtype": "Link",
+   "label": "Supervisor",
+   "options": "Console Employee"
+  },
+  {
+   "fieldname": "supervisor_name",
+   "fieldtype": "Data",
+   "label": "Supervisor Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "items_section",
+   "fieldtype": "Section Break",
+   "label": "Work Plan Items"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Console Work Plan Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "job_card_wo",
+   "fieldtype": "Check",
+   "label": "WO/JC Created",
+   "read_only": 1
+  },
+  {
+   "fieldname": "is_add_on",
+   "fieldtype": "Check",
+   "label": "Add On Work Planning"
+  },
+  {
+   "fieldname": "sync_section",
+   "fieldtype": "Section Break",
+   "label": "Sync Status"
+  },
+  {
+   "fieldname": "sync_status",
+   "fieldtype": "Select",
+   "label": "Sync Status",
+   "options": "\nPending\nSynced\nFailed\nPartial",
+   "read_only": 1
+  },
+  {
+   "fieldname": "target_system",
+   "fieldtype": "Select",
+   "label": "Target System",
+   "options": "\nLegacy\nOps\nBoth (Parallel)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "submitted_by",
+   "fieldtype": "Link",
+   "label": "Submitted By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_sync",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ops_sync_status",
+   "fieldtype": "Select",
+   "label": "Ops Sync Status",
+   "options": "Pending\nSynced\nSuccess\nFailed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ops_reference",
+   "fieldtype": "Data",
+   "label": "Ops Reference",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ops_error_message",
+   "fieldtype": "Small Text",
+   "label": "Ops Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "legacy_sync_status",
+   "fieldtype": "Select",
+   "label": "Legacy Sync Status",
+   "options": "Pending\nSynced\nSuccess\nFailed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "legacy_reference",
+   "fieldtype": "Data",
+   "label": "Legacy Reference",
+   "read_only": 1
+  },
+  {
+   "fieldname": "legacy_error_message",
+   "fieldtype": "Small Text",
+   "label": "Legacy Error",
+   "read_only": 1
+  },
+  {
+   "description": "Set when the Ops leg succeeded but the local mirror could not auto-submit. Visible so a stuck draft (ops_sync_status=Success, docstatus=0) is never silent.",
+   "fieldname": "submit_error",
+   "fieldtype": "Small Text",
+   "label": "Auto-Submit Error",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-05-12 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console Work Planning",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Console Operator",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

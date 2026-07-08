@@ -1,117 +1,257 @@
-import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
-import { Label } from '@/components/ui/label'
+import { useState, useRef, useEffect } from 'react'
+import { useFrappePostCall } from 'frappe-react-sdk'
 import {
-    Package,
-    Clock,
-    Calendar,
-    Construction,
-    Barcode,
-    Layers,
-    Warehouse
-} from 'lucide-react'
+    Button,
+    ButtonSet,
+    TextInput,
+    InlineNotification,
+    Tile,
+    Layer,
+    InlineLoading,
+    Modal,
+    Tag,
+    Stack,
+} from '@carbon/react'
+import { CheckmarkFilled, Package, ArrowRight, Printer, Barcode } from '@carbon/icons-react'
 import { format } from 'date-fns'
-import { ProcessHeader, ProcessHeaderTimestamp } from '@/components/shared/ProcessHeader'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
+import { printLabel } from '@/lib/printLabel'
 
-export function PackingEntry({ onCancel }: ProcessComponentProps) {
+// Packing — Repack the scanned finished lot into a packed carton (customer
+// item) with a generated carton barcode. Ops moves stock; Console owns the label.
+export function PackingEntry({ onComplete, onCancel }: ProcessComponentProps) {
+    const today = format(new Date(), 'yyyy-MM-dd')
+    const now = format(new Date(), 'HH:mm')
+    const [phase, setPhase] = useState<'scan' | 'entry'>('scan')
+    const [scan, setScan] = useState('')
+    const [ctx, setCtx] = useState<any>(null)
+    const [packedItem, setPackedItem] = useState('')
+    const [qty, setQty] = useState('')
+    const [error, setError] = useState<string | null>(null)
+    const [submitting, setSubmitting] = useState(false)
+    const [done, setDone] = useState<any>(null)
+    const scanRef = useRef<HTMLInputElement>(null)
+
+    const { call: getCtx } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.get_lot_stock_context')
+    const { call: initSubmission } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
+    const { call: execStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
+
+    useEffect(() => { if (phase === 'scan') setTimeout(() => scanRef.current?.focus(), 50) }, [phase])
+
+    const handleScan = async (e?: React.FormEvent) => {
+        e?.preventDefault()
+        if (!scan.trim()) return
+        setError(null)
+        try {
+            const res = await getCtx({ scan: scan.trim(), process_code: 'PACKING' }) as any
+            const m = res?.message || res
+            if (!m?.ok) { setError(m?.error || 'Lookup failed'); return }
+            setCtx(m)
+            setPackedItem(m.customer_item || m.item_code || '')
+            setQty(String(m.available_qty || ''))
+            setPhase('entry')
+        } catch (err: any) { setError(err?.message || 'Lookup failed') }
+    }
+
+    const submit = async () => {
+        if (!ctx) return
+        const n = parseFloat(qty) || 0
+        if (n <= 0) { setError('Pack qty must be greater than zero'); return }
+        if (n > parseFloat(ctx.available_qty)) { setError('Pack qty exceeds available stock'); return }
+        if (!packedItem.trim()) { setError('Enter the packed (customer) item'); return }
+        setSubmitting(true); setError(null)
+        const stamp = format(new Date(), 'yyyyMMddHHmmss')
+        const ref = `PK-${stamp}`
+        const barcode = `PK-${stamp}`
+        const payload = {
+            reference_id: ref,
+            metadata: { process_code: 'PACKING', process_type: 'Packing', entry_role: 'Packing Operator' },
+            config: { company: 'Shree Polymer Products' },
+            warehouse: ctx.warehouse,
+            packed_item: packedItem.trim(),
+            barcode_text: barcode,
+            items: [{ item_code: ctx.item_code, qty: n, batch_no: ctx.batch_no }],
+        }
+        try {
+            const initRes = await initSubmission({ payload }) as any
+            const init = initRes?.message || initRes
+            if (init?.status !== 'Success') throw new Error(init?.message || 'Submission init failed')
+            const results = await Promise.all((init?.target_logs || []).map((t: any) =>
+                execStep({ log_name: t.log_name, target_info: t })
+                    .then((r: any) => ({ target: t.target, ...(r?.message || r) }))
+                    .catch((e: any) => ({ target: t.target, status: 'Failed', message: e?.message }))))
+            setDone({ ref, barcode, results })
+        } catch (err: any) { setError(err?.message || 'Submit failed') }
+        finally { setSubmitting(false) }
+    }
+
+    const reset = () => { setPhase('scan'); setScan(''); setCtx(null); setPackedItem(''); setQty(''); setDone(null); setError(null) }
+
     return (
-        <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative font-black italic">
-            <ProcessHeader
-                icon={Package}
-                title="Finished Goods Packing"
-                subtitle="Packaging & Labelling — Warehouse Exit"
-                actions={
-                    <>
-                        <ProcessHeaderTimestamp icon={Calendar} label="Date" value={format(new Date(), 'dd-MM-yyyy')} />
-                        <ProcessHeaderTimestamp icon={Clock} label="Time" value={format(new Date(), 'HH:mm')} />
-                    </>
-                }
-            >
-                <Separator className="bg-slate-800/50" />
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1 opacity-70">
-                            Packing Configuration
-                        </Label>
-                        <div className="h-12 bg-slate-800/50 rounded-xl border border-slate-700/50 flex items-center px-4 text-slate-500 font-bold text-xs uppercase tracking-tighter italic text-shadow-sm">
-                            Select Packing Type (Box/Bag/Pallet)...
-                        </div>
-                    </div>
-                    <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1 opacity-70">
-                            Inventory Destination
-                        </Label>
-                        <div className="h-12 bg-slate-800/50 rounded-xl border border-slate-700/50 flex items-center px-4 text-slate-500 font-bold text-xs uppercase tracking-tighter italic text-shadow-sm">
-                            Select Finished Goods Warehouse...
-                        </div>
-                    </div>
-                </div>
-            </ProcessHeader>
-
-            {/* Placeholder Content */}
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-6">
-                 <div className="relative">
-                    <div className="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full scale-150 animate-pulse" />
-                    <div className="relative h-40 w-40 rounded-3xl bg-white border shadow-2xl flex items-center justify-center transform -rotate-12 transition-transform hover:rotate-0 duration-500">
-                        <Construction className="h-20 w-20 text-slate-200" />
-                        <Badge className="absolute -top-3 -right-3 bg-blue-600 text-white font-black px-4 py-1 rounded-lg shadow-xl shadow-blue-500/20 uppercase tracking-widest italic text-mini">
-                            Design Mapped
-                        </Badge>
-                    </div>
-                </div>
-
-                <div className="max-w-md space-y-4">
-                    <h3 className="text-3xl font-black uppercase tracking-tighter italic text-slate-900 leading-none">
-                        Packing System <span className="text-blue-600 italic">PENDING</span>
-                    </h3>
-                    <p className="text-sm font-bold text-slate-500 leading-relaxed uppercase tracking-tight italic opacity-70">
-                        This module will handle final item batching and labels. Design is mapped to legacy <span className="text-blue-600 font-black">packing</span>.
-                    </p>
-                    
-                    {/* Legacy-Derived Field Map (TODO) */}
-                    <div className="grid grid-cols-2 gap-2 text-mini font-black uppercase text-left mt-6">
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Unit Verification</span>
-                            <span className="text-blue-600 italic font-black">Nos vs Kgs Calculation</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Serialization</span>
-                            <span className="text-blue-600 italic font-black">Packing Serial (Box ID)</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Secondary Flow</span>
-                            <span className="text-blue-600 italic font-black">Balance Lot Scan & Merge</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-1">
-                            <span className="text-slate-400">Identity</span>
-                            <span className="text-blue-600 italic font-black">Customer Item Mapping</span>
-                        </div>
-                    </div>
-
-                    <div className="pt-8 flex flex-wrap justify-center gap-3">
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
-                            <Barcode className="h-3 w-3 mr-2" /> Tag Generator
-                        </Badge>
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
-                            <Layers className="h-3 w-3 mr-2" /> Box Batching
-                        </Badge>
-                        <Badge variant="secondary" className="bg-slate-100 text-slate-500 font-black italic px-4 py-2 rounded-xl text-tiny uppercase tracking-widest border-0">
-                            <Warehouse className="h-3 w-3 mr-2" /> FG Stock Move
-                        </Badge>
-                    </div>
-                </div>
-
-                <div className="pt-12 w-full max-w-sm">
-                    <button 
-                        onClick={() => onCancel?.()}
-                        className="w-full h-14 bg-slate-900 text-white font-black uppercase tracking-widest rounded-2xl shadow-2xl shadow-slate-900/20 hover:bg-slate-800 transition-all transform active:scale-95"
+        <ProcessScreen
+            icon={Package}
+            title="Finished Goods Packing"
+            subtitle="Pack Carton & Label"
+            date={today}
+            time={now}
+            onCancel={onCancel}
+            footerActions={
+                <ButtonSet>
+                    <Button
+                        kind="secondary"
+                        size="lg"
+                        onClick={reset}
+                        disabled={phase !== 'entry' || submitting}
                     >
-                        Return to Dashboard
-                    </button>
-                </div>
-            </div>
-        </div>
+                        Rescan lot
+                    </Button>
+                    <Button
+                        kind="primary"
+                        size="lg"
+                        renderIcon={Package}
+                        onClick={submit}
+                        disabled={phase !== 'entry' || !ctx || submitting}
+                    >
+                        {submitting ? 'Packing…' : 'Pack & Print Label'}
+                    </Button>
+                </ButtonSet>
+            }
+        >
+            <Stack gap={5}>
+                {error && (
+                    <InlineNotification
+                        kind="error"
+                        lowContrast
+                        hideCloseButton
+                        title="Cannot continue"
+                        subtitle={error}
+                    />
+                )}
+
+                {phase === 'scan' && (
+                    <Tile className="spp-panel">
+                        <div className="spp-panel-header">
+                            <h3 className="spp-panel-header__title">Scan Finished Lot</h3>
+                        </div>
+                        <div className="spp-panel-body spp-panel-body--scroll">
+                            <Layer>
+                                <form onSubmit={handleScan}>
+                                    <Stack gap={4}>
+                                        <TextInput
+                                            id="scan-lot"
+                                            ref={scanRef}
+                                            size="lg"
+                                            value={scan}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setScan(e.target.value)}
+                                            labelText="Finished lot barcode"
+                                            placeholder="Scan the finished lot to pack…"
+                                        />
+                                        <Button type="submit" kind="primary" size="lg" renderIcon={Barcode}>
+                                            Fetch
+                                        </Button>
+                                    </Stack>
+                                </form>
+                            </Layer>
+                        </div>
+                    </Tile>
+                )}
+
+                {phase === 'entry' && ctx && !done && (
+                    <Stack gap={5}>
+                        <Tile>
+                            <div className="spp-field-row">
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Lot Item</span>
+                                    <span className="spp-kv__value">{ctx.item_code}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Batch</span>
+                                    <span className="spp-kv__value">{ctx.batch_no}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Warehouse</span>
+                                    <span className="spp-kv__value">{ctx.warehouse}</span>
+                                </div>
+                                <div className="spp-kv">
+                                    <span className="spp-kv__label">Available</span>
+                                    <span className="spp-kv__value">{ctx.available_qty}</span>
+                                </div>
+                            </div>
+                        </Tile>
+                        <Layer>
+                            <Stack gap={4}>
+                                <TextInput
+                                    id="packed-item"
+                                    size="lg"
+                                    value={packedItem}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPackedItem(e.target.value)}
+                                    placeholder="Customer item code"
+                                    labelText="Packed (Customer) Item"
+                                />
+                                <TextInput
+                                    id="pack-qty"
+                                    size="lg"
+                                    value={qty}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQty(e.target.value)}
+                                    labelText="Pack Qty (Nos)"
+                                />
+                            </Stack>
+                        </Layer>
+                    </Stack>
+                )}
+
+                {done && (
+                    <Modal
+                        open
+                        onRequestClose={() => { reset(); onComplete?.() }}
+                        primaryButtonText="Done"
+                        secondaryButtonText="Pack Another"
+                        onRequestSubmit={() => { reset(); onComplete?.() }}
+                        onSecondarySubmit={reset}
+                        modalHeading="Carton Packed"
+                    >
+                        <Stack gap={5}>
+                            <InlineNotification
+                                kind="success"
+                                lowContrast
+                                hideCloseButton
+                                title="Carton packed"
+                                subtitle={`Carton: ${done.barcode}`}
+                            />
+                            <Stack gap={3}>
+                                {done.results.map((r: any, i: number) => (
+                                    <div key={i} className="spp-row spp-row--between">
+                                        <span>{r.target}</span>
+                                        <Tag type={r.status === 'Success' ? 'green' : 'red'}>
+                                            {r.status}
+                                        </Tag>
+                                    </div>
+                                ))}
+                            </Stack>
+                            <div className="spp-row">
+                                <Button
+                                    kind="secondary"
+                                    onClick={() => printLabel({
+                                        title: 'PACKING CARTON',
+                                        barcode: done.barcode,
+                                        lines: [
+                                            { label: 'Lot Item', value: ctx?.item_code },
+                                            { label: 'Batch', value: ctx?.batch_no },
+                                            { label: 'Packed Item', value: packedItem },
+                                            { label: 'Qty (Nos)', value: qty },
+                                        ],
+                                        footer: done.ref,
+                                    })}
+                                    renderIcon={Printer}
+                                >
+                                    Print Label
+                                </Button>
+                            </div>
+                        </Stack>
+                    </Modal>
+                )}
+            </Stack>
+        </ProcessScreen>
     )
 }

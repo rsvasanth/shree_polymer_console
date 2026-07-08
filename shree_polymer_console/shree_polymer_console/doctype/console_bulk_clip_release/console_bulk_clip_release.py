@@ -94,14 +94,22 @@ class ConsoleBulkClipRelease(Document):
                     )
                 row.mapping_name = mapping
             else:
-                # Trust-but-verify the mapping is still active
-                is_retired = frappe.db.get_value(
-                    "Console Item Clip Mapping", row.mapping_name, "is_retired"
-                )
-                if is_retired:
-                    frappe.throw(
-                        f"Clip {row.clip_barcode} (mapping {row.mapping_name}) is already released."
+                # Trust-but-verify the mapping is still active.
+                # Skip when Ops has already accepted the record — Legacy ack may
+                # have already retired the mappings via _retire_clip_mappings()
+                # before auto-submit fires, so this check would spuriously block
+                # a valid Ops-accepted submission.
+                ops_already_synced = frappe.db.get_value(
+                    self.doctype, self.name, "ops_sync_status"
+                ) == "Synced" if self.name else False
+                if not ops_already_synced:
+                    is_retired = frappe.db.get_value(
+                        "Console Item Clip Mapping", row.mapping_name, "is_retired"
                     )
+                    if is_retired:
+                        frappe.throw(
+                            f"Clip {row.clip_barcode} (mapping {row.mapping_name}) is already released."
+                        )
 
         # 3. Recompute total_qty
         self._recompute_total_qty()
@@ -145,7 +153,7 @@ class ConsoleBulkClipRelease(Document):
     # ───────────────────────────────────────────────────────────────────
 
     @frappe.whitelist()
-    def apply_bridge_result(self, target, status, remote_name=None, error=None):
+    def apply_bridge_result(self, target, status, remote_name=None, error=None, *args, **kwargs):
         """Atomic per-leg update; aggregator is intent-aware (target_system
         decides which legs are required). BCR-specific: when Legacy ack lands
         Synced, flip is_retired=1 on each released clip's Console Item Clip
@@ -167,9 +175,10 @@ class ConsoleBulkClipRelease(Document):
             }, update_modified=False,
         )
 
-        # 2. BCR-specific: flip is_retired=1 on local mirror after Legacy ack
-        if target == "Legacy" and status == "Success":
-            self._retire_clip_mappings()
+        # 2. Retiring the Item Clip Mapping is CONSOLE-LAYER business logic and is
+        # done at record creation (create_local_bulk_clip_release), NOT here in the
+        # Bridge sync callback and NOT gated on any remote (Ops/Legacy) ack. The
+        # callback only records the per-leg sync status for the audit trail.
 
         # 3. Re-read both legs + intent from DB (snapshot)
         row = frappe.db.get_value(
@@ -229,39 +238,57 @@ class ConsoleBulkClipRelease(Document):
             )
             final["sync_status"] = "Success"
 
-        # 6. Auto-submit on Success when still Draft (fresh doc — avoid stale memory)
-        if final.get("sync_status") == "Success" and final.get("docstatus") == 0:
-            fresh = frappe.get_doc(self.doctype, self.name)
-            if fresh.docstatus == 0:
-                try:
-                    fresh.submit()
-                except Exception as e:
-                    frappe.log_error(
-                        f"Auto-submit failed for {fresh.name}: {e}",
-                        f"apply_bridge_result.{self.doctype}",
-                    )
+        # 6. Auto-submit as soon as the Ops leg succeeds — regardless of the
+        #    legacy leg (Ops is the system of record; legacy failures are
+        #    captured for manual review but must NOT block submission).
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)
 
         frappe.db.commit()
 
+    @frappe.whitelist()
     def _retire_clip_mappings(self):
-        """Flip is_retired=1 on each released clip's Console Item Clip Mapping
-        row. Called from apply_bridge_result on Legacy=Success only.
+        """Flip is_retired=1 on each released clip's Console Item Clip Mapping.
+
+        CONSOLE-LAYER business logic: releasing a clip frees its active mapping.
+        Called from create_local_bulk_clip_release at record creation (Ops-
+        confirmed) — NOT from the Bridge callback and NOT gated on Legacy.
 
         Idempotent — re-running is a no-op (rows already retired stay retired).
-        Failures are logged but don't block the aggregator (the audit trail
-        already shows Legacy=Synced; mirror drift is a recoverable issue).
+        Failures are logged but never block the caller.
         """
         for row in self.released_clips or []:
-            if not row.mapping_name:
+            # Resolve the mapping from whatever the row carries: stored
+            # mapping_name, else the active mapping for source_clip, else the
+            # clip's barcode (barcode_text -> Console Sheeting Clip -> mapping).
+            # create_local rows carry only clip_barcode, so the barcode path is
+            # what actually fires there.
+            mapping = row.mapping_name
+            if not mapping and row.source_clip:
+                mapping = frappe.db.get_value(
+                    "Console Item Clip Mapping",
+                    {"sheeting_clip": row.source_clip, "is_retired": 0},
+                    "name",
+                )
+            if not mapping and row.clip_barcode:
+                sc = frappe.db.get_value(
+                    "Console Sheeting Clip", {"barcode_text": row.clip_barcode}, "name"
+                ) or row.clip_barcode
+                mapping = frappe.db.get_value(
+                    "Console Item Clip Mapping",
+                    {"sheeting_clip": sc, "is_retired": 0},
+                    "name",
+                )
+            if not mapping:
                 continue
             try:
                 frappe.db.set_value(
-                    "Console Item Clip Mapping", row.mapping_name,
+                    "Console Item Clip Mapping", mapping,
                     "is_retired", 1, update_modified=False,
                 )
             except Exception:
                 frappe.log_error(
-                    f"Failed to retire Console Item Clip Mapping {row.mapping_name} "
+                    f"Failed to retire Console Item Clip Mapping {mapping} "
                     f"on Bulk Clip Release {self.name}",
                     "ConsoleBulkClipRelease._retire_clip_mappings",
                 )

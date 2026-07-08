@@ -12,29 +12,42 @@ import { SheetingProcessEntry } from '@/components/processes/SheetingProcessEntr
 import { BulkClipReleaseEntry } from '@/components/processes/BulkClipReleaseEntry';
 import { CutBitTransferEntry } from '@/components/processes/CutBitTransferEntry';
 import { BlankingDCEntry } from '@/components/processes/BlankingDCEntry';
+import { BlankBinIssueEntry } from '@/components/processes/BlankBinIssueEntry';
+import { BlankBinInwardEntry } from '@/components/processes/BlankBinInwardEntry';
 import { MouldingProductionEntry } from '@/components/processes/MouldingProductionEntry';
+import { SubLotProcessEntry } from '@/components/processes/SubLotProcessEntry';
 import { DeflashingEntry } from '@/components/processes/DeflashingEntry';
+import { DeflashDispatchEntry } from '@/components/processes/DeflashDispatchEntry';
+import { DeflashReceivingEntry } from '@/components/processes/DeflashReceivingEntry';
 import { QualityControlEntry } from '@/components/processes/QualityControlEntry';
 import { PackingEntry } from '@/components/processes/PackingEntry';
-import { DespatchEntry } from '@/components/processes/DespatchEntry';
+import { U1DispatchEntry } from '@/components/processes/U1DispatchEntry';
+import { U1ReceiveEntry } from '@/components/processes/U1ReceiveEntry';
+import { DespatchEntry } from '@/components/processes/DespatchEntry'
+import { WorkPlanningEntry } from '@/components/processes/WorkPlanningEntry';
+import { InspectionEntryEntry } from '@/components/processes/InspectionEntryEntry';
+import { FinishingPickupEntry } from '@/components/processes/FinishingPickupEntry';
+import { FinishingProcessEntry } from '@/components/processes/FinishingProcessEntry';
+import { PDIREntry } from '@/components/processes/PDIREntry';
+import { CustomerInspectionEntry } from '@/components/processes/CustomerInspectionEntry';
 
 // Type for process component props
 export interface ProcessComponentProps {
     processCode: string;
-    onComplete?: (data: any) => void;
+    onComplete?: (data?: any) => void;
     onCancel?: () => void;
 }
 
 // Fallback component for processes without specialized UI
 const FallbackComponent = ({ processCode }: ProcessComponentProps) => {
     return (
-        <div className="flex items-center justify-center h-full flex-col gap-4">
-            <div className="text-xl font-semibold text-red-600">
+        <div className="spp-empty-state">
+            <h4 className="spp-section-title">
                 No specialized component registered for process: {processCode}
-            </div>
-            <div className="text-sm text-muted-foreground">
+            </h4>
+            <p className="spp-text-secondary">
                 Please create a component in src/components/processes/ and register it in processRegistry.tsx
-            </div>
+            </p>
         </div>
     );
 };
@@ -61,18 +74,53 @@ const PROCESS_COMPONENTS: Record<string, ComponentType<ProcessComponentProps>> =
     'CutBitTransferEntry': CutBitTransferEntry,
     'BLANKING_DC_ENTRY': BlankingDCEntry,
     'BlankingDCEntry': BlankingDCEntry,
+    'BLANK_BIN_ISSUE': BlankBinIssueEntry,
+    'BlankBinIssueEntry': BlankBinIssueEntry,
+    'BLANK_BIN_INWARD': BlankBinInwardEntry,
+    'BlankBinInwardEntry': BlankBinInwardEntry,
 
     // Newly Provisioned Processes
-    'MOULDING_PRODUCTION': MouldingProductionEntry,
     'MouldingProductionEntry': MouldingProductionEntry,
+    'MOULDING_PRODUCTION_ENTRY': MouldingProductionEntry,
+    'SUB_LOT_PROCESS': SubLotProcessEntry,
+    'SubLotProcessEntry': SubLotProcessEntry,
+    // DEFLASHING legacy stub kept for back-compat; DEFLASH_DISPATCH /
+    // DEFLASH_RECEIVING are the real operator-facing flows.
     'DEFLASHING': DeflashingEntry,
     'DeflashingEntry': DeflashingEntry,
+    'DEFLASH_DISPATCH': DeflashDispatchEntry,
+    'DeflashDispatchEntry': DeflashDispatchEntry,
+    'DEFLASH_RECEIVING': DeflashReceivingEntry,
+    'DeflashReceivingEntry': DeflashReceivingEntry,
     'QUALITY_CONTROL': QualityControlEntry,
     'QualityControlEntry': QualityControlEntry,
     'PACKING': PackingEntry,
     'PackingEntry': PackingEntry,
+    'U1_DISPATCH': U1DispatchEntry,
+    'U1DispatchEntry': U1DispatchEntry,
+    'U1_RECEIVE': U1ReceiveEntry,
+    'U1ReceiveEntry': U1ReceiveEntry,
     'DESPATCH': DespatchEntry,
     'DespatchEntry': DespatchEntry,
+    'WORK_PLANNING': WorkPlanningEntry,
+    'WorkPlanningEntry': WorkPlanningEntry,
+
+    // Production Inspection Entry (Line/Patrol/Lot/Incoming)
+    'LINE_INSPECTION': InspectionEntryEntry,
+    'PATROL_INSPECTION': InspectionEntryEntry,
+    'LOT_INSPECTION': InspectionEntryEntry,
+    'INCOMING_INSPECTION': InspectionEntryEntry,
+    'InspectionEntryEntry': InspectionEntryEntry,
+
+    // Finishing flow
+    'FINISHING_PICKUP': FinishingPickupEntry,
+    'FinishingPickupEntry': FinishingPickupEntry,
+    'FINISHING_PROCESS': FinishingProcessEntry,
+    'FinishingProcessEntry': FinishingProcessEntry,
+    'PDIR_ENTRY': PDIREntry,
+    'PDIREntry': PDIREntry,
+    'CUSTOMER_INSPECTION': CustomerInspectionEntry,
+    'CustomerInspectionEntry': CustomerInspectionEntry,
 };
 
 /**

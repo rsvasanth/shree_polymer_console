@@ -1,29 +1,37 @@
 import { useState, useEffect, useRef } from 'react'
 import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { BOMPanel } from '@/components/shared/BOMPanel'
-import { Calendar, Clock, User, Package, Weight, CheckCircle2, AlertCircle, AlertTriangle, Search, Circle, Database, Printer, Factory, FileText, Settings2 } from 'lucide-react'
-import { format } from 'date-fns'
 import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription,
-    DialogFooter,
-} from "@/components/ui/dialog"
-import { StockCacheTable } from '../shared/StockCacheTable' // For balance comparison
-
-import { SearchableSelect } from '@/components/ui/searchable-select'
-import { ProcessHeader } from '@/components/shared/ProcessHeader'
+    Button,
+    ButtonSet,
+    TextInput,
+    Tag,
+    InlineNotification,
+    InlineLoading,
+    Layer,
+    Modal,
+    Tile,
+    ComboBox,
+    Stack,
+    Checkbox,
+    StructuredListWrapper,
+    StructuredListHead,
+    StructuredListRow,
+    StructuredListCell,
+    StructuredListBody,
+} from '@carbon/react'
+import {
+    CheckmarkFilled,
+    Search,
+    DataBase,
+    Package,
+    User,
+    Time,
+    ArrowRight,
+} from '@carbon/icons-react'
+import { BOMPanel } from '@/components/shared/BOMPanel'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
+import { format } from 'date-fns'
 import { PayloadPreview } from '../shared/PayloadPreview'
-
 import type { FinalBatchMixingEntryProps } from './types'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import { useUserInfo } from '@/hooks/useUserInfo'
@@ -120,9 +128,7 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
     const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
     const [submissionResult, setSubmissionResult] = useState<SubmissionResult | null>(null)
     const [isScanning, setIsScanning] = useState<boolean>(false)
-    const [currentReferenceID, setCurrentReferenceID] = useState<string>('')
-    // Console-generated compound mix barcode (e.g. C_26C03X1)
-    // Generated just before submission and sent to both Ops and Legacy
+    const referenceIdRef = useRef<string | null>(null)
     const [mixBarcode, setMixBarcode] = useState<string>('')
     const [barcodeImageUrl, setBarcodeImageUrl] = useState<string>('')
 
@@ -186,14 +192,6 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         }
     )
 
-    // Fetch Process Config for default workstation/operation
-    const { data: processConfig } = useFrappeGetCall<any>(
-        'shree_polymer_console.shree_polymer_console.api.get_process_config',
-        {
-            process_template: processCode
-        }
-    )
-
     // Handle operator selection
     const handleOperatorSelect = (employeeId: string) => {
         setOperator(employeeId)
@@ -227,22 +225,18 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                     bom_items: result.bom_items
                 })
 
-                // Set default workstation and operation
                 const finalWorkstation = result.bom.workstation ||
                     getStepSetting('Workstation', 'default') ||
-                    processConfig?.workstation_mappings?.[0]?.workstation ||
                     'Mixing Station'
 
                 const finalOperation = result.bom.operation ||
                     getStepSetting('Operation', 'default') ||
-                    processConfig?.workstation_mappings?.[0]?.operation ||
                     'Final Batch Mixing'
 
                 setWorkstation(finalWorkstation)
                 setOperation(finalOperation)
 
                 setCurrentStep('scanning')
-                setCurrentReferenceID(Date.now().toString())
                 setError('')
             } else {
                 setError(result?.message || 'Failed to fetch BOM')
@@ -262,8 +256,6 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             const updatedItems = [...scannedItems]
             updatedItems[index].qty = item.available_qty
             setScannedItems(updatedItems)
-            const total = updatedItems.reduce((sum, si) => sum + (si.qty || 0), 0)
-            setProducedQty(total.toFixed(3))
             return
         }
 
@@ -271,8 +263,12 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         updatedItems[index].qty = val
         setScannedItems(updatedItems)
         setError('')
-        const total = updatedItems.reduce((sum, si) => sum + (si.qty || 0), 0)
-        setProducedQty(total.toFixed(3))
+    }
+
+    const toggleEditQty = (index: number, checked: boolean) => {
+        const updatedItems = [...scannedItems]
+        updatedItems[index].isEditingQty = checked
+        setScannedItems(updatedItems)
     }
 
     const handleBarcodeScan = async () => {
@@ -316,13 +312,12 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
 
                 const scannedItem = {
                     ...stockItem,
-                    qty: stockItem.available_qty || 0
+                    qty: stockItem.available_qty || 0,
+                    isEditingQty: false
                 }
 
                 setScannedItems(prev => [...prev, scannedItem])
                 setError('')
-                const totalQty = [...scannedItems, scannedItem].reduce((sum, item) => sum + (item.qty || 0), 0)
-                setProducedQty(totalQty.toFixed(3))
             } else {
                 setError(result?.message || 'Invalid barcode')
             }
@@ -350,6 +345,11 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             return;
         }
 
+        if (!producedQty || isNaN(parseFloat(producedQty)) || parseFloat(producedQty) <= 0) {
+            setError("MANDATORY FIELD: Please enter the final Produced Qty manually before completing mixing.");
+            return;
+        }
+
         const start = new Date(`${startDate}T${startTime}`)
         const now = new Date()
         const minDate = new Date()
@@ -369,18 +369,15 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         const isBackDated = start < new Date(now.getTime() - 1000 * 60 * 60)
 
         if (isBackDated && (isSystemManager || isAdministrator)) {
-            // Respect the manually selected start date/time as the posting time too
             setEndDate(startDate)
             setEndTime(startTime)
             setDuration(30)
         } else {
-            // Normal flow: End time is "now"
             const completionDate = format(now, 'yyyy-MM-dd')
             const completionTime = format(now, 'HH:mm')
             setEndDate(completionDate)
             setEndTime(completionTime)
 
-            // Recalculate duration based on actual start vs now
             const durationMins = Math.round((now.getTime() - start.getTime()) / (1000 * 60))
             setDuration(durationMins > 0 ? durationMins : 30)
         }
@@ -412,14 +409,15 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         setShowSuccessModal(false)
         setSubmissionResult(null)
         setIsScanning(false)
-        setCurrentReferenceID('')
+        referenceIdRef.current = null
         setMixBarcode('')
     }
 
     const generatePayload = (overrideMixBarcode?: string) => {
         if (!bomInfo || !operator || !producedItem || !producedQty) return null
         const activeMixBarcode = overrideMixBarcode ?? mixBarcode
-        const referenceID = currentReferenceID || Date.now().toString()
+        if (!referenceIdRef.current) referenceIdRef.current = `${Date.now()}`
+        const referenceID = referenceIdRef.current
 
         const primaryStep = template?.steps?.find(s => s.is_primary_input);
         let primaryItem = null;
@@ -598,12 +596,6 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             opsResult?.results?.ops_stock_entry?.impacted_balances ||
             opsResult?.results?.create_work_order?.impacted_balances || []
 
-        // DEBUG: Log expiry date sources
-        console.log('[DEBUG Print Label] rawBalances count:', rawBalances.length)
-        rawBalances.forEach((b, i) => {
-            console.log(`[DEBUG Print Label] Balance[${i}]: item=${b.item_code}, batch_no=${b.batch_no}, batch_expiry=${b.batch_expiry}, isTargetItem=${b.item_code === producedItem}`)
-        })
-
         const targetBalance = rawBalances
             .filter((b: ImpactedBalance) => b.item_code === producedItem)
             .sort((a, b) => {
@@ -612,14 +604,9 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                 return scoreB - scoreA;
             })[0]
 
-        // DEBUG: Log fallback chain for expiry_date
-        console.log('[DEBUG Print Label] targetBalance?.batch_expiry:', targetBalance?.batch_expiry)
-        console.log('[DEBUG Print Label] endDate (fallback):', endDate)
-        console.log('[DEBUG Print Label] Final expiry_date will be:', targetBalance?.batch_expiry || endDate)
-
         const labelData = {
             reference_id: submissionResult.reference_id,
-            batch_no: nativeFgBatch || primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
+            batch_no: nativeFgBatch || primaryItem?.mix_barcode || referenceIdRef.current || Date.now().toString(),
             mix_barcode: finalMixBarcode,
             fg_item_batch_no: nativeFgBatch,
             item_code: producedItem,
@@ -646,7 +633,6 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                 printWindow.close()
             }
         } catch (err) {
-            console.error('Failed to save or print label:', err)
             setError("Network error while generating label.")
             printWindow.close()
         }
@@ -659,7 +645,9 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
         try {
             let generatedBarcode = mixBarcode
             if (!generatedBarcode) {
-                const barcodeResult = await generateCompoundMixBarcode({})
+                const barcodeResult = await generateCompoundMixBarcode({
+                    posting_date: endDate || startDate
+                })
                 const barcodeData = barcodeResult?.message || barcodeResult
                 if (barcodeData?.status === 'Success' && barcodeData.mix_barcode) {
                     generatedBarcode = barcodeData.mix_barcode
@@ -745,24 +733,26 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
 
     if (isLoading) {
         return (
-            <div className="flex items-center justify-center h-full">
-                <div className="flex flex-col items-center gap-4">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-                    <p className="text-muted-foreground">Loading production template...</p>
-                </div>
+            <div className="spp-empty-state">
+                <InlineLoading description="Loading production template..." />
             </div>
         )
     }
 
     if (!template) {
         return (
-            <div className="p-6 text-center">
-                <Alert className="mb-4 bg-red-50 border-l-4 border-red-600 shadow-lg font-bold">
-                    <AlertCircle className="h-5 w-5 text-red-600" />
-                    <AlertDescription className="text-red-900 ml-2">Failed to load process template for {processCode}</AlertDescription>
-                </Alert>
-                <Button onClick={onCancel} variant="outline">Back to Dashboard</Button>
-            </div>
+            <Stack gap={5} className="spp-process-body">
+                <InlineNotification
+                    kind="error"
+                    lowContrast
+                    hideCloseButton
+                    title="Error"
+                    subtitle={`Failed to load process template for ${processCode}`}
+                />
+                <div className="spp-actions-end">
+                    <Button kind="secondary" onClick={onCancel}>Back to Dashboard</Button>
+                </div>
+            </Stack>
         )
     }
 
@@ -825,100 +815,163 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
     const legacySourceWarehouse = sourceConfig?.legacy_warehouse || template.source_warehouse || ""
     const legacyWipWarehouse = wipConfig?.legacy_warehouse || template.wip_warehouse || ""
 
+    const totalDeviation = (() => {
+        const totalRequired = (bomInfo?.bom_items || []).reduce((s, bi) => s + (bi.qty || 0), 0)
+        const totalConsumed = scannedItems.reduce((s, it) => s + (it.qty || 0), 0)
+        return totalRequired > 0 ? Math.abs(totalConsumed - totalRequired) / totalRequired * 100 : 0
+    })()
+    const totalConsumed = scannedItems.reduce((s, it) => s + (it.qty || 0), 0)
+    const totalRequired = (bomInfo?.bom_items || []).reduce((s, bi) => s + (bi.qty || 0), 0)
+
     return (
-        <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
-            <Dialog open={showSuccessModal} onOpenChange={(open) => {
-                if (!open) {
+        <ProcessScreen
+            icon={Time}
+            title="Final Batch Mixing"
+            subtitle="Compound Prep — Factory Floor"
+            date={startDate}
+            onDateChange={setStartDate}
+            time={startTime}
+            onTimeChange={setStartTime}
+            canEditDateTime={isSystemManager || isAdministrator}
+            onCancel={onCancel}
+            footer={{
+                left: (
+                    <>
+                        <Tag type={currentStep === 'complete' ? 'green' : currentStep === 'scanning' ? 'blue' : 'gray'}>
+                            {currentStep === 'complete' ? 'Mixing Complete' : currentStep === 'scanning' ? 'Scanning' : 'Awaiting Setup'}
+                        </Tag>
+                        {operator && <span>{operator}</span>}
+                        {producedItem && <span>{producedItem}</span>}
+                        {scannedItems.length > 0 && <span>{scannedItems.length} scanned</span>}
+                        {producedQty && <span>Yield: {producedQty} Kg</span>}
+                    </>
+                ),
+            }}
+            footerActions={
+                <ButtonSet>
+                    <Button
+                        kind="secondary"
+                        size="lg"
+                        onClick={handleReset}
+                        disabled={isSubmitting || !(operator || producedItem || scannedItems.length > 0)}
+                    >
+                        Reset Process
+                    </Button>
+                    {bomInfo && currentStep === 'scanning' && (
+                        <Button
+                            kind="primary"
+                            size="lg"
+                            renderIcon={CheckmarkFilled}
+                            onClick={handleMixingComplete}
+                            disabled={!isBOMSatisfied()}
+                        >
+                            Complete Mixing
+                        </Button>
+                    )}
+                    {bomInfo && currentStep === 'complete' && (
+                        <Button
+                            kind="primary"
+                            size="lg"
+                            renderIcon={ArrowRight}
+                            onClick={handleSubmit}
+                            disabled={isSubmitting}
+                        >
+                            {isSubmitting ? 'Processing…' : 'Submit to ERP'}
+                        </Button>
+                    )}
+                </ButtonSet>
+            }
+        >
+            {/* Submission result modal */}
+            <Modal
+                open={showSuccessModal}
+                onRequestClose={() => {
                     setShowSuccessModal(false)
                     onComplete?.(submissionResult)
+                }}
+                modalHeading={
+                    submissionResult?.status === 'Success' ? 'Transaction Successful' :
+                    submissionResult?.status === 'Processing' ? 'Synchronizing Systems...' :
+                    submissionResult?.status === 'Partial Success' ? 'Partial Sync Success' : 'Transaction Failed'
                 }
-            }}>
-                <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                        <div className="flex items-center gap-3 mb-2">
-                            <div className={`h-10 w-10 rounded-full flex items-center justify-center ${submissionResult?.status?.toLowerCase() === 'failed' ? 'bg-orange-500/10' : 'bg-green-500/10'}`}>
-                                {submissionResult?.status?.toLowerCase() === 'failed' ? <AlertCircle className="h-6 w-6 text-orange-600" /> : <CheckCircle2 className="h-6 w-6 text-green-600" />}
-                            </div>
-                            <div>
-                                <DialogTitle className="text-xl font-bold">
-                                    {submissionResult?.status === 'Success' ? 'Transaction Successful' :
-                                        submissionResult?.status === 'Processing' ? 'Synchronizing Systems...' :
-                                            submissionResult?.status === 'Partial Success' ? 'Partial Sync Success' : 'Transaction Failed'}
-                                </DialogTitle>
-                                <DialogDescription>Reference ID: <span className="font-mono font-bold text-primary">{submissionResult?.reference_id}</span></DialogDescription>
-                            </div>
-                        </div>
-                    </DialogHeader>
-                    <div className="space-y-6 py-4">
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="p-4 rounded-xl bg-muted/30 border">
-                                <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Produced</Label>
-                                <div className="flex items-baseline gap-2">
-                                    <span className="text-2xl font-black">{producedQty}</span>
-                                    <span className="text-sm font-bold text-muted-foreground uppercase">{bomInfo?.bom.uom || 'Kg'}</span>
-                                </div>
-                                <div className="text-xs font-medium mt-1 truncate">{producedItem}</div>
-                            </div>
-                            <div className="p-4 rounded-xl bg-muted/30 border">
-                                <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold mb-1 block">Consumed</Label>
-                                <div className="flex items-baseline gap-2">
-                                    <span className="text-2xl font-black text-orange-600">{scannedItems.length}</span>
-                                    <span className="text-sm font-bold text-muted-foreground uppercase">Items</span>
-                                </div>
-                                <div className="text-xs font-medium mt-1">Total Input: {scannedItems.reduce((sum, item) => sum + (item.qty || 0), 0).toFixed(3)} Kg</div>
-                            </div>
-                        </div>
-                        <div className="space-y-3">
-                            <Label className="text-mini font-black uppercase tracking-[0.2em] text-muted-foreground px-1 flex items-center gap-2"><Search className="h-3 w-3" />Orchestration Status</Label>
-                            <div className="grid grid-cols-1 gap-2">
-                                {(submissionResult?.results || []).map((res: SubmissionStepResult, idx: number) => (
-                                    <div key={idx} className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all duration-500 ${res.status === 'Success' ? 'bg-green-500/5 border-green-500/10' : res.status === 'Processing' ? 'bg-orange-500/5 border-orange-500/20 animate-pulse' : res.status === 'Pending' ? 'bg-slate-500/5 border-slate-500/10' : 'bg-red-500/5 border-red-500/20'}`}>
-                                        <div className="flex items-center gap-4">
-                                            <div className={`h-10 w-10 rounded-xl flex items-center justify-center border shadow-sm ${res.status === 'Success' ? 'bg-green-500/10 border-green-500/20 text-green-600' : res.status === 'Processing' ? 'bg-orange-500/10 border-orange-500/20 text-orange-600' : res.status === 'Pending' ? 'bg-slate-500/10 border-slate-500/20 text-slate-400' : 'bg-red-500/10 border-red-500/20 text-red-600'}`}>{res.target === 'Legacy' ? <Database className="h-5 w-5" /> : <Package className="h-5 w-5" />}</div>
-                                            <div>
-                                                <div className="text-xs font-black uppercase tracking-tight italic">{res.target} System</div>
-                                                <div className="text-mini text-muted-foreground font-black uppercase tracking-tighter opacity-60">{res.status === 'Processing' ? 'Synchronizing payload...' : res.status === 'Pending' ? 'Queued for delivery' : res.status === 'Success' ? 'Transaction persisted' : 'Post-back failed'}</div>
-                                            </div>
-                                        </div>
-                                        <Badge variant="secondary" className={`font-black uppercase tracking-tighter text-tiny h-6 px-3 rounded-full border-0 ${res.status === 'Success' ? 'bg-green-500 text-white' : res.status === 'Processing' ? 'bg-orange-500 text-white animate-pulse' : res.status === 'Pending' ? 'bg-slate-500 text-white' : 'bg-red-500 text-white'}`}>{res.status}</Badge>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                        <div className="space-y-3">
-                            <Label className="text-mini uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-2"><Database className="h-3 w-3" />Updated Local Stock Balances</Label>
-                            <div className="border rounded-xl overflow-hidden">
-                                <table className="w-full text-xs">
-                                    <thead className="bg-muted/50 border-b"><tr><th className="p-3 text-left font-bold uppercase tracking-tighter text-tiny">Item / Warehouse</th><th className="p-3 text-left font-bold uppercase tracking-tighter text-tiny">Batch</th><th className="p-3 text-right font-bold uppercase tracking-tighter text-tiny">New Balance</th></tr></thead>
-                                    <tbody className="divide-y">
-                                        {(submissionResult?.impacted_balances || []).map((balance: ImpactedBalance, idx: number) => (
-                                            <tr key={idx} className="hover:bg-muted/30">
-                                                <td className="p-3"><div className="font-bold">{balance.item_code}</div><div className="text-tiny text-muted-foreground opacity-70 uppercase">{balance.warehouse}</div></td>
-                                                <td className="p-3"><div className="font-mono text-mini">{balance.batch_no || 'No Batch'}</div></td>
-                                                <td className="p-3 text-right"><div className="font-black text-primary text-sm">{(balance.actual_qty || 0).toFixed(3)}</div><div className="text-tiny text-muted-foreground uppercase font-medium">{balance.stock_uom}</div></td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
+                primaryButtonText="Confirm & Continue"
+                secondaryButtonText="Print Label"
+                onRequestSubmit={() => { setShowSuccessModal(false); onComplete?.(submissionResult); }}
+                onSecondarySubmit={handlePrint}
+                primaryButtonDisabled={submissionResult?.status === 'Processing'}
+                size="lg"
+            >
+                <Stack gap={5}>
+                    <InlineNotification
+                        kind={submissionResult?.status === 'Failed' ? 'error' : 'success'}
+                        lowContrast
+                        hideCloseButton
+                        title={submissionResult?.status === 'Failed' ? 'Transaction failed' : 'Transaction submitted'}
+                        subtitle={`Reference ID: ${submissionResult?.reference_id ?? ''}`}
+                    />
+                    <div className="spp-field-row">
+                        <Tile>
+                            <p className="spp-text-secondary">Produced</p>
+                            <p className="spp-section-title">{producedQty} {bomInfo?.bom.uom || 'Kg'}</p>
+                            <p className="spp-text-secondary">{producedItem}</p>
+                        </Tile>
+                        <Tile>
+                            <p className="spp-text-secondary">Consumed</p>
+                            <p className="spp-section-title">{scannedItems.length} items · {totalConsumed.toFixed(3)} Kg</p>
+                        </Tile>
                     </div>
-                    <DialogFooter className="sm:justify-start gap-3">
-                        <Button type="button" variant="outline" className="font-bold uppercase tracking-wide px-6 flex items-center gap-2" onClick={handlePrint} disabled={submissionResult?.status === 'Processing' || submissionResult?.status === 'Failed'}><Printer className="h-4 w-4" />Print Label</Button>
-                        <Button type="button" className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8" onClick={() => { setShowSuccessModal(false); onComplete?.(submissionResult); }}>Confirm & Continue</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                    <Stack gap={3}>
+                        <p className="spp-section-title">Orchestration Status</p>
+                        {(submissionResult?.results || []).map((res: SubmissionStepResult, idx: number) => (
+                            <div key={idx} className="spp-row spp-row--between">
+                                <span className="spp-text-secondary">{res.target} System</span>
+                                {res.status === 'Pending' || res.status === 'Processing' ? (
+                                    <InlineLoading description={res.status} />
+                                ) : (
+                                    <Tag type={res.status === 'Success' ? 'green' : res.status === 'Partial Success' ? 'teal' : 'red'}>
+                                        {res.status}
+                                    </Tag>
+                                )}
+                            </div>
+                        ))}
+                    </Stack>
+                    {(submissionResult?.impacted_balances || []).length > 0 && (
+                        <Stack gap={3}>
+                            <p className="spp-section-title">Updated Stock Balances</p>
+                            <StructuredListWrapper>
+                                <StructuredListHead>
+                                    <StructuredListRow head>
+                                        <StructuredListCell head>Item / Warehouse</StructuredListCell>
+                                        <StructuredListCell head>Batch</StructuredListCell>
+                                        <StructuredListCell head>New Balance</StructuredListCell>
+                                    </StructuredListRow>
+                                </StructuredListHead>
+                                <StructuredListBody>
+                                    {(submissionResult?.impacted_balances || []).map((balance: ImpactedBalance, idx: number) => (
+                                        <StructuredListRow key={idx}>
+                                            <StructuredListCell>
+                                                <div>{balance.item_code}</div>
+                                                <div className="spp-text-secondary">{balance.warehouse}</div>
+                                            </StructuredListCell>
+                                            <StructuredListCell>{balance.batch_no || 'No Batch'}</StructuredListCell>
+                                            <StructuredListCell>{(balance.actual_qty || 0).toFixed(3)} {balance.stock_uom}</StructuredListCell>
+                                        </StructuredListRow>
+                                    ))}
+                                </StructuredListBody>
+                            </StructuredListWrapper>
+                        </Stack>
+                    )}
+                </Stack>
+            </Modal>
 
+            {/* Submitting overlay */}
             {isSubmitting && (
-                <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">
-                    <div className="flex flex-col items-center gap-6 p-8 rounded-2xl bg-card border shadow-2xl scale-in-95 animate-in">
-                        <div className="relative"><div className="h-16 w-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div><Package className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-6 w-6 text-primary animate-pulse" /></div>
-                        <div className="text-center space-y-2"><h3 className="text-lg font-bold tracking-tight">Syncing with ERP</h3><p className="text-sm text-muted-foreground max-w-[200px]">Creating documents and updating inventory...</p></div>
-                    </div>
+                <div className="spp-empty-state">
+                    <InlineLoading description="Syncing with ERP…" />
                 </div>
             )}
 
+            {/* Payload preview */}
             {showPreview && fullPayload && (
                 <PayloadPreview
                     payload={fullPayload}
@@ -929,132 +982,205 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                 />
             )}
 
-            <ProcessHeader
-                icon={Clock}
-                title="Final Batch Mixing"
-                subtitle="Compound Prep — Factory Floor"
-                actions={
-                    <>
-                        <div className="flex flex-col items-end gap-1">
-                            <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Calendar className="h-3 w-3" /> Production Date</Label>
-                            {isSystemManager || isAdministrator ? <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-10 w-40 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500" /> : <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">{format(new Date(`${startDate}T00:00:00`), 'dd-MM-yyyy')}</Badge>}
-                        </div>
-                        <div className="flex flex-col items-end gap-1">
-                            <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Clock className="h-3 w-3" /> Shift Time</Label>
-                            {isSystemManager || isAdministrator ? (
-                                <Input
-                                    type="time"
-                                    value={startTime}
-                                    onChange={(e) => setStartTime(e.target.value)}
-                                    className="h-10 w-28 bg-slate-800 text-blue-400 border-slate-700 font-black text-xs rounded-lg focus:border-blue-500"
-                                />
-                            ) : (
-                                <Badge variant="outline" className="h-10 px-4 text-sm font-black bg-slate-800 text-blue-400 border-slate-700 shadow-sm rounded-lg">
-                                    {startTime}
-                                </Badge>
-                            )}
-                        </div>
-                    </>
-                }
-            >
-                <Separator className="bg-slate-800" />
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><User className="h-3 w-3" /> Operator</Label>
-                        <SearchableSelect placeholder="SELECT OPERATOR..." options={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` }))} value={operator} onChange={handleOperatorSelect} disabled={currentStep !== 'initial'} className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500" />
+            {/* Context fields */}
+            <Tile>
+                <Layer>
+                    <div className="spp-field-row">
+                        <ComboBox
+                            id="operator-select"
+                            size="lg"
+                            titleText="Operator"
+                            placeholder="Select operator..."
+                            items={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` }))}
+                            itemToString={(item) => item?.label ?? ''}
+                            selectedItem={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` })).find((o: any) => o.value === operator) ?? null}
+                            onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.value ?? '')}
+                            disabled={currentStep !== 'initial'}
+                            helperText={currentStep !== 'initial' ? 'Locked while process is active' : undefined}
+                        />
+                        <ComboBox
+                            id="produced-item-select"
+                            size="lg"
+                            titleText="Produced Item"
+                            placeholder="Select produced item..."
+                            items={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))}
+                            itemToString={(item) => item?.label ?? ''}
+                            selectedItem={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` })).find((o: any) => o.value === producedItem) ?? null}
+                            onChange={({ selectedItem }) => handleProducedItemSelect(selectedItem?.value ?? '')}
+                            disabled={currentStep !== 'initial'}
+                            helperText={currentStep !== 'initial' ? 'Locked while process is active' : undefined}
+                        />
                     </div>
-                    <div className="space-y-2">
-                        <Label className="text-mini uppercase font-black text-slate-400 tracking-widest flex items-center gap-1"><Package className="h-3 w-3" /> Produced Item</Label>
-                        <SearchableSelect id="produced-item-select" placeholder="SELECT PRODUCED ITEM..." options={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))} value={producedItem} onChange={handleProducedItemSelect} disabled={currentStep !== 'initial'} className="h-12 bg-slate-800 text-white font-bold border-slate-700 focus:border-blue-500 rounded-xl shadow-none placeholder:text-slate-500" />
+                </Layer>
+            </Tile>
+
+            {error && (
+                <InlineNotification
+                    kind="error"
+                    lowContrast
+                    hideCloseButton
+                    title="Cannot continue"
+                    subtitle={error}
+                />
+            )}
+
+            {/* Body */}
+            {currentStep === 'initial' && !bomInfo && (
+                <div className="spp-empty-state">
+                    <Package size={48} />
+                    <p className="spp-section-title">Ready to Start Mixing?</p>
+                    <p className="spp-text-secondary">Select a produced item and operator to begin.</p>
+                </div>
+            )}
+
+            {bomInfo && (
+                <div className="spp-columns">
+                    {/* Scanning panel */}
+                    <Tile className="spp-side-panel spp-panel">
+                        <div className="spp-panel-header">
+                            <h3 className="spp-panel-header__title">Material Scanning</h3>
+                        </div>
+                        <div className="spp-panel-body spp-panel-body--scroll">
+                            <Stack gap={5}>
+                                <Layer>
+                                    <Stack gap={4}>
+                                        <div className="spp-row">
+                                            <TextInput
+                                                id="barcode-scan"
+                                                size="lg"
+                                                labelText="Material barcode"
+                                                placeholder={isScanning ? 'Scanning...' : 'Scan material barcode...'}
+                                                value={barcode}
+                                                onChange={(e) => setBarcode(e.target.value)}
+                                                onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()}
+                                                autoFocus
+                                                disabled={isScanning}
+                                            />
+                                            <Button
+                                                kind="primary"
+                                                size="lg"
+                                                renderIcon={Search}
+                                                onClick={handleBarcodeScan}
+                                                disabled={isScanning || !barcode}
+                                            >
+                                                {isScanning ? 'Adding...' : 'Add'}
+                                            </Button>
+                                        </div>
+                                        <TextInput
+                                            id="produced-qty"
+                                            size="lg"
+                                            labelText="Produced Qty (Kg)"
+                                            type="number"
+                                            step="0.001"
+                                            placeholder="0.000"
+                                            value={producedQty}
+                                            onChange={(e) => setProducedQty(e.target.value)}
+                                        />
+                                    </Stack>
+                                </Layer>
+                                {currentStep === 'complete' && (
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Duration</span>
+                                        <span className="spp-kv__value">{duration} min</span>
+                                    </div>
+                                )}
+                                {scannedItems.length > 0 && totalDeviation > 10 && (
+                                    <InlineNotification
+                                        kind="warning"
+                                        lowContrast
+                                        hideCloseButton
+                                        title="Weight Deviation"
+                                        subtitle={`Batching weight off by ${totalDeviation.toFixed(1)}%: consumed ${totalConsumed.toFixed(3)} Kg vs required ${totalRequired.toFixed(3)} Kg (>10%). Verify the batch before completing.`}
+                                    />
+                                )}
+                                {(currentStep === 'scanning' || currentStep === 'complete') && (
+                                    <Button
+                                        kind="ghost"
+                                        size="sm"
+                                        onClick={async () => {
+                                            if (!showPreview) {
+                                                setShowPreview(true); setIsPreviewLoading(true);
+                                                try {
+                                                    const context = generatePayload();
+                                                    if (context) { const result = await fetchFinalPayload({ payload: context }); setFullPayload(result?.message || result); }
+                                                } catch (err) { } finally { setIsPreviewLoading(false); }
+                                            } else { setShowPreview(false); setFullPayload(null); }
+                                        }}
+                                        disabled={isPreviewLoading}
+                                    >
+                                        {isPreviewLoading ? 'Generating...' : 'Preview payload'}
+                                    </Button>
+                                )}
+                            </Stack>
+                        </div>
+                    </Tile>
+
+                    {/* Scanned items + BOM */}
+                    <div className="spp-fill-column">
+                        {scannedItems.length > 0 ? (
+                            <Tile className="spp-panel">
+                                <div className="spp-panel-header">
+                                    <h3 className="spp-panel-header__title">Scanned Materials</h3>
+                                    <Tag type="blue" size="sm">{scannedItems.length}</Tag>
+                                </div>
+                                <div className="spp-panel-body spp-panel-body--scroll">
+                                    <StructuredListWrapper>
+                                        <StructuredListHead>
+                                            <StructuredListRow head>
+                                                <StructuredListCell head>Item</StructuredListCell>
+                                                <StructuredListCell head>Batch</StructuredListCell>
+                                                <StructuredListCell head>Qty (Kg)</StructuredListCell>
+                                                <StructuredListCell head>Edit</StructuredListCell>
+                                            </StructuredListRow>
+                                        </StructuredListHead>
+                                        <StructuredListBody>
+                                            {scannedItems.map((item, idx) => (
+                                                <StructuredListRow key={idx}>
+                                                    <StructuredListCell>
+                                                        <div>{item.item_code}</div>
+                                                        <div className="spp-text-secondary">{item.item_name}</div>
+                                                    </StructuredListCell>
+                                                    <StructuredListCell>{item.batch_no}</StructuredListCell>
+                                                    <StructuredListCell>
+                                                        <TextInput
+                                                            id={`item-qty-${idx}`}
+                                                            labelText=""
+                                                            type="number"
+                                                            step="0.001"
+                                                            value={String(item.qty)}
+                                                            onChange={(e) => updateScannedItemQty(idx, e.target.value)}
+                                                            disabled={!item.isEditingQty}
+                                                            size="sm"
+                                                        />
+                                                    </StructuredListCell>
+                                                    <StructuredListCell>
+                                                        <Checkbox
+                                                            id={`edit-qty-${idx}`}
+                                                            labelText="Edit"
+                                                            checked={item.isEditingQty || false}
+                                                            onChange={(_: any, { checked }: any) => toggleEditQty(idx, checked)}
+                                                        />
+                                                    </StructuredListCell>
+                                                </StructuredListRow>
+                                            ))}
+                                        </StructuredListBody>
+                                    </StructuredListWrapper>
+                                </div>
+                            </Tile>
+                        ) : (
+                            <div className="spp-empty-state spp-empty-state--compact">
+                                <p className="spp-text-secondary">No items scanned yet</p>
+                            </div>
+                        )}
+                        <BOMPanel bomInfo={bomInfo} scannedItems={scannedItems} />
                     </div>
                 </div>
-            </ProcessHeader>
+            )}
 
-            {error && <Alert className="py-2 px-4 bg-red-600 border-2 border-red-900 shadow-2xl font-black animate-in zoom-in-95 duration-200"><AlertCircle className="h-5 w-5 text-white" /><AlertDescription className="text-sm text-white ml-2 uppercase tracking-wide">{error}</AlertDescription></Alert>}
-
-            <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-0 overflow-hidden">
-                <div className="lg:col-span-8 flex flex-col gap-6 overflow-hidden">
-                    {currentStep === 'initial' && !bomInfo && (
-                        <Card className="flex-1 border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60">
-                            <div className="h-max p-4 rounded-full bg-muted mb-4"><Package className="h-12 w-12 text-muted-foreground" /></div>
-                            <h3 className="text-xl font-semibold mb-2">Ready to Start Mixing?</h3>
-                            <p className="max-w-[300px] text-sm text-muted-foreground">Select a produced item and operator to begin.</p>
-                        </Card>
-                    )}
-                    {bomInfo && (
-                        <Card className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white border-2 border-slate-200 shadow-lg py-0 gap-0">
-                            <CardContent className="flex-1 overflow-hidden p-0 flex flex-col">
-                                <div className="p-0 border-b-2 border-slate-200">
-                                    <div className="px-4 pt-2 pb-2 bg-primary border-b border-secondary">
-                                        <h3 className="text-lg font-bold text-white uppercase tracking-tight">Material Scanning</h3>
-                                    </div>
-                                    <div className="px-4 pt-3 pb-3 bg-slate-50">
-                                        <div className="flex items-center gap-4">
-                                            <div className="flex-1 relative">
-                                                <Label className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2 text-slate-400 pointer-events-none"><Search className="h-5 w-5" /></Label>
-                                                <Input placeholder={isScanning ? "SCANNING..." : "SCAN MATERIAL BARCODE..."} value={barcode} onChange={(e) => setBarcode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()} autoFocus disabled={isScanning} className="h-14 pl-12 text-xl font-mono tracking-widest bg-white border-2 border-slate-300 focus:border-blue-500 text-slate-800 disabled:bg-slate-100 disabled:opacity-50" />
-                                            </div>
-                                            <Button onClick={handleBarcodeScan} disabled={isScanning || !barcode} className="h-14 px-6 font-bold bg-gray-500 hover:bg-gray-600 text-white disabled:bg-slate-300">{isScanning ? "ADDING..." : "ADD RAW"}</Button>
-                                            <Separator orientation="vertical" className="h-10 bg-slate-300" />
-                                            <div className="text-center">
-                                                <div className="text-mini uppercase font-bold text-slate-500 tracking-wider mb-1">Produced Qty</div>
-                                                <div className="flex items-center gap-1"><Input type="number" step="0.001" placeholder="0.000" value={producedQty} onChange={(e) => setProducedQty(e.target.value)} className="h-10 w-28 text-center font-bold text-lg border-2 border-blue-500 focus:border-blue-600 bg-white text-slate-800" /><span className="text-sm font-bold text-slate-600">Kg</span></div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="flex-1 overflow-y-auto">
-                                    {scannedItems.length > 0 ? (
-                                        <table className="w-full text-sm">
-                                            <thead className="bg-muted/50 sticky top-0 backdrop-blur-sm"><tr className="border-b"><th className="p-4 text-left font-bold uppercase tracking-tighter text-mini">Material</th><th className="p-4 text-left font-bold uppercase tracking-tighter text-mini">Batch Info</th><th className="p-4 text-right font-bold uppercase tracking-tighter text-mini">Quantity</th></tr></thead>
-                                            <tbody className="divide-y">{scannedItems.map((item, idx) => (
-                                                <tr key={idx} className="hover:bg-muted/30 transition-colors">
-                                                    <td className="p-4"><div className="font-bold text-lg text-slate-900">{item.item_code}</div><div className="text-sm text-slate-700 max-w-[300px] truncate">{item.item_name}</div></td>
-                                                    <td className="p-4"><div className="font-mono text-base font-bold text-slate-800">{item.batch_no}</div></td>
-                                                    <td className="p-4 text-right"><div className="flex flex-col items-end gap-1"><Input type="number" step="0.001" value={item.qty} onChange={(e) => updateScannedItemQty(idx, e.target.value)} className="h-10 w-32 text-right font-black text-2xl border-2 border-blue-500/30 focus:border-blue-700 bg-blue-50/50 text-blue-700" /><div className="text-xs text-slate-700 uppercase font-bold tracking-wider">{item.uom || 'Kg'}</div></div></td>
-                                                </tr>
-                                            ))}</tbody>
-                                        </table>
-                                    ) : (
-                                        <div className="flex flex-col items-center justify-center p-12 text-muted-foreground/40">
-                                            <Circle className="h-12 w-12 mb-2 opacity-20" />
-                                            <p className="text-sm font-medium">No items scanned yet</p>
-                                        </div>
-                                    )}
-                                </div>
-                            </CardContent>
-                            <CardFooter className="p-4 border-t-2 border-secondary bg-primary flex flex-col gap-4">
-                                <div className="w-full flex justify-between items-center">
-                                    <Button onClick={handleReset} variant="ghost" className="text-white font-bold hover:text-red-200 hover:bg-white/10 text-sm">Reset Process</Button>
-                                    <div className="flex gap-3">
-                                        {(currentStep === 'scanning' || currentStep === 'complete') && (
-                                            <Button onClick={async () => {
-                                                if (!showPreview) {
-                                                    setShowPreview(true); setIsPreviewLoading(true);
-                                                    try {
-                                                        const context = generatePayload();
-                                                        if (context) { const result = await fetchFinalPayload({ payload: context }); setFullPayload(result?.message || result); }
-                                                    } catch (err) { console.error(err); } finally { setIsPreviewLoading(false); }
-                                                } else { setShowPreview(false); setFullPayload(null); }
-                                            }} variant="outline" size="lg" className="font-bold border-white/20 bg-slate-800/40 text-white hover:bg-slate-800/60" disabled={isPreviewLoading}>{isPreviewLoading ? 'GENERATING...' : 'PREVIEW PAYLOAD'}</Button>
-                                        )}
-                                        {currentStep === 'scanning' && <Button onClick={handleMixingComplete} size="lg" className="px-8 bg-white text-primary hover:bg-white/90 shadow-lg font-black" disabled={!isBOMSatisfied()}><CheckCircle2 className="mr-2 h-5 w-5" />COMPLETE MIXING</Button>}
-                                        {currentStep === 'complete' && <Button onClick={handleSubmit} size="lg" className="px-8 bg-green-600 hover:bg-green-700 shadow-green-200 shadow-lg font-bold"><CheckCircle2 className="mr-2 h-5 w-5" />SUBMIT TO ERP</Button>}
-                                    </div>
-                                </div>
-                            </CardFooter>
-                        </Card>
-                    )}
-                </div>
-                <div className="lg:col-span-4 flex flex-col gap-4 overflow-hidden">
-                    {currentStep === 'complete' && <div className="p-4 rounded-lg bg-completion text-white shadow-lg flex items-center justify-between"><div className="flex items-center gap-2"><Clock className="h-5 w-5 text-completion-accent" /><span className="text-sm font-bold uppercase tracking-wide">Total Duration</span></div><span className="text-2xl font-black text-completion-accent">{duration} min</span></div>}
-                    <BOMPanel bomInfo={bomInfo} scannedItems={scannedItems} />
-                </div>
-            </div>
             <div style={{ display: 'none' }}>
                 <div ref={labelRef}>
                     <PrintableLabel data={{
-                        batch_no: primaryItem?.mix_barcode || currentReferenceID || Date.now().toString(),
+                        batch_no: primaryItem?.mix_barcode || referenceIdRef.current || Date.now().toString(),
                         mix_barcode: mixBarcode,
                         fg_item_batch_no: targetBalanceForBatch?.batch_no || "",
                         item_code: producedItem,
@@ -1067,36 +1193,58 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                     }} />
                 </div>
             </div>
-        </div>
+        </ProcessScreen>
     )
 }
 
 interface PrintableLabelProps { data: { batch_no: string; mix_barcode?: string; fg_item_batch_no?: string; item_code: string; item_name: string; qty: number; uom: string; mix_center: string; expiry_date?: string; barcode_image?: string; } }
 
 const PrintableLabel = ({ data }: PrintableLabelProps) => {
+    // Print-only label: styled with inline styles because Carbon Design System
+    // has no components for a 75mm thermal label. This component is hidden from
+    // the interactive UI (display:none wrapper) and exists solely as a print
+    // capture target. Gap reported per spec.
     return (
-        <div className="w-[75mm] h-[75mm] bg-white text-black p-4 border-2 border-black flex flex-col justify-between overflow-hidden">
-            <div className="border-b-2 border-black pb-1 flex justify-between items-center text-mini font-black tracking-tighter"><span>COMPOUND AGGREGATION</span><span>{format(new Date(), 'dd-MM-yyyy')}</span></div>
-            <div className="flex flex-col items-center justify-center py-2 flex-1">
-                {data.barcode_image ? <img src={data.barcode_image.startsWith('http') ? data.barcode_image : `${window.location.origin}${data.barcode_image}`} alt="Barcode" className="w-full h-auto object-contain max-h-[25mm]" /> : <div className="w-full border-2 border-black p-2 text-center text-xl font-black font-mono">{data.batch_no}</div>}
+        <div style={{ width: '75mm', height: '75mm', backgroundColor: 'white', color: 'black', padding: '1rem', border: '2px solid black', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', overflow: 'hidden', fontFamily: 'Inter, sans-serif', boxSizing: 'border-box' }}>
+            <div style={{ borderBottom: '2px solid black', paddingBottom: '0.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', fontWeight: 600, letterSpacing: '-0.05em' }}>
+                <span>COMPOUND AGGREGATION</span>
+                <span>{format(new Date(), 'dd-MM-yyyy')}</span>
             </div>
-            <div className="space-y-1 py-2 border-t-2 border-black">
-                <div className="flex items-baseline leading-none"><span className="w-20 font-black text-tiny uppercase tracking-tight">Mix Formula</span><span className="text-[11px] font-bold">: {data.item_code}</span></div>
-                <div className="flex items-baseline leading-none"><span className="w-20 font-black text-tiny uppercase tracking-tight">Mix Center</span><span className="text-mini font-bold truncate">: {data.mix_center}</span></div>
-                <div className="flex items-center bg-gray-100 p-1 rounded"><span className="w-20 font-black text-[12px] uppercase tracking-tighter">Cum WT</span><span className="text-[18px] font-black">: {data.qty.toFixed(3)} <span className="text-mini">{data.uom}</span></span></div>
-                <div className="flex items-baseline leading-none"><span className="w-20 font-black text-tiny uppercase tracking-tight">Mix Barcode</span><span className="text-mini font-mono font-black">: {data.mix_barcode || data.batch_no}</span></div>
-                <div className="flex justify-between items-end pt-2">
-                    <div className="flex flex-col">
-                        <span className="text-[7px] font-black tracking-widest text-gray-600">EXPIRY DATE</span>
-                        <span className="text-tiny font-black">{data.expiry_date ? (data.expiry_date.split(' ')[0].split('-').length === 3 && data.expiry_date.split(' ')[0].split('-')[0].length === 4 ? data.expiry_date.split(' ')[0].split('-').reverse().join('-') : data.expiry_date) : format(new Date(), 'dd-MM-yyyy')}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: '0.5rem', paddingBottom: '0.5rem', flex: 1 }}>
+                {data.barcode_image
+                    ? <img src={data.barcode_image.startsWith('http') ? data.barcode_image : `${window.location.origin}${data.barcode_image}`} alt="Barcode" style={{ width: '100%', height: 'auto', objectFit: 'contain', maxHeight: '25mm' }} />
+                    : <div style={{ width: '100%', border: '2px solid black', padding: '0.5rem', textAlign: 'center', fontSize: '1.25rem', fontWeight: 600, fontFamily: 'monospace' }}>{data.batch_no}</div>
+                }
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', borderTop: '2px solid black' }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', lineHeight: 1 }}>
+                    <span style={{ width: '5rem', fontWeight: 600, fontSize: '0.625rem', textTransform: 'uppercase', letterSpacing: '-0.025em' }}>Mix Formula</span>
+                    <span style={{ fontSize: '11px', fontWeight: 700 }}>: {data.item_code}</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', lineHeight: 1 }}>
+                    <span style={{ width: '5rem', fontWeight: 600, fontSize: '0.625rem', textTransform: 'uppercase', letterSpacing: '-0.025em' }}>Mix Center</span>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>: {data.mix_center}</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', backgroundColor: '#f3f4f6', padding: '0.25rem', borderRadius: '0.25rem' }}>
+                    <span style={{ width: '5rem', fontWeight: 600, fontSize: '12px', textTransform: 'uppercase', letterSpacing: '-0.05em' }}>Cum WT</span>
+                    <span style={{ fontSize: '18px', fontWeight: 600 }}>: {data.qty.toFixed(3)} <span style={{ fontSize: '0.625rem' }}>{data.uom}</span></span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', lineHeight: 1 }}>
+                    <span style={{ width: '5rem', fontWeight: 600, fontSize: '0.625rem', textTransform: 'uppercase', letterSpacing: '-0.025em' }}>Mix Barcode</span>
+                    <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', fontWeight: 600 }}>: {data.mix_barcode || data.batch_no}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', paddingTop: '0.5rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <span style={{ fontSize: '7px', fontWeight: 600, letterSpacing: '0.1em', color: '#4b5563' }}>EXPIRY DATE</span>
+                        <span style={{ fontSize: '0.625rem', fontWeight: 600 }}>{data.expiry_date ? (data.expiry_date.split(' ')[0].split('-').length === 3 && data.expiry_date.split(' ')[0].split('-')[0].length === 4 ? data.expiry_date.split(' ')[0].split('-').reverse().join('-') : data.expiry_date) : format(new Date(), 'dd-MM-yyyy')}</span>
                     </div>
-                    <div className="flex flex-col text-right">
-                        <span className="text-[7px] font-black tracking-widest text-gray-600">PRINTED AT</span>
-                        <span className="text-tiny font-black">{format(new Date(), 'HH:mm:ss')}</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'right' }}>
+                        <span style={{ fontSize: '7px', fontWeight: 600, letterSpacing: '0.1em', color: '#4b5563' }}>PRINTED AT</span>
+                        <span style={{ fontSize: '0.625rem', fontWeight: 600 }}>{format(new Date(), 'HH:mm:ss')}</span>
                     </div>
                 </div>
             </div>
-            <div className="border-t border-black pt-1 text-center font-black text-mini uppercase tracking-[0.1em] bg-black text-white py-0.5">SHREE POLYMER PRODUCTS</div>
+            <div style={{ borderTop: '1px solid black', paddingTop: '0.125rem', paddingBottom: '0.125rem', textAlign: 'center', fontWeight: 600, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.1em', backgroundColor: 'black', color: 'white' }}>SHREE POLYMER PRODUCTS</div>
         </div>
     )
 }

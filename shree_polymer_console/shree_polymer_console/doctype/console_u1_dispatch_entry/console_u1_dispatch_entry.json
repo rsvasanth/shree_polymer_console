@@ -1,0 +1,327 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "U1D-.YYYY.-.#####",
+ "creation": "2026-06-11 00:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "details_section",
+  "lot_no",
+  "item_code",
+  "batch_no",
+  "spp_batch_no",
+  "qty",
+  "source_warehouse",
+  "transit_warehouse",
+  "column_break_1",
+  "vehicle_no",
+  "operator_name",
+  "status",
+  "posting_date",
+  "posting_time",
+  "remarks",
+  "items_section",
+  "items",
+  "sync_info_section",
+  "process_code",
+  "reference_id",
+  "sync_status",
+  "target_system",
+  "submitted_by",
+  "ops_sync_status",
+  "ops_reference",
+  "ops_error_message",
+  "legacy_sync_status",
+  "legacy_reference",
+  "legacy_error_message",
+  "error_log_summary",
+  "submit_error",
+  "payload_snapshot"
+ ],
+ "fields": [
+  {
+   "fieldname": "details_section",
+   "fieldtype": "Section Break",
+   "label": "Dispatch Details"
+  },
+  {
+   "fieldname": "lot_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Lot No"
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Item Code"
+  },
+  {
+   "fieldname": "batch_no",
+   "fieldtype": "Data",
+   "label": "Batch No"
+  },
+  {
+   "fieldname": "spp_batch_no",
+   "fieldtype": "Data",
+   "label": "SPP Batch No"
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "label": "Total Quantity (Nos)"
+  },
+  {
+   "fieldname": "source_warehouse",
+   "fieldtype": "Data",
+   "label": "Source Warehouse"
+  },
+  {
+   "fieldname": "transit_warehouse",
+   "fieldtype": "Data",
+   "label": "Transit Warehouse"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "vehicle_no",
+   "fieldtype": "Data",
+   "label": "Vehicle No"
+  },
+  {
+   "fieldname": "operator_name",
+   "fieldtype": "Data",
+   "label": "Operator Name"
+  },
+  {
+   "default": "Completed",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Completed\nPending"
+  },
+  {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Posting Date"
+  },
+  {
+   "fieldname": "posting_time",
+   "fieldtype": "Time",
+   "label": "Posting Time"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "items_section",
+   "fieldtype": "Section Break",
+   "label": "Dispatch Items"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Console U1 Dispatch Item"
+  },
+  {
+   "fieldname": "sync_info_section",
+   "fieldtype": "Section Break",
+   "label": "Sync Tracking"
+  },
+  {
+   "default": "U1_DISPATCH",
+   "fieldname": "process_code",
+   "fieldtype": "Data",
+   "label": "Process Code",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reference_id",
+   "fieldtype": "Data",
+   "label": "Reference ID",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Pending",
+   "fieldname": "sync_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Sync Status",
+   "options": "Pending\nPartial\nSuccess\nFailed",
+   "read_only": 1
+  },
+  {
+   "default": "Both",
+   "fieldname": "target_system",
+   "fieldtype": "Select",
+   "label": "Target System",
+   "options": "Both\nLegacy\nOps"
+  },
+  {
+   "fieldname": "submitted_by",
+   "fieldtype": "Link",
+   "label": "Submitted By",
+   "options": "Console User",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Pending",
+   "fieldname": "ops_sync_status",
+   "fieldtype": "Select",
+   "label": "Ops Sync Status",
+   "options": "Pending\nSynced\nSuccess\nFailed",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "ops_reference",
+   "fieldtype": "Data",
+   "label": "Ops Reference",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "ops_error_message",
+   "fieldtype": "Small Text",
+   "label": "Ops Error Message",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Pending",
+   "fieldname": "legacy_sync_status",
+   "fieldtype": "Select",
+   "label": "Legacy Sync Status",
+   "options": "Pending\nSynced\nSuccess\nFailed",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "legacy_reference",
+   "fieldtype": "Data",
+   "label": "Legacy Reference",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "legacy_error_message",
+   "fieldtype": "Small Text",
+   "label": "Legacy Sync Error",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "error_log_summary",
+   "fieldtype": "Small Text",
+   "label": "Error Log Summary",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "Set when the Ops leg succeeded but the local mirror could not auto-submit. Visible so a stuck draft (ops_sync_status=Success, docstatus=0) is never silent.",
+   "fieldname": "submit_error",
+   "fieldtype": "Small Text",
+   "label": "Auto-Submit Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payload_snapshot",
+   "fieldtype": "Long Text",
+   "label": "Payload Snapshot",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-06-11 00:00:00",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console U1 Dispatch Entry",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Administrator",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "cancel": 0,
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Console Operator",
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "cancel": 0,
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Quality Inspector",
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "cancel": 0,
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Quality Manager",
+   "submit": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

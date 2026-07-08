@@ -1,0 +1,114 @@
+{
+    "actions": [],
+    "allow_rename": 0,
+    "autoname": "naming_series:",
+    "creation": "2026-06-24 00:00:00.000000",
+    "docstatus": 0,
+    "doctype": "DocType",
+    "engine": "InnoDB",
+    "field_order": [
+        "naming_series",
+        "ops_name",
+        "stock_entry",
+        "receipt_date",
+        "column_break_header",
+        "company",
+        "remarks",
+        "section_break_items",
+        "items"
+    ],
+    "fields": [
+        {
+            "fieldname": "naming_series",
+            "fieldtype": "Select",
+            "label": "Naming Series",
+            "options": "CSMR-.YYYY.-.#####",
+            "default": "CSMR-.YYYY.-.#####",
+            "hidden": 1
+        },
+        {
+            "fieldname": "ops_name",
+            "fieldtype": "Data",
+            "label": "Ops Name",
+            "unique": 1,
+            "in_standard_filter": 1,
+            "description": "Name of the source SPP Material Receipt on Ops"
+        },
+        {
+            "fieldname": "stock_entry",
+            "fieldtype": "Data",
+            "label": "Stock Entry (Material Receipt)",
+            "in_standard_filter": 1
+        },
+        {
+            "fieldname": "receipt_date",
+            "fieldtype": "Date",
+            "label": "Receipt Date",
+            "in_list_view": 1
+        },
+        {
+            "fieldname": "column_break_header",
+            "fieldtype": "Column Break"
+        },
+        {
+            "fieldname": "company",
+            "fieldtype": "Data",
+            "label": "Company",
+            "default": "Shree Polymer Products"
+        },
+        {
+            "fieldname": "remarks",
+            "fieldtype": "Small Text",
+            "label": "Remarks"
+        },
+        {
+            "fieldname": "section_break_items",
+            "fieldtype": "Section Break",
+            "label": "Batch Traceability"
+        },
+        {
+            "fieldname": "items",
+            "fieldtype": "Table",
+            "label": "Items",
+            "options": "Console SPP Material Receipt Item"
+        }
+    ],
+    "index_web_pages_for_search": 0,
+    "links": [],
+    "modified": "2026-06-24 00:00:00.000000",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console SPP Material Receipt",
+    "naming_rule": "By \"Naming Series\" field",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "System Manager",
+            "share": 1,
+            "write": 1
+        },
+        {
+            "create": 1,
+            "delete": 0,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "Console Operator",
+            "share": 0,
+            "write": 1
+        }
+    ],
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": [],
+    "track_changes": 1
+}

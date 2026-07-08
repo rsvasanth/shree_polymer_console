@@ -13,15 +13,19 @@
   "spp_ref",
   "mould_status",
   "noof_cavities",
+  "cure_time",
   "no_of_piece",
   "no_of_cavity_per_blank",
   "shell_weight",
   "pot_residue",
   "avg_blank_wtproduct_gms",
   "wtpiece_avg_gms",
+  "one_no_qty_equal_kgs",
   "wtlift_avg_gms",
   "ops_name",
-  "synced_at",
+  "sync_hash",
+  "last_synced",
+  "is_active",
   "blank_specs_section",
   "blank_specifications"
  ],
@@ -61,6 +65,11 @@
    "label": "No of Cavities"
   },
   {
+   "fieldname": "cure_time",
+   "fieldtype": "Int",
+   "label": "Cure Time (Secs)"
+  },
+  {
    "fieldname": "no_of_piece",
    "fieldtype": "Data",
    "label": "No of Piece"
@@ -91,6 +100,11 @@
    "label": "Wt/Piece Avg"
   },
   {
+   "fieldname": "one_no_qty_equal_kgs",
+   "fieldtype": "Float",
+   "label": "One No Qty Equal Kgs"
+  },
+  {
    "fieldname": "wtlift_avg_gms",
    "fieldtype": "Float",
    "label": "Wt/Lift Avg"
@@ -102,10 +116,22 @@
    "read_only": 1
   },
   {
-   "fieldname": "synced_at",
+   "fieldname": "last_synced",
    "fieldtype": "Datetime",
-   "label": "Synced At",
+   "label": "Last Synced",
    "read_only": 1
+  },
+  {
+   "fieldname": "sync_hash",
+   "fieldtype": "Data",
+   "label": "Sync Hash",
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Is Active"
   },
   {
    "fieldname": "blank_specs_section",
@@ -153,6 +179,18 @@
    "select": 1,
    "share": 1,
    "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 0,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Console Operator",
+   "share": 0,
+   "write": 0
   }
  ],
  "row_format": "Dynamic",

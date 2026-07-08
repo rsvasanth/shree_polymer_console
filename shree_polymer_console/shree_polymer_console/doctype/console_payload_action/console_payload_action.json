@@ -27,7 +27,7 @@
             "fieldtype": "Select",
             "in_list_view": 1,
             "label": "Action Type",
-            "options": "create_doc\ncreate_bulk_clip_mappings\nget_doc\nsubmit_doc\nupdate_doc\ncancel_doc\nmake_mapped_doc\ncall_method\nset_value"
+            "options": "create_doc\ncreate_bulk_clip_mappings\nget_doc\nsubmit_doc\nupdate_doc\ncancel_doc\nmake_mapped_doc\ncall_method\ncall_function\nset_value\nretire_mappings"
         },
         {
             "fieldname": "target_doctype",
@@ -55,6 +55,11 @@
             "fieldtype": "Select",
             "label": "Error Handling",
             "options": "Halt\nContinue\nRetry"
+        },
+        {
+            "fieldname": "method",
+            "fieldtype": "Data",
+            "label": "Method"
         }
     ],
     "grid_page_length": 50,

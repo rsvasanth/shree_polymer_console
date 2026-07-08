@@ -41,7 +41,7 @@ class ConsoleSheetingProcess(Document):
             }).insert(ignore_permissions=True)
 
     @frappe.whitelist()
-    def apply_bridge_result(self, target, status, remote_name=None, error=None, **kwargs):
+    def apply_bridge_result(self, target, status, remote_name=None, error=None, *args, **kwargs):
         """Atomic per-leg update via frappe.db.set_value to avoid race when Ops + Legacy
         callbacks land near-simultaneously.
 
@@ -64,8 +64,32 @@ class ConsoleSheetingProcess(Document):
 
         # BCR-1: Backfill clip mappings if this is Ops success
         if target == 'Ops' and status == 'Success' and kwargs.get('impacted_clips'):
-            from shree_polymer_console.shree_polymer_console.api import _backfill_ops_reference_for_sheeting
-            _backfill_ops_reference_for_sheeting(self.reference_id, kwargs.get('impacted_clips'))
+            from shree_polymer_console.shree_polymer_console.api import _backfill_ops_reference_for_clips
+            _backfill_ops_reference_for_clips(self.reference_id, kwargs.get('impacted_clips'))
+
+        # GAP-4 FIX: When Legacy confirms success and returns the new suffixed batch,
+        # update Console Item Clip Mapping to use the same post-sheeting batch identity.
+        # Without this, Console clips show the pre-sheeting spp_batch_number while
+        # legacy Item Clip Mapping uses the suffixed one (e.g. C_26D28X6-1), causing
+        # lookup mismatches on downstream Cut Bit / Blanking scans.
+        if target == 'Legacy' and status == 'Success' and kwargs.get('legacy_spp_batch_no'):
+            legacy_batch = kwargs.get('legacy_spp_batch_no')
+            try:
+                frappe.db.sql(
+                    """
+                    UPDATE `tabConsole Item Clip Mapping`
+                    SET legacy_spp_batch_number = %s
+                    WHERE reference_id = %s
+                    """,
+                    (legacy_batch, self.reference_id),
+                )
+            except Exception:
+                # Non-critical: field may not exist yet — log and continue
+                frappe.log_error(
+                    title='apply_bridge_result: legacy_spp_batch_number update failed',
+                    message=frappe.get_traceback()
+                )
+
 
         frappe.db.set_value(self.doctype, self.name, payload, update_modified=False)
 
@@ -82,7 +106,7 @@ class ConsoleSheetingProcess(Document):
         # 3. Aggregate
         if ops_st == 'Synced' and legacy_st == 'Synced':
             new_sync = 'Success'
-        elif ops_st == 'Failed' or legacy_st == 'Failed':
+        elif ops_st == 'Failed':
             new_sync = 'Failed'
         elif ops_st == 'Synced' or legacy_st == 'Synced':
             new_sync = 'Partial'
@@ -113,17 +137,10 @@ class ConsoleSheetingProcess(Document):
             )
             final['sync_status'] = 'Success'
 
-        # 5. Auto-submit when sync_status is Success and doc is still Draft —
-        # fetch FRESH doc, never use self (which has stale memory state).
-        if final.get('sync_status') == 'Success' and final.get('docstatus') == 0:
-            fresh = frappe.get_doc(self.doctype, self.name)
-            if fresh.docstatus == 0:
-                try:
-                    fresh.submit()
-                except Exception as e:
-                    frappe.log_error(
-                        f'Auto-submit failed for {fresh.name}: {e}',
-                        f'apply_bridge_result.{self.doctype}'
-                    )
+        # 5. Auto-submit when the Ops leg succeeds and doc is still Draft —
+        # gate on ops_sync_status alone; a legacy failure must never block
+        # submission (it is recorded for manual review only).
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)
 
         frappe.db.commit()

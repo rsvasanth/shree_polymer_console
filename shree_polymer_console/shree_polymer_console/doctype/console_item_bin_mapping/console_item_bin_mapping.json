@@ -7,10 +7,12 @@
  "engine": "InnoDB",
  "field_order": [
   "compound",
+  "mat",
   "blanking__bin",
   "is_retired",
   "spp_batch_number",
   "qty",
+  "reference_id",
   "ops_reference",
   "synced_at"
  ],
@@ -22,6 +24,13 @@
    "label": "Compound",
    "options": "Console Item",
    "reqd": 1
+  },
+  {
+   "fieldname": "mat",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Item To Produce",
+   "options": "Console Item"
   },
   {
    "fieldname": "blanking__bin",
@@ -50,6 +59,11 @@
    "fieldname": "qty",
    "fieldtype": "Float",
    "label": "Qty"
+  },
+  {
+   "fieldname": "reference_id",
+   "fieldtype": "Data",
+   "label": "Reference ID"
   },
   {
    "fieldname": "ops_reference",
@@ -81,6 +95,18 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 0,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Console Operator",
+   "share": 0,
+   "write": 0
   }
  ],
  "quick_entry": 1,

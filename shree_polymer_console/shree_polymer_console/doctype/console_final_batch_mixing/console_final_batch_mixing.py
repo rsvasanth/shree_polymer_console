@@ -41,7 +41,7 @@ class ConsoleFinalBatchMixing(Document):
             }).insert(ignore_permissions=True)
 
     @frappe.whitelist()
-    def apply_bridge_result(self, target, status, remote_name=None, error=None):
+    def apply_bridge_result(self, target, status, remote_name=None, error=None, *args, **kwargs):
         """Atomic per-leg update via frappe.db.set_value to avoid race when Ops + Legacy
         callbacks land near-simultaneously.
 
@@ -71,7 +71,7 @@ class ConsoleFinalBatchMixing(Document):
         # 3. Aggregate
         if ops_st == 'Synced' and legacy_st == 'Synced':
             new_sync = 'Success'
-        elif ops_st == 'Failed' or legacy_st == 'Failed':
+        elif ops_st == 'Failed':
             new_sync = 'Failed'
         elif ops_st == 'Synced' or legacy_st == 'Synced':
             new_sync = 'Partial'
@@ -102,17 +102,13 @@ class ConsoleFinalBatchMixing(Document):
             )
             final['sync_status'] = 'Success'
 
-        # 5. Auto-submit when sync_status is Success and doc is still Draft —
-        # fetch FRESH doc, never use self (which has stale memory state).
-        if final.get('sync_status') == 'Success' and final.get('docstatus') == 0:
-            fresh = frappe.get_doc(self.doctype, self.name)
-            if fresh.docstatus == 0:
-                try:
-                    fresh.submit()
-                except Exception as e:
-                    frappe.log_error(
-                        f'Auto-submit failed for {fresh.name}: {e}',
-                        f'apply_bridge_result.{self.doctype}'
-                    )
+        # 5. Auto-submit once the Ops leg succeeds (Ops is the system of record).
+        # Shared helper skips Console-side re-validation + link checks that Ops
+        # already owns, and surfaces any residual failure on `submit_error`
+        # instead of swallowing it. Legacy is parallel capture and never gates this.
+        from shree_polymer_console.shree_polymer_console.bridge_utils import (
+            submit_ops_confirmed_mirror,
+        )
+        submit_ops_confirmed_mirror(self.doctype, self.name)
 
         frappe.db.commit()
