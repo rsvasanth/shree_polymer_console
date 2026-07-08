@@ -181,6 +181,27 @@
     justify-content: space-between;
     gap: spacing.$spacing-04;
     padding-inline: spacing.$spacing-05;
+
+    /*
+     * Carbon's `.cds--btn-set .cds--btn` sets inline-size: 100%, capped by
+     * max-inline-size. That's fine when ButtonSet is the sole occupant of
+     * a definite-width row (the common footerActions case) — each button
+     * resolves against a real container width. Here ButtonSet shares the
+     * row with a sibling (a warning notification) via justify-content, so
+     * the browser must compute ButtonSet's own "auto" flex-basis first —
+     * and per the flex sizing algorithm, a 100%-width child's contribution
+     * to that computation falls back to its own *content* width, not the
+     * eventual capped/rendered width. Carbon's 12.25rem cap then applies
+     * per button against that too-small computed box, so 3 buttons at
+     * ~196px each overflow a container sized for their ~120-140px content
+     * widths. Overriding inline-size to auto breaks the percentage
+     * reference: buttons size to their own content (still capped by
+     * max-inline-size for future long labels), and the set's own
+     * auto-sizing agrees with what actually renders — no overflow.
+     */
+    .cds--btn-set .cds--btn {
+      inline-size: auto;
+    }
   }
 
   /* ── Generic layout ── */
@@ -405,5 +426,40 @@
   .spp-empty-state--compact {
     block-size: auto;
     padding: spacing.$spacing-05;
+  }
+
+  /* ── Command Center dashboard ── */
+  .spp-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(1, 1fr);
+    gap: spacing.$spacing-05;
+
+    @include breakpoint.breakpoint(md) {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+
+  .spp-kpi-value {
+    @include type.type-style('heading-05');
+    display: block;
+    margin-block-start: spacing.$spacing-03;
+    color: theme.$text-primary;
+  }
+
+  .spp-kpi-tile--warning {
+    border-inline-start: 3px solid var(--cds-support-warning);
+  }
+
+  /*
+   * @carbon/charts-react renders its own SVG chrome (axes, legend, tooltip)
+   * sized by the pixel height passed in each chart's own options — this
+   * wrapper just gives that chart room without imposing another scroll
+   * region on top of the chart's own.
+   */
+  .spp-chart-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-block-size: 0;
   }
 }

@@ -1,5 +1,5 @@
 import { FrappeProvider, useFrappeAuth } from 'frappe-react-sdk'
-import { Grid, Column, Stack, Tile, InlineLoading, InlineNotification } from '@carbon/react'
+import { Stack, InlineLoading, InlineNotification } from '@carbon/react'
 import { AppShell } from "@/components/carbon/AppShell"
 import { LoginPage } from "@/pages/LoginPage"
 import SettingsPage from "@/pages/SettingsPage"
@@ -8,12 +8,13 @@ import StockExplorerPage from "@/pages/StockExplorerPage"
 import WeightMismatchTrackerPage from "@/pages/WeightMismatchTrackerPage"
 import InspectionReview from "@/components/processes/InspectionReview"
 import { getProcessComponent } from "@/lib/processRegistry"
-import { QuickActions } from "@/components/dashboard/QuickActions"
-import { ActivityPulse } from "@/components/dashboard/ActivityPulse"
-import { ShiftProgress } from "@/components/dashboard/ShiftProgress"
-import { MaterialWatch } from "@/components/dashboard/MaterialWatch"
-import { SyncHealth } from "@/components/dashboard/SyncHealth"
-import { DashboardStats } from "@/components/dashboard/DashboardStats"
+import { KpiTiles } from "@/components/dashboard/KpiTiles"
+import { ProductionTrendChart } from "@/components/dashboard/ProductionTrendChart"
+import { SyncStatusDonut } from "@/components/dashboard/SyncStatusDonut"
+import { ProcessBreakdownChart } from "@/components/dashboard/ProcessBreakdownChart"
+import { ShiftGauge } from "@/components/dashboard/ShiftGauge"
+import { useDashboardMetrics } from "@/hooks/useDashboardMetrics"
+import { useCarbonTheme } from "@/components/carbon/ThemeProvider"
 import { PageShell, type PageBreadcrumbItem } from "@/components/shared/PageShell"
 import { useEffect, useState } from 'react'
 import { useFrappeGetCall } from 'frappe-react-sdk'
@@ -67,45 +68,25 @@ function ProcessComponentLoader({ processCode, onComplete, onCancel }: ProcessCo
   )
 }
 
-function DashboardContent({ onNavigate }: { onNavigate: (page: Page, processCode?: string) => void }) {
+function DashboardContent() {
+  const metrics = useDashboardMetrics()
+  const { theme } = useCarbonTheme()
+
   return (
     <main className="spp-process-body spp-process-body--scrollable">
-      <Grid fullWidth>
-        {/* Left Column: Awareness & Pulse */}
-        <Column sm={4} md={8} lg={11}>
-          <Stack gap={6}>
-            <DashboardStats />
-            <div className="spp-field-row">
-              <ActivityPulse />
-              <Stack gap={6}>
-                <ShiftProgress />
-                <Tile>
-                  <Stack gap={3}>
-                    <h3 className="spp-section-title">Industrial Policy</h3>
-                    <p className="spp-text-secondary">
-                      All shopfloor transitions must be logged in real-time. Scan barcodes for 100% accuracy. Zero-shadow mode active for visibility.
-                    </p>
-                  </Stack>
-                </Tile>
-              </Stack>
-            </div>
-          </Stack>
-        </Column>
+      <Stack gap={5}>
+        <KpiTiles metrics={metrics} />
 
-        {/* Right Column: Actions & Alerts */}
-        <Column sm={4} md={8} lg={5}>
-          <Stack gap={6}>
-            <section>
-              <Stack gap={3}>
-                <h4 className="spp-section-title">Quick Start Commands</h4>
-                <QuickActions onNavigate={onNavigate} />
-              </Stack>
-            </section>
-            <MaterialWatch />
-            <SyncHealth />
-          </Stack>
-        </Column>
-      </Grid>
+        <div className="spp-columns">
+          <ProductionTrendChart data={metrics.trendData} theme={theme} />
+          <SyncStatusDonut data={metrics.statusDonutData} theme={theme} />
+        </div>
+
+        <div className="spp-columns">
+          <ProcessBreakdownChart data={metrics.processBreakdownData} theme={theme} />
+          <ShiftGauge actual={metrics.shiftActual} target={metrics.shiftTarget} theme={theme} />
+        </div>
+      </Stack>
     </main>
   )
 }
@@ -179,7 +160,7 @@ function App() {
     <AppShell onNavigate={handleNavigate}>
         {appState.activePage === 'dashboard' && (
           <PageShell breadcrumb={[{ label: 'Command Center' }]}>
-            <DashboardContent onNavigate={handleNavigate} />
+            <DashboardContent />
           </PageShell>
         )}
 
