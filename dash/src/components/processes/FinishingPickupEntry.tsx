@@ -2,9 +2,11 @@ import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     InlineNotification,
     Tile,
+    Layer,
     Select,
     SelectItem,
     InlineLoading,
@@ -210,7 +212,30 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
     const timeStr = format(now, 'HH:mm')
 
     return (
-        <ProcessScreen icon={Box} title="Product Pickup" subtitle="Issue P-material into Finishing" date={today} time={timeStr} onCancel={onCancel}>
+        <ProcessScreen
+            icon={Box}
+            title="Product Pickup"
+            subtitle="Issue P-material into Finishing"
+            date={today}
+            time={timeStr}
+            onCancel={onCancel}
+            footerActions={
+                <ButtonSet>
+                    <Button kind="secondary" size="lg" onClick={reset} disabled={isSubmitting || !ctx}>
+                        Reset
+                    </Button>
+                    <Button
+                        kind="primary"
+                        size="lg"
+                        renderIcon={Barcode}
+                        onClick={handleSubmit}
+                        disabled={isSubmitting || !ctx}
+                    >
+                        {isSubmitting ? 'Processing…' : 'Issue to Finishing'}
+                    </Button>
+                </ButtonSet>
+            }
+        >
             <Stack gap={5}>
                 {error && (
                     <InlineNotification
@@ -224,11 +249,12 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
 
                 {/* Lot scan */}
                 <Tile>
-                    <Stack gap={4}>
+                    <Layer>
                         <form onSubmit={handleLotScan}>
                             <Stack gap={4}>
                                 <TextInput
                                     id="lot-scan"
+                                    size="lg"
                                     labelText="Scan Lot / Batch"
                                     ref={lotInputRef}
                                     value={lotScan}
@@ -236,27 +262,22 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
                                     placeholder="Scan P-lot…"
                                     disabled={!!ctx}
                                 />
-                                <div className="spp-row">
-                                    {!ctx && (
+                                {!ctx && (
+                                    <div className="spp-row">
                                         <Button
                                             type="submit"
                                             kind="primary"
-                                            size="md"
+                                            size="lg"
                                             renderIcon={isValidating ? undefined : Search}
                                             disabled={isValidating || !lotScan.trim()}
                                         >
                                             {isValidating ? <InlineLoading description="Resolving…" /> : 'Resolve'}
                                         </Button>
-                                    )}
-                                    {ctx && (
-                                        <Button type="button" kind="secondary" size="md" onClick={reset}>
-                                            Reset
-                                        </Button>
-                                    )}
-                                </div>
+                                    </div>
+                                )}
                             </Stack>
                         </form>
-                    </Stack>
+                    </Layer>
                 </Tile>
 
                 {ctx && (
@@ -314,52 +335,48 @@ export function FinishingPickupEntry({ onComplete, onCancel }: ProcessComponentP
                                 />
                             ) : null}
 
-                            <Select
-                                id="operation-select"
-                                labelText="Operation"
-                                value={operation}
-                                onChange={e => setOperation(e.target.value)}
-                            >
-                                <SelectItem value="" text="Select operation" />
-                                {ctx.operations.map(op => (
-                                    <SelectItem
-                                        key={op}
-                                        value={op}
-                                        text={op}
-                                        disabled={ctx.operations_done.includes(op)}
+                            <Layer>
+                                <Stack gap={5}>
+                                    <Select
+                                        id="operation-select"
+                                        size="lg"
+                                        labelText="Operation"
+                                        value={operation}
+                                        onChange={e => setOperation(e.target.value)}
+                                    >
+                                        <SelectItem value="" text="Select operation" />
+                                        {ctx.operations.map(op => (
+                                            <SelectItem
+                                                key={op}
+                                                value={op}
+                                                text={op}
+                                                disabled={ctx.operations_done.includes(op)}
+                                            />
+                                        ))}
+                                    </Select>
+
+                                    <TextInput
+                                        id="employee-input"
+                                        size="lg"
+                                        labelText="Issued To (Employee)"
+                                        ref={empInputRef}
+                                        value={employee}
+                                        onChange={e => setEmployee(e.target.value)}
+                                        placeholder="Scan employee ID…"
                                     />
-                                ))}
-                            </Select>
 
-                            <TextInput
-                                id="employee-input"
-                                labelText="Issued To (Employee)"
-                                ref={empInputRef}
-                                value={employee}
-                                onChange={e => setEmployee(e.target.value)}
-                                placeholder="Scan employee ID…"
-                            />
-
-                            <TextInput
-                                id="weight-input"
-                                labelText="Issued Weight (Kg)"
-                                value={weight}
-                                onChange={e => setWeight(e.target.value)}
-                                placeholder="0.000"
-                                type="number"
-                                step="0.001"
-                            />
-
-                            <div className="spp-actions-end">
-                                <Button
-                                    kind="primary"
-                                    onClick={handleSubmit}
-                                    disabled={isSubmitting}
-                                    renderIcon={Barcode}
-                                >
-                                    {isSubmitting ? 'Processing…' : 'Issue to Finishing'}
-                                </Button>
-                            </div>
+                                    <TextInput
+                                        id="weight-input"
+                                        size="lg"
+                                        labelText="Issued Weight (Kg)"
+                                        value={weight}
+                                        onChange={e => setWeight(e.target.value)}
+                                        placeholder="0.000"
+                                        type="number"
+                                        step="0.001"
+                                    />
+                                </Stack>
+                            </Layer>
                         </Stack>
                     </Tile>
                 )}

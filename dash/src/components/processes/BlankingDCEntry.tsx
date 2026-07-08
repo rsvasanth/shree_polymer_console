@@ -3,10 +3,12 @@ import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import {
     Button,
+    ButtonSet,
     TextInput,
     InlineNotification,
     Modal,
     Tile,
+    Layer,
     InlineLoading,
     ComboBox,
     Tag,
@@ -361,34 +363,54 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
             date={format(now, 'yyyy-MM-dd')}
             time={format(now, 'HH:mm')}
             onCancel={onCancel}
+            footerActions={
+                <ButtonSet>
+                    <Button kind="secondary" size="lg" onClick={onCancel} disabled={isSubmitting}>
+                        Abort process
+                    </Button>
+                    <Button
+                        kind="primary"
+                        size="lg"
+                        renderIcon={ArrowRight}
+                        onClick={handleSubmit}
+                        disabled={draftItems.length === 0 || isSubmitting}
+                    >
+                        {isSubmitting ? 'Processing…' : 'Commit transaction'}
+                    </Button>
+                </ButtonSet>
+            }
         >
             <Tile>
-                <div className="spp-field-row">
-                    <ComboBox
-                        id="bdc-operator"
-                        titleText="Operator"
-                        items={employeeItems}
-                        itemToString={(item: any) => item?.label ?? ''}
-                        selectedItem={operator ? employeeItems.find((i: any) => i.id === operator) ?? null : null}
-                        onChange={({ selectedItem }: any) => {
-                            if (selectedItem) setOperator(selectedItem.id)
-                        }}
-                        placeholder="Select operator"
-                    />
-                    <ComboBox
-                        id="bdc-item"
-                        titleText="Item to produce"
-                        helperText={itemLocked ? 'Locked while draft rows exist' : undefined}
-                        items={itemItems}
-                        itemToString={(item: any) => item?.label ?? ''}
-                        selectedItem={itemToProduce ? itemItems.find((i: any) => i.id === itemToProduce) ?? null : null}
-                        onChange={({ selectedItem }: any) => {
-                            if (selectedItem) setItemToProduce(selectedItem.id)
-                        }}
-                        placeholder="Select item"
-                        disabled={itemLocked}
-                    />
-                </div>
+                <Layer>
+                    <div className="spp-field-row">
+                        <ComboBox
+                            id="bdc-operator"
+                            size="lg"
+                            titleText="Operator"
+                            items={employeeItems}
+                            itemToString={(item: any) => item?.label ?? ''}
+                            selectedItem={operator ? employeeItems.find((i: any) => i.id === operator) ?? null : null}
+                            onChange={({ selectedItem }: any) => {
+                                if (selectedItem) setOperator(selectedItem.id)
+                            }}
+                            placeholder="Select operator"
+                        />
+                        <ComboBox
+                            id="bdc-item"
+                            size="lg"
+                            titleText="Item to produce"
+                            helperText={itemLocked ? 'Locked while draft rows exist' : undefined}
+                            items={itemItems}
+                            itemToString={(item: any) => item?.label ?? ''}
+                            selectedItem={itemToProduce ? itemItems.find((i: any) => i.id === itemToProduce) ?? null : null}
+                            onChange={({ selectedItem }: any) => {
+                                if (selectedItem) setItemToProduce(selectedItem.id)
+                            }}
+                            placeholder="Select item"
+                            disabled={itemLocked}
+                        />
+                    </div>
+                </Layer>
             </Tile>
 
             {error && (
@@ -403,124 +425,136 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
 
             <div className="spp-columns">
                 {/* Scan sequence */}
-                <Tile className="spp-side-panel">
-                    <Stack gap={6}>
-                        <h3 className="spp-section-title">Scan sequence</h3>
+                <Tile className="spp-side-panel spp-panel">
+                    <div className="spp-panel-header">
+                        <h3 className="spp-panel-header__title">Scan sequence</h3>
+                    </div>
+                    <div className="spp-panel-body spp-panel-body--scroll">
+                        <Stack gap={6}>
+                            <ScanSequence
+                                currentIndex={step}
+                                steps={[
+                                    {
+                                        label: 'Sheeting clip',
+                                        secondaryLabel: activeClipData
+                                            ? `${activeClipData.sheeting_clip} · ${activeClipData.compound} · ${activeClipData.qty} kg`
+                                            : undefined,
+                                    },
+                                    {
+                                        label: 'Blanking bin',
+                                        secondaryLabel: activeBinData
+                                            ? `${activeBinData.bin_code} · tare ${activeBinData.bin_weight} kg`
+                                            : undefined,
+                                    },
+                                    { label: 'Gross weight' },
+                                ]}
+                            />
 
-                        <ScanSequence
-                            currentIndex={step}
-                            steps={[
-                                {
-                                    label: 'Sheeting clip',
-                                    secondaryLabel: activeClipData
-                                        ? `${activeClipData.sheeting_clip} · ${activeClipData.compound} · ${activeClipData.qty} kg`
-                                        : undefined,
-                                },
-                                {
-                                    label: 'Blanking bin',
-                                    secondaryLabel: activeBinData
-                                        ? `${activeBinData.bin_code} · tare ${activeBinData.bin_weight} kg`
-                                        : undefined,
-                                },
-                                { label: 'Gross weight' },
-                            ]}
-                        />
+                            {step === 0 && (
+                                <Layer>
+                                    <form onSubmit={handleClipScan}>
+                                        <Stack gap={4}>
+                                            <TextInput
+                                                id="bdc-clip-barcode"
+                                                ref={clipInputRef}
+                                                size="lg"
+                                                labelText="Clip barcode"
+                                                placeholder="Scan clip barcode"
+                                                value={clipBarcode}
+                                                onChange={e => setClipBarcode(e.target.value)}
+                                                disabled={isValidating || !operator || !itemToProduce}
+                                                helperText={!operator || !itemToProduce ? 'Select operator and item first' : undefined}
+                                            />
+                                            <Button
+                                                type="submit"
+                                                kind="primary"
+                                                size="lg"
+                                                renderIcon={Search}
+                                                disabled={!clipBarcode || isValidating || !operator || !itemToProduce}
+                                            >
+                                                {isValidating ? 'Validating…' : 'Validate clip'}
+                                            </Button>
+                                        </Stack>
+                                    </form>
+                                </Layer>
+                            )}
 
-                        {step === 0 && (
-                            <form onSubmit={handleClipScan}>
-                                <Stack gap={4}>
-                                    <TextInput
-                                        id="bdc-clip-barcode"
-                                        ref={clipInputRef}
-                                        labelText="Clip barcode"
-                                        placeholder="Scan clip barcode"
-                                        value={clipBarcode}
-                                        onChange={e => setClipBarcode(e.target.value)}
-                                        disabled={isValidating || !operator || !itemToProduce}
-                                        helperText={!operator || !itemToProduce ? 'Select operator and item first' : undefined}
-                                    />
-                                    <Button
-                                        type="submit"
-                                        kind="primary"
-                                        size="md"
-                                        renderIcon={Search}
-                                        disabled={!clipBarcode || isValidating || !operator || !itemToProduce}
-                                    >
-                                        {isValidating ? 'Validating…' : 'Validate clip'}
-                                    </Button>
-                                </Stack>
-                            </form>
-                        )}
+                            {step === 1 && (
+                                <Layer>
+                                    <form onSubmit={handleBinScan}>
+                                        <Stack gap={4}>
+                                            <TextInput
+                                                id="bdc-bin-barcode"
+                                                ref={binInputRef}
+                                                size="lg"
+                                                labelText="Bin barcode"
+                                                placeholder="Scan bin barcode"
+                                                value={binBarcode}
+                                                onChange={e => setBinBarcode(e.target.value)}
+                                                disabled={isValidating}
+                                            />
+                                            <div className="spp-row">
+                                                <Button
+                                                    type="submit"
+                                                    kind="primary"
+                                                    size="lg"
+                                                    renderIcon={Search}
+                                                    disabled={!binBarcode || isValidating}
+                                                >
+                                                    {isValidating ? 'Validating…' : 'Validate bin'}
+                                                </Button>
+                                                <Button kind="ghost" size="lg" renderIcon={TrashCan} onClick={clearActiveScan}>
+                                                    Rescan clip
+                                                </Button>
+                                            </div>
+                                        </Stack>
+                                    </form>
+                                </Layer>
+                            )}
 
-                        {step === 1 && (
-                            <form onSubmit={handleBinScan}>
-                                <Stack gap={4}>
-                                    <TextInput
-                                        id="bdc-bin-barcode"
-                                        ref={binInputRef}
-                                        labelText="Bin barcode"
-                                        placeholder="Scan bin barcode"
-                                        value={binBarcode}
-                                        onChange={e => setBinBarcode(e.target.value)}
-                                        disabled={isValidating}
-                                    />
-                                    <div className="spp-row">
-                                        <Button
-                                            type="submit"
-                                            kind="primary"
-                                            size="md"
-                                            renderIcon={Search}
-                                            disabled={!binBarcode || isValidating}
-                                        >
-                                            {isValidating ? 'Validating…' : 'Validate bin'}
-                                        </Button>
-                                        <Button kind="ghost" size="md" renderIcon={TrashCan} onClick={clearActiveScan}>
-                                            Rescan clip
-                                        </Button>
-                                    </div>
-                                </Stack>
-                            </form>
-                        )}
-
-                        {step === 2 && (
-                            <Stack gap={4}>
-                                <TextInput
-                                    id="bdc-gross-weight"
-                                    ref={weightInputRef}
-                                    type="number"
-                                    labelText="Gross weight (kg)"
-                                    placeholder="0.00"
-                                    value={grossWeight}
-                                    onChange={e => setGrossWeight(e.target.value)}
-                                    onKeyDown={e => { if (e.key === 'Enter') handleAddDraft() }}
-                                    helperText={
-                                        grossWeight && !isNaN(parseFloat(grossWeight))
-                                            ? `Net transfer ${(parseFloat(grossWeight) - activeBinData.bin_weight).toFixed(2)} kg`
-                                            : `Tare weight ${activeBinData.bin_weight} kg`
-                                    }
-                                />
-                                <div className="spp-row">
-                                    <Button
-                                        kind="primary"
-                                        size="md"
-                                        renderIcon={AddFilled}
-                                        onClick={handleAddDraft}
-                                        disabled={!grossWeight}
-                                    >
-                                        Add to draft
-                                    </Button>
-                                    <Button
-                                        kind="ghost"
-                                        size="md"
-                                        renderIcon={TrashCan}
-                                        onClick={() => { setActiveBinData(null); setTimeout(() => binInputRef.current?.focus(), 100) }}
-                                    >
-                                        Rescan bin
-                                    </Button>
-                                </div>
-                            </Stack>
-                        )}
-                    </Stack>
+                            {step === 2 && (
+                                <Layer>
+                                    <Stack gap={4}>
+                                        <TextInput
+                                            id="bdc-gross-weight"
+                                            ref={weightInputRef}
+                                            size="lg"
+                                            type="number"
+                                            labelText="Gross weight (kg)"
+                                            placeholder="0.00"
+                                            value={grossWeight}
+                                            onChange={e => setGrossWeight(e.target.value)}
+                                            onKeyDown={e => { if (e.key === 'Enter') handleAddDraft() }}
+                                            helperText={
+                                                grossWeight && !isNaN(parseFloat(grossWeight))
+                                                    ? `Net transfer ${(parseFloat(grossWeight) - activeBinData.bin_weight).toFixed(2)} kg`
+                                                    : `Tare weight ${activeBinData.bin_weight} kg`
+                                            }
+                                        />
+                                        <div className="spp-row">
+                                            <Button
+                                                kind="primary"
+                                                size="lg"
+                                                renderIcon={AddFilled}
+                                                onClick={handleAddDraft}
+                                                disabled={!grossWeight}
+                                            >
+                                                Add to draft
+                                            </Button>
+                                            <Button
+                                                kind="ghost"
+                                                size="lg"
+                                                renderIcon={TrashCan}
+                                                onClick={() => { setActiveBinData(null); setTimeout(() => binInputRef.current?.focus(), 100) }}
+                                            >
+                                                Rescan bin
+                                            </Button>
+                                        </div>
+                                    </Stack>
+                                </Layer>
+                            )}
+                        </Stack>
+                    </div>
                 </Tile>
 
                 {/* Draft payload */}
@@ -556,19 +590,6 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                         emptyTitle="No bins mapped"
                         emptyDescription="Complete the scan sequence on the left to build the transfer manifest."
                     />
-                    <div className="spp-actions-end">
-                        <Button kind="secondary" onClick={onCancel} disabled={isSubmitting}>
-                            Abort process
-                        </Button>
-                        <Button
-                            kind="primary"
-                            renderIcon={ArrowRight}
-                            onClick={handleSubmit}
-                            disabled={draftItems.length === 0 || isSubmitting}
-                        >
-                            {isSubmitting ? 'Processing…' : 'Commit transaction'}
-                        </Button>
-                    </div>
                 </div>
             </div>
 

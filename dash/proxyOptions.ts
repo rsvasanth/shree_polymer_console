@@ -1,8 +1,8 @@
 import type { ProxyOptions } from "vite";
 
-const webserver_port = 80;
+const webserver_port = 8010;
 const socketio_port = 9000;
-const site_name = "smartscreen.local";
+const site_name = "sppconsole-dev.local";
 
 /**
  * Robust proxy configuration for Frappe dev environments.

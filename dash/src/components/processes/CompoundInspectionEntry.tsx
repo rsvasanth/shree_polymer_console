@@ -12,6 +12,7 @@ import {
     Modal,
     InlineLoading,
     Stack,
+    Layer,
     StructuredListWrapper,
     StructuredListHead,
     StructuredListRow,
@@ -609,16 +610,16 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     // Gap report: no spp-* helper exists for a fixed-position side drawer.
     // Approximated as an inline tile section that appears in the body when open.
     const historyPanel = isHistoryOpen && (
-        <Tile>
-            <Stack gap={4}>
-                <div className="spp-row spp-row--between">
-                    <h3 className="spp-section-title">
-                        <RecentlyViewed size={20} /> Recent Inspections
-                    </h3>
-                    <Button kind="ghost" size="sm" onClick={() => setIsHistoryOpen(false)}>
-                        Close
-                    </Button>
-                </div>
+        <Tile className="spp-panel">
+            <div className="spp-panel-header">
+                <h3 className="spp-panel-header__title">
+                    <RecentlyViewed size={20} /> Recent Inspections
+                </h3>
+                <Button kind="ghost" size="sm" onClick={() => setIsHistoryOpen(false)}>
+                    Close
+                </Button>
+            </div>
+            <div className="spp-panel-body spp-panel-body--scroll">
                 <div className="spp-scroll">
                     <Stack gap={3}>
                         {history.length === 0 ? (
@@ -654,7 +655,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                         )}
                     </Stack>
                 </div>
-            </Stack>
+            </div>
         </Tile>
     )
 
@@ -815,73 +816,79 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
             {/* ── Scan Zone: Inspector + Barcode ── */}
             <Tile>
-                <div className="spp-field-row">
-                    {/* Operator */}
-                    <Stack gap={3}>
-                        <span className="spp-kv__label">
-                            <User size={12} /> Compound Inspector
-                        </span>
-                        <div className="spp-row">
-                            <div className="spp-fill-column">
-                                <TextInput
-                                    id="operator-input"
-                                    labelText="Inspector ID"
-                                    placeholder="Scan Inspector ID..."
-                                    value={operatorId}
-                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOperatorId(e.target.value)}
-                                    onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleOperatorScan()}
+                <Layer>
+                    <div className="spp-field-row">
+                        {/* Operator */}
+                        <Stack gap={3}>
+                            <span className="spp-kv__label">
+                                <User size={12} /> Compound Inspector
+                            </span>
+                            <div className="spp-row">
+                                <div className="spp-fill-column">
+                                    <TextInput
+                                        id="operator-input"
+                                        size="lg"
+                                        labelText="Inspector ID"
+                                        placeholder="Scan Inspector ID..."
+                                        value={operatorId}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOperatorId(e.target.value)}
+                                        onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleOperatorScan()}
+                                        disabled={!!operatorName}
+                                    />
+                                </div>
+                                <Button
+                                    kind="ghost"
+                                    size="lg"
+                                    onClick={handleOperatorScan}
                                     disabled={!!operatorName}
+                                    renderIcon={operatorName ? CheckmarkFilled : Search}
+                                    iconDescription="Scan operator"
+                                    hasIconOnly
                                 />
                             </div>
-                            <Button
-                                kind="ghost"
-                                onClick={handleOperatorScan}
-                                disabled={!!operatorName}
-                                renderIcon={operatorName ? CheckmarkFilled : Search}
-                                iconDescription="Scan operator"
-                                hasIconOnly
-                            />
-                        </div>
-                        {operatorName && (
-                            <Tag type="green">
-                                <CheckmarkFilled size={16} /> {operatorName}
-                            </Tag>
-                        )}
-                    </Stack>
+                            {operatorName && (
+                                <Tag type="green">
+                                    <CheckmarkFilled size={16} /> {operatorName}
+                                </Tag>
+                            )}
+                        </Stack>
 
-                    {/* Compound Barcode */}
-                    <Stack gap={3}>
-                        <span className="spp-kv__label">
-                            <Chemistry size={12} /> Compound Barcode
-                        </span>
-                        <div className="spp-row">
-                            <div className="spp-fill-column">
-                                <TextInput
-                                    id="barcode-input"
-                                    labelText="Compound barcode"
-                                    placeholder="Scan barcode..."
-                                    value={barcodeInput}
-                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBarcodeInput(e.target.value)}
-                                    onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleBarcodeScan()}
+                        {/* Compound Barcode */}
+                        <Stack gap={3}>
+                            <span className="spp-kv__label">
+                                <Chemistry size={12} /> Compound Barcode
+                            </span>
+                            <div className="spp-row">
+                                <div className="spp-fill-column">
+                                    <TextInput
+                                        id="barcode-input"
+                                        size="lg"
+                                        labelText="Compound barcode"
+                                        placeholder="Scan barcode..."
+                                        value={barcodeInput}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBarcodeInput(e.target.value)}
+                                        onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleBarcodeScan()}
+                                        disabled={!!compoundInfo || !operatorName}
+                                    />
+                                </div>
+                                <Button
+                                    kind="ghost"
+                                    size="lg"
+                                    onClick={handleBarcodeScan}
                                     disabled={!!compoundInfo || !operatorName}
+                                    renderIcon={compoundInfo ? CheckmarkFilled : Search}
+                                    iconDescription="Scan barcode"
+                                    hasIconOnly
                                 />
                             </div>
-                            <Button
-                                kind="ghost"
-                                onClick={handleBarcodeScan}
-                                disabled={!!compoundInfo || !operatorName}
-                                renderIcon={compoundInfo ? CheckmarkFilled : Search}
-                                iconDescription="Scan barcode"
-                                hasIconOnly
-                            />
-                        </div>
-                        {compoundInfo && (
-                            <Tag type="blue">
-                                <CheckmarkFilled size={16} /> {compoundInfo.batch_no}
-                            </Tag>
-                        )}
-                    </Stack>
-                </div>
+                            {compoundInfo && (
+                                <Tag type="blue">
+                                    <CheckmarkFilled size={16} /> {compoundInfo.batch_no}
+                                </Tag>
+                            )}
+                        </Stack>
+                    </div>
+                </Layer>
             </Tile>
 
             {/* ── Body ── */}
@@ -902,148 +909,166 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                     <div className="spp-fill-column">
 
                         {/* Compound details */}
-                        <Tile>
-                            <Stack gap={4}>
-                                <h3 className="spp-section-title">
+                        <Tile className="spp-panel">
+                            <div className="spp-panel-header">
+                                <h3 className="spp-panel-header__title">
                                     <Chemistry size={16} /> Compound Details
                                 </h3>
-                                <div className="spp-field-row">
-                                    <span className="spp-kv">
-                                        <span className="spp-kv__label">Item Code</span>
-                                        <span className="spp-kv__value">{compoundInfo.item_code}</span>
-                                    </span>
-                                    <span className="spp-kv">
-                                        <span className="spp-kv__label">Batch No.</span>
-                                        <span className="spp-kv__value">{compoundInfo.batch_no}</span>
-                                    </span>
-                                </div>
+                            </div>
+                            <div className="spp-panel-body spp-panel-body--scroll">
+                                <Stack gap={4}>
+                                    <div className="spp-field-row">
+                                        <span className="spp-kv">
+                                            <span className="spp-kv__label">Item Code</span>
+                                            <span className="spp-kv__value">{compoundInfo.item_code}</span>
+                                        </span>
+                                        <span className="spp-kv">
+                                            <span className="spp-kv__label">Batch No.</span>
+                                            <span className="spp-kv__value">{compoundInfo.batch_no}</span>
+                                        </span>
+                                    </div>
 
-                                <Tile>
-                                    <Stack gap={2}>
-                                        <span className="spp-kv__label">SPP Batch No. / Mix Barcode</span>
-                                        <span className="spp-section-title">{compoundInfo.spp_batch_no || compoundInfo.mix_barcode || '—'}</span>
-                                    </Stack>
-                                </Tile>
+                                    <Tile>
+                                        <Stack gap={2}>
+                                            <span className="spp-kv__label">SPP Batch No. / Mix Barcode</span>
+                                            <span className="spp-section-title">{compoundInfo.spp_batch_no || compoundInfo.mix_barcode || '—'}</span>
+                                        </Stack>
+                                    </Tile>
 
-                                <div className="spp-field-row">
-                                    <span className="spp-kv">
-                                        <span className="spp-kv__label">Batch Qty</span>
-                                        <span className="spp-kv__value">{compoundInfo.qty} Kg</span>
-                                    </span>
-                                    <span className="spp-kv">
-                                        <span className="spp-kv__label">Warehouse</span>
-                                        <span className="spp-kv__value">{compoundInfo.warehouse}</span>
-                                    </span>
-                                    <span className="spp-kv">
-                                        <span className="spp-kv__label">DC Receipt</span>
-                                        <span className="spp-kv__value">{compoundInfo.dc_receipt_id || '—'}</span>
-                                    </span>
-                                    <span className="spp-kv">
-                                        <span className="spp-kv__label">QC Template</span>
-                                        <span className="spp-kv__value">{compoundInfo.qc_template || '—'}</span>
-                                    </span>
-                                </div>
+                                    <div className="spp-field-row">
+                                        <span className="spp-kv">
+                                            <span className="spp-kv__label">Batch Qty</span>
+                                            <span className="spp-kv__value">{compoundInfo.qty} Kg</span>
+                                        </span>
+                                        <span className="spp-kv">
+                                            <span className="spp-kv__label">Warehouse</span>
+                                            <span className="spp-kv__value">{compoundInfo.warehouse}</span>
+                                        </span>
+                                        <span className="spp-kv">
+                                            <span className="spp-kv__label">DC Receipt</span>
+                                            <span className="spp-kv__value">{compoundInfo.dc_receipt_id || '—'}</span>
+                                        </span>
+                                        <span className="spp-kv">
+                                            <span className="spp-kv__label">QC Template</span>
+                                            <span className="spp-kv__value">{compoundInfo.qc_template || '—'}</span>
+                                        </span>
+                                    </div>
 
-                                {/* Aging alert */}
-                                {agingChecked && noEnoughAging && (
-                                    <InlineNotification
-                                        kind="warning"
-                                        lowContrast
-                                        hideCloseButton
-                                        title="Aging insufficient"
-                                        subtitle="Maturation Approver required"
-                                    />
-                                )}
-                            </Stack>
+                                    {/* Aging alert */}
+                                    {agingChecked && noEnoughAging && (
+                                        <InlineNotification
+                                            kind="warning"
+                                            lowContrast
+                                            hideCloseButton
+                                            title="Aging insufficient"
+                                            subtitle="Maturation Approver required"
+                                        />
+                                    )}
+                                </Stack>
+                            </div>
                         </Tile>
 
                         {/* Sample Weight + Cavity + Transfer Qty */}
-                        <Tile>
-                            <Stack gap={4}>
-                                <h3 className="spp-section-title">
+                        <Tile className="spp-panel">
+                            <div className="spp-panel-header">
+                                <h3 className="spp-panel-header__title">
                                     <Scales size={16} /> Sample &amp; Cavity
                                 </h3>
-                                <div className="spp-field-row">
-                                    <TextInput
-                                        id="sample-weight-input"
-                                        labelText="Sample Weight (g)"
-                                        type="number"
-                                        min="0"
-                                        max="100"
-                                        step="0.1"
-                                        placeholder="0.0"
-                                        value={sampleWeight}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                                            const val = e.target.value;
-                                            if (parseFloat(val) > 100) {
-                                                setSampleWeight('100');
-                                            } else {
-                                                setSampleWeight(val);
-                                            }
-                                        }}
-                                        invalid={parseFloat(sampleWeight) > 100}
-                                        invalidText="Max 100g allowed"
-                                    />
-                                    <TextInput
-                                        id="cavity-no-input"
-                                        labelText="Cavity No."
-                                        type="number"
-                                        min="1"
-                                        step="1"
-                                        placeholder="1"
-                                        value={cavityNo}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCavityNo(e.target.value)}
-                                    />
-                                    <div>
-                                        <span className="spp-kv__label">Transfer Qty</span>
-                                        <p className="spp-kv__value">{transferQty.toFixed(3)} Kg</p>
-                                        <span className="spp-text-secondary">Batch − Sample</span>
+                            </div>
+                            <div className="spp-panel-body spp-panel-body--scroll">
+                                <Layer>
+                                    <div className="spp-field-row">
+                                        <TextInput
+                                            id="sample-weight-input"
+                                            size="lg"
+                                            labelText="Sample Weight (g)"
+                                            type="number"
+                                            min="0"
+                                            max="100"
+                                            step="0.1"
+                                            placeholder="0.0"
+                                            value={sampleWeight}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                                                const val = e.target.value;
+                                                if (parseFloat(val) > 100) {
+                                                    setSampleWeight('100');
+                                                } else {
+                                                    setSampleWeight(val);
+                                                }
+                                            }}
+                                            invalid={parseFloat(sampleWeight) > 100}
+                                            invalidText="Max 100g allowed"
+                                        />
+                                        <TextInput
+                                            id="cavity-no-input"
+                                            size="lg"
+                                            labelText="Cavity No."
+                                            type="number"
+                                            min="1"
+                                            step="1"
+                                            placeholder="1"
+                                            value={cavityNo}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCavityNo(e.target.value)}
+                                        />
+                                        <div>
+                                            <span className="spp-kv__label">Transfer Qty</span>
+                                            <p className="spp-kv__value">{transferQty.toFixed(3)} Kg</p>
+                                            <span className="spp-text-secondary">Batch − Sample</span>
+                                        </div>
                                     </div>
-                                </div>
-                            </Stack>
+                                </Layer>
+                            </div>
                         </Tile>
 
                         {/* Maturation Approver (conditional) */}
                         {agingChecked && noEnoughAging && (
-                            <Tile>
-                                <Stack gap={4}>
-                                    <h3 className="spp-section-title">
+                            <Tile className="spp-panel">
+                                <div className="spp-panel-header">
+                                    <h3 className="spp-panel-header__title">
                                         <WarningAlt size={16} /> Maturation Approver
                                     </h3>
-                                    <InlineNotification
-                                        kind="warning"
-                                        lowContrast
-                                        hideCloseButton
-                                        title="Maturation required"
-                                        subtitle="This batch has not completed its required maturation period. A Quality Manager must approve this use."
-                                    />
-                                    <div className="spp-row">
-                                        <div className="spp-fill-column">
-                                            <TextInput
-                                                id="approver-input"
-                                                labelText="Approver ID"
-                                                placeholder="Scan Approver ID..."
-                                                value={approverId}
-                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setApproverId(e.target.value)}
-                                                onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleApproverScan()}
-                                                disabled={!!approverName}
-                                            />
-                                        </div>
-                                        <Button
-                                            kind="ghost"
-                                            onClick={handleApproverScan}
-                                            disabled={!!approverName}
-                                            renderIcon={approverName ? CheckmarkFilled : Search}
-                                            iconDescription="Scan approver"
-                                            hasIconOnly
+                                </div>
+                                <div className="spp-panel-body spp-panel-body--scroll">
+                                    <Stack gap={4}>
+                                        <InlineNotification
+                                            kind="warning"
+                                            lowContrast
+                                            hideCloseButton
+                                            title="Maturation required"
+                                            subtitle="This batch has not completed its required maturation period. A Quality Manager must approve this use."
                                         />
-                                    </div>
-                                    {approverName && (
-                                        <Tag type="green">
-                                            <CheckmarkFilled size={16} /> {approverName}
-                                        </Tag>
-                                    )}
-                                </Stack>
+                                        <Layer>
+                                            <div className="spp-row">
+                                                <div className="spp-fill-column">
+                                                    <TextInput
+                                                        id="approver-input"
+                                                        size="lg"
+                                                        labelText="Approver ID"
+                                                        placeholder="Scan Approver ID..."
+                                                        value={approverId}
+                                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setApproverId(e.target.value)}
+                                                        onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleApproverScan()}
+                                                        disabled={!!approverName}
+                                                    />
+                                                </div>
+                                                <Button
+                                                    kind="ghost"
+                                                    size="lg"
+                                                    onClick={handleApproverScan}
+                                                    disabled={!!approverName}
+                                                    renderIcon={approverName ? CheckmarkFilled : Search}
+                                                    iconDescription="Scan approver"
+                                                    hasIconOnly
+                                                />
+                                            </div>
+                                        </Layer>
+                                        {approverName && (
+                                            <Tag type="green">
+                                                <CheckmarkFilled size={16} /> {approverName}
+                                            </Tag>
+                                        )}
+                                    </Stack>
+                                </div>
                             </Tile>
                         )}
                     </div>
@@ -1053,114 +1078,135 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
                         {/* Retest Reason Section */}
                         {compoundInfo.is_retest && (
-                            <Tile>
-                                <Stack gap={3}>
-                                    <h3 className="spp-section-title">
+                            <Tile className="spp-panel">
+                                <div className="spp-panel-header">
+                                    <h3 className="spp-panel-header__title">
                                         <WarningAlt size={16} /> Mandatory Retest Reason
                                     </h3>
-                                    <InlineNotification
-                                        kind="warning"
-                                        lowContrast
-                                        hideCloseButton
-                                        title="Previously rejected"
-                                        subtitle={`Rejected on ${format(new Date(compoundInfo.previous_rejection_date!), 'dd MMM, HH:mm')}`}
-                                    />
-                                    <TextInput
-                                        id="retest-reason-input"
-                                        labelText="Rationale"
-                                        placeholder="Why is this being re-tested?"
-                                        value={retestReason}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRetestReason(e.target.value)}
-                                    />
-                                </Stack>
+                                </div>
+                                <div className="spp-panel-body spp-panel-body--scroll">
+                                    <Stack gap={3}>
+                                        <InlineNotification
+                                            kind="warning"
+                                            lowContrast
+                                            hideCloseButton
+                                            title="Previously rejected"
+                                            subtitle={`Rejected on ${format(new Date(compoundInfo.previous_rejection_date!), 'dd MMM, HH:mm')}`}
+                                        />
+                                        <Layer>
+                                            <TextInput
+                                                id="retest-reason-input"
+                                                size="lg"
+                                                labelText="Rationale"
+                                                placeholder="Why is this being re-tested?"
+                                                value={retestReason}
+                                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRetestReason(e.target.value)}
+                                            />
+                                        </Layer>
+                                    </Stack>
+                                </div>
                             </Tile>
                         )}
 
                         {/* QC Readings */}
-                        <Tile>
-                            <Stack gap={4}>
-                                <div className="spp-row spp-row--between">
-                                    <h3 className="spp-section-title">
-                                        <Time size={16} /> QC Readings
-                                    </h3>
-                                    {status && (
-                                        <Tag type={status === 'Accepted' ? 'green' : 'red'}>{status}</Tag>
-                                    )}
-                                </div>
-                                {readings.length === 0 && (
-                                    <p className="spp-text-secondary">No QC parameters configured for this compound.</p>
+                        <Tile className="spp-panel">
+                            <div className="spp-panel-header">
+                                <h3 className="spp-panel-header__title">
+                                    <Time size={16} /> QC Readings
+                                </h3>
+                                {status && (
+                                    <Tag type={status === 'Accepted' ? 'green' : 'red'}>{status}</Tag>
                                 )}
-                                <Stack gap={4}>
-                                    {readings.map((r, idx) => {
-                                        const oor = isOOR(r.observed, r.min_value, r.max_value)
-                                        return (
-                                            <div key={idx}>
-                                                <div className="spp-row spp-row--between">
-                                                    <span className="spp-kv__label">{r.specification}</span>
-                                                    <div className="spp-row">
-                                                        {r.numeric === 1 && (
-                                                            <span className="spp-text-secondary">
-                                                                [{r.min_value}–{r.max_value}{r.unit ? ' ' + r.unit : ''}]
-                                                            </span>
-                                                        )}
-                                                        {r.observed && (
-                                                            r.numeric === 1 ? (
-                                                                oor
-                                                                    ? <Tag type="red">OUT</Tag>
-                                                                    : <Tag type="green">OK</Tag>
-                                                            ) : (
-                                                                <Tag type="blue">TEXT</Tag>
-                                                            )
-                                                        )}
+                            </div>
+                            <div className="spp-panel-body spp-panel-body--scroll">
+                                <Layer>
+                                    <Stack gap={4}>
+                                        {readings.length === 0 && (
+                                            <p className="spp-text-secondary">No QC parameters configured for this compound.</p>
+                                        )}
+                                        <Stack gap={4}>
+                                            {readings.map((r, idx) => {
+                                                const oor = isOOR(r.observed, r.min_value, r.max_value)
+                                                return (
+                                                    <div key={idx}>
+                                                        <div className="spp-row spp-row--between">
+                                                            <span className="spp-kv__label">{r.specification}</span>
+                                                            <div className="spp-row">
+                                                                {r.numeric === 1 && (
+                                                                    <span className="spp-text-secondary">
+                                                                        [{r.min_value}–{r.max_value}{r.unit ? ' ' + r.unit : ''}]
+                                                                    </span>
+                                                                )}
+                                                                {r.observed && (
+                                                                    r.numeric === 1 ? (
+                                                                        oor
+                                                                            ? <Tag type="red">OUT</Tag>
+                                                                            : <Tag type="green">OK</Tag>
+                                                                    ) : (
+                                                                        <Tag type="blue">TEXT</Tag>
+                                                                    )
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <TextInput
+                                                            id={`qc-reading-${idx}`}
+                                                            size="lg"
+                                                            labelText=""
+                                                            type={r.numeric === 1 ? "number" : "text"}
+                                                            step={r.numeric === 1 ? "0.01" : undefined}
+                                                            placeholder={r.numeric === 1 ? "Enter observed value..." : "Enter text observation..."}
+                                                            value={r.observed}
+                                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateReading(idx, e.target.value)}
+                                                            invalid={oor}
+                                                            invalidText="Out of range"
+                                                        />
                                                     </div>
-                                                </div>
-                                                <TextInput
-                                                    id={`qc-reading-${idx}`}
-                                                    labelText=""
-                                                    type={r.numeric === 1 ? "number" : "text"}
-                                                    step={r.numeric === 1 ? "0.01" : undefined}
-                                                    placeholder={r.numeric === 1 ? "Enter observed value..." : "Enter text observation..."}
-                                                    value={r.observed}
-                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateReading(idx, e.target.value)}
-                                                    invalid={oor}
-                                                    invalidText="Out of range"
-                                                />
-                                            </div>
-                                        )
-                                    })}
-                                </Stack>
-                            </Stack>
+                                                )
+                                            })}
+                                        </Stack>
+                                    </Stack>
+                                </Layer>
+                            </div>
                         </Tile>
 
                         {/* Attachments Section */}
-                        <Tile>
-                            <Stack gap={3}>
-                                <h3 className="spp-section-title">
+                        <Tile className="spp-panel">
+                            <div className="spp-panel-header">
+                                <h3 className="spp-panel-header__title">
                                     <Package size={16} /> Attachments
                                 </h3>
-                                <AttachmentSection
-                                    urls={attachments}
-                                    onAdd={(url) => setAttachments(prev => [...prev, url])}
-                                    onRemove={(url) => setAttachments(prev => prev.filter(u => u !== url))}
-                                    disabled={isSubmitting}
-                                />
-                            </Stack>
+                            </div>
+                            <div className="spp-panel-body spp-panel-body--scroll">
+                                <Layer>
+                                    <AttachmentSection
+                                        urls={attachments}
+                                        onAdd={(url) => setAttachments(prev => [...prev, url])}
+                                        onRemove={(url) => setAttachments(prev => prev.filter(u => u !== url))}
+                                        disabled={isSubmitting}
+                                    />
+                                </Layer>
+                            </div>
                         </Tile>
 
                         {/* Additional Remarks Section */}
-                        <Tile>
-                            <Stack gap={3}>
-                                <h3 className="spp-section-title">
+                        <Tile className="spp-panel">
+                            <div className="spp-panel-header">
+                                <h3 className="spp-panel-header__title">
                                     <Document size={16} /> Additional Remarks
                                 </h3>
-                                <TextArea
-                                    id="remarks-input"
-                                    labelText="Remarks"
-                                    placeholder="Enter any additional observations or notes..."
-                                    value={remarks}
-                                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRemarks(e.target.value)}
-                                />
-                            </Stack>
+                            </div>
+                            <div className="spp-panel-body spp-panel-body--scroll">
+                                <Layer>
+                                    <TextArea
+                                        id="remarks-input"
+                                        size="lg"
+                                        labelText="Remarks"
+                                        placeholder="Enter any additional observations or notes..."
+                                        value={remarks}
+                                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRemarks(e.target.value)}
+                                    />
+                                </Layer>
+                            </div>
                         </Tile>
 
                     </div>

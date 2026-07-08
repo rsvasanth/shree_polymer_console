@@ -2,10 +2,12 @@ import { useState, useRef } from 'react'
 import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     InlineNotification,
     Modal,
     Tile,
+    Layer,
     InlineLoading,
     ComboBox,
     Tag,
@@ -188,43 +190,65 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
             date={format(new Date(), 'yyyy-MM-dd')}
             time={format(new Date(), 'HH:mm')}
             onCancel={onCancel}
+            footerActions={
+                <ButtonSet>
+                    <Button kind="secondary" size="lg" onClick={() => onCancel?.()} disabled={isSubmitting}>
+                        Back to dashboard
+                    </Button>
+                    <Button
+                        kind="primary"
+                        size="lg"
+                        renderIcon={ArrowRight}
+                        onClick={handleRelease}
+                        disabled={scannedClips.length === 0 || isSubmitting || !operator}
+                    >
+                        {isSubmitting ? 'Processing…' : 'Unlock & return to inventory'}
+                    </Button>
+                </ButtonSet>
+            }
         >
             <Tile>
                 <div className="spp-field-row">
-                    <ComboBox
-                        id="bcr-operator"
-                        titleText="Process operator"
-                        items={employeeItems}
-                        itemToString={(item: any) => item?.label ?? ''}
-                        selectedItem={operator ? employeeItems.find((i: any) => i.id === operator) ?? null : null}
-                        onChange={({ selectedItem }: any) => {
-                            if (selectedItem) setOperator(selectedItem.id)
-                        }}
-                        placeholder="Select operator"
-                    />
-                    <form onSubmit={handleScan}>
-                        <Stack gap={3}>
-                            <TextInput
-                                id="bcr-barcode"
-                                ref={inputRef}
-                                labelText="Scan asset barcode"
-                                placeholder={!operator ? 'Select operator first' : 'Scan clip to release'}
-                                value={barcodeInput}
-                                onChange={(e) => setBarcodeInput(e.target.value)}
-                                disabled={!operator || isvalidating}
-                                autoFocus
-                            />
-                            <Button
-                                kind="primary"
-                                type="submit"
-                                size="md"
-                                renderIcon={Search}
-                                disabled={isvalidating || !operator || !barcodeInput}
-                            >
-                                {isvalidating ? 'Checking…' : 'Tag asset'}
-                            </Button>
-                        </Stack>
-                    </form>
+                    <Layer>
+                        <ComboBox
+                            id="bcr-operator"
+                            size="lg"
+                            titleText="Process operator"
+                            items={employeeItems}
+                            itemToString={(item: any) => item?.label ?? ''}
+                            selectedItem={operator ? employeeItems.find((i: any) => i.id === operator) ?? null : null}
+                            onChange={({ selectedItem }: any) => {
+                                if (selectedItem) setOperator(selectedItem.id)
+                            }}
+                            placeholder="Select operator"
+                        />
+                    </Layer>
+                    <Layer>
+                        <form onSubmit={handleScan}>
+                            <Stack gap={3}>
+                                <TextInput
+                                    id="bcr-barcode"
+                                    ref={inputRef}
+                                    size="lg"
+                                    labelText="Scan asset barcode"
+                                    placeholder={!operator ? 'Select operator first' : 'Scan clip to release'}
+                                    value={barcodeInput}
+                                    onChange={(e) => setBarcodeInput(e.target.value)}
+                                    disabled={!operator || isvalidating}
+                                    autoFocus
+                                />
+                                <Button
+                                    kind="primary"
+                                    type="submit"
+                                    size="lg"
+                                    renderIcon={Search}
+                                    disabled={isvalidating || !operator || !barcodeInput}
+                                >
+                                    {isvalidating ? 'Checking…' : 'Tag asset'}
+                                </Button>
+                            </Stack>
+                        </form>
+                    </Layer>
                 </div>
             </Tile>
 
@@ -263,20 +287,6 @@ export function BulkClipReleaseEntry({ onComplete, onCancel }: ProcessComponentP
                 emptyTitle="Queue empty"
                 emptyDescription="Scan a clip barcode above to add it to the release queue."
             />
-
-            <div className="spp-actions-end">
-                <Button kind="secondary" onClick={() => onCancel?.()} disabled={isSubmitting}>
-                    Back to dashboard
-                </Button>
-                <Button
-                    kind="primary"
-                    renderIcon={ArrowRight}
-                    onClick={handleRelease}
-                    disabled={scannedClips.length === 0 || isSubmitting || !operator}
-                >
-                    {isSubmitting ? 'Processing…' : 'Unlock & return to inventory'}
-                </Button>
-            </div>
 
             {/* Orchestration Status Modal */}
             <Modal

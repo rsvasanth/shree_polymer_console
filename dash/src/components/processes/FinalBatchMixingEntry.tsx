@@ -2,10 +2,12 @@ import { useState, useEffect, useRef } from 'react'
 import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     Tag,
     InlineNotification,
     InlineLoading,
+    Layer,
     Modal,
     Tile,
     ComboBox,
@@ -844,10 +846,41 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                         {producedQty && <span>Yield: {producedQty} Kg</span>}
                     </>
                 ),
-                right: (operator || producedItem || scannedItems.length > 0)
-                    ? { label: 'Reset Process', onClick: handleReset, disabled: isSubmitting }
-                    : undefined,
             }}
+            footerActions={
+                <ButtonSet>
+                    <Button
+                        kind="secondary"
+                        size="lg"
+                        onClick={handleReset}
+                        disabled={isSubmitting || !(operator || producedItem || scannedItems.length > 0)}
+                    >
+                        Reset Process
+                    </Button>
+                    {bomInfo && currentStep === 'scanning' && (
+                        <Button
+                            kind="primary"
+                            size="lg"
+                            renderIcon={CheckmarkFilled}
+                            onClick={handleMixingComplete}
+                            disabled={!isBOMSatisfied()}
+                        >
+                            Complete Mixing
+                        </Button>
+                    )}
+                    {bomInfo && currentStep === 'complete' && (
+                        <Button
+                            kind="primary"
+                            size="lg"
+                            renderIcon={ArrowRight}
+                            onClick={handleSubmit}
+                            disabled={isSubmitting}
+                        >
+                            {isSubmitting ? 'Processing…' : 'Submit to ERP'}
+                        </Button>
+                    )}
+                </ButtonSet>
+            }
         >
             {/* Submission result modal */}
             <Modal
@@ -951,30 +984,34 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
 
             {/* Context fields */}
             <Tile>
-                <div className="spp-field-row">
-                    <ComboBox
-                        id="operator-select"
-                        titleText="Operator"
-                        placeholder="Select operator..."
-                        items={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` }))}
-                        itemToString={(item) => item?.label ?? ''}
-                        selectedItem={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` })).find((o: any) => o.value === operator) ?? null}
-                        onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.value ?? '')}
-                        disabled={currentStep !== 'initial'}
-                        helperText={currentStep !== 'initial' ? 'Locked while process is active' : undefined}
-                    />
-                    <ComboBox
-                        id="produced-item-select"
-                        titleText="Produced Item"
-                        placeholder="Select produced item..."
-                        items={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))}
-                        itemToString={(item) => item?.label ?? ''}
-                        selectedItem={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` })).find((o: any) => o.value === producedItem) ?? null}
-                        onChange={({ selectedItem }) => handleProducedItemSelect(selectedItem?.value ?? '')}
-                        disabled={currentStep !== 'initial'}
-                        helperText={currentStep !== 'initial' ? 'Locked while process is active' : undefined}
-                    />
-                </div>
+                <Layer>
+                    <div className="spp-field-row">
+                        <ComboBox
+                            id="operator-select"
+                            size="lg"
+                            titleText="Operator"
+                            placeholder="Select operator..."
+                            items={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` }))}
+                            itemToString={(item) => item?.label ?? ''}
+                            selectedItem={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` })).find((o: any) => o.value === operator) ?? null}
+                            onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.value ?? '')}
+                            disabled={currentStep !== 'initial'}
+                            helperText={currentStep !== 'initial' ? 'Locked while process is active' : undefined}
+                        />
+                        <ComboBox
+                            id="produced-item-select"
+                            size="lg"
+                            titleText="Produced Item"
+                            placeholder="Select produced item..."
+                            items={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))}
+                            itemToString={(item) => item?.label ?? ''}
+                            selectedItem={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` })).find((o: any) => o.value === producedItem) ?? null}
+                            onChange={({ selectedItem }) => handleProducedItemSelect(selectedItem?.value ?? '')}
+                            disabled={currentStep !== 'initial'}
+                            helperText={currentStep !== 'initial' ? 'Locked while process is active' : undefined}
+                        />
+                    </div>
+                </Layer>
             </Tile>
 
             {error && (
@@ -999,55 +1036,63 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
             {bomInfo && (
                 <div className="spp-columns">
                     {/* Scanning panel */}
-                    <Tile className="spp-side-panel">
-                        <Stack gap={5}>
-                            <p className="spp-section-title">Material Scanning</p>
-                            <div className="spp-row">
-                                <TextInput
-                                    id="barcode-scan"
-                                    labelText="Material barcode"
-                                    placeholder={isScanning ? 'Scanning...' : 'Scan material barcode...'}
-                                    value={barcode}
-                                    onChange={(e) => setBarcode(e.target.value)}
-                                    onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()}
-                                    autoFocus
-                                    disabled={isScanning}
-                                />
-                                <Button
-                                    kind="primary"
-                                    size="md"
-                                    renderIcon={Search}
-                                    onClick={handleBarcodeScan}
-                                    disabled={isScanning || !barcode}
-                                >
-                                    {isScanning ? 'Adding...' : 'Add'}
-                                </Button>
-                            </div>
-                            <TextInput
-                                id="produced-qty"
-                                labelText="Produced Qty (Kg)"
-                                type="number"
-                                step="0.001"
-                                placeholder="0.000"
-                                value={producedQty}
-                                onChange={(e) => setProducedQty(e.target.value)}
-                            />
-                            {currentStep === 'complete' && (
-                                <div className="spp-kv">
-                                    <span className="spp-kv__label">Duration</span>
-                                    <span className="spp-kv__value">{duration} min</span>
-                                </div>
-                            )}
-                            {scannedItems.length > 0 && totalDeviation > 10 && (
-                                <InlineNotification
-                                    kind="warning"
-                                    lowContrast
-                                    hideCloseButton
-                                    title="Weight Deviation"
-                                    subtitle={`Batching weight off by ${totalDeviation.toFixed(1)}%: consumed ${totalConsumed.toFixed(3)} Kg vs required ${totalRequired.toFixed(3)} Kg (>10%). Verify the batch before completing.`}
-                                />
-                            )}
-                            <div className="spp-actions-end">
+                    <Tile className="spp-side-panel spp-panel">
+                        <div className="spp-panel-header">
+                            <h3 className="spp-panel-header__title">Material Scanning</h3>
+                        </div>
+                        <div className="spp-panel-body spp-panel-body--scroll">
+                            <Stack gap={5}>
+                                <Layer>
+                                    <Stack gap={4}>
+                                        <div className="spp-row">
+                                            <TextInput
+                                                id="barcode-scan"
+                                                size="lg"
+                                                labelText="Material barcode"
+                                                placeholder={isScanning ? 'Scanning...' : 'Scan material barcode...'}
+                                                value={barcode}
+                                                onChange={(e) => setBarcode(e.target.value)}
+                                                onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()}
+                                                autoFocus
+                                                disabled={isScanning}
+                                            />
+                                            <Button
+                                                kind="primary"
+                                                size="lg"
+                                                renderIcon={Search}
+                                                onClick={handleBarcodeScan}
+                                                disabled={isScanning || !barcode}
+                                            >
+                                                {isScanning ? 'Adding...' : 'Add'}
+                                            </Button>
+                                        </div>
+                                        <TextInput
+                                            id="produced-qty"
+                                            size="lg"
+                                            labelText="Produced Qty (Kg)"
+                                            type="number"
+                                            step="0.001"
+                                            placeholder="0.000"
+                                            value={producedQty}
+                                            onChange={(e) => setProducedQty(e.target.value)}
+                                        />
+                                    </Stack>
+                                </Layer>
+                                {currentStep === 'complete' && (
+                                    <div className="spp-kv">
+                                        <span className="spp-kv__label">Duration</span>
+                                        <span className="spp-kv__value">{duration} min</span>
+                                    </div>
+                                )}
+                                {scannedItems.length > 0 && totalDeviation > 10 && (
+                                    <InlineNotification
+                                        kind="warning"
+                                        lowContrast
+                                        hideCloseButton
+                                        title="Weight Deviation"
+                                        subtitle={`Batching weight off by ${totalDeviation.toFixed(1)}%: consumed ${totalConsumed.toFixed(3)} Kg vs required ${totalRequired.toFixed(3)} Kg (>10%). Verify the batch before completing.`}
+                                    />
+                                )}
                                 {(currentStep === 'scanning' || currentStep === 'complete') && (
                                     <Button
                                         kind="ghost"
@@ -1066,85 +1111,61 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                                         {isPreviewLoading ? 'Generating...' : 'Preview payload'}
                                     </Button>
                                 )}
-                                {currentStep === 'scanning' && (
-                                    <Button
-                                        kind="primary"
-                                        size="md"
-                                        renderIcon={CheckmarkFilled}
-                                        onClick={handleMixingComplete}
-                                        disabled={!isBOMSatisfied()}
-                                    >
-                                        Complete Mixing
-                                    </Button>
-                                )}
-                                {currentStep === 'complete' && (
-                                    <Button
-                                        kind="primary"
-                                        size="md"
-                                        renderIcon={ArrowRight}
-                                        onClick={handleSubmit}
-                                        disabled={isSubmitting}
-                                    >
-                                        {isSubmitting ? 'Processing…' : 'Submit to ERP'}
-                                    </Button>
-                                )}
-                            </div>
-                        </Stack>
+                            </Stack>
+                        </div>
                     </Tile>
 
                     {/* Scanned items + BOM */}
                     <div className="spp-fill-column">
                         {scannedItems.length > 0 ? (
-                            <Tile>
-                                <Stack gap={4}>
-                                    <div className="spp-row spp-row--between">
-                                        <p className="spp-section-title">Scanned Materials</p>
-                                        <Tag type="blue" size="sm">{scannedItems.length}</Tag>
-                                    </div>
-                                    <div className="spp-scroll">
-                                        <StructuredListWrapper>
-                                            <StructuredListHead>
-                                                <StructuredListRow head>
-                                                    <StructuredListCell head>Item</StructuredListCell>
-                                                    <StructuredListCell head>Batch</StructuredListCell>
-                                                    <StructuredListCell head>Qty (Kg)</StructuredListCell>
-                                                    <StructuredListCell head>Edit</StructuredListCell>
+                            <Tile className="spp-panel">
+                                <div className="spp-panel-header">
+                                    <h3 className="spp-panel-header__title">Scanned Materials</h3>
+                                    <Tag type="blue" size="sm">{scannedItems.length}</Tag>
+                                </div>
+                                <div className="spp-panel-body spp-panel-body--scroll">
+                                    <StructuredListWrapper>
+                                        <StructuredListHead>
+                                            <StructuredListRow head>
+                                                <StructuredListCell head>Item</StructuredListCell>
+                                                <StructuredListCell head>Batch</StructuredListCell>
+                                                <StructuredListCell head>Qty (Kg)</StructuredListCell>
+                                                <StructuredListCell head>Edit</StructuredListCell>
+                                            </StructuredListRow>
+                                        </StructuredListHead>
+                                        <StructuredListBody>
+                                            {scannedItems.map((item, idx) => (
+                                                <StructuredListRow key={idx}>
+                                                    <StructuredListCell>
+                                                        <div>{item.item_code}</div>
+                                                        <div className="spp-text-secondary">{item.item_name}</div>
+                                                    </StructuredListCell>
+                                                    <StructuredListCell>{item.batch_no}</StructuredListCell>
+                                                    <StructuredListCell>
+                                                        <TextInput
+                                                            id={`item-qty-${idx}`}
+                                                            labelText=""
+                                                            type="number"
+                                                            step="0.001"
+                                                            value={String(item.qty)}
+                                                            onChange={(e) => updateScannedItemQty(idx, e.target.value)}
+                                                            disabled={!item.isEditingQty}
+                                                            size="sm"
+                                                        />
+                                                    </StructuredListCell>
+                                                    <StructuredListCell>
+                                                        <Checkbox
+                                                            id={`edit-qty-${idx}`}
+                                                            labelText="Edit"
+                                                            checked={item.isEditingQty || false}
+                                                            onChange={(_: any, { checked }: any) => toggleEditQty(idx, checked)}
+                                                        />
+                                                    </StructuredListCell>
                                                 </StructuredListRow>
-                                            </StructuredListHead>
-                                            <StructuredListBody>
-                                                {scannedItems.map((item, idx) => (
-                                                    <StructuredListRow key={idx}>
-                                                        <StructuredListCell>
-                                                            <div>{item.item_code}</div>
-                                                            <div className="spp-text-secondary">{item.item_name}</div>
-                                                        </StructuredListCell>
-                                                        <StructuredListCell>{item.batch_no}</StructuredListCell>
-                                                        <StructuredListCell>
-                                                            <TextInput
-                                                                id={`item-qty-${idx}`}
-                                                                labelText=""
-                                                                type="number"
-                                                                step="0.001"
-                                                                value={String(item.qty)}
-                                                                onChange={(e) => updateScannedItemQty(idx, e.target.value)}
-                                                                disabled={!item.isEditingQty}
-                                                                size="sm"
-                                                            />
-                                                        </StructuredListCell>
-                                                        <StructuredListCell>
-                                                            <Checkbox
-                                                                id={`edit-qty-${idx}`}
-                                                                labelText="Edit"
-                                                                checked={item.isEditingQty || false}
-                                                                onChange={(_: any, { checked }: any) => toggleEditQty(idx, checked)}
-                                                            />
-                                                        </StructuredListCell>
-                                                    </StructuredListRow>
-                                                ))}
-                                            </StructuredListBody>
-                                        </StructuredListWrapper>
-                                    </div>
-                                </Stack>
+                                            ))}
+                                        </StructuredListBody>
+                                    </StructuredListWrapper>
+                                </div>
                             </Tile>
                         ) : (
                             <div className="spp-empty-state">

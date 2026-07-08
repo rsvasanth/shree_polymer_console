@@ -20,6 +20,7 @@ import {
     SelectItem,
     InlineLoading,
     Tile,
+    Layer,
 } from '@carbon/react'
 import {
     Add,
@@ -530,6 +531,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                 <Stack gap={5}>
                     {/* Filter bar */}
                     <Tile>
+                        <Layer>
                         <div className="spp-field-row">
                             <TextInput
                                 id="wp-search"
@@ -568,6 +570,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                 onChange={(e) => setDateFilter(e.target.value)}
                             />
                         </div>
+                        </Layer>
                         {(searchQuery || statusFilter !== 'all' || shiftFilter !== 'all' || dateFilter) && (
                             <div className="spp-actions-end">
                                 <Button
@@ -776,71 +779,81 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
         >
             <Stack gap={5}>
                 {/* Row editor */}
-                <Tile>
-                    <Stack gap={4}>
-                        <h3 className="spp-section-title">Add item to plan</h3>
-                        <div className="spp-field-row">
-                            <ComboBox
-                                id="wp-item"
-                                titleText="Item"
-                                placeholder="Search items…"
-                                items={itemOptions}
-                                itemToString={(item: any) => item?.label || ''}
-                                selectedItem={itemOptions.find((o: any) => o.value === editingItem) || null}
-                                onChange={({ selectedItem }: any) => {
-                                    setEditingItem(selectedItem?.value || '')
-                                }}
-                            />
-                            <ComboBox
-                                id="wp-workstation"
-                                titleText="Workstation"
-                                placeholder="Select station…"
-                                items={workstationOptions}
-                                itemToString={(item: any) => item?.label || ''}
-                                selectedItem={workstationOptions.find((o: any) => o.value === editingWorkstation) || null}
-                                onChange={({ selectedItem }: any) => {
-                                    setEditingWorkstation(selectedItem?.value || '')
-                                }}
-                            />
-                            <div>
-                                <ComboBox
-                                    id="wp-mould"
-                                    titleText="Mould"
-                                    placeholder={editingItem ? 'Select mould…' : 'Select item first…'}
-                                    items={mouldOptions}
-                                    itemToString={(item: any) => item?.label || ''}
-                                    selectedItem={mouldOptions.find((o: any) => o.value === editingMould) || null}
-                                    onChange={({ selectedItem }: any) => {
-                                        setEditingMould(selectedItem?.value || '')
-                                    }}
-                                    disabled={!editingItem}
-                                />
-                                {editingItem && normalizedMoulds.length === 0 && (
-                                    <p className="spp-text-secondary">No moulds configured for this item. Add a Product Mould Definition first.</p>
-                                )}
+                <Tile className="spp-panel">
+                    <div className="spp-panel-header">
+                        <h3 className="spp-panel-header__title">Add item to plan</h3>
+                    </div>
+                    <div className="spp-panel-body spp-panel-body--scroll">
+                        <Stack gap={4}>
+                            <Layer>
+                                <div className="spp-field-row">
+                                    <ComboBox
+                                        id="wp-item"
+                                        titleText="Item"
+                                        placeholder="Search items…"
+                                        items={itemOptions}
+                                        itemToString={(item: any) => item?.label || ''}
+                                        selectedItem={itemOptions.find((o: any) => o.value === editingItem) || null}
+                                        onChange={({ selectedItem }: any) => {
+                                            setEditingItem(selectedItem?.value || '')
+                                        }}
+                                        size="lg"
+                                    />
+                                    <ComboBox
+                                        id="wp-workstation"
+                                        titleText="Workstation"
+                                        placeholder="Select station…"
+                                        items={workstationOptions}
+                                        itemToString={(item: any) => item?.label || ''}
+                                        selectedItem={workstationOptions.find((o: any) => o.value === editingWorkstation) || null}
+                                        onChange={({ selectedItem }: any) => {
+                                            setEditingWorkstation(selectedItem?.value || '')
+                                        }}
+                                        size="lg"
+                                    />
+                                    <div>
+                                        <ComboBox
+                                            id="wp-mould"
+                                            titleText="Mould"
+                                            placeholder={editingItem ? 'Select mould…' : 'Select item first…'}
+                                            items={mouldOptions}
+                                            itemToString={(item: any) => item?.label || ''}
+                                            selectedItem={mouldOptions.find((o: any) => o.value === editingMould) || null}
+                                            onChange={({ selectedItem }: any) => {
+                                                setEditingMould(selectedItem?.value || '')
+                                            }}
+                                            disabled={!editingItem}
+                                            size="lg"
+                                        />
+                                        {editingItem && normalizedMoulds.length === 0 && (
+                                            <p className="spp-text-secondary">No moulds configured for this item. Add a Product Mould Definition first.</p>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <TextInput
+                                            id="wp-planned-qty"
+                                            labelText="Planned qty"
+                                            type="number"
+                                            size="lg"
+                                            value={editingQty}
+                                            onChange={(e) => setEditingQty(parseFloat(e.target.value) || 0)}
+                                            placeholder="Qty…"
+                                        />
+                                        {qtyMetadata && qtyMetadata.target_qty !== undefined && (
+                                            <p className="spp-text-secondary">
+                                                Calculated ({qtyMetadata.target_qty} × {qtyMetadata.multiplier})
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                            </Layer>
+                            <div className="spp-actions-end">
+                                <Button kind="primary" size="sm" onClick={handleAddItem} renderIcon={Add}>
+                                    Add row
+                                </Button>
                             </div>
-                            <div>
-                                <TextInput
-                                    id="wp-planned-qty"
-                                    labelText="Planned qty"
-                                    type="number"
-                                    value={editingQty}
-                                    onChange={(e) => setEditingQty(parseFloat(e.target.value) || 0)}
-                                    placeholder="Qty…"
-                                />
-                                {qtyMetadata && qtyMetadata.target_qty !== undefined && (
-                                    <p className="spp-text-secondary">
-                                        Calculated ({qtyMetadata.target_qty} × {qtyMetadata.multiplier})
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                        <div className="spp-actions-end">
-                            <Button kind="primary" size="sm" onClick={handleAddItem} renderIcon={Add}>
-                                Add row
-                            </Button>
-                        </div>
-                    </Stack>
+                        </Stack>
+                    </div>
                 </Tile>
 
                 {error && (

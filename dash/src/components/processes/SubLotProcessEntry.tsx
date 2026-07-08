@@ -16,6 +16,7 @@ import {
     InlineNotification,
     Tag,
     Tile,
+    Layer,
     ComboBox,
     Stack,
     Modal,
@@ -353,193 +354,206 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
         >
             <div className="spp-columns">
                 {/* Left: Operator + Scan sequence */}
-                <Tile className="spp-side-panel">
-                    <Stack gap={6}>
-                        <h3 className="spp-section-title">Setup</h3>
-
-                        <ComboBox
-                            id="sublot-operator"
-                            titleText="Finishing Operator"
-                            placeholder="Select operator"
-                            items={employeeOptions}
-                            itemToString={(item) => item?.label || ''}
-                            selectedItem={employeeOptions.find(o => o.value === operator) || null}
-                            onChange={({ selectedItem }) => {
-                                if (selectedItem) handleOperatorSelect(selectedItem.value)
-                            }}
-                        />
-
-                        <ScanSequence
-                            currentIndex={currentStep}
-                            steps={[
-                                {
-                                    label: 'Source Lot',
-                                    secondaryLabel: sourceLot
-                                        ? `${sourceLot.item_code} · ${sourceLot.available_qty.toFixed(3)} ${sourceLot.uom || ''}`
-                                        : undefined,
-                                },
-                                {
-                                    label: 'Sub Lot Qty',
-                                    secondaryLabel: subLotQty
-                                        ? `${totalQty.toFixed(3)} ${sourceLot?.uom || ''}`
-                                        : undefined,
-                                },
-                                {
-                                    label: 'Operations',
-                                    secondaryLabel: selectedOperations.length
-                                        ? `${selectedOperations.length} selected`
-                                        : undefined,
-                                },
-                            ]}
-                        />
-
-                        {/* Step 0: scan source lot */}
-                        {currentStep === 0 && (
-                            <form onSubmit={handleLotScan}>
-                                <Stack gap={4}>
-                                    <TextInput
-                                        id="sublot-source-barcode"
-                                        labelText="Source lot barcode"
-                                        value={sourceBarcode}
-                                        onChange={(event) => setSourceBarcode(event.target.value)}
-                                        placeholder="Scan moulded lot barcode"
-                                        disabled={isValidating}
-                                    />
-                                    <Button
-                                        type="submit"
-                                        kind="primary"
-                                        size="md"
-                                        renderIcon={Search}
-                                        disabled={!sourceBarcode || isValidating}
-                                    >
-                                        {isValidating ? 'Validating…' : 'Validate lot'}
-                                    </Button>
-                                </Stack>
-                            </form>
-                        )}
-
-                        {/* Step 1: sub lot qty */}
-                        {currentStep === 1 && (
-                            <Stack gap={4}>
-                                <TextInput
-                                    id="sublot-qty"
-                                    labelText="Sub Lot Qty"
-                                    type="number"
-                                    min="0"
-                                    step="0.001"
-                                    value={subLotQty}
-                                    onChange={(event) => setSubLotQty(event.target.value)}
-                                    placeholder="Enter sub-lot quantity"
-                                    helperText={sourceLot ? `Available: ${sourceLot.available_qty.toFixed(3)} ${sourceLot.uom || ''}` : undefined}
+                <Tile className="spp-side-panel spp-panel">
+                    <div className="spp-panel-header">
+                        <h3 className="spp-panel-header__title">Setup</h3>
+                    </div>
+                    <div className="spp-panel-body spp-panel-body--scroll">
+                        <Stack gap={6}>
+                            <Layer>
+                                <ComboBox
+                                    id="sublot-operator"
+                                    size="lg"
+                                    titleText="Finishing Operator"
+                                    placeholder="Select operator"
+                                    items={employeeOptions}
+                                    itemToString={(item) => item?.label || ''}
+                                    selectedItem={employeeOptions.find(o => o.value === operator) || null}
+                                    onChange={({ selectedItem }) => {
+                                        if (selectedItem) handleOperatorSelect(selectedItem.value)
+                                    }}
                                 />
-                                <div className="spp-row">
-                                    <Button
-                                        kind="ghost"
-                                        size="md"
-                                        onClick={() => { setSourceLot(null); setSourceBarcode(''); setSubLotQty('') }}
-                                    >
-                                        Rescan lot
-                                    </Button>
-                                </div>
-                            </Stack>
-                        )}
+                            </Layer>
 
-                        {/* Step 2: operations */}
-                        {currentStep === 2 && (
-                            <Stack gap={4}>
-                                <h4 className="spp-section-title">Operations</h4>
-                                {operationOptions.map(operation => (
-                                    <Checkbox
-                                        key={operation.value}
-                                        id={`op-${operation.value}`}
-                                        labelText={operation.label}
-                                        checked={selectedOperations.includes(operation.value)}
-                                        onChange={() => toggleOperation(operation.value)}
-                                        disabled={!sourceLot}
-                                    />
-                                ))}
-                                <div className="spp-row">
-                                    <Button
-                                        kind="ghost"
-                                        size="md"
-                                        onClick={() => { setSubLotQty('') }}
-                                    >
-                                        Back to qty
-                                    </Button>
-                                </div>
-                            </Stack>
-                        )}
-                    </Stack>
+                            <ScanSequence
+                                currentIndex={currentStep}
+                                steps={[
+                                    {
+                                        label: 'Source Lot',
+                                        secondaryLabel: sourceLot
+                                            ? `${sourceLot.item_code} · ${sourceLot.available_qty.toFixed(3)} ${sourceLot.uom || ''}`
+                                            : undefined,
+                                    },
+                                    {
+                                        label: 'Sub Lot Qty',
+                                        secondaryLabel: subLotQty
+                                            ? `${totalQty.toFixed(3)} ${sourceLot?.uom || ''}`
+                                            : undefined,
+                                    },
+                                    {
+                                        label: 'Operations',
+                                        secondaryLabel: selectedOperations.length
+                                            ? `${selectedOperations.length} selected`
+                                            : undefined,
+                                    },
+                                ]}
+                            />
+
+                            {/* Step 0: scan source lot */}
+                            {currentStep === 0 && (
+                                <Layer>
+                                    <form onSubmit={handleLotScan}>
+                                        <Stack gap={4}>
+                                            <TextInput
+                                                id="sublot-source-barcode"
+                                                size="lg"
+                                                labelText="Source lot barcode"
+                                                value={sourceBarcode}
+                                                onChange={(event) => setSourceBarcode(event.target.value)}
+                                                placeholder="Scan moulded lot barcode"
+                                                disabled={isValidating}
+                                            />
+                                            <Button
+                                                type="submit"
+                                                kind="primary"
+                                                size="lg"
+                                                renderIcon={Search}
+                                                disabled={!sourceBarcode || isValidating}
+                                            >
+                                                {isValidating ? 'Validating…' : 'Validate lot'}
+                                            </Button>
+                                        </Stack>
+                                    </form>
+                                </Layer>
+                            )}
+
+                            {/* Step 1: sub lot qty */}
+                            {currentStep === 1 && (
+                                <Layer>
+                                    <Stack gap={4}>
+                                        <TextInput
+                                            id="sublot-qty"
+                                            size="lg"
+                                            labelText="Sub Lot Qty"
+                                            type="number"
+                                            min="0"
+                                            step="0.001"
+                                            value={subLotQty}
+                                            onChange={(event) => setSubLotQty(event.target.value)}
+                                            placeholder="Enter sub-lot quantity"
+                                            helperText={sourceLot ? `Available: ${sourceLot.available_qty.toFixed(3)} ${sourceLot.uom || ''}` : undefined}
+                                        />
+                                        <div className="spp-row">
+                                            <Button
+                                                kind="ghost"
+                                                size="lg"
+                                                onClick={() => { setSourceLot(null); setSourceBarcode(''); setSubLotQty('') }}
+                                            >
+                                                Rescan lot
+                                            </Button>
+                                        </div>
+                                    </Stack>
+                                </Layer>
+                            )}
+
+                            {/* Step 2: operations */}
+                            {currentStep === 2 && (
+                                <Stack gap={4}>
+                                    <h4 className="spp-section-title">Operations</h4>
+                                    {operationOptions.map(operation => (
+                                        <Checkbox
+                                            key={operation.value}
+                                            id={`op-${operation.value}`}
+                                            labelText={operation.label}
+                                            checked={selectedOperations.includes(operation.value)}
+                                            onChange={() => toggleOperation(operation.value)}
+                                            disabled={!sourceLot}
+                                        />
+                                    ))}
+                                    <div className="spp-row">
+                                        <Button
+                                            kind="ghost"
+                                            size="lg"
+                                            onClick={() => { setSubLotQty('') }}
+                                        >
+                                            Back to qty
+                                        </Button>
+                                    </div>
+                                </Stack>
+                            )}
+                        </Stack>
+                    </div>
                 </Tile>
 
                 {/* Right: Payload summary */}
                 <div className="spp-fill-column">
-                    <Tile>
-                        <Stack gap={5}>
-                            <div className="spp-row spp-row--between">
-                                <h3 className="spp-section-title">Draft Payload</h3>
-                                <Tag type="gray">
-                                    {sourceLot ? `${totalQty.toFixed(3)} ${sourceLot.uom || ''}` : 'No lot'}
-                                </Tag>
-                            </div>
+                    <Tile className="spp-panel spp-panel--flex">
+                        <div className="spp-panel-header">
+                            <h3 className="spp-panel-header__title">Draft Payload</h3>
+                            <Tag type="gray">
+                                {sourceLot ? `${totalQty.toFixed(3)} ${sourceLot.uom || ''}` : 'No lot'}
+                            </Tag>
+                        </div>
+                        <div className="spp-panel-body spp-panel-body--scroll">
+                            <Stack gap={5}>
+                                {error && (
+                                    <InlineNotification
+                                        kind="error"
+                                        lowContrast
+                                        hideCloseButton
+                                        title="Cannot continue"
+                                        subtitle={error}
+                                    />
+                                )}
 
-                            {error && (
-                                <InlineNotification
-                                    kind="error"
-                                    lowContrast
-                                    hideCloseButton
-                                    title="Cannot continue"
-                                    subtitle={error}
-                                />
-                            )}
+                                {!sourceLot ? (
+                                    <div className="spp-empty-state">
+                                        <Package size={48} />
+                                        <h4 className="spp-section-title">No Source Lot Loaded</h4>
+                                        <p className="spp-text-secondary">
+                                            Scan an available moulded lot to prepare the Smart Screen Sub Lot Process payload.
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <div className="spp-field-row">
+                                        <div className="spp-kv">
+                                            <span className="spp-kv__label">Item</span>
+                                            <span className="spp-kv__value">{sourceLot.item_code} {sourceLot.item_name || ''}</span>
+                                        </div>
+                                        <div className="spp-kv">
+                                            <span className="spp-kv__label">Warehouse</span>
+                                            <span className="spp-kv__value">{sourceLot.warehouse}</span>
+                                        </div>
+                                        <div className="spp-kv">
+                                            <span className="spp-kv__label">Batch</span>
+                                            <span className="spp-kv__value">{sourceLot.batch_no || sourceLot.spp_batch_no || sourceLot.mix_barcode || '—'}</span>
+                                        </div>
+                                        <div className="spp-kv">
+                                            <span className="spp-kv__label">Available</span>
+                                            <span className="spp-kv__value">{sourceLot.available_qty.toFixed(3)} {sourceLot.uom || ''}</span>
+                                        </div>
+                                        <div className="spp-kv">
+                                            <span className="spp-kv__label">Sub Lot Qty</span>
+                                            <span className="spp-kv__value">{totalQty ? totalQty.toFixed(3) : 'Pending'}</span>
+                                        </div>
+                                        <div className="spp-kv">
+                                            <span className="spp-kv__label">Operations</span>
+                                            <span className="spp-kv__value">{selectedOperations.length}</span>
+                                        </div>
+                                    </div>
+                                )}
 
-                            {!sourceLot ? (
-                                <div className="spp-empty-state">
-                                    <Package size={48} />
-                                    <h4 className="spp-section-title">No Source Lot Loaded</h4>
-                                    <p className="spp-text-secondary">
-                                        Scan an available moulded lot to prepare the Smart Screen Sub Lot Process payload.
-                                    </p>
-                                </div>
-                            ) : (
-                                <div className="spp-field-row">
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Item</span>
-                                        <span className="spp-kv__value">{sourceLot.item_code} {sourceLot.item_name || ''}</span>
+                                {sourceLot && (
+                                    <div className="spp-row">
+                                        <span className="spp-text-secondary">{sourceLot.warehouse}</span>
+                                        <ArrowRight size={16} />
+                                        <span className="spp-text-secondary">Sub Lot Process</span>
+                                        <ArrowRight size={16} />
+                                        <span className="spp-text-secondary">Smart Screen Hook</span>
                                     </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Warehouse</span>
-                                        <span className="spp-kv__value">{sourceLot.warehouse}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Batch</span>
-                                        <span className="spp-kv__value">{sourceLot.batch_no || sourceLot.spp_batch_no || sourceLot.mix_barcode || '—'}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Available</span>
-                                        <span className="spp-kv__value">{sourceLot.available_qty.toFixed(3)} {sourceLot.uom || ''}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Sub Lot Qty</span>
-                                        <span className="spp-kv__value">{totalQty ? totalQty.toFixed(3) : 'Pending'}</span>
-                                    </div>
-                                    <div className="spp-kv">
-                                        <span className="spp-kv__label">Operations</span>
-                                        <span className="spp-kv__value">{selectedOperations.length}</span>
-                                    </div>
-                                </div>
-                            )}
-
-                            {sourceLot && (
-                                <div className="spp-row">
-                                    <span className="spp-text-secondary">{sourceLot.warehouse}</span>
-                                    <ArrowRight size={16} />
-                                    <span className="spp-text-secondary">Sub Lot Process</span>
-                                    <ArrowRight size={16} />
-                                    <span className="spp-text-secondary">Smart Screen Hook</span>
-                                </div>
-                            )}
-                        </Stack>
+                                )}
+                            </Stack>
+                        </div>
                     </Tile>
                 </div>
             </div>

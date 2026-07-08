@@ -2,9 +2,11 @@ import { useState, useRef, useEffect } from 'react'
 import { useFrappePostCall } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     TextInput,
     InlineNotification,
     Tile,
+    Layer,
     InlineLoading,
     Modal,
     Tag,
@@ -87,7 +89,35 @@ export function PackingEntry({ onComplete, onCancel }: ProcessComponentProps) {
     const reset = () => { setPhase('scan'); setScan(''); setCtx(null); setPackedItem(''); setQty(''); setDone(null); setError(null) }
 
     return (
-        <ProcessScreen icon={Package} title="Finished Goods Packing" subtitle="Pack Carton & Label" date={today} time={now} onCancel={onCancel}>
+        <ProcessScreen
+            icon={Package}
+            title="Finished Goods Packing"
+            subtitle="Pack Carton & Label"
+            date={today}
+            time={now}
+            onCancel={onCancel}
+            footerActions={
+                <ButtonSet>
+                    <Button
+                        kind="secondary"
+                        size="lg"
+                        onClick={reset}
+                        disabled={phase !== 'entry' || submitting}
+                    >
+                        Rescan lot
+                    </Button>
+                    <Button
+                        kind="primary"
+                        size="lg"
+                        renderIcon={Package}
+                        onClick={submit}
+                        disabled={phase !== 'entry' || !ctx || submitting}
+                    >
+                        {submitting ? 'Packing…' : 'Pack & Print Label'}
+                    </Button>
+                </ButtonSet>
+            }
+        >
             <Stack gap={5}>
                 {error && (
                     <InlineNotification
@@ -100,27 +130,30 @@ export function PackingEntry({ onComplete, onCancel }: ProcessComponentProps) {
                 )}
 
                 {phase === 'scan' && (
-                    <Tile>
-                        <Stack gap={4}>
-                            <h3 className="spp-section-title">Scan Finished Lot</h3>
-                            <form onSubmit={handleScan}>
-                                <Stack gap={4}>
-                                    <TextInput
-                                        id="scan-lot"
-                                        ref={scanRef}
-                                        value={scan}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setScan(e.target.value)}
-                                        labelText="Finished lot barcode"
-                                        placeholder="Scan the finished lot to pack…"
-                                    />
-                                    <div className="spp-actions-end">
-                                        <Button type="submit" kind="primary" renderIcon={Barcode}>
+                    <Tile className="spp-panel">
+                        <div className="spp-panel-header">
+                            <h3 className="spp-panel-header__title">Scan Finished Lot</h3>
+                        </div>
+                        <div className="spp-panel-body spp-panel-body--scroll">
+                            <Layer>
+                                <form onSubmit={handleScan}>
+                                    <Stack gap={4}>
+                                        <TextInput
+                                            id="scan-lot"
+                                            ref={scanRef}
+                                            size="lg"
+                                            value={scan}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setScan(e.target.value)}
+                                            labelText="Finished lot barcode"
+                                            placeholder="Scan the finished lot to pack…"
+                                        />
+                                        <Button type="submit" kind="primary" size="lg" renderIcon={Barcode}>
                                             Fetch
                                         </Button>
-                                    </div>
-                                </Stack>
-                            </form>
-                        </Stack>
+                                    </Stack>
+                                </form>
+                            </Layer>
+                        </div>
                     </Tile>
                 )}
 
@@ -146,32 +179,25 @@ export function PackingEntry({ onComplete, onCancel }: ProcessComponentProps) {
                                 </div>
                             </div>
                         </Tile>
-                        <TextInput
-                            id="packed-item"
-                            value={packedItem}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPackedItem(e.target.value)}
-                            placeholder="Customer item code"
-                            labelText="Packed (Customer) Item"
-                        />
-                        <TextInput
-                            id="pack-qty"
-                            value={qty}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQty(e.target.value)}
-                            labelText="Pack Qty (Nos)"
-                        />
-                        <div className="spp-actions-end">
-                            <Button kind="secondary" onClick={reset} disabled={submitting}>
-                                Rescan lot
-                            </Button>
-                            <Button
-                                kind="primary"
-                                disabled={submitting}
-                                onClick={submit}
-                                renderIcon={Package}
-                            >
-                                {submitting ? 'Packing…' : 'Pack & Print Label'}
-                            </Button>
-                        </div>
+                        <Layer>
+                            <Stack gap={4}>
+                                <TextInput
+                                    id="packed-item"
+                                    size="lg"
+                                    value={packedItem}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPackedItem(e.target.value)}
+                                    placeholder="Customer item code"
+                                    labelText="Packed (Customer) Item"
+                                />
+                                <TextInput
+                                    id="pack-qty"
+                                    size="lg"
+                                    value={qty}
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQty(e.target.value)}
+                                    labelText="Pack Qty (Nos)"
+                                />
+                            </Stack>
+                        </Layer>
                     </Stack>
                 )}
 

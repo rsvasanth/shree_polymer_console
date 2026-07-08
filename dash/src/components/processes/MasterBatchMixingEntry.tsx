@@ -3,6 +3,7 @@ import { useFrappeGetCall, useFrappePostCall } from 'frappe-react-sdk'
 import {
     Tile,
     Button,
+    ButtonSet,
     TextInput,
     Tag,
     InlineNotification,
@@ -11,6 +12,7 @@ import {
     ComboBox,
     Stack,
     Checkbox,
+    Layer,
     StructuredListWrapper,
     StructuredListHead,
     StructuredListRow,
@@ -833,10 +835,38 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                         {producedQty && <span>Yield: {producedQty} Kg</span>}
                     </>
                 ),
-                right: (operator || producedItem || scannedItems.length > 0)
-                    ? { label: 'Reset Process', onClick: handleReset, disabled: isSubmitting }
-                    : undefined,
             }}
+            footerActions={
+                <ButtonSet>
+                    {(operator || producedItem || scannedItems.length > 0) && (
+                        <Button kind="secondary" size="lg" onClick={handleReset} disabled={isSubmitting}>
+                            Reset Process
+                        </Button>
+                    )}
+                    {currentStep === 'scanning' && (
+                        <Button
+                            kind="primary"
+                            size="lg"
+                            renderIcon={CheckmarkFilled}
+                            onClick={handleMixingComplete}
+                            disabled={!isBOMSatisfied()}
+                        >
+                            Complete Mixing
+                        </Button>
+                    )}
+                    {currentStep === 'complete' && (
+                        <Button
+                            kind="primary"
+                            size="lg"
+                            renderIcon={ArrowRight}
+                            onClick={handleSubmit}
+                            disabled={isSubmitting}
+                        >
+                            {isSubmitting ? 'Processing…' : 'Submit to ERP'}
+                        </Button>
+                    )}
+                </ButtonSet>
+            }
         >
             {/* Submission result modal */}
             <Modal
@@ -940,30 +970,34 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
 
             {/* Context fields */}
             <Tile>
-                <div className="spp-field-row">
-                    <ComboBox
-                        id="operator-select"
-                        titleText="Operator"
-                        placeholder="Select operator..."
-                        items={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` }))}
-                        itemToString={(item) => item?.label ?? ''}
-                        selectedItem={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` })).find((o: any) => o.value === operator) ?? null}
-                        onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.value ?? '')}
-                        disabled={currentStep !== 'initial'}
-                        helperText={currentStep !== 'initial' ? 'Locked while process is active' : undefined}
-                    />
-                    <ComboBox
-                        id="produced-item-select"
-                        titleText="Produced Item"
-                        placeholder="Select produced item..."
-                        items={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))}
-                        itemToString={(item) => item?.label ?? ''}
-                        selectedItem={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` })).find((o: any) => o.value === producedItem) ?? null}
-                        onChange={({ selectedItem }) => handleProducedItemSelect(selectedItem?.value ?? '')}
-                        disabled={currentStep !== 'initial'}
-                        helperText={currentStep !== 'initial' ? 'Locked while process is active' : undefined}
-                    />
-                </div>
+                <Layer>
+                    <div className="spp-field-row">
+                        <ComboBox
+                            id="operator-select"
+                            size="lg"
+                            titleText="Operator"
+                            placeholder="Select operator..."
+                            items={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` }))}
+                            itemToString={(item) => item?.label ?? ''}
+                            selectedItem={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` })).find((o: any) => o.value === operator) ?? null}
+                            onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.value ?? '')}
+                            disabled={currentStep !== 'initial'}
+                            helperText={currentStep !== 'initial' ? 'Locked while process is active' : undefined}
+                        />
+                        <ComboBox
+                            id="produced-item-select"
+                            size="lg"
+                            titleText="Produced Item"
+                            placeholder="Select produced item..."
+                            items={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` }))}
+                            itemToString={(item) => item?.label ?? ''}
+                            selectedItem={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` })).find((o: any) => o.value === producedItem) ?? null}
+                            onChange={({ selectedItem }) => handleProducedItemSelect(selectedItem?.value ?? '')}
+                            disabled={currentStep !== 'initial'}
+                            helperText={currentStep !== 'initial' ? 'Locked while process is active' : undefined}
+                        />
+                    </div>
+                </Layer>
             </Tile>
 
             {error && (
@@ -988,38 +1022,47 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
             {bomInfo && (
                 <div className="spp-columns">
                     {/* Scanning panel */}
-                    <Tile className="spp-side-panel">
+                    <Tile className="spp-side-panel spp-panel">
+                        <div className="spp-panel-header">
+                            <h3 className="spp-panel-header__title">Material Scanning</h3>
+                        </div>
+                        <div className="spp-panel-body spp-panel-body--scroll">
                         <Stack gap={5}>
-                            <p className="spp-section-title">Material Scanning</p>
-                            <div className="spp-row">
-                                <TextInput
-                                    id="barcode-scan"
-                                    labelText="Material barcode"
-                                    placeholder={isScanning ? 'Scanning...' : 'Scan material barcode...'}
-                                    value={barcode}
-                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBarcode(e.target.value)}
-                                    onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()}
-                                    autoFocus
-                                    disabled={isScanning}
-                                />
-                                <Button
-                                    kind="primary"
-                                    size="md"
-                                    renderIcon={Search}
-                                    onClick={handleBarcodeScan}
-                                    disabled={isScanning || !barcode}
-                                >
-                                    {isScanning ? 'Adding...' : 'Add'}
-                                </Button>
-                            </div>
-                            <TextInput
-                                id="produced-qty"
-                                type="number"
-                                labelText="Produced Qty (Kg)"
-                                placeholder="0.000"
-                                value={producedQty}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setProducedQty(e.target.value)}
-                            />
+                            <Layer>
+                                <Stack gap={4}>
+                                    <div className="spp-row">
+                                        <TextInput
+                                            id="barcode-scan"
+                                            size="lg"
+                                            labelText="Material barcode"
+                                            placeholder={isScanning ? 'Scanning...' : 'Scan material barcode...'}
+                                            value={barcode}
+                                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBarcode(e.target.value)}
+                                            onKeyDown={(e) => e.key === 'Enter' && handleBarcodeScan()}
+                                            autoFocus
+                                            disabled={isScanning}
+                                        />
+                                        <Button
+                                            kind="primary"
+                                            size="lg"
+                                            renderIcon={Search}
+                                            onClick={handleBarcodeScan}
+                                            disabled={isScanning || !barcode}
+                                        >
+                                            {isScanning ? 'Adding...' : 'Add'}
+                                        </Button>
+                                    </div>
+                                    <TextInput
+                                        id="produced-qty"
+                                        type="number"
+                                        size="lg"
+                                        labelText="Produced Qty (Kg)"
+                                        placeholder="0.000"
+                                        value={producedQty}
+                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setProducedQty(e.target.value)}
+                                    />
+                                </Stack>
+                            </Layer>
                             {currentStep === 'complete' && (
                                 <div className="spp-kv">
                                     <span className="spp-kv__label">Duration</span>
@@ -1054,41 +1097,20 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                                         {isPreviewLoading ? 'Generating...' : 'Preview payload'}
                                     </Button>
                                 )}
-                                {currentStep === 'scanning' && (
-                                    <Button
-                                        kind="primary"
-                                        size="md"
-                                        renderIcon={CheckmarkFilled}
-                                        onClick={handleMixingComplete}
-                                        disabled={!isBOMSatisfied()}
-                                    >
-                                        Complete Mixing
-                                    </Button>
-                                )}
-                                {currentStep === 'complete' && (
-                                    <Button
-                                        kind="primary"
-                                        size="md"
-                                        renderIcon={ArrowRight}
-                                        onClick={handleSubmit}
-                                        disabled={isSubmitting}
-                                    >
-                                        {isSubmitting ? 'Processing…' : 'Submit to ERP'}
-                                    </Button>
-                                )}
                             </div>
                         </Stack>
+                        </div>
                     </Tile>
 
                     {/* Scanned items + BOM */}
                     <div className="spp-fill-column">
                         {scannedItems.length > 0 ? (
-                            <Tile>
-                                <Stack gap={4}>
-                                    <div className="spp-row spp-row--between">
-                                        <p className="spp-section-title">Scanned Materials</p>
-                                        <Tag type="blue" size="sm">{scannedItems.length}</Tag>
-                                    </div>
+                            <Tile className="spp-panel spp-panel--flex">
+                                <div className="spp-panel-header">
+                                    <h3 className="spp-panel-header__title">Scanned Materials</h3>
+                                    <Tag type="blue" size="sm">{scannedItems.length}</Tag>
+                                </div>
+                                <div className="spp-panel-body spp-panel-body--scroll">
                                     <div className="spp-scroll">
                                         <StructuredListWrapper>
                                             <StructuredListHead>
@@ -1131,7 +1153,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                                             </StructuredListBody>
                                         </StructuredListWrapper>
                                     </div>
-                                </Stack>
+                                </div>
                             </Tile>
                         ) : (
                             <div className="spp-empty-state">
