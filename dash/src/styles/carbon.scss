@@ -373,4 +373,20 @@
     padding: spacing.$spacing-07;
     text-align: center;
   }
+
+  /*
+   * Compact variant: for a .spp-empty-state placed as ONE OF SEVERAL
+   * siblings in a flex column (e.g. a "no rows yet" placeholder sitting
+   * before an always-rendered panel like BOMPanel), rather than as the
+   * sole content of its container. block-size: 100% there claims nearly
+   * all of the shared parent's height (since it has no flex-grow of its
+   * own, height:100% is used as its flex-basis), leaving a flex:1 1 auto
+   * sibling with ~0px to grow into — sibling renders but is invisible.
+   * This variant sizes to its own content instead, so siblings get their
+   * fair share of the remaining space.
+   */
+  .spp-empty-state--compact {
+    block-size: auto;
+    padding: spacing.$spacing-05;
+  }
 }
