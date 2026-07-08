@@ -56,14 +56,23 @@
    * Semantic type helpers for the process-screen kit. Carbon v11 ships no
    * type utility classes; these expose two blessed styles so screens never
    * hand-roll font sizes or letter-spacing. Colors stay on theme tokens.
+   *
+   * Deliberately off the 'compact' type family (heading-compact-*,
+   * body-compact-01, label-01 alone stay at 12-16px with tight line-height
+   * meant for dense, mouse-driven desktop admin UI — Carbon's own type
+   * guidance reserves it for data tables and condensed lists). These are
+   * full-screen tablet kiosks read one-handed, at arm's length, in factory
+   * light and often through safety glasses, so every token below is the
+   * roomier default/productive step: same or larger font-size, and always
+   * more line-height, than its compact counterpart.
    */
   .spp-section-title {
-    @include type.type-style('heading-compact-02');
+    @include type.type-style('heading-03');
     color: theme.$text-primary;
   }
 
   .spp-text-secondary {
-    @include type.type-style('body-compact-01');
+    @include type.type-style('body-01');
     color: theme.$text-secondary;
   }
 
@@ -106,12 +115,12 @@
   }
 
   .spp-process-header__title {
-    @include type.type-style('heading-compact-02');
+    @include type.type-style('heading-03');
     color: theme.$text-primary;
   }
 
   .spp-process-header__subtitle {
-    @include type.type-style('label-01');
+    @include type.type-style('label-02');
     color: theme.$text-secondary;
   }
 
@@ -137,7 +146,7 @@
   }
 
   .spp-process-footer {
-    @include type.type-style('label-01');
+    @include type.type-style('label-02');
 
     display: flex;
     align-items: center;
@@ -223,12 +232,12 @@
   }
 
   .spp-kv__label {
-    @include type.type-style('label-01');
+    @include type.type-style('label-02');
     color: theme.$text-secondary;
   }
 
   .spp-kv__value {
-    @include type.type-style('body-compact-01');
+    @include type.type-style('body-02');
     color: theme.$text-primary;
   }
 
@@ -294,12 +303,12 @@
   }
 
   .spp-panel-header__title {
-    @include type.type-style('heading-compact-02');
+    @include type.type-style('heading-03');
     color: theme.$text-primary;
   }
 
   .spp-panel-header__meta {
-    @include type.type-style('label-01');
+    @include type.type-style('label-02');
     color: theme.$text-secondary;
   }
 
