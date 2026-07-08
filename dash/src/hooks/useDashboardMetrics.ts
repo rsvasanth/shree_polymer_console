@@ -146,7 +146,8 @@ export function useDashboardMetrics(): DashboardMetrics {
     const processBreakdownData = useMemo<ProcessBreakdownBar[]>(() => {
         const counts = new Map<string, number>()
         logs.forEach((log) => {
-            counts.set(log.process_code, (counts.get(log.process_code) || 0) + 1)
+            const processCode = log.process_code || 'unknown'
+            counts.set(processCode, (counts.get(processCode) || 0) + 1)
         })
         return [...counts.entries()]
             .map(([processCode, value]) => {
