@@ -166,6 +166,23 @@
     }
   }
 
+  /*
+   * For a footerActions bar that also needs leading content (e.g. a
+   * validation warning) alongside the anchored ButtonSet. flex: 1 1 auto
+   * lets this row claim the full footer width from its flex-end parent,
+   * so space-between can push the leading content left and the actions
+   * right — a bare child of .spp-process-footer-actions has no width of
+   * its own to distribute space-between across.
+   */
+  .spp-footer-actions-row {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: spacing.$spacing-04;
+    padding-inline: spacing.$spacing-05;
+  }
+
   /* ── Generic layout ── */
   .spp-row {
     display: flex;
@@ -310,6 +327,29 @@
     gap: spacing.$spacing-04;
   }
 
+  /*
+   * Shrink-to-fit table column. Carbon's Table uses table-layout: auto,
+   * which sizes each column to its WIDEST cell across every row. An
+   * "Actions" column with variable button combinations (e.g. "View +
+   * Synced" vs "Edit + Create Work Orders + Cancel Plan") gets sized to
+   * its widest row, leaving a large dead-space gap after the buttons on
+   * every narrower row. inline-size: 1% hints the browser's auto-layout
+   * algorithm to treat this column as flexible/minimal; white-space:
+   * nowrap keeps its content from wrapping so it still sizes to fit.
+   *
+   * Carbon ships its own `.cds--data-table th:last-of-type { inline-size:
+   * auto }` — the Actions column is always the last one, and that rule's
+   * specificity (0,2,1: one class + one pseudo-class + one type) beats a
+   * bare `.spp-col-fit` class (0,1,0), silently discarding this hint. The
+   * compound selector below matches Carbon's own specificity so this
+   * rule's later position in the same @layer wins the tie.
+   */
+  .cds--data-table th.spp-col-fit,
+  .cds--data-table td.spp-col-fit {
+    inline-size: 1%;
+    white-space: nowrap;
+  }
+
   /* Main content region under the fixed UI Shell header ($spacing-09 = 3rem). */
   .spp-app-content {
     block-size: calc(100vh - #{spacing.$spacing-09});
@@ -349,5 +389,21 @@
     block-size: 100%;
     padding: spacing.$spacing-07;
     text-align: center;
+  }
+
+  /*
+   * Compact variant: for a .spp-empty-state placed as ONE OF SEVERAL
+   * siblings in a flex column (e.g. a "no rows yet" placeholder sitting
+   * before an always-rendered panel like BOMPanel), rather than as the
+   * sole content of its container. block-size: 100% there claims nearly
+   * all of the shared parent's height (since it has no flex-grow of its
+   * own, height:100% is used as its flex-basis), leaving a flex:1 1 auto
+   * sibling with ~0px to grow into — sibling renders but is invisible.
+   * This variant sizes to its own content instead, so siblings get their
+   * fair share of the remaining space.
+   */
+  .spp-empty-state--compact {
+    block-size: auto;
+    padding: spacing.$spacing-05;
   }
 }

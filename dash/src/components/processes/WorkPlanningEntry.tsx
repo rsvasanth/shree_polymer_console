@@ -599,7 +599,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                     <TableHeader>Supervisor</TableHeader>
                                     <TableHeader>Reference ID</TableHeader>
                                     <TableHeader>Status</TableHeader>
-                                    <TableHeader>Actions</TableHeader>
+                                    <TableHeader className="spp-col-fit">Actions</TableHeader>
                                 </TableRow>
                             </TableHead>
                             <TableBody>
@@ -886,7 +886,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                     <TableHeader>Lot number</TableHeader>
                                     <TableHeader>Job card</TableHeader>
                                     <TableHeader>Planned qty</TableHeader>
-                                    <TableHeader aria-label="Row actions" />
+                                    <TableHeader className="spp-col-fit" aria-label="Row actions" />
                                 </TableRow>
                             </TableHead>
                             <TableBody>

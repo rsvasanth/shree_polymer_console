@@ -1156,7 +1156,7 @@ export function MasterBatchMixingEntry({ processCode, onComplete, onCancel }: Ma
                                 </div>
                             </Tile>
                         ) : (
-                            <div className="spp-empty-state">
+                            <div className="spp-empty-state spp-empty-state--compact">
                                 <p className="spp-text-secondary">No items scanned yet</p>
                             </div>
                         )}

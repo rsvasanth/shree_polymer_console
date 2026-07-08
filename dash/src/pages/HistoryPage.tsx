@@ -281,7 +281,7 @@ export default function HistoryPage() {
                                         <TableHeader>Submission</TableHeader>
                                         <TableHeader>Status</TableHeader>
                                         <TableHeader>ERP Document</TableHeader>
-                                        <TableHeader>Actions</TableHeader>
+                                        <TableHeader className="spp-col-fit">Actions</TableHeader>
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
