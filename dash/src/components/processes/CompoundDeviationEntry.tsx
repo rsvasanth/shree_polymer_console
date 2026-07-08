@@ -523,7 +523,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                             disabled={isSubmitting || !approverName || !reason}
                             renderIcon={CheckmarkFilled}
                         >
-                            Accept — Release for Use
+                            Release for use
                         </Button>
                     </ButtonSet>
                 </div>
