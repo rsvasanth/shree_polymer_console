@@ -166,6 +166,23 @@
     }
   }
 
+  /*
+   * For a footerActions bar that also needs leading content (e.g. a
+   * validation warning) alongside the anchored ButtonSet. flex: 1 1 auto
+   * lets this row claim the full footer width from its flex-end parent,
+   * so space-between can push the leading content left and the actions
+   * right — a bare child of .spp-process-footer-actions has no width of
+   * its own to distribute space-between across.
+   */
+  .spp-footer-actions-row {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: spacing.$spacing-04;
+    padding-inline: spacing.$spacing-05;
+  }
+
   /* ── Generic layout ── */
   .spp-row {
     display: flex;

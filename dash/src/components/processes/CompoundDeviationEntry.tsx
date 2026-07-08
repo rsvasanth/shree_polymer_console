@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useFrappePostCall, useFrappeAuth } from 'frappe-react-sdk'
 import {
     Button,
+    ButtonSet,
     Layer,
     Tag,
     InlineNotification,
@@ -19,7 +20,7 @@ import {
 } from '@carbon/react'
 import {
     User, Chemistry, CheckmarkFilled,
-    WarningFilled, Search, Package, DataBase, WarningAlt, Misuse, Security, Renew,
+    WarningFilled, Search, Package, DataBase, WarningAlt, Misuse, Security, Renew, Box,
 } from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
@@ -485,6 +486,48 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 </Button>
             )}
             onCancel={onCancel}
+            footerActions={compoundInfo ? (
+                <div className="spp-footer-actions-row">
+                    {(!reason || !approverName) && (
+                        <InlineNotification
+                            kind="warning"
+                            lowContrast
+                            hideCloseButton
+                            title="Incomplete"
+                            subtitle="Complete justification and QM approval to enable verdict"
+                        />
+                    )}
+                    <ButtonSet>
+                        <Button
+                            kind="danger"
+                            size="lg"
+                            onClick={() => handleSubmit('Rejected')}
+                            disabled={isSubmitting || !approverName || !reason}
+                            renderIcon={Misuse}
+                        >
+                            Scrap
+                        </Button>
+                        <Button
+                            kind="secondary"
+                            size="lg"
+                            onClick={() => handleSubmit('Rework')}
+                            disabled={isSubmitting || !approverName || !reason}
+                            renderIcon={Renew}
+                        >
+                            Rework
+                        </Button>
+                        <Button
+                            kind="primary"
+                            size="lg"
+                            onClick={() => handleSubmit('Accepted')}
+                            disabled={isSubmitting || !approverName || !reason}
+                            renderIcon={CheckmarkFilled}
+                        >
+                            Accept — Release for Use
+                        </Button>
+                    </ButtonSet>
+                </div>
+            ) : undefined}
             footer={{
                 left: (
                     <>
@@ -661,7 +704,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                     kind="error"
                                     lowContrast
                                     hideCloseButton
-                                    title={`Deviation Sync ${compoundInfo.deviation_sync_status}`}
+                                    title="Deviation sync failed"
                                     subtitle={`A deviation entry was already made for this batch, but sync to ERPNext failed.${compoundInfo.deviation_legacy_error ? ` Legacy Bridge: ${compoundInfo.deviation_legacy_error}` : ''}${compoundInfo.deviation_ops_error ? ` Ops DB: ${compoundInfo.deviation_ops_error}` : ''} Please resolve the data error above and resubmit the deviation below to retry.`}
                                 />
                             )}
@@ -672,32 +715,39 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                 {/* ── Review column ── */}
                                 <div className="spp-fill-column">
 
-                                    {/* Identity Hero */}
-                                    <Tile>
-                                        <Stack gap={4}>
-                                            <div className="spp-row spp-row--between">
-                                                <Stack gap={2}>
-                                                    <span className="spp-kv__label">Batch No.</span>
-                                                    <span className="spp-section-title">{compoundInfo.batch_no}</span>
-                                                    <span className="spp-text-secondary">{compoundInfo.item_code}</span>
-                                                </Stack>
-                                                <Stack gap={2}>
-                                                    <span className="spp-kv__label">Qty</span>
-                                                    <span className="spp-section-title">{compoundInfo.qty} Kg</span>
-                                                </Stack>
-                                            </div>
-                                            <div className="spp-row">
-                                                {compoundInfo.mix_barcode && (
-                                                    <Tag type="outline">Mix: {compoundInfo.mix_barcode}</Tag>
-                                                )}
-                                                {compoundInfo.spp_batch_no && (
-                                                    <Tag type="outline">SPP: {compoundInfo.spp_batch_no}</Tag>
-                                                )}
-                                                {compoundInfo.cavity_no ? (
-                                                    <Tag type="outline">Cavity #{compoundInfo.cavity_no}</Tag>
-                                                ) : null}
-                                            </div>
-                                        </Stack>
+                                    {/* Batch identity */}
+                                    <Tile className="spp-panel">
+                                        <div className="spp-panel-header">
+                                            <h3 className="spp-panel-header__title">
+                                                <Box size={16} /> Batch identity
+                                            </h3>
+                                        </div>
+                                        <div className="spp-panel-body">
+                                            <Stack gap={4}>
+                                                <div className="spp-row spp-row--between">
+                                                    <Stack gap={2}>
+                                                        <span className="spp-kv__label">Batch No.</span>
+                                                        <span className="spp-section-title">{compoundInfo.batch_no}</span>
+                                                        <span className="spp-text-secondary">{compoundInfo.item_code}</span>
+                                                    </Stack>
+                                                    <Stack gap={2}>
+                                                        <span className="spp-kv__label">Qty</span>
+                                                        <span className="spp-section-title">{compoundInfo.qty} Kg</span>
+                                                    </Stack>
+                                                </div>
+                                                <div className="spp-row">
+                                                    {compoundInfo.mix_barcode && (
+                                                        <Tag type="outline">Mix: {compoundInfo.mix_barcode}</Tag>
+                                                    )}
+                                                    {compoundInfo.spp_batch_no && (
+                                                        <Tag type="outline">SPP: {compoundInfo.spp_batch_no}</Tag>
+                                                    )}
+                                                    {compoundInfo.cavity_no ? (
+                                                        <Tag type="outline">Cavity #{compoundInfo.cavity_no}</Tag>
+                                                    ) : null}
+                                                </div>
+                                            </Stack>
+                                        </div>
                                     </Tile>
 
                                     {/* Quality Specifications */}
@@ -827,53 +877,6 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                                         </div>
                                                     </Layer>
                                                 )}
-                                            </Stack>
-
-                                            {/* Step 4 — Verdict */}
-                                            <Stack gap={3}>
-                                                <span className="spp-kv__label">Verdict</span>
-                                                {(!reason || !approverName) && (
-                                                    <InlineNotification
-                                                        kind="warning"
-                                                        lowContrast
-                                                        hideCloseButton
-                                                        title="Incomplete"
-                                                        subtitle="Complete justification and QM approval to enable verdict"
-                                                    />
-                                                )}
-
-                                                {/* Primary path: Accept */}
-                                                <Button
-                                                    kind="primary"
-                                                    size="lg"
-                                                    onClick={() => handleSubmit('Accepted')}
-                                                    disabled={isSubmitting || !approverName || !reason}
-                                                    renderIcon={CheckmarkFilled}
-                                                >
-                                                    Accept — Release for Use
-                                                </Button>
-
-                                                {/* Secondary path */}
-                                                <Button
-                                                    kind="secondary"
-                                                    size="lg"
-                                                    onClick={() => handleSubmit('Rework')}
-                                                    disabled={isSubmitting || !approverName || !reason}
-                                                    renderIcon={Renew}
-                                                >
-                                                    Rework
-                                                </Button>
-
-                                                {/* Destructive path */}
-                                                <Button
-                                                    kind="danger"
-                                                    size="lg"
-                                                    onClick={() => handleSubmit('Rejected')}
-                                                    disabled={isSubmitting || !approverName || !reason}
-                                                    renderIcon={Misuse}
-                                                >
-                                                    Scrap
-                                                </Button>
                                             </Stack>
                                         </Stack>
                                     </div>
