@@ -9212,6 +9212,20 @@ def get_lot_stock_context(scan=None, process_code=None):
     }
 
 
+def _resolve_deflashing_vendor(vendor_code: str) -> dict | None:
+    """Shared lookup: a scanned/stored vendor code -> its Console Deflashing
+    Vendor master record. Code is parsed the same way for a fresh scan
+    ('DF039') and a legacy-style string ('DF039:  SANTHANAKUMARI - SPP INDIA').
+    """
+    if not vendor_code:
+        return None
+    code = str(vendor_code).split(":")[0].strip()
+    return frappe.db.get_value(
+        "Console Deflashing Vendor",
+        {"code": code, "is_active": 1},
+        ["code", "vendor_name", "supplier", "legacy_warehouse"], as_dict=True)
+
+
 @frappe.whitelist()
 def validate_deflashing_vendor_code(vendor_code: str) -> dict:
     """Resolve a scanned vendor code (e.g. 'DF039') to its vendor warehouse.
@@ -9225,13 +9239,9 @@ def validate_deflashing_vendor_code(vendor_code: str) -> dict:
     if not vendor_code:
         return {"ok": False, "error": "Vendor code is empty"}
 
-    code = str(vendor_code).split(":")[0].strip()
-    vendor = frappe.db.get_value(
-        "Console Deflashing Vendor",
-        {"code": code, "is_active": 1},
-        ["code", "vendor_name", "supplier", "legacy_warehouse"], as_dict=True)
+    vendor = _resolve_deflashing_vendor(vendor_code)
     if not vendor:
-        return {"ok": False, "error": f"Unknown deflashing vendor: {code}"}
+        return {"ok": False, "error": f"Unknown deflashing vendor: {vendor_code}"}
 
     # vendor_warehouse* carry the legacy per-vendor warehouse for the legacy leg;
     # supplier is the Ops inventory-dimension value. Fall back to the code.
@@ -9313,7 +9323,7 @@ def validate_deflash_receiving_lot(lot_no: str, accept_mr=False) -> dict:
             "lot_number": lot_no,
             "docstatus": ["!=", 2],
         },
-        ["name", "qty", "product_weight", "vendor_warehouse", "vendor_warehouse_id"],
+        ["name", "qty", "product_weight", "vendor_warehouse", "vendor_warehouse_id", "scan_deflashing_vendor"],
         as_dict=True,
         order_by="creation desc",
     )
@@ -9322,6 +9332,14 @@ def validate_deflash_receiving_lot(lot_no: str, accept_mr=False) -> dict:
         base["qty_despatched_nos"] = flt(cdde.qty)
         base["vendor_warehouse"] = cdde.vendor_warehouse or ""
         base["vendor_warehouse_id"] = cdde.vendor_warehouse_id or ""
+        # The dispatch record only stores the resolved warehouse string, not
+        # the vendor's display name — re-resolve via the code that was
+        # actually scanned at dispatch so Receiving can show the same name.
+        vendor = _resolve_deflashing_vendor(cdde.scan_deflashing_vendor)
+        if vendor:
+            base["vendor_code"] = vendor.code
+            base["vendor_name"] = vendor.vendor_name
+            base["supplier"] = vendor.supplier or vendor.code
     else:
         base["dispatch_reference"] = ""
         base["qty_despatched_nos"] = 0

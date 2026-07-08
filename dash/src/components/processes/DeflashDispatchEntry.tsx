@@ -27,6 +27,7 @@ import { printLabel } from '@/lib/printLabel'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import { ScanSequence } from '@/components/carbon/process/ScanSequence'
+import { DeflashVendorPanel, stripRedundantCodePrefix } from '@/components/shared/DeflashVendorPanel'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
 
 const DEFAULT_TOLERANCE_KG = 0.05  // 50g — legacy convention
@@ -35,6 +36,8 @@ const DEFAULT_TOLERANCE_KG = 0.05  // 50g — legacy convention
 interface VendorInfo {
     vendor_warehouse_id: string
     vendor_warehouse: string
+    vendor_code?: string
+    vendor_name?: string
 }
 
 interface LotInfo {
@@ -114,6 +117,8 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
             setVendor({
                 vendor_warehouse_id: msg.vendor_warehouse_id,
                 vendor_warehouse: msg.vendor_warehouse,
+                vendor_code: msg.vendor_code,
+                vendor_name: msg.vendor_name,
             })
             setTimeout(() => lotInputRef.current?.focus(), 50)
         } catch (err: any) {
@@ -369,7 +374,9 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                                     {
                                         label: 'Deflashing vendor',
                                         secondaryLabel: vendor
-                                            ? `${vendor.vendor_warehouse_id} · ${vendor.vendor_warehouse}`
+                                            ? vendor.vendor_name && vendor.vendor_code
+                                                ? `${vendor.vendor_code} · ${stripRedundantCodePrefix(vendor.vendor_name, vendor.vendor_code)}`
+                                                : vendor.vendor_warehouse_id
                                             : undefined,
                                     },
                                     {
@@ -466,6 +473,13 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                 <div className="spp-fill-column">
                     {lot && vendor && (
                         <Stack gap={5}>
+                            <DeflashVendorPanel
+                                vendorCode={vendor.vendor_code || vendor.vendor_warehouse_id}
+                                vendorName={vendor.vendor_name}
+                                fromLabel={lot.source_warehouse}
+                                toLabel={vendor.vendor_code || vendor.vendor_warehouse_id}
+                            />
+
                             {/* Lot details */}
                             <Tile className="spp-panel">
                                 <div className="spp-panel-header">
