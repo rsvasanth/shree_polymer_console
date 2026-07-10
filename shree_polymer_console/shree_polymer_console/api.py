@@ -11644,17 +11644,18 @@ def orchestrate_work_planning_sync(doc):
         if mould_spec:
             cure_time = mould_spec.cure_time
             noof_cavities = mould_spec.noof_cavities
-            # PMD.naming_id is the legacy Mould-Specification-style id
-            # ("MLD-5003-I-T5003") that Legacy Work Planning validates against.
-            # (PMD.name is an integer and PMD.ops_name is a concatenated form —
-            # neither is the legacy identifier.) naming_id can be blank on a
-            # not-yet-resynced mirror row, so reconstruct it from
-            # "<mould_item_name>-<spp_ref>" (the same legacy naming convention)
-            # before falling back to the asset id.
-            legacy_mould_id = mould_spec.naming_id
-            if not legacy_mould_id and mould_spec.mould_item_name and mould_spec.spp_ref:
+            # Legacy Work Planning validates the row against the legacy Mould
+            # Specification NAME, which is "<mould_item_name>-<spp_ref>"
+            # (e.g. "MLD-5044-E-T5044"). Build it from those two fields FIRST —
+            # do NOT prefer PMD.naming_id: Console's own naming rewrites that
+            # field to the "<mould_ref/asset>-<spp_ref>" form
+            # ("ACC-ASS-2021-00151-T5044"), which Legacy does not recognise and
+            # throws "Could not find Row #1: Mould: ...". Only fall back to
+            # naming_id, then the asset id, if the parts are absent.
+            if mould_spec.mould_item_name and mould_spec.spp_ref:
                 legacy_mould_id = f"{mould_spec.mould_item_name}-{mould_spec.spp_ref}"
-            legacy_mould_id = legacy_mould_id or item.mould
+            else:
+                legacy_mould_id = mould_spec.naming_id or item.mould
 
         items.append({
             "item": item.item,
