@@ -1792,6 +1792,25 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     return build_ops_sequence(payload)
 
 
+def _strip_console_batch_for_legacy(items):
+    """Return items with the Console/Ops batch_no removed, for the legacy leg.
+
+    Legacy owns its batch identity: it resolves the compound batch from the
+    scan identity (mix_barcode / spp_batch_number / lot number) via its own
+    Item Bin Mapping -> Sheeting Stock Entry lookup (validate_spp_batch_no /
+    validate_lot_number). The batch_no Console carries is an OPS batch that has
+    no meaning on the legacy site — forwarding it risks the wrong batch being
+    pinned. Live: SHT-20260713-9X15 sent Ops batch "C_7040/26/06/29/015" (0 Kg
+    on legacy) while the real legacy batch "C_7040/26/07/02/013" held 5.07 Kg;
+    the mismatch let legacy fall onto a depleted batch and throw negative
+    stock. Send identity only, never the batch — new dicts, no mutation.
+    """
+    return [
+        {k: v for k, v in (it or {}).items() if k != "batch_no"}
+        for it in (items or [])
+    ]
+
+
 def build_legacy_payload(payload: dict, process_code: str) -> dict:
     """Build the legacy bridge context dict without depending on the Ops actions sequence.
 
@@ -1819,7 +1838,9 @@ def build_legacy_payload(payload: dict, process_code: str) -> dict:
     if process_code == "SHEETING_PROCESS":
         # Prefer items that were already normalised at the top level by the Ops builder;
         # fall back to legacy_payload sub-key if present.
-        ctx["items"] = (
+        # Strip the Ops batch_no — legacy resolves its own compound batch from the
+        # scan identity (see _strip_console_batch_for_legacy).
+        ctx["items"] = _strip_console_batch_for_legacy(
             ctx.get("items")
             or ctx.get("legacy_payload", {}).get("items", [])
         )
@@ -1830,7 +1851,7 @@ def build_legacy_payload(payload: dict, process_code: str) -> dict:
         )
 
     elif process_code == "CUT_BIT_TRANSFER":
-        ctx["items"] = (
+        ctx["items"] = _strip_console_batch_for_legacy(
             ctx.get("items")
             or ctx.get("legacy_payload", {}).get("items", [])
         )
