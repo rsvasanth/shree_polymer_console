@@ -1811,6 +1811,47 @@ def _strip_console_batch_for_legacy(items):
     ]
 
 
+def _strip_console_batch_from_batch_details(batch_details):
+    """Return batch_details with the Console/Ops compound batch (batch_no__)
+    removed from every row, for the legacy leg.
+
+    MPE's batch_details carries batch_no__ — the Ops ERPNext batch id resolved
+    from the Console Stock Cache. That id belongs to Ops and is meaningless on
+    the legacy site (live: MPE-26G14X05 sent Ops batch "C_6122/26/07/07/001",
+    which does not exist on legacy -> "Could not find Batch No"). Legacy resolves
+    its OWN compound batch from the scan identity (bin -> Item Bin Mapping ->
+    spp_batch_number -> Sheeting SE, i.e. validate_lot_number); the bridge's
+    _refresh_stale_compound_batches does the same. Strip batch_no__ so the
+    legacy side always does its own resolution and never pins the Ops batch;
+    keep every identity field (bin, spp_batch_number, compound, qty,
+    consumed__qty, is__consumed, is_balance_bin, ...).
+
+    Accepts a JSON string or a list and returns the SAME type, so downstream
+    json.dumps / bridge parsing is unchanged. New objects, no mutation — the Ops
+    payload (which still needs batch_no__) is untouched.
+    """
+    import json as _json
+
+    if not batch_details:
+        return batch_details
+    was_str = isinstance(batch_details, str)
+    if was_str:
+        try:
+            rows = _json.loads(batch_details or "[]")
+        except (ValueError, TypeError):
+            return batch_details
+    else:
+        rows = batch_details
+    if not isinstance(rows, list):
+        return batch_details
+
+    stripped = [
+        {k: v for k, v in (r or {}).items() if k != "batch_no__"}
+        for r in rows
+    ]
+    return _json.dumps(stripped) if was_str else stripped
+
+
 def build_legacy_payload(payload: dict, process_code: str) -> dict:
     """Build the legacy bridge context dict without depending on the Ops actions sequence.
 
@@ -1855,6 +1896,19 @@ def build_legacy_payload(payload: dict, process_code: str) -> dict:
             ctx.get("items")
             or ctx.get("legacy_payload", {}).get("items", [])
         )
+
+    elif process_code == "MOULDING_PRODUCTION_ENTRY":
+        # Strip the Ops compound batch (batch_no__) from the legacy batch_details.
+        # Legacy resolves its own compound batch from the scan identity; the Ops
+        # batch id is meaningless on legacy and, when forwarded, made legacy pin a
+        # nonexistent batch (live: MPE-26G14X05 -> "Could not find Batch No:
+        # C_6122/26/07/07/001"). See _strip_console_batch_from_batch_details.
+        # The Ops payload keeps batch_no__ (its Manufacture SE needs it) — only
+        # this legacy ctx copy is stripped.
+        if ctx.get("batch_details"):
+            ctx["batch_details"] = _strip_console_batch_from_batch_details(
+                ctx["batch_details"]
+            )
 
     return {
         "payload": ctx,
