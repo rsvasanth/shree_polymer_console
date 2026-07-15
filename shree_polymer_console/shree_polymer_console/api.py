@@ -1792,25 +1792,6 @@ def build_transaction_payload(payload: dict, target_system: str = None) -> dict:
     return build_ops_sequence(payload)
 
 
-def _strip_console_batch_for_legacy(items):
-    """Return items with the Console/Ops batch_no removed, for the legacy leg.
-
-    Legacy owns its batch identity: it resolves the compound batch from the
-    scan identity (mix_barcode / spp_batch_number / lot number) via its own
-    Item Bin Mapping -> Sheeting Stock Entry lookup (validate_spp_batch_no /
-    validate_lot_number). The batch_no Console carries is an OPS batch that has
-    no meaning on the legacy site — forwarding it risks the wrong batch being
-    pinned. Live: SHT-20260713-9X15 sent Ops batch "C_7040/26/06/29/015" (0 Kg
-    on legacy) while the real legacy batch "C_7040/26/07/02/013" held 5.07 Kg;
-    the mismatch let legacy fall onto a depleted batch and throw negative
-    stock. Send identity only, never the batch — new dicts, no mutation.
-    """
-    return [
-        {k: v for k, v in (it or {}).items() if k != "batch_no"}
-        for it in (items or [])
-    ]
-
-
 def _strip_console_batch_from_batch_details(batch_details):
     """Return batch_details with the Console/Ops compound batch (batch_no__)
     removed from every row, for the legacy leg.
@@ -1852,6 +1833,56 @@ def _strip_console_batch_from_batch_details(batch_details):
     return _json.dumps(stripped) if was_str else stripped
 
 
+def _strip_console_batches_from_legacy_ctx(ctx):
+    """Remove the Console/Ops batch identifiers from EVERY location of a legacy
+    payload, for ALL processes.
+
+    Legacy owns its batch identity for every process — it resolves the batch from
+    the scan identity (lot_number / spp_batch_number / mix_barcode) via its own
+    native lookups (validate_lot_number, validate_spp_batch_no, validate_lot,
+    validate_lot_barcode, ...), and the bridge mirrors that. An Ops ERPNext batch
+    id is meaningless on the legacy site and, when forwarded, makes legacy pin a
+    nonexistent/wrong batch (live: MPE-26G14X05 -> "Could not find Batch No:
+    C_6122/26/07/07/001"; sheeting -> Ops batch 0 Kg on legacy -> negative stock).
+
+    Strips (new objects, no mutation of the shared Ops context — the Ops payload
+    is built separately and keeps its batch):
+      - `batch_no`   from every items[] list: top-level ctx["items"], and any
+        nested block that carries items[] (stock_entry_data, legacy_payload, and
+        the per-process *_se blocks: manufacture_se, deflash_dispatch_se,
+        u1_dispatch_se, packing_se, sub_lot_se, ...).
+      - top-level scalar ctx["batch_no"].
+      - `batch_no__` from every ctx["batch_details"] row (MPE; JSON or list).
+    Every identity field is preserved (spp_batch_number, mix_barcode, compound,
+    bin, lot_number, item_code, qty, consumed__qty, ...). Only batch_no /
+    batch_no__ (the ERPNext batch ids) are removed — never an identity field.
+    """
+    def _drop_batch_no(items):
+        return [
+            {k: v for k, v in (it or {}).items() if k != "batch_no"}
+            for it in items
+        ]
+
+    # Top-level items[] (Sheeting / Cut-Bit / Blanking / etc.)
+    if isinstance(ctx.get("items"), list):
+        ctx["items"] = _drop_batch_no(ctx["items"])
+
+    # MPE compound consumption rows carry the Ops batch as batch_no__.
+    if ctx.get("batch_details"):
+        ctx["batch_details"] = _strip_console_batch_from_batch_details(ctx["batch_details"])
+
+    # Top-level scalar batch_no (some SE-style payloads set it at the root).
+    ctx.pop("batch_no", None)
+
+    # Any nested block with an items[] list — stock_entry_data, legacy_payload,
+    # and the per-process *_se envelopes (deflash/u1/packing/sub_lot/...).
+    for key, val in list(ctx.items()):
+        if isinstance(val, dict) and isinstance(val.get("items"), list):
+            ctx[key] = {**val, "items": _drop_batch_no(val["items"])}
+
+    return ctx
+
+
 def build_legacy_payload(payload: dict, process_code: str) -> dict:
     """Build the legacy bridge context dict without depending on the Ops actions sequence.
 
@@ -1877,11 +1908,9 @@ def build_legacy_payload(payload: dict, process_code: str) -> dict:
 
     # Per-process item hoisting so the bridge's Path1 (payload.get("items")) works.
     if process_code == "SHEETING_PROCESS":
-        # Prefer items that were already normalised at the top level by the Ops builder;
-        # fall back to legacy_payload sub-key if present.
-        # Strip the Ops batch_no — legacy resolves its own compound batch from the
-        # scan identity (see _strip_console_batch_for_legacy).
-        ctx["items"] = _strip_console_batch_for_legacy(
+        # Prefer items that were already normalised at the top level by the Ops
+        # builder; fall back to the legacy_payload sub-key if present.
+        ctx["items"] = (
             ctx.get("items")
             or ctx.get("legacy_payload", {}).get("items", [])
         )
@@ -1892,23 +1921,15 @@ def build_legacy_payload(payload: dict, process_code: str) -> dict:
         )
 
     elif process_code == "CUT_BIT_TRANSFER":
-        ctx["items"] = _strip_console_batch_for_legacy(
+        ctx["items"] = (
             ctx.get("items")
             or ctx.get("legacy_payload", {}).get("items", [])
         )
 
-    elif process_code == "MOULDING_PRODUCTION_ENTRY":
-        # Strip the Ops compound batch (batch_no__) from the legacy batch_details.
-        # Legacy resolves its own compound batch from the scan identity; the Ops
-        # batch id is meaningless on legacy and, when forwarded, made legacy pin a
-        # nonexistent batch (live: MPE-26G14X05 -> "Could not find Batch No:
-        # C_6122/26/07/07/001"). See _strip_console_batch_from_batch_details.
-        # The Ops payload keeps batch_no__ (its Manufacture SE needs it) — only
-        # this legacy ctx copy is stripped.
-        if ctx.get("batch_details"):
-            ctx["batch_details"] = _strip_console_batch_from_batch_details(
-                ctx["batch_details"]
-            )
+    # UNIVERSAL: no Console/Ops batch id goes to legacy for ANY process. Legacy
+    # resolves its own batch from the scan identity via its native lookups; the
+    # Ops batch is meaningless there (see _strip_console_batches_from_legacy_ctx).
+    ctx = _strip_console_batches_from_legacy_ctx(ctx)
 
     return {
         "payload": ctx,
