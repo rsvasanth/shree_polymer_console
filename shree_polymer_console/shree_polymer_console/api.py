@@ -1931,6 +1931,30 @@ def build_legacy_payload(payload: dict, process_code: str) -> dict:
     # Ops batch is meaningless there (see _strip_console_batches_from_legacy_ctx).
     ctx = _strip_console_batches_from_legacy_ctx(ctx)
 
+    # UNIVERSAL: translate the top-level Ops `warehouse` field to its Legacy
+    # counterpart using the Console Process Template. The template is the source
+    # of truth for BOTH Ops and Legacy warehouses per (process_code, purpose).
+    # config.legacy_source_warehouse is already hoisted onto source_warehouse
+    # above (line 1904), but the payload's `warehouse` field is passed through
+    # unchanged — the bridge's populate_* functions then read the Ops warehouse
+    # verbatim on legacy (live: SUB_LOT_PROCESS payloads carry warehouse
+    # "F1 -  Store - SPP" or "F2 - Store - SPP", the Ops names; the bridge's
+    # populate_sub_lot_fields wrote them onto the legacy Sub Lot Creation.warehouse
+    # verbatim, which then made the SED batch_no lookup fail on legacy ->
+    # batch_no=None -> native make_repack_entry TypeError -> destructive rollback
+    # cascade wiping the parent doc). Match by (process_code, ops_warehouse) so a
+    # process with multiple Ops warehouses (SUB_LOT has F1 and F2, both mapping
+    # to U2 legacy) resolves the correct pairing.
+    ops_wh = ctx.get("warehouse")
+    if ops_wh:
+        legacy_wh = (
+            _template_legacy_warehouse(process_code, "Source", ops_warehouse=ops_wh)
+            or _template_legacy_warehouse(process_code, "Target", ops_warehouse=ops_wh)
+            or cfg.get("legacy_source_warehouse")
+        )
+        if legacy_wh and legacy_wh != ops_wh:
+            ctx["warehouse"] = legacy_wh
+
     return {
         "payload": ctx,
         "process_type": _get_legacy_bridge_process_type(process_code),
@@ -4452,6 +4476,33 @@ def _template_warehouse(process_code, purpose, fallback=None):
         rows = None
     if rows and rows[0].get("ops_warehouse"):
         return rows[0]["ops_warehouse"]
+    return fallback
+
+
+def _template_legacy_warehouse(process_code, purpose, ops_warehouse=None, fallback=None):
+    """Read the Legacy warehouse for a purpose from the Console Process Template
+    — the counterpart of `_template_warehouse`, resolving the Legacy side of the
+    same template row. This is what makes the template the SINGLE source of truth
+    for both Ops AND Legacy warehouses per (process_code, purpose).
+
+    A process may have multiple rows for the same purpose (e.g. SUB_LOT_PROCESS
+    has two Source rows: F1/F2 Ops -> U2 Legacy). When ops_warehouse is provided,
+    match on it too so the correct Legacy pairing is returned; otherwise return
+    the first row for that purpose. Falls back to `fallback` when the template
+    isn't seeded or the row lacks a legacy_warehouse (matching
+    _template_warehouse's contract)."""
+    try:
+        filters = {"parent": process_code, "parenttype": "Console Process Template", "purpose": purpose}
+        if ops_warehouse:
+            filters["ops_warehouse"] = ops_warehouse
+        rows = frappe.get_all(
+            "Console Process Warehouse",
+            filters=filters,
+            fields=["legacy_warehouse"], limit=1)
+    except Exception:
+        rows = None
+    if rows and rows[0].get("legacy_warehouse"):
+        return rows[0]["legacy_warehouse"]
     return fallback
 
 
