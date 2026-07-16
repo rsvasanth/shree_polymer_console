@@ -26,6 +26,7 @@ import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import { ScanSequence } from '@/components/carbon/process/ScanSequence'
 import { PayloadTable } from '@/components/carbon/process/PayloadTable'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
+import { comboBoxContainsFilter } from '../../lib/utils'
 
 interface BlankingDraftItem {
     id: string; // Unique UI ID
@@ -389,6 +390,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                             titleText="Operator"
                             items={employeeItems}
                             itemToString={(item: any) => item?.label ?? ''}
+                            shouldFilterItem={comboBoxContainsFilter}
                             selectedItem={operator ? employeeItems.find((i: any) => i.id === operator) ?? null : null}
                             onChange={({ selectedItem }: any) => {
                                 if (selectedItem) setOperator(selectedItem.id)
@@ -402,6 +404,7 @@ export function BlankingDCEntry({ processCode, onComplete, onCancel }: ProcessCo
                             helperText={itemLocked ? 'Locked while draft rows exist' : undefined}
                             items={itemItems}
                             itemToString={(item: any) => item?.label ?? ''}
+                            shouldFilterItem={comboBoxContainsFilter}
                             selectedItem={itemToProduce ? itemItems.find((i: any) => i.id === itemToProduce) ?? null : null}
                             onChange={({ selectedItem }: any) => {
                                 if (selectedItem) setItemToProduce(selectedItem.id)
