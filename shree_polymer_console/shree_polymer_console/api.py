@@ -1128,22 +1128,43 @@ def get_available_moulds(item_code=None) -> list:
     moulds — used for browse / lookup screens, not for production binding.
     """
     try:
+        # PMD is the authoritative mould→item mapping. Console Asset only
+        # provides the display asset_name/item_name — the PMD carries the
+        # business fields (spp_ref, mould_status, mould_item_name, naming_id).
+        #
+        # Join key contract: PMD.mould_ref stores the Ops Asset autoname
+        # (e.g. "ACC-ASS-2024-00058"). Console Asset.name follows autoname =
+        # field:asset_name, so once _sync_assets runs, the doc name becomes the
+        # canonical asset_name (e.g. "MLD-9149-A") and the Ops autoname moves
+        # to ca.ops_name. Earlier stub rows created by lazy paths still keep
+        # ca.name = Ops autoname. Match on EITHER key so the join finds the
+        # Console Asset in both states:
+        #     ca.name = pmd.mould_ref  (pre-rename / stub)
+        #  OR ca.ops_name = pmd.mould_ref  (post-rename to canonical asset_name)
+        #
+        # LEFT JOIN + COALESCE so a PMD whose Console Asset mirror really is
+        # missing still shows up — Console Asset gaps become a data problem to
+        # reconcile, not a Work Planning blocker. Without any of this, the JOIN
+        # silently hid valid moulds and Work Planning showed "No moulds
+        # configured for this item" even when the PMD was fine (live: T9149 has
+        # ACTIVE PMD #7175 with mould_ref = ACC-ASS-2024-00058, while the
+        # Console Asset was already renamed to MLD-9149-A).
         if item_code:
-            # Use Product Mould Definition as the authoritative mould→item mapping.
-            # Console Asset.item_code is historically set to the mould name itself
-            # (not the production item), so querying via the PMD relation is reliable.
             return frappe.db.sql("""
                 SELECT DISTINCT
-                    ca.name,
-                    ca.asset_name,
-                    COALESCE(NULLIF(pmd.mould_item_name, ''), NULLIF(pmd.naming_id, ''), ca.asset_name)
-                                     AS spec_name,
-                    pmd.spp_ref      AS item_code,
+                    COALESCE(ca.name, pmd.mould_ref)                AS name,
+                    COALESCE(ca.asset_name, pmd.mould_ref)          AS asset_name,
+                    COALESCE(NULLIF(pmd.mould_item_name, ''),
+                             NULLIF(pmd.naming_id, ''),
+                             ca.asset_name,
+                             pmd.mould_ref)                         AS spec_name,
+                    pmd.spp_ref                                     AS item_code,
                     ca.item_name,
                     pmd.mould_status
-                FROM `tabConsole Asset` ca
-                INNER JOIN `tabConsole Product Mould Definition` pmd
-                    ON pmd.mould_ref = ca.name
+                FROM `tabConsole Product Mould Definition` pmd
+                LEFT JOIN `tabConsole Asset` ca
+                    ON ca.name = pmd.mould_ref
+                    OR ca.ops_name = pmd.mould_ref
                 WHERE pmd.spp_ref      = %(item_code)s
                   AND pmd.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
                 ORDER BY
@@ -1154,16 +1175,19 @@ def get_available_moulds(item_code=None) -> list:
         # No item filter — full list of ACTIVE/SPARE/DEV moulds.
         return frappe.db.sql("""
             SELECT DISTINCT
-                ca.name,
-                ca.asset_name,
-                COALESCE(NULLIF(pmd.mould_item_name, ''), NULLIF(pmd.naming_id, ''), ca.asset_name)
-                                 AS spec_name,
-                ca.item_code,
+                COALESCE(ca.name, pmd.mould_ref)                AS name,
+                COALESCE(ca.asset_name, pmd.mould_ref)          AS asset_name,
+                COALESCE(NULLIF(pmd.mould_item_name, ''),
+                         NULLIF(pmd.naming_id, ''),
+                         ca.asset_name,
+                         pmd.mould_ref)                         AS spec_name,
+                COALESCE(ca.item_code, pmd.spp_ref)             AS item_code,
                 ca.item_name,
                 pmd.mould_status
-            FROM `tabConsole Asset` ca
-            INNER JOIN `tabConsole Product Mould Definition` pmd
-                ON pmd.mould_ref = ca.name
+            FROM `tabConsole Product Mould Definition` pmd
+            LEFT JOIN `tabConsole Asset` ca
+                ON ca.name = pmd.mould_ref
+                OR ca.ops_name = pmd.mould_ref
             WHERE pmd.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
             ORDER BY spec_name
         """, as_dict=True)
