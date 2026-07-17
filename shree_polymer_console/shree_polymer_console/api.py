@@ -1131,15 +1131,24 @@ def get_available_moulds(item_code=None) -> list:
         # PMD is the authoritative mould→item mapping. Console Asset only
         # provides the display asset_name/item_name — the PMD carries the
         # business fields (spp_ref, mould_status, mould_item_name, naming_id).
-        # Use LEFT JOIN so a PMD whose Console Asset mirror is missing still
-        # shows up: without this, an out-of-sync Console Asset table silently
-        # hides valid moulds and Work Planning shows "No moulds configured for
-        # this item" even when the PMD is fine (live: T9149 has an ACTIVE PMD
-        # #7175 -> mould_ref ACC-ASS-2024-00058, but that Asset never synced to
-        # Console — 455 of 919 Ops Assets are missing on console.m). Fall back
-        # to PMD.mould_ref for the name/asset_name when Console Asset is absent
-        # so operators can still select the mould; Console Asset gaps become a
-        # data problem to reconcile, not a Work Planning blocker.
+        #
+        # Join key contract: PMD.mould_ref stores the Ops Asset autoname
+        # (e.g. "ACC-ASS-2024-00058"). Console Asset.name follows autoname =
+        # field:asset_name, so once _sync_assets runs, the doc name becomes the
+        # canonical asset_name (e.g. "MLD-9149-A") and the Ops autoname moves
+        # to ca.ops_name. Earlier stub rows created by lazy paths still keep
+        # ca.name = Ops autoname. Match on EITHER key so the join finds the
+        # Console Asset in both states:
+        #     ca.name = pmd.mould_ref  (pre-rename / stub)
+        #  OR ca.ops_name = pmd.mould_ref  (post-rename to canonical asset_name)
+        #
+        # LEFT JOIN + COALESCE so a PMD whose Console Asset mirror really is
+        # missing still shows up — Console Asset gaps become a data problem to
+        # reconcile, not a Work Planning blocker. Without any of this, the JOIN
+        # silently hid valid moulds and Work Planning showed "No moulds
+        # configured for this item" even when the PMD was fine (live: T9149 has
+        # ACTIVE PMD #7175 with mould_ref = ACC-ASS-2024-00058, while the
+        # Console Asset was already renamed to MLD-9149-A).
         if item_code:
             return frappe.db.sql("""
                 SELECT DISTINCT
@@ -1155,6 +1164,7 @@ def get_available_moulds(item_code=None) -> list:
                 FROM `tabConsole Product Mould Definition` pmd
                 LEFT JOIN `tabConsole Asset` ca
                     ON ca.name = pmd.mould_ref
+                    OR ca.ops_name = pmd.mould_ref
                 WHERE pmd.spp_ref      = %(item_code)s
                   AND pmd.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
                 ORDER BY
@@ -1177,6 +1187,7 @@ def get_available_moulds(item_code=None) -> list:
             FROM `tabConsole Product Mould Definition` pmd
             LEFT JOIN `tabConsole Asset` ca
                 ON ca.name = pmd.mould_ref
+                OR ca.ops_name = pmd.mould_ref
             WHERE pmd.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
             ORDER BY spec_name
         """, as_dict=True)
