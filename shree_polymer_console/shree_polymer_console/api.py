@@ -1128,22 +1128,33 @@ def get_available_moulds(item_code=None) -> list:
     moulds — used for browse / lookup screens, not for production binding.
     """
     try:
+        # PMD is the authoritative mould→item mapping. Console Asset only
+        # provides the display asset_name/item_name — the PMD carries the
+        # business fields (spp_ref, mould_status, mould_item_name, naming_id).
+        # Use LEFT JOIN so a PMD whose Console Asset mirror is missing still
+        # shows up: without this, an out-of-sync Console Asset table silently
+        # hides valid moulds and Work Planning shows "No moulds configured for
+        # this item" even when the PMD is fine (live: T9149 has an ACTIVE PMD
+        # #7175 -> mould_ref ACC-ASS-2024-00058, but that Asset never synced to
+        # Console — 455 of 919 Ops Assets are missing on console.m). Fall back
+        # to PMD.mould_ref for the name/asset_name when Console Asset is absent
+        # so operators can still select the mould; Console Asset gaps become a
+        # data problem to reconcile, not a Work Planning blocker.
         if item_code:
-            # Use Product Mould Definition as the authoritative mould→item mapping.
-            # Console Asset.item_code is historically set to the mould name itself
-            # (not the production item), so querying via the PMD relation is reliable.
             return frappe.db.sql("""
                 SELECT DISTINCT
-                    ca.name,
-                    ca.asset_name,
-                    COALESCE(NULLIF(pmd.mould_item_name, ''), NULLIF(pmd.naming_id, ''), ca.asset_name)
-                                     AS spec_name,
-                    pmd.spp_ref      AS item_code,
+                    COALESCE(ca.name, pmd.mould_ref)                AS name,
+                    COALESCE(ca.asset_name, pmd.mould_ref)          AS asset_name,
+                    COALESCE(NULLIF(pmd.mould_item_name, ''),
+                             NULLIF(pmd.naming_id, ''),
+                             ca.asset_name,
+                             pmd.mould_ref)                         AS spec_name,
+                    pmd.spp_ref                                     AS item_code,
                     ca.item_name,
                     pmd.mould_status
-                FROM `tabConsole Asset` ca
-                INNER JOIN `tabConsole Product Mould Definition` pmd
-                    ON pmd.mould_ref = ca.name
+                FROM `tabConsole Product Mould Definition` pmd
+                LEFT JOIN `tabConsole Asset` ca
+                    ON ca.name = pmd.mould_ref
                 WHERE pmd.spp_ref      = %(item_code)s
                   AND pmd.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
                 ORDER BY
@@ -1154,16 +1165,18 @@ def get_available_moulds(item_code=None) -> list:
         # No item filter — full list of ACTIVE/SPARE/DEV moulds.
         return frappe.db.sql("""
             SELECT DISTINCT
-                ca.name,
-                ca.asset_name,
-                COALESCE(NULLIF(pmd.mould_item_name, ''), NULLIF(pmd.naming_id, ''), ca.asset_name)
-                                 AS spec_name,
-                ca.item_code,
+                COALESCE(ca.name, pmd.mould_ref)                AS name,
+                COALESCE(ca.asset_name, pmd.mould_ref)          AS asset_name,
+                COALESCE(NULLIF(pmd.mould_item_name, ''),
+                         NULLIF(pmd.naming_id, ''),
+                         ca.asset_name,
+                         pmd.mould_ref)                         AS spec_name,
+                COALESCE(ca.item_code, pmd.spp_ref)             AS item_code,
                 ca.item_name,
                 pmd.mould_status
-            FROM `tabConsole Asset` ca
-            INNER JOIN `tabConsole Product Mould Definition` pmd
-                ON pmd.mould_ref = ca.name
+            FROM `tabConsole Product Mould Definition` pmd
+            LEFT JOIN `tabConsole Asset` ca
+                ON ca.name = pmd.mould_ref
             WHERE pmd.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
             ORDER BY spec_name
         """, as_dict=True)
