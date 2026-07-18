@@ -1150,27 +1150,52 @@ def get_available_moulds(item_code=None) -> list:
         # ACTIVE PMD #7175 with mould_ref = ACC-ASS-2024-00058, while the
         # Console Asset was already renamed to MLD-9149-A).
         if item_code:
-            return frappe.db.sql("""
-                SELECT DISTINCT
-                    COALESCE(ca.name, pmd.mould_ref)                AS name,
-                    COALESCE(ca.asset_name, pmd.mould_ref)          AS asset_name,
-                    COALESCE(NULLIF(pmd.mould_item_name, ''),
-                             NULLIF(pmd.naming_id, ''),
-                             ca.asset_name,
-                             pmd.mould_ref)                         AS spec_name,
-                    pmd.spp_ref                                     AS item_code,
-                    ca.item_name,
-                    pmd.mould_status
-                FROM `tabConsole Product Mould Definition` pmd
-                LEFT JOIN `tabConsole Asset` ca
-                    ON ca.name = pmd.mould_ref
-                    OR ca.ops_name = pmd.mould_ref
-                WHERE pmd.spp_ref      = %(item_code)s
-                  AND pmd.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
-                ORDER BY
-                    FIELD(pmd.mould_status, 'ACTIVE', 'SPARE', 'DEV'),
-                    spec_name
-            """, {"item_code": item_code}, as_dict=True)
+            def _query(spp):
+                return frappe.db.sql("""
+                    SELECT DISTINCT
+                        COALESCE(ca.name, pmd.mould_ref)                AS name,
+                        COALESCE(ca.asset_name, pmd.mould_ref)          AS asset_name,
+                        COALESCE(NULLIF(pmd.mould_item_name, ''),
+                                 NULLIF(pmd.naming_id, ''),
+                                 ca.asset_name,
+                                 pmd.mould_ref)                         AS spec_name,
+                        pmd.spp_ref                                     AS item_code,
+                        ca.item_name,
+                        pmd.mould_status
+                    FROM `tabConsole Product Mould Definition` pmd
+                    LEFT JOIN `tabConsole Asset` ca
+                        ON ca.name = pmd.mould_ref
+                        OR ca.ops_name = pmd.mould_ref
+                    WHERE pmd.spp_ref      = %(item_code)s
+                      AND pmd.mould_status IN ('ACTIVE', 'SPARE', 'DEV')
+                    ORDER BY
+                        FIELD(pmd.mould_status, 'ACTIVE', 'SPARE', 'DEV'),
+                        spec_name
+                """, {"item_code": spp}, as_dict=True)
+
+            # Try the item_code as sent, then trial/dev prefix variants. A trial
+            # or dev item (Console Item name "t.T5136" / "dev.T5136", item_name
+            # "Gasket - 3 inch") shares the base item's mould: its PMD is
+            # registered against the BASE spp_ref ("T5136"), not the prefixed
+            # name. Without this, selecting the trial item in Work Planning shows
+            # "No moulds configured for this item" even though the mould exists
+            # (live: t.T5136 -> 0 rows, T5136 -> 1 row). Mirrors the same
+            # t./dev. prefix-candidate resolution get_available_items already
+            # does for default_bom.
+            candidates = [item_code]
+            if item_code.startswith("t."):
+                candidates.append(item_code[2:])
+            elif item_code.startswith("dev."):
+                candidates.append(item_code[4:])
+            else:
+                candidates.append(f"t.{item_code}")
+                candidates.append(f"dev.{item_code}")
+
+            for cand in candidates:
+                rows = _query(cand)
+                if rows:
+                    return rows
+            return []
 
         # No item filter — full list of ACTIVE/SPARE/DEV moulds.
         return frappe.db.sql("""
