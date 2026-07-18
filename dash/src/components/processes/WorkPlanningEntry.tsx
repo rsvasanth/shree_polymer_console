@@ -522,6 +522,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                 icon={Tools}
                 title="Work Planning"
                 subtitle="Saved Draft Plans"
+                bodyScrollable
                 primaryAction={{
                     label: 'New Plan',
                     onClick: handleCreateNew,
@@ -723,6 +724,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
             icon={Tools}
             title={editingPlanName ? 'Edit Plan' : 'New Plan'}
             subtitle={referenceId}
+            bodyScrollable
             date={date}
             onDateChange={setDate}
             canEditDateTime={true}
