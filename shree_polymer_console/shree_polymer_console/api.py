@@ -11808,6 +11808,35 @@ def submit_work_planning(reference_id_or_name: str) -> dict:
         return {"status": "Error", "error": str(e)}
 
 
+def _map_jc_results_to_rows(valid_row_indexes, remote_results, n_doc_items):
+    """Map Ops ``create_jc_{i}`` results back to their ORIGINAL Console child row.
+
+    ``valid_items`` is a filtered subset of ``doc.items`` — lines whose Ops BOM
+    has no operations are dropped before the Ops sequence is built — so the
+    valid-item index ``i`` is NOT the child-row position once any earlier line
+    was skipped. ``valid_row_indexes[i]`` carries the real ``doc.items`` index of
+    the i-th synced line; Ops returns the job card for that line under step
+    ``create_jc_{i}``.
+
+    Returns ``[(doc_row_index, job_card_name), ...]`` for rows in range.
+
+    Using ``i`` directly against ``doc.items`` stapled each returned Job Card onto
+    the wrong row and orphaned the trailing rows (live: WP-2026-00136 — T5036's
+    row displayed T5136's card, and T4012 TI / T2439 showed none while their
+    cards sat on earlier rows).
+    """
+    out = []
+    remote_results = remote_results or {}
+    for i, doc_idx in enumerate(valid_row_indexes):
+        step = remote_results.get(f"create_jc_{i}")
+        if not step:
+            continue
+        jc_name = step.get("name")
+        if jc_name and doc_idx < n_doc_items:
+            out.append((doc_idx, jc_name))
+    return out
+
+
 def orchestrate_work_planning_sync(doc):
     """Start transaction log legs for Work Planning."""
     import json
@@ -11943,7 +11972,8 @@ def orchestrate_work_planning_sync(doc):
 
     skipped_items = []
     valid_items = []
-    for item in items:
+    valid_row_indexes = []  # doc.items index for each valid item (parallel to valid_items)
+    for row_idx, item in enumerate(items):
         bom = item.get("bom")
         # Check Ops BOM via the ops API key stored in Console Device Settings
         try:
@@ -11963,6 +11993,7 @@ def orchestrate_work_planning_sync(doc):
             has_ops = True
         if has_ops:
             valid_items.append(item)
+            valid_row_indexes.append(row_idx)
         else:
             skipped_items.append(item)
             frappe.log_error(
@@ -12123,24 +12154,53 @@ def orchestrate_work_planning_sync(doc):
             # Sequential Enrichment: If Ops succeeded, capture Job Card names for Legacy
             if target["type"] == "Ops" and sync_res.get("status") == "Success":
                 remote_results = sync_res.get("result", {}).get("message", {}).get("results") or {}
+                # Keep valid_items[i]['job_card'] in step with the Ops result (used
+                # by downstream legacy enrichment / any(it.get('job_card')) below).
                 for i, item in enumerate(valid_items):
-                    # Step ID pattern from ops_sequence construction above: create_jc_{i}
-                    jc_step = f"create_jc_{i}"
-                    if jc_step in remote_results:
-                        jc_name = remote_results[jc_step].get("name")
-                        if jc_name:
-                            # Update local list; legacy_payload holds a reference to this list
-                            item["job_card"] = jc_name
-                            # Also update the Console child record for UI visibility
-                            if i < len(doc.items):
-                                doc.items[i].job_card = jc_name
-                                _populate_label_snapshot(doc.items[i], doc.shift_series)
-                                doc.items[i].db_update()
-                            
+                    step = remote_results.get(f"create_jc_{i}")
+                    if step and step.get("name"):
+                        item["job_card"] = step["name"]
+                # Write each Job Card to its ORIGINAL child row. valid_items is a
+                # filtered subset of doc.items, so the valid index i != child-row
+                # position once a line is skipped — map back through the captured
+                # doc.items indexes (see _map_jc_results_to_rows / WP-2026-00136).
+                for doc_idx, jc_name in _map_jc_results_to_rows(
+                    valid_row_indexes, remote_results, len(doc.items)
+                ):
+                    doc.items[doc_idx].job_card = jc_name
+                    _populate_label_snapshot(doc.items[doc_idx], doc.shift_series)
+                    doc.items[doc_idx].db_update()
+
                 # Mark main doc as WO/JC created if we got anything
                 if any(it.get("job_card") for it in items):
                     frappe.db.set_value("Console Work Planning", doc.name, "job_card_wo", 1, update_modified=False)
-            
+
+    # Surface a PARTIAL Ops sync when lines were dropped for having no Ops BOM
+    # operations. The Ops leg still 'succeeds' for the lines it did create, so
+    # apply_bridge_result would aggregate the plan to 'Success' — hiding that N
+    # lines never reached Ops and have no Job Card (live: WP-2026-00136, T5036 +
+    # T9150 silently dropped while the plan read Success). Downgrade to Partial
+    # (only when the Ops leg didn't outright fail) and record the actionable
+    # list. Runs after the leg loop so it wins over apply_bridge_result's
+    # aggregation for the synchronous submit path.
+    if skipped_items:
+        skipped_desc = ", ".join(
+            f"{it.get('item')} ({it.get('bom')})" for it in skipped_items
+        )
+        note = (
+            f"{len(skipped_items)} of {len(items)} line(s) not synced to Ops — "
+            f"their Ops BOM has no operations, so no Work Order / Job Card was "
+            f"created. Add an operation to these Ops BOMs and re-sync: {skipped_desc}"
+        )
+        current = frappe.db.get_value("Console Work Planning", doc.name, "sync_status")
+        if current != "Failed":
+            frappe.db.set_value(
+                "Console Work Planning", doc.name,
+                {"sync_status": "Partial", "ops_error_message": note},
+                update_modified=False,
+            )
+        frappe.db.commit()
+
     return results
 
 
