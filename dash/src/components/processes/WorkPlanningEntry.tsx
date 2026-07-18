@@ -38,6 +38,7 @@ import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import { useUserInfo } from '@/hooks/useUserInfo'
+import { comboBoxContainsFilter } from '@/lib/utils'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -738,6 +739,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                         onChange={({ selectedItem }: any) => {
                             if (selectedItem) setSelectedShift(selectedItem.value)
                         }}
+                        shouldFilterItem={comboBoxContainsFilter}
                         size="sm"
                     />
                     <ComboBox
@@ -750,6 +752,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                         onChange={({ selectedItem }: any) => {
                             if (selectedItem) setSupervisor(selectedItem.value)
                         }}
+                        shouldFilterItem={comboBoxContainsFilter}
                         size="sm"
                     />
                     <Toggle
@@ -797,6 +800,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                         onChange={({ selectedItem }: any) => {
                                             setEditingItem(selectedItem?.value || '')
                                         }}
+                                        shouldFilterItem={comboBoxContainsFilter}
                                         size="lg"
                                     />
                                     <ComboBox
@@ -809,6 +813,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                         onChange={({ selectedItem }: any) => {
                                             setEditingWorkstation(selectedItem?.value || '')
                                         }}
+                                        shouldFilterItem={comboBoxContainsFilter}
                                         size="lg"
                                     />
                                     <div>
@@ -822,6 +827,7 @@ export function WorkPlanningEntry({ processCode, onComplete, onCancel }: Process
                                             onChange={({ selectedItem }: any) => {
                                                 setEditingMould(selectedItem?.value || '')
                                             }}
+                                            shouldFilterItem={comboBoxContainsFilter}
                                             disabled={!editingItem}
                                             size="lg"
                                         />
