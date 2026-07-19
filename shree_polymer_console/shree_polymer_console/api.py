@@ -3400,9 +3400,16 @@ def _resolve_pmd_shell(mould_ref):
     """Resolve (pmd_name, shell_item, shell_weight_gms) for a mould.
 
     Single source of truth: Console Product Mould Definition mirror of Ops PMD.
-    The shell ITEM is the Production Items row with item_group='Shell'; its
-    per-piece WEIGHT is the matching Insert Specification row. Returns
-    (pmd_name, None, 0) when the PMD has no shell.
+    The shell ITEM + its per-piece WEIGHT live together on the Insert
+    Specification row tagged item_group='Shell' — confirmed live: mould
+    MLD-7006-F (item T7006) has production_items=[C_7025/Compound] (no Shell
+    row at all) and insert_specifications=[MSAC7006/Shell/weight=15.18].
+    Checking Production Items first (as this used to) never finds a shell
+    item, so every shelled mould was silently treated as shell-less: the
+    compound requirement was inflated by the shell's own mass (false
+    "Insufficient compound stock" errors) and no shell consume row was ever
+    appended. Production Items is kept as a fallback for any PMD built the
+    other way. Returns (pmd_name, None, 0) when the PMD has no shell.
 
     mould_ref can arrive as the Asset ID (ACC-ASS-...) or the Asset's Item Name
     (MLD-...); PMD stores both, so try mould_item_name first (what MPE /
@@ -3415,6 +3422,15 @@ def _resolve_pmd_shell(mould_ref):
     )
     if not pmd_name:
         return None, None, 0.0
+
+    shell_row = frappe.db.get_value(
+        "Console Product Mould Insert Specification",
+        {"parent": pmd_name, "item_group": "Shell"},
+        ["item_code", "weight"],
+        as_dict=True,
+    )
+    if shell_row and shell_row.item_code:
+        return pmd_name, shell_row.item_code, flt(shell_row.weight)
 
     shell_item = frappe.db.get_value(
         "Console Product Mould Production Item",
