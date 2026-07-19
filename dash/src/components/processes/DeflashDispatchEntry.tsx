@@ -51,6 +51,7 @@ interface LotInfo {
     qty: number
     qty_nos: number
     product_weight: number
+    piece_kgs: number
 }
 
 
@@ -167,6 +168,7 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                 qty: parseFloat(msg.qty) || 0,
                 qty_nos: parseInt(msg.qty_nos) || 0,
                 product_weight: systemWeightKg,
+                piece_kgs: parseFloat(msg.one_no_qty_equal_kgs) || 0,
             })
             const sysNos = parseInt(msg.qty_nos) || 0
             if (sysNos > 0) setQtyOverride(String(sysNos))
@@ -531,7 +533,15 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                                                 min="0"
                                                 step="0.001"
                                                 value={productWeight}
-                                                onChange={(e) => setProductWeight(e.target.value)}
+                                                onChange={(e) => {
+                                                    const v = e.target.value
+                                                    setProductWeight(v)
+                                                    const w = parseFloat(v) || 0
+                                                    const pk = lot?.piece_kgs || 0
+                                                    if (w > 0 && pk > 0) {
+                                                        setQtyOverride(String(Math.round(w / pk)))
+                                                    }
+                                                }}
                                                 placeholder="0.000"
                                             />
                                         </div>
