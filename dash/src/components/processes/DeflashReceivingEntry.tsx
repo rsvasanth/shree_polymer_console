@@ -45,6 +45,7 @@ interface LotInfo {
     batch_no: string
     dispatch_reference: string
     qty_despatched_nos: number
+    dispatched_weight: number
     piece_kgs: number
 }
 
@@ -151,14 +152,15 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
                 batch_no: msg.batch_no || '',
                 dispatch_reference: msg.dispatch_reference || '',
                 qty_despatched_nos: parseFloat(msg.qty_despatched_nos) || 0,
+                dispatched_weight: parseFloat(msg.product_weight) || 0,
                 piece_kgs: parseFloat(msg.one_no_qty_equal_kgs) || 0,
             })
-            const sysWeight = parseFloat(msg.product_weight) || 0
-            if (sysWeight > 0) setProductWeight(sysWeight.toFixed(3))
-            const pieceKg = parseFloat(msg.one_no_qty_equal_kgs) || 0
-            if (sysWeight > 0 && pieceKg > 0) {
-                setQtyReceivedNos(String(Math.round(sysWeight / pieceKg)))
-            }
+            // Leave the editable Product weight + Qty blank: the operator enters
+            // the ACTUAL weighed value here. The dispatched (available) weight is
+            // shown read-only in Lot details for reference, so the two are no
+            // longer conflated in one field.
+            setProductWeight('')
+            setQtyReceivedNos('')
             if (msg.vendor_warehouse_id) {
                 setVendor({
                     vendor_warehouse_id: msg.vendor_warehouse_id,
@@ -228,8 +230,23 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
             setError('Missing vendor or lot')
             return
         }
-        if (parseFloat(productWeight) <= 0) {
-            setError('Product Weight must be greater than zero')
+        const received = parseFloat(productWeight) || 0
+        if (received <= 0) {
+            setError('Received weight must be greater than zero')
+            return
+        }
+        // Deflashing only removes flash (scrap) — the received PRODUCT can never
+        // weigh more than what was dispatched to the vendor. Allowing it drives
+        // the vendor-warehouse FG batch negative on the Ops leg (live: Batch
+        // T26G16X03 negative -0.012 in "Deflashing Vendors - SPP"), failing the
+        // whole submission. Block it here with the dispatched figure so the
+        // operator can re-check the scale, rather than letting Ops reject it.
+        // Tiny float epsilon so an exact-match reading isn't falsely blocked.
+        if (lot.dispatched_weight > 0 && received > lot.dispatched_weight + 1e-6) {
+            setError(
+                `Received weight ${received.toFixed(3)} Kg exceeds the dispatched ${lot.dispatched_weight.toFixed(3)} Kg. ` +
+                `Deflashing can only remove material — re-check the scale.`
+            )
             return
         }
         const payload = generatePayload()
@@ -473,6 +490,16 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
                                                 <StructuredListCell head>Dispatch Ref</StructuredListCell>
                                                 <StructuredListCell>{lot.dispatch_reference || '— not found —'}</StructuredListCell>
                                             </StructuredListRow>
+                                            <StructuredListRow>
+                                                <StructuredListCell head>Dispatched weight</StructuredListCell>
+                                                <StructuredListCell>
+                                                    {lot.dispatched_weight > 0 ? `${lot.dispatched_weight.toFixed(3)} Kg` : '—'}
+                                                </StructuredListCell>
+                                                <StructuredListCell head>Dispatched qty</StructuredListCell>
+                                                <StructuredListCell>
+                                                    {lot.qty_despatched_nos > 0 ? `${lot.qty_despatched_nos} Nos` : '—'}
+                                                </StructuredListCell>
+                                            </StructuredListRow>
                                         </StructuredListBody>
                                     </StructuredListWrapper>
                                 </div>
@@ -489,7 +516,8 @@ export function DeflashReceivingEntry({ onComplete, onCancel }: ProcessComponent
                                             <TextInput
                                                 id="product-weight"
                                                 size="lg"
-                                                labelText="Product weight (kg) *"
+                                                labelText="Received weight (kg) *"
+                                                helperText={lot.dispatched_weight > 0 ? `Dispatched: ${lot.dispatched_weight.toFixed(3)} Kg` : undefined}
                                                 type="number"
                                                 min="0"
                                                 step="0.001"
