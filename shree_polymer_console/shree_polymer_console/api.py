@@ -4019,6 +4019,13 @@ def _normalise_moulding_production_payload(payload):
     payload["balance_bin_mappings"] = [
         {
             "bin": bb.get("bin_code"),
+            # Carry the operator's weighed gross + tare through to legacy, not
+            # just net. The legacy Moulding Balance Bin has distinct fields
+            # (weight_of_balance_bin = GROSS, bin_weight = tare, net_weight); the
+            # mapping used to drop gross/tare, so the bridge wrote net into the
+            # gross field and left tare 0 (legacy showed Gross = Net, Bin Wt 0).
+            "gross_weight": flt(bb.get("gross_weight"), 3),
+            "bin_weight": flt(bb.get("bin_weight"), 3),
             "net_weight": flt(bb.get("net_weight"), 3),
             "compound": leftover_compound,
             "spp_batch_number": leftover_batch,
