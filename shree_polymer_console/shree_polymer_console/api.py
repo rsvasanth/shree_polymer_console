@@ -2193,11 +2193,26 @@ def _assert_chain_order(process_code, context):
                              f"Complete moulding before Lot Inspection.")
 
     elif process_code == "MOULDING_PRODUCTION_ENTRY":
-        if not frappe.db.exists("Console SPP QC Inspection",
-                                {"lot_no": lot, "inspection_type": "Line Inspection",
-                                 "ops_sync_status": ["in", ["Synced", "Success"]]}):
-            frappe.throw(f"No Line Inspection found for lot {lot}. "
-                         f"A Line Inspection is required before Moulding Production Entry.")
+        # Legacy MPE.validate_lot_number requires BOTH Line AND Patrol Inspection
+        # (custom_app moulding_production_entry.py:1265-1277). Console previously
+        # gated on Line only, so operators ran Line -> MPE -> Lot -> Patrol.
+        # Legacy sequence is Line -> Patrol -> MPE -> Lot, and its
+        # submit_inspection_stock_entry_immediately gate submits ALL Line/Patrol/Lot
+        # rejection SEs the moment len(Line+Lot) >= 2 for the lot. With the wrong
+        # sequence a Patrol arriving after Lot flips its own rejection SE from draft
+        # to submitted — live example: lot 26G17X01, RPI-2026-05603 auto-submitted.
+        # Enforcing Patrol here forces the legacy sequence and keeps Patrol's SE
+        # in draft until Lot Inspection legitimately opens the gate.
+        missing = []
+        for insp_type in ("Line Inspection", "Patrol Inspection"):
+            if not frappe.db.exists("Console SPP QC Inspection",
+                                    {"lot_no": lot, "inspection_type": insp_type,
+                                     "ops_sync_status": ["in", ["Synced", "Success"]]}):
+                missing.append(insp_type)
+        if missing:
+            frappe.throw(f"The following inspections are missing for lot {lot}: "
+                         f"{', '.join(missing)}. Both Line and Patrol Inspection "
+                         f"are required before Moulding Production Entry.")
 
     # Post-moulding chain: Deflash Dispatch / Receiving -> U1 Dispatch -> U1 Receive.
     # Each step's local Console doctype is the canonical "did this complete" marker
