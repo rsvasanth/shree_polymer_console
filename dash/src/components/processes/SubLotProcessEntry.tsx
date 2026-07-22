@@ -61,6 +61,10 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
     const [sourceBarcode, setSourceBarcode] = useState('')
     const [sourceLot, setSourceLot] = useState<SourceLot | null>(null)
     const [subLotQty, setSubLotQty] = useState('')
+    // Step advance must be an explicit action: deriving it from subLotQty being
+    // non-empty unmounted the qty input on the FIRST keystroke (step flipped
+    // 1 -> 2 mid-typing), so only single-digit quantities could ever be entered.
+    const [qtyConfirmed, setQtyConfirmed] = useState(false)
     const [operationOptions, setOperationOptions] = useState<OperationOption[]>([])
     const [selectedOperations, setSelectedOperations] = useState<string[]>([])
     const [error, setError] = useState('')
@@ -98,7 +102,7 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
     })).filter(option => option.value), [employees])
 
     // Step index for ScanSequence: 0=lot, 1=qty, 2=operations
-    const currentStep = !sourceLot ? 0 : !subLotQty ? 1 : 2
+    const currentStep = !sourceLot ? 0 : !qtyConfirmed ? 1 : 2
 
     const handleOperatorSelect = (value: string) => {
         setOperator(value)
@@ -130,6 +134,7 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
             const lot = result.lot as SourceLot
             setSourceLot(lot)
             setSubLotQty('')
+            setQtyConfirmed(false)
             const opsResponse = await getOperations({ item_code: lot.item_code }) as any
             const opsResult = opsResponse?.message || opsResponse
             const ops = opsResult?.operations || []
@@ -430,29 +435,44 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                             {/* Step 1: sub lot qty */}
                             {currentStep === 1 && (
                                 <Layer>
-                                    <Stack gap={4}>
-                                        <TextInput
-                                            id="sublot-qty"
-                                            size="lg"
-                                            labelText="Sub Lot Qty"
-                                            type="number"
-                                            min="0"
-                                            step="0.001"
-                                            value={subLotQty}
-                                            onChange={(event) => setSubLotQty(event.target.value)}
-                                            placeholder="Enter sub-lot quantity"
-                                            helperText={sourceLot ? `Available: ${sourceLot.available_qty.toFixed(3)} ${sourceLot.uom || ''}` : undefined}
-                                        />
-                                        <div className="spp-row">
-                                            <Button
-                                                kind="ghost"
+                                    <form onSubmit={(event) => {
+                                        event.preventDefault()
+                                        if (totalQty > 0 && totalQty <= (sourceLot?.available_qty || 0)) {
+                                            setError('')
+                                            setQtyConfirmed(true)
+                                        } else {
+                                            setError(totalQty > 0
+                                                ? `Sub lot qty exceeds available ${sourceLot?.available_qty.toFixed(3)} ${sourceLot?.uom || ''}`
+                                                : 'Enter a sub-lot quantity greater than zero.')
+                                        }
+                                    }}>
+                                        <Stack gap={4}>
+                                            <TextInput
+                                                id="sublot-qty"
                                                 size="lg"
-                                                onClick={() => { setSourceLot(null); setSourceBarcode(''); setSubLotQty('') }}
-                                            >
-                                                Rescan lot
-                                            </Button>
-                                        </div>
-                                    </Stack>
+                                                labelText="Sub Lot Qty"
+                                                type="number"
+                                                min="0"
+                                                step="0.001"
+                                                value={subLotQty}
+                                                onChange={(event) => setSubLotQty(event.target.value)}
+                                                placeholder="Enter sub-lot quantity"
+                                                helperText={sourceLot ? `Available: ${sourceLot.available_qty.toFixed(3)} ${sourceLot.uom || ''}` : undefined}
+                                            />
+                                            <div className="spp-row">
+                                                <Button type="submit" size="lg" disabled={!totalQty}>
+                                                    Continue
+                                                </Button>
+                                                <Button
+                                                    kind="ghost"
+                                                    size="lg"
+                                                    onClick={() => { setSourceLot(null); setSourceBarcode(''); setSubLotQty(''); setQtyConfirmed(false) }}
+                                                >
+                                                    Rescan lot
+                                                </Button>
+                                            </div>
+                                        </Stack>
+                                    </form>
                                 </Layer>
                             )}
 
@@ -474,7 +494,7 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                                         <Button
                                             kind="ghost"
                                             size="lg"
-                                            onClick={() => { setSubLotQty('') }}
+                                            onClick={() => { setQtyConfirmed(false) }}
                                         >
                                             Back to qty
                                         </Button>
