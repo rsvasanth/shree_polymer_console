@@ -1744,7 +1744,9 @@ def run():
         "component_name": "FinishingProcessEntry",
         "entry_role": "Finishing Operator",
         "output_doctypes": "Stock Entry, Console Finishing Process Entry",
-        "sync_strategy": "New ERP Only",
+        # Both: Ops gets the rejection/return SEs; Legacy gets one SPP Lot
+        # Resource Tagging per operation (bridge build_legacy_finishing_resource_tag).
+        "sync_strategy": "Both (Parallel)",
         "warehouses": [
           {"purpose": "Source", "ops_warehouse": "F1 - Finishing - SPP", "legacy_warehouse": "F1-Finishing - SPP INDIA"},
           {"purpose": "Target", "ops_warehouse": "F1 - Finishing - SPP", "legacy_warehouse": "F1-Finishing - SPP INDIA"},
