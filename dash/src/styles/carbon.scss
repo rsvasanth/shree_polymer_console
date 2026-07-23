@@ -77,6 +77,18 @@
   }
 
   /*
+   * Status caption for a locked field group (e.g. operator/produced-item
+   * once a process is active). Carbon's disabled `helperText` renders at
+   * $text-on-color-disabled (~2.2:1) — below WCAG AA — so lock status, which
+   * the operator must read, lives here at full $text-secondary contrast.
+   */
+  .spp-field-lock-note {
+    @include type.type-style('body-01');
+    color: theme.$text-secondary;
+    margin-block-start: spacing.$spacing-03;
+  }
+
+  /*
    * Layout helpers for the process-screen kit. Strict-Carbon policy: no
    * Tailwind utilities in rebuilt screens, so structural layout lives here,
    * built exclusively from Carbon spacing tokens, theme tokens, type styles
