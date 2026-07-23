@@ -583,3 +583,18 @@
 .spp-analysis-table tr:hover td {
   background: var(--cds-layer-hover, #f4f4f4);
 }
+
+.spp-trace-instances {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin: 0.25rem 0 1rem;
+  font-size: 0.85rem;
+  color: var(--cds-text-secondary, #6f6f6f);
+}
+.spp-trace-edge__head > span:first-child {
+  display: inline-flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}

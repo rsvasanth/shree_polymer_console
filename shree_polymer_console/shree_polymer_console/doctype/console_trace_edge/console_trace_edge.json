@@ -9,6 +9,9 @@
   "output_identity",
   "process_code",
   "reference_id",
+  "edge_type",
+  "stage",
+  "regime",
   "column_break_1",
   "input_item",
   "output_item",
@@ -77,14 +80,37 @@
    "fieldtype": "Column Break"
   },
   {
+   "default": "transform",
+   "fieldname": "edge_type",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Edge Type",
+   "options": "transform\nsplit\nmerge\nbridge\ninspection"
+  },
+  {
+   "fieldname": "stage",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Stage"
+  },
+  {
+   "fieldname": "regime",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Regime",
+   "options": "compound\nlot\nbridge"
+  },
+  {
    "fieldname": "input_item",
    "fieldtype": "Data",
-   "label": "Input Item"
+   "label": "Input Item",
+   "search_index": 1
   },
   {
    "fieldname": "output_item",
    "fieldtype": "Data",
-   "label": "Output Item"
+   "label": "Output Item",
+   "search_index": 1
   },
   {
    "fieldname": "posting_datetime",
