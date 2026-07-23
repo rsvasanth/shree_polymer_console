@@ -5221,10 +5221,6 @@ def _normalise_deflash_receiving_payload(payload):
 # Finishing normalizers
 # ---------------------------------------------------------------------------
 
-FINISHING_SOURCE_WAREHOUSE = "F1 - Store - SPP"      # P-material waits here
-FINISHING_WIP_WAREHOUSE    = "F1 - Finishing - SPP"  # finishing happens here
-
-
 def _normalise_finishing_pickup_payload(payload):
     """Build the Material Transfer SE for a Product Pickup.
 
@@ -5273,16 +5269,16 @@ def _normalise_finishing_pickup_payload(payload):
             f"{item} / {batch_no}."
         )
 
-    wip_wh = _template_warehouse("FINISHING_PICKUP", "Target", FINISHING_WIP_WAREHOUSE)
+    # Warehouses resolve ONLY from the Console Process Template config (the single
+    # source of truth) — no hardcoded names, no lot-location preference. Finishing
+    # is a same-warehouse operation-tag move (op tracked via the Finishing
+    # Operation inventory dimension), so Source and Target are the same store.
+    wip_wh = _template_warehouse("FINISHING_PICKUP", "Target")
     if is_first:
-        # Prefer the lot's ACTUAL warehouse from the cache; fall back to the
-        # template's source warehouse only when the cache row has no warehouse.
-        source_wh = (fg.get("warehouse")
-                     or payload.get("source_warehouse")
-                     or _template_warehouse("FINISHING_PICKUP", "Source", FINISHING_SOURCE_WAREHOUSE))
-        from_op = ""          # P-material in F1-Store carries no operation yet
+        source_wh = _template_warehouse("FINISHING_PICKUP", "Source")
+        from_op = ""          # P-material carries no operation yet
     else:
-        # Re-tag: stock stays in F1-Finishing; only the operation advances.
+        # Re-tag: stock stays in the finishing store; only the operation advances.
         source_wh = wip_wh
         from_op = prev_op
 
@@ -5535,9 +5531,6 @@ def record_customer_inspection(lot_number, operation, result, notes=None, operat
             "gate_cleared": result == "Pass"}
 
 
-FINISHING_REJECTION_WAREHOUSE = "F1 - Rejection - SPP"
-
-
 def _normalise_finishing_process_payload(payload):
     """Build the stock entries for a Material Processing entry.
 
@@ -5565,9 +5558,10 @@ def _normalise_finishing_process_payload(payload):
     rejected  = flt(payload.get("rejected_weight"), 3)
     returned  = flt(payload.get("returned_weight"), 3)
 
-    wip_wh   = _template_warehouse("FINISHING_PROCESS", "Source", FINISHING_WIP_WAREHOUSE)
-    rej_wh   = _template_warehouse("FINISHING_PROCESS", "Scrap", FINISHING_REJECTION_WAREHOUSE)
-    store_wh = _template_warehouse("FINISHING_PICKUP", "Source", FINISHING_SOURCE_WAREHOUSE)
+    # Warehouses from the Console Process Template config only (source of truth).
+    wip_wh   = _template_warehouse("FINISHING_PROCESS", "Source")
+    rej_wh   = _template_warehouse("FINISHING_PROCESS", "Scrap")
+    store_wh = _template_warehouse("FINISHING_PICKUP", "Source")
 
     # --- rejection (Material Transfer) ---
     rej_items = []
@@ -5669,9 +5663,6 @@ def get_finishing_process_context(scan):
 
     return {"ok": False, "error": f"All pickups for lot {lot} are already processed."}
 
-
-FINISHING_INSPECTION_WAREHOUSE = "F1 - Inspection - SPP"
-FINISHING_FG_WAREHOUSE         = "F1 - Store - SPP"  # finished good lands back in F1-Store
 
 
 def _resolve_p_batch_for_finishing(lot):
@@ -5806,11 +5797,11 @@ def _normalise_pdir_payload(payload):
             f"{available} Kg for {item} / {p_batch}."
         )
 
-    # Prefer the cache's actual warehouse for the source; fall back to template.
-    insp_wh = (fg.get("warehouse")
-               or _template_warehouse("PDIR_ENTRY", "Source", FINISHING_INSPECTION_WAREHOUSE))
-    fg_wh   = _template_warehouse("PDIR_ENTRY", "Target", FINISHING_FG_WAREHOUSE)
-    rej_wh  = _template_warehouse("PDIR_ENTRY", "Scrap", FINISHING_REJECTION_WAREHOUSE)
+    # Warehouses from the Console Process Template config only (source of truth) —
+    # no hardcoded names, no lot-location preference.
+    insp_wh = _template_warehouse("PDIR_ENTRY", "Source")
+    fg_wh   = _template_warehouse("PDIR_ENTRY", "Target")
+    rej_wh  = _template_warehouse("PDIR_ENTRY", "Scrap")
 
     # rejected stays P -> F1-Rejection
     rej_items = []
