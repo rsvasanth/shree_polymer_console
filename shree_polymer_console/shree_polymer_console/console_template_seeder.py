@@ -1701,8 +1701,8 @@ def run():
         "output_doctypes": "Stock Entry, Console Finishing Pickup Entry",
         "sync_strategy": "New ERP Only",
         "warehouses": [
-          {"purpose": "Source", "ops_warehouse": "F1 - Store - SPP", "legacy_warehouse": "F1-Store - SPP INDIA"},
-          {"purpose": "Target", "ops_warehouse": "F1 - Finishing - SPP", "legacy_warehouse": "F1-Finishing - SPP INDIA"}
+          {"purpose": "Source", "ops_warehouse": "F1 -  Store - SPP", "legacy_warehouse": "F1-Store - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "F1 -  Store - SPP", "legacy_warehouse": "F1-Store - SPP INDIA"}
         ],
         "actions": [
           {
@@ -1748,8 +1748,8 @@ def run():
         # Resource Tagging per operation (bridge build_legacy_finishing_resource_tag).
         "sync_strategy": "Both (Parallel)",
         "warehouses": [
-          {"purpose": "Source", "ops_warehouse": "F1 - Finishing - SPP", "legacy_warehouse": "F1-Finishing - SPP INDIA"},
-          {"purpose": "Target", "ops_warehouse": "F1 - Finishing - SPP", "legacy_warehouse": "F1-Finishing - SPP INDIA"},
+          {"purpose": "Source", "ops_warehouse": "F1 -  Store - SPP", "legacy_warehouse": "F1-Store - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "F1 -  Store - SPP", "legacy_warehouse": "F1-Store - SPP INDIA"},
           {"purpose": "Scrap", "ops_warehouse": "F1 - Rejection - SPP", "legacy_warehouse": "U3-Rejection - SPP INDIA"}
         ],
         "actions": [
@@ -1832,8 +1832,8 @@ def run():
         "output_doctypes": "Stock Entry, Console PDIR Entry",
         "sync_strategy": "New ERP Only",
         "warehouses": [
-          {"purpose": "Source", "ops_warehouse": "F1 - Inspection - SPP", "legacy_warehouse": "F1-Inspection - SPP INDIA"},
-          {"purpose": "Target", "ops_warehouse": "F1 - Store - SPP", "legacy_warehouse": "F1-Store - SPP INDIA"},
+          {"purpose": "Source", "ops_warehouse": "Finished Goods - SPP", "legacy_warehouse": "F1-Inspection - SPP INDIA"},
+          {"purpose": "Target", "ops_warehouse": "F1 -  Store - SPP", "legacy_warehouse": "F1-Store - SPP INDIA"},
           {"purpose": "Scrap", "ops_warehouse": "F1 - Rejection - SPP", "legacy_warehouse": "U3-Rejection - SPP INDIA"}
         ],
         "actions": [
