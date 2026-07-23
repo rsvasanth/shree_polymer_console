@@ -2151,12 +2151,24 @@ def _assert_chain_order(process_code, context):
                     f"operation '{operation}'."
                 )
         elif process_code == "PDIR_ENTRY" and lot:
+            # In-flight guard: never allow a second PDIR while one is being
+            # dispatched (double-click race).
             if frappe.db.exists(
                 "Console PDIR Entry",
-                {"lot_number": lot,
-                 "ops_sync_status": in_flight_or_done},
+                {"lot_number": lot, "ops_sync_status": "Pending"},
             ):
-                frappe.throw(f"PDIR already recorded or in progress for lot {lot}.")
+                frappe.throw(f"PDIR already in progress for lot {lot}.")
+            # A completed PDIR blocks re-entry UNLESS the latest one recorded a
+            # rejection — a rejection means the lot is reworked and must be
+            # re-inspected, so a redo is allowed (bounded by the qty guard in
+            # _normalise_pdir_payload: inspected <= available stock).
+            _last_pdir = frappe.get_all(
+                "Console PDIR Entry",
+                filters={"lot_number": lot,
+                         "ops_sync_status": ["in", ["Synced", "Success"]]},
+                fields=["rejected_weight"], order_by="creation desc", limit=1)
+            if _last_pdir and flt(_last_pdir[0].get("rejected_weight")) <= 0:
+                frappe.throw(f"PDIR already recorded for lot {lot}.")
         elif process_code == "QUALITY_CONTROL" and lot and operation:
             # Customer Inspection: a Pass already on file unlocks the operation;
             # a Fail can be re-attempted. Block only if a Pass already exists
