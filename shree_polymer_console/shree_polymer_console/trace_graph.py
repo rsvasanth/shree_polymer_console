@@ -102,6 +102,14 @@ def derive_edges(process_code, ctx, log_fg, log_mix):
     uom = (produce[0].get("uom") if produce else None) or ctx.get("uom") or "Nos"
     wh_to = produce[0].get("t_warehouse") if produce else ctx.get("warehouse")
 
+    defs = _defect_rows(ctx)
+    # scrap_qty = bulk rejection with no defect breakdown (moulding / deflash /
+    # trim scrap); when defect rows exist they ARE the rejection, so avoid double
+    # counting by leaving scrap_qty 0 in that case.
+    scrap = 0.0 if defs else flt(
+        ctx.get("total_rejected_qty") or ctx.get("rejected_nos")
+        or ctx.get("rejected_weight") or ctx.get("scrap_weight") or 0)
+
     common = {
         "process_code": process_code,
         "output_identity": out_id,
@@ -109,11 +117,12 @@ def derive_edges(process_code, ctx, log_fg, log_mix):
         "qty_out": qty_out,
         "uom": uom,
         "warehouse_to": wh_to,
+        "scrap_qty": scrap,
         "piece_kg": flt(ctx.get("one_no_qty_equal_kgs") or ctx.get("piece_kgs") or 0),
         "operator": ctx.get("operator_name") or ctx.get("run_as") or ctx.get("submitted_by"),
         "workstation": ctx.get("workstation"),
         "vendor": next((ctx.get(k) for k in _VENDOR_KEYS if ctx.get(k)), None),
-        "defects": _defect_rows(ctx),
+        "defects": defs,
     }
 
     edges = []

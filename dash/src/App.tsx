@@ -6,6 +6,7 @@ import SettingsPage from "@/pages/SettingsPage"
 import HistoryPage from "@/pages/HistoryPage"
 import StockExplorerPage from "@/pages/StockExplorerPage"
 import TraceabilityPage from "@/pages/TraceabilityPage"
+import ProductionAnalysisPage from "@/pages/ProductionAnalysisPage"
 import WeightMismatchTrackerPage from "@/pages/WeightMismatchTrackerPage"
 import InspectionReview from "@/components/processes/InspectionReview"
 import { getProcessComponent } from "@/lib/processRegistry"
@@ -20,7 +21,7 @@ import { PageShell, type PageBreadcrumbItem } from "@/components/shared/PageShel
 import { useEffect, useState } from 'react'
 import { useFrappeGetCall } from 'frappe-react-sdk'
 
-type Page = 'dashboard' | 'process' | 'settings' | 'history' | 'review' | 'stock' | 'wmt' | 'trace'
+type Page = 'dashboard' | 'process' | 'settings' | 'history' | 'review' | 'stock' | 'wmt' | 'trace' | 'analysis'
 
 interface AppState {
   activePage: Page
@@ -192,6 +193,12 @@ function App() {
         {appState.activePage === 'trace' && (
           <PageShell breadcrumb={[backToDashboard, { label: 'Production Traceback' }]}>
             <TraceabilityPage />
+          </PageShell>
+        )}
+
+        {appState.activePage === 'analysis' && (
+          <PageShell breadcrumb={[backToDashboard, { label: 'Production Analysis' }]}>
+            <ProductionAnalysisPage />
           </PageShell>
         )}
 

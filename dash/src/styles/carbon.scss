@@ -538,3 +538,36 @@
   font-size: 0.8rem;
   color: var(--cds-text-secondary, #6f6f6f);
 }
+
+/* ── Production Analysis ── */
+.spp-analysis-panel__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.75rem 0;
+}
+.spp-analysis-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--cds-border-subtle, #e0e0e0);
+  border-radius: 4px;
+}
+.spp-analysis-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.spp-analysis-table th {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  background: var(--cds-layer-accent, #e0e0e0);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.spp-analysis-table td {
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--cds-border-subtle, #e0e0e0);
+  white-space: nowrap;
+}
+.spp-analysis-table tr:hover td {
+  background: var(--cds-layer-hover, #f4f4f4);
+}
