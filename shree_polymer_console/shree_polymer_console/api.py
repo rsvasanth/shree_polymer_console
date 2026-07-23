@@ -2102,6 +2102,34 @@ def _assert_chain_order(process_code, context):
         # Failed rows are NOT in the set, so legitimate retries after a failure
         # still work.
         in_flight_or_done = ["in", ["Pending", "Synced", "Success"]]
+
+        # ── Sequence gates (factory audit). The finishing chain must run in
+        #    order; Console owns the flow, so block up front. Both fail OPEN
+        #    (no mould/PMD/route resolvable -> no block) so a resolution gap
+        #    never wrongly stops an operator.
+        if lot:
+            _sub_lot, _main_lot = _lot_keys_from_scan(lot)
+            # Gate 1 — no Product Pickup after Final Visual is complete for the lot.
+            #   FVI is a Console SPP QC Inspection (inspection_type "Final Visual
+            #   Inspection"); lot_no is P-prefixed, so match prefix-tolerantly.
+            if process_code == "FINISHING_PICKUP" and frappe.db.exists(
+                    "Console SPP QC Inspection",
+                    {"lot_no": ["in", _lot_chain_candidates(lot)],
+                     "inspection_type": "Final Visual Inspection",
+                     "ops_sync_status": ["in", ["Synced", "Success"]]}):
+                frappe.throw(
+                    f"Final Visual is already complete for lot {_sub_lot}; Product "
+                    f"Pickup cannot be recorded after Final Quality Control.")
+            # Gate 2 — Final Visual (QUALITY_CONTROL, no per-operation) requires
+            #          every Material Processing operation complete first.
+            if process_code == "QUALITY_CONTROL" and not operation:
+                _done, _pending, _mould, _ = _all_pmd_ops_done(_sub_lot, _main_lot)
+                _material_pending = [op for op in _pending if op != "Final Visual Inspection"]
+                if _mould and _material_pending:
+                    frappe.throw(
+                        f"Complete Material Processing before Final Visual for lot "
+                        f"{_sub_lot}: {', '.join(_material_pending)} pending.")
+
         if process_code == "FINISHING_PICKUP" and lot and operation:
             if frappe.db.exists(
                 "Console Finishing Pickup Entry",
