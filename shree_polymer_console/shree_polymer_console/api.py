@@ -4834,6 +4834,12 @@ def _normalise_packing_payload(payload):
             "use_serial_batch_fields": 1,
             "qty": qty, "transfer_qty": qty,
             "batch_no": batch_no,
+            # Shared stage identity so the row survives the legacy strip
+            # (_strip_console_batches_from_legacy_ctx removes batch_no — the Ops
+            # id — for ALL processes). Legacy resolves its OWN F-batch from this
+            # identity (bridge _resolve_legacy_packing_item). Packing was the only
+            # process not carrying it, so its legacy consume row lost all identity.
+            "spp_batch_number": barcode_key,
         })
 
     total_qty = flt(payload.get("total_qty_nos") or total_qty, 3)
