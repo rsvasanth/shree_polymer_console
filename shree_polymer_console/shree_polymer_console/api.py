@@ -10634,102 +10634,90 @@ def _get_qc_parameters(compound_ref: str) -> dict:
 		return {}
 
 
+def _resolve_compound_mix_datetime(compound_ref, barcode=None, stock_id=None, dc_receipt_id=None):
+    """The REAL mix time of a compound batch — the single source used everywhere.
+
+    Anchor order (never Stock Cache `synced_at`/`creation`, which drift on every
+    re-sync and reset the maturation clock):
+      1. Console Final Batch Mixing.posting_date + posting_time  (keyed by mix_barcode)
+      2. Console Stock Cache.batch_manufacturing_date            (date-only)
+      3. Ops get_compound_aging_info                             (legacy / old batches)
+    Mirrors legacy get_aging_diff's DC-Receipt anchor, so Console and legacy agree.
+    Returns a datetime string or None.
+    """
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+
+    fbm = frappe.db.get_value(
+        "Console Final Batch Mixing", {"mix_barcode": barcode},
+        ["posting_date", "posting_time"], as_dict=True)
+    if fbm and fbm.get("posting_date"):
+        return f"{fbm.get('posting_date')} {str(fbm.get('posting_time') or '00:00:00')}"
+
+    bmd = frappe.db.get_value(
+        "Console Stock Cache", {"item_code": compound_ref, "batch_no": barcode},
+        "batch_manufacturing_date")
+    if bmd:
+        return f"{bmd} 00:00:00"
+
+    result = call_ops_api(
+        "shree_polymer_ops.sync_api.get_compound_aging_info",
+        compound_ref=compound_ref, stock_id=stock_id, dc_receipt_id=dc_receipt_id)
+    return result.get("mixing_datetime") if result else None
+
+
+def compute_compound_aging(compound_ref, barcode=None, stock_id=None, dc_receipt_id=None):
+    """THE single compound-maturation calculation for Console.
+
+    (now - real_mix_time) vs Console Item.item_aging(hours). EVERY Console
+    consumer — the pre-check API, submit-time QI building, any validation — must
+    call this and must NOT trust a client-passed `no_enough_aging` (the frontend
+    computes it once at scan time; state can go stale, so the server re-derives).
+    Returns the verdict dict; never raises (returns a 'passed' verdict when the
+    aging requirement or mix time is unavailable).
+    """
+    from frappe.utils import now, get_datetime, add_to_date
+
+    def _passed(msg):
+        return {"status": "Success", "no_enough_aging": 0, "aging_remaining": "",
+                "aging_status": "passed", "mixing_datetime": None,
+                "item_aging_hours": 0, "message": msg}
+
+    if not compound_ref:
+        return _passed("No compound reference")
+
+    item_aging_hours = float(frappe.db.get_value("Console Item", compound_ref, "item_aging") or 0)
+    if not item_aging_hours:
+        return _passed("No aging requirement configured")
+
+    mixing_datetime_str = _resolve_compound_mix_datetime(compound_ref, barcode, stock_id, dc_receipt_id)
+    if not mixing_datetime_str:
+        return _passed("Mixing datetime unavailable")
+
+    now_dt = get_datetime(now())
+    maturation_end = get_datetime(add_to_date(mixing_datetime_str, hours=item_aging_hours))
+    if now_dt >= maturation_end:
+        return {"status": "Success", "no_enough_aging": 0, "aging_remaining": "",
+                "aging_status": "passed", "mixing_datetime": mixing_datetime_str,
+                "item_aging_hours": item_aging_hours, "message": "Maturation complete"}
+
+    hours_remaining = (maturation_end - now_dt).total_seconds() / 3600
+    remaining_str = (f"{int(hours_remaining)}h {int((hours_remaining % 1) * 60)}m"
+                     if hours_remaining >= 1 else f"{int(hours_remaining * 60)}m")
+    return {"status": "Success", "no_enough_aging": 1, "aging_remaining": remaining_str,
+            "aging_status": "pending", "mixing_datetime": mixing_datetime_str,
+            "item_aging_hours": item_aging_hours,
+            "message": f"Maturation not complete. {remaining_str} remaining."}
+
+
 @frappe.whitelist()
 def check_compound_aging(barcode: str = None, stock_id: str = None, dc_receipt_id: str = None, compound_ref: str = None) -> dict:
-    """
-    Check if compound has completed its maturation/aging time.
-    
-    Calculates: (now - mixing_datetime) vs item_aging (hours)
-    
-    Returns:
-        no_enough_aging: 0 (aged enough) or 1 (needs more time)
-        aging_remaining: human-readable remaining time
-        aging_status: 'passed' or 'pending'
-    """
-    from frappe.utils import now, get_datetime, add_to_date, time_diff_in_hours
-    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
-    
+    """Whitelisted pre-check for the Compound Inspection screen — thin wrapper
+    over the single compute_compound_aging() so the UI and the server share one
+    calculation."""
     try:
         if not compound_ref:
             return {"status": "Failed", "message": "Compound reference is required"}
-        
-        # 1. Get item_aging locally from Console Item (no API call needed)
-        item_aging_hours = float(frappe.db.get_value("Console Item", compound_ref, "item_aging") or 0)
-        
-        if not item_aging_hours:
-            return {
-                "status": "Success",
-                "no_enough_aging": 0,
-                "aging_remaining": "",
-                "aging_status": "passed",
-                "message": "No aging requirement configured"
-            }
-        
-        # 2. Try to get mixing datetime from local Console Stock Cache first (Real-time Link)
-        # For batches mixed on the Console, the synced_at/creation time in cache is the mixing time.
-        cache_data = frappe.db.get_value(
-            "Console Stock Cache",
-            {"item_code": compound_ref, "batch_no": barcode},
-            ["synced_at", "creation"],
-            as_dict=True
-        )
-        
-        mixing_datetime_str = None
-        if cache_data:
-            # synced_at is the moment Ops returned the new balance after mixing
-            mixing_datetime_str = str(cache_data.synced_at or cache_data.creation)
-        
-        # 3. Fallback to Ops API if local data is missing (for legacy or old batches)
-        if not mixing_datetime_str:
-            result = call_ops_api(
-                "shree_polymer_ops.sync_api.get_compound_aging_info",
-                compound_ref=compound_ref,
-                stock_id=stock_id,
-                dc_receipt_id=dc_receipt_id
-            )
-            mixing_datetime_str = result.get("mixing_datetime") if result else None
-        
-        if not item_aging_hours or not mixing_datetime_str:
-            return {
-                "status": "Success",
-                "no_enough_aging": 0,
-                "aging_remaining": "",
-                "aging_status": "passed",
-                "message": "No aging requirement configured"
-            }
-        
-        # Calculate aging
-        mixing_dt = get_datetime(mixing_datetime_str)
-        now_dt = get_datetime(now())
-        maturation_end = get_datetime(add_to_date(mixing_datetime_str, hours=item_aging_hours))
-        
-        if now_dt >= maturation_end:
-            # Aging complete
-            return {
-                "status": "Success",
-                "no_enough_aging": 0,
-                "aging_remaining": "",
-                "aging_status": "passed",
-                "message": "Maturation complete"
-            }
-        else:
-            # Still aging
-            remaining = maturation_end - now_dt
-            hours_remaining = remaining.total_seconds() / 3600
-            
-            if hours_remaining >= 1:
-                remaining_str = f"{int(hours_remaining)}h {int((hours_remaining % 1) * 60)}m"
-            else:
-                remaining_str = f"{int(hours_remaining * 60)}m"
-            
-            return {
-                "status": "Success",
-                "no_enough_aging": 1,
-                "aging_remaining": remaining_str,
-                "aging_status": "pending",
-                "message": f"Maturation not complete. {remaining_str} remaining."
-            }
-        
+        return compute_compound_aging(compound_ref, barcode, stock_id, dc_receipt_id)
     except Exception as e:
         frappe.log_error(title="check_compound_aging", message=frappe.get_traceback())
         return {"status": "Failed", "message": str(e)}
@@ -11370,15 +11358,15 @@ def get_rejected_compound_inspections():
 					found_warehouse = wh
 					break
 
-			# Extract dynamic metadata from payload snapshot if available
-			no_enough_aging = 0
+			# Maturation: recompute server-side via the SINGLE calc — never trust
+			# the client-passed no_enough_aging in the snapshot (it can go stale).
+			no_enough_aging = compute_compound_aging(qi.item_code, qi.batch_no).get("no_enough_aging", 0)
+			# cavity_no is pure display metadata — read from the snapshot.
 			cavity_no = 0
 			if qi.payload_snapshot:
 				try:
 					snapshot = json.loads(qi.payload_snapshot)
-					# Check context for keys
 					ctx = snapshot.get("context", {})
-					no_enough_aging = ctx.get("compound_inspection_data", {}).get("no_enough_aging") or ctx.get("no_enough_aging") or 0
 					cavity_no = ctx.get("compound_inspection_data", {}).get("cavity_no") or ctx.get("cavity_no") or 0
 				except Exception:
 					pass
