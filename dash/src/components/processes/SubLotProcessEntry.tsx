@@ -500,7 +500,7 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                                     {operationOptions.map(operation => (
                                         <Checkbox
                                             key={operation.value}
-                                            id={`op-${operation.value}`}
+                                            id={`op-${operation.value.replace(/\s+/g, '-')}`}
                                             labelText={operation.label}
                                             checked={selectedOperations.includes(operation.value)}
                                             onChange={() => toggleOperation(operation.value)}
