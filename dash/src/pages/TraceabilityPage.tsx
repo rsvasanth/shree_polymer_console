@@ -8,13 +8,16 @@ import {
   Tile,
   Layer,
 } from "@carbon/react";
-import { Types, ArrowUp, ArrowDown } from "@carbon/icons-react";
+import { Types, ArrowDown } from "@carbon/icons-react";
 import { frappe } from "@/lib/frappe";
 
 interface TraceEdge {
   input_identity: string;
   output_identity: string;
   process_code: string;
+  edge_type?: string;   // transform | split | merge | bridge | inspection
+  stage?: string;       // mixing | sheeting | blanking | workplanning | moulding | deflash | finishing | packing
+  regime?: string;      // compound | lot | bridge
   input_item?: string;
   output_item?: string;
   posting_datetime?: string;
@@ -32,9 +35,9 @@ interface TraceEdge {
 interface TraceResult {
   root: string;
   found: boolean;
-  upstream_depth: number;
-  downstream_depth: number;
-  nodes: { identity: string; item?: string }[];
+  anchor_kind?: "item" | "identity";
+  instances?: string[];
+  nodes: { identity: string; item?: string; regime?: string; stages?: string[] }[];
   edges: TraceEdge[];
 }
 
@@ -44,13 +47,26 @@ const legStatusTag = (status?: string) => {
   return type;
 };
 
+// Colour edges by regime; the bridge is the compound→lot hand-off.
+const regimeTag = (regime?: string) =>
+  regime === "compound" ? "purple" : regime === "bridge" ? "magenta" : "blue";
+const edgeTypeTag = (t?: string) =>
+  t === "bridge" ? "magenta" : t === "merge" ? "teal" : t === "split" ? "cyan"
+    : t === "inspection" ? "cool-gray" : "outline";
+
 function EdgeRow({ e }: { e: TraceEdge }) {
   const isTransform = e.input_identity !== e.output_identity;
   return (
     <Layer>
       <Tile className="spp-trace-edge">
         <div className="spp-trace-edge__head">
-          <Tag type="cool-gray" size="sm">{e.process_code}</Tag>
+          <span>
+            <Tag type={regimeTag(e.regime)} size="sm">{e.process_code}</Tag>
+            {e.edge_type && e.edge_type !== "transform" && (
+              <Tag type={edgeTypeTag(e.edge_type)} size="sm">{e.edge_type}</Tag>
+            )}
+            {e.stage && <Tag type="outline" size="sm">{e.stage}</Tag>}
+          </span>
           {e.posting_datetime && (
             <span className="spp-trace-edge__time">{e.posting_datetime.slice(0, 16)}</span>
           )}
@@ -99,7 +115,7 @@ export default function TraceabilityPage() {
     try {
       const res = await frappe.call(
         "shree_polymer_console.shree_polymer_console.trace_graph.trace_identity",
-        { identity: id, direction: "both" }
+        { anchor: id, direction: "both" }
       );
       setResult(res.message as TraceResult);
     } catch (err: any) {
@@ -123,7 +139,7 @@ export default function TraceabilityPage() {
           <div>
             <p className="spp-process-header__title">Production Traceback</p>
             <p className="spp-process-header__subtitle">
-              Scan any identity — carton, F/P/T lot, sub-lot, compound, master batch — for full genealogy
+              Scan any identity (carton, F/P/T lot, sub-lot, compound) — or an item code (e.g. C_6122) — for full genealogy across the compound→lot bridge
             </p>
           </div>
         </div>
@@ -165,11 +181,24 @@ export default function TraceabilityPage() {
         {result && result.found && (
           <>
             <div className="spp-trace-summary">
+              <Tag type={result.anchor_kind === "item" ? "purple" : "high-contrast"}>
+                {result.anchor_kind === "item" ? "Item entry" : "Instance"}
+              </Tag>
+              {result.anchor_kind === "item" && (
+                <Tag type="cool-gray">{(result.instances || []).length} instances</Tag>
+              )}
               <Tag type="high-contrast">{result.nodes.length} identities</Tag>
-              <Tag type="blue"><ArrowUp size={12} /> {result.upstream_depth} up</Tag>
-              <Tag type="teal"><ArrowDown size={12} /> {result.downstream_depth} down</Tag>
               <Tag type="gray">{result.edges.length} steps</Tag>
             </div>
+            {result.anchor_kind === "item" && (result.instances || []).length > 0 && (
+              <div className="spp-trace-instances">
+                <ArrowDown size={12} /> instances of <strong>{result.root}</strong>:{" "}
+                {(result.instances || []).map((inst) => (
+                  <Tag key={inst} type="purple" size="sm" onClick={() => runTrace(inst)}
+                       style={{ cursor: "pointer" }}>{inst}</Tag>
+                ))}
+              </div>
+            )}
             <div className="spp-trace-list">
               {edges.map((e, i) => (
                 <EdgeRow key={i} e={e} />
