@@ -10665,21 +10665,34 @@ def check_compound_aging(barcode: str = None, stock_id: str = None, dc_receipt_i
                 "message": "No aging requirement configured"
             }
         
-        # 2. Try to get mixing datetime from local Console Stock Cache first (Real-time Link)
-        # For batches mixed on the Console, the synced_at/creation time in cache is the mixing time.
-        cache_data = frappe.db.get_value(
-            "Console Stock Cache",
-            {"item_code": compound_ref, "batch_no": barcode},
-            ["synced_at", "creation"],
-            as_dict=True
-        )
-        
+        # 2. Mixing datetime = the REAL mix time, NEVER a cache sync artifact.
+        # Mirrors legacy get_aging_diff (DC Receipt dc_receipt_date + mixing_time):
+        # the Console Final Batch Mixing that produced this compound carries the
+        # operator-recorded posting_date + posting_time. Using Stock Cache
+        # `synced_at`/`creation` was the bug — synced_at updates on every re-sync,
+        # so the maturation clock kept resetting and matured compounds read as
+        # "not matured", wrongly demanding the Maturation Approver.
         mixing_datetime_str = None
-        if cache_data:
-            # synced_at is the moment Ops returned the new balance after mixing
-            mixing_datetime_str = str(cache_data.synced_at or cache_data.creation)
-        
-        # 3. Fallback to Ops API if local data is missing (for legacy or old batches)
+        fbm = frappe.db.get_value(
+            "Console Final Batch Mixing",
+            {"mix_barcode": barcode},
+            ["posting_date", "posting_time"],
+            as_dict=True,
+        )
+        if fbm and fbm.get("posting_date"):
+            mixing_datetime_str = f"{fbm.get('posting_date')} {str(fbm.get('posting_time') or '00:00:00')}"
+
+        # Fallback: the batch manufacturing date recorded on the Stock Cache (date-only).
+        if not mixing_datetime_str:
+            bmd = frappe.db.get_value(
+                "Console Stock Cache",
+                {"item_code": compound_ref, "batch_no": barcode},
+                "batch_manufacturing_date",
+            )
+            if bmd:
+                mixing_datetime_str = f"{bmd} 00:00:00"
+
+        # Fallback: ask Ops for the real mixing datetime (legacy / old batches).
         if not mixing_datetime_str:
             result = call_ops_api(
                 "shree_polymer_ops.sync_api.get_compound_aging_info",
