@@ -1,0 +1,183 @@
+import { useState } from "react";
+import {
+  Search,
+  Button,
+  Tag,
+  InlineLoading,
+  InlineNotification,
+  Tile,
+  Layer,
+} from "@carbon/react";
+import { Types, ArrowUp, ArrowDown } from "@carbon/icons-react";
+import { frappe } from "@/lib/frappe";
+
+interface TraceEdge {
+  input_identity: string;
+  output_identity: string;
+  process_code: string;
+  input_item?: string;
+  output_item?: string;
+  posting_datetime?: string;
+  qty_in?: number;
+  qty_out?: number;
+  uom?: string;
+  operator?: string;
+  vendor?: string;
+  ops_doc?: string;
+  ops_status?: string;
+  legacy_doc?: string;
+  legacy_status?: string;
+}
+
+interface TraceResult {
+  root: string;
+  found: boolean;
+  upstream_depth: number;
+  downstream_depth: number;
+  nodes: { identity: string; item?: string }[];
+  edges: TraceEdge[];
+}
+
+const legStatusTag = (status?: string) => {
+  if (!status || status === "Not Applicable") return null;
+  const type = status === "Success" ? "green" : status === "Failed" ? "red" : "gray";
+  return type;
+};
+
+function EdgeRow({ e }: { e: TraceEdge }) {
+  const isTransform = e.input_identity !== e.output_identity;
+  return (
+    <Layer>
+      <Tile className="spp-trace-edge">
+        <div className="spp-trace-edge__head">
+          <Tag type="cool-gray" size="sm">{e.process_code}</Tag>
+          {e.posting_datetime && (
+            <span className="spp-trace-edge__time">{e.posting_datetime.slice(0, 16)}</span>
+          )}
+        </div>
+        <div className="spp-trace-edge__flow">
+          <span className="spp-trace-edge__id">
+            {e.input_identity}
+            {e.input_item ? <em> · {e.input_item}</em> : null}
+          </span>
+          <span className="spp-trace-edge__arrow">→</span>
+          <span className="spp-trace-edge__id spp-trace-edge__id--out">
+            {isTransform ? e.output_identity : <em>(same — process touch)</em>}
+            {isTransform && e.output_item ? <em> · {e.output_item}</em> : null}
+          </span>
+        </div>
+        <div className="spp-trace-edge__meta">
+          {e.qty_in != null && (
+            <span>{e.qty_in}{isTransform && e.qty_out != null ? ` → ${e.qty_out}` : ""} {e.uom || ""}</span>
+          )}
+          {e.operator && <span>· {e.operator}</span>}
+          {e.vendor && <span>· vendor {e.vendor}</span>}
+          {legStatusTag(e.ops_status) && (
+            <Tag type={legStatusTag(e.ops_status)!} size="sm">Ops {e.ops_doc || e.ops_status}</Tag>
+          )}
+          {legStatusTag(e.legacy_status) && (
+            <Tag type={legStatusTag(e.legacy_status)!} size="sm">Legacy {e.legacy_status}</Tag>
+          )}
+        </div>
+      </Tile>
+    </Layer>
+  );
+}
+
+export default function TraceabilityPage() {
+  const [identity, setIdentity] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<TraceResult | null>(null);
+
+  const runTrace = async (value?: string) => {
+    const id = (value ?? identity).trim();
+    if (!id) return;
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    try {
+      const res = await frappe.call(
+        "shree_polymer_console.shree_polymer_console.trace_graph.trace_identity",
+        { identity: id, direction: "both" }
+      );
+      setResult(res.message as TraceResult);
+    } catch (err: any) {
+      setError(err?.message || "Trace failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Edges arrive chronologically from the API — the genealogy reads
+  // top (earliest / most upstream) to bottom (latest / most downstream).
+  const edges = result?.edges ?? [];
+
+  return (
+    <div className="spp-process-screen">
+      <div className="spp-process-header">
+        <div className="spp-process-header__title-block">
+          <span className="spp-process-header__icon">
+            <Types size={20} />
+          </span>
+          <div>
+            <p className="spp-process-header__title">Production Traceback</p>
+            <p className="spp-process-header__subtitle">
+              Scan any identity — carton, F/P/T lot, sub-lot, compound, master batch — for full genealogy
+            </p>
+          </div>
+        </div>
+        <div className="spp-process-header__meta">
+          <Tag type="purple">Console Trace Graph</Tag>
+        </div>
+      </div>
+
+      <div className="spp-process-body">
+        <div className="spp-trace-search">
+          <Search
+            size="lg"
+            labelText="Identity"
+            placeholder="e.g. PK-20260723123510, F26G18X22-8, P26G18X22, C_26G22X1, 26G14X566"
+            value={identity}
+            onChange={(e) => setIdentity(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && runTrace()}
+          />
+          <Button onClick={() => runTrace()} disabled={loading || !identity.trim()}>
+            Trace
+          </Button>
+        </div>
+
+        {loading && <InlineLoading description="Walking the production graph…" />}
+
+        {error && (
+          <InlineNotification kind="error" title="Trace error" subtitle={error} lowContrast />
+        )}
+
+        {result && !result.found && (
+          <InlineNotification
+            kind="info"
+            title="No genealogy found"
+            subtitle={`No trace edges reference "${result.root}". It may predate the trace graph (forward-only) or not have completed on Ops yet.`}
+            lowContrast
+          />
+        )}
+
+        {result && result.found && (
+          <>
+            <div className="spp-trace-summary">
+              <Tag type="high-contrast">{result.nodes.length} identities</Tag>
+              <Tag type="blue"><ArrowUp size={12} /> {result.upstream_depth} up</Tag>
+              <Tag type="teal"><ArrowDown size={12} /> {result.downstream_depth} down</Tag>
+              <Tag type="gray">{result.edges.length} steps</Tag>
+            </div>
+            <div className="spp-trace-list">
+              {edges.map((e, i) => (
+                <EdgeRow key={i} e={e} />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

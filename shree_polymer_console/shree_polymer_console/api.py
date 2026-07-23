@@ -2871,6 +2871,15 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
         # IMPORTANT: Use log.process_code (the correct DB field name)
         update_local_domain_record(log.process_code, log.reference_id, status, target_info['target'], captured_msg, detailed_err_val)
 
+        # Production traceback graph: materialise input->output genealogy edges.
+        # Idempotent per reference_id; derived from the Ops leg (real inventory),
+        # legacy leg patched on. Never blocks the submit path.
+        try:
+            from shree_polymer_console.shree_polymer_console.trace_graph import record_trace_edges
+            record_trace_edges(log.reference_id)
+        except Exception:
+            frappe.log_error(title="Trace edge hook error", message=frappe.get_traceback())
+
         frappe.db.commit()
         
         # APPLY TARGETED STOCK UPDATES
