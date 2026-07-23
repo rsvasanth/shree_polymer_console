@@ -1,0 +1,265 @@
+{
+ "actions": [],
+ "autoname": "TRC-.YYYY.-.######",
+ "creation": "2026-07-23 15:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "input_identity",
+  "output_identity",
+  "process_code",
+  "reference_id",
+  "column_break_1",
+  "input_item",
+  "output_item",
+  "posting_datetime",
+  "quantities_section",
+  "qty_in",
+  "qty_out",
+  "uom",
+  "column_break_2",
+  "piece_kg",
+  "scrap_qty",
+  "context_section",
+  "operator",
+  "workstation",
+  "vendor",
+  "column_break_3",
+  "warehouse_from",
+  "warehouse_to",
+  "docs_section",
+  "console_doc_type",
+  "console_doc",
+  "column_break_4",
+  "ops_doc_type",
+  "ops_doc",
+  "ops_status",
+  "column_break_5",
+  "legacy_doc_type",
+  "legacy_doc",
+  "legacy_status",
+  "defects_section",
+  "defects"
+ ],
+ "fields": [
+  {
+   "fieldname": "input_identity",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Input Identity",
+   "search_index": 1
+  },
+  {
+   "fieldname": "output_identity",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Output Identity",
+   "search_index": 1
+  },
+  {
+   "fieldname": "process_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Process Code"
+  },
+  {
+   "fieldname": "reference_id",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Reference ID",
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "input_item",
+   "fieldtype": "Data",
+   "label": "Input Item"
+  },
+  {
+   "fieldname": "output_item",
+   "fieldtype": "Data",
+   "label": "Output Item"
+  },
+  {
+   "fieldname": "posting_datetime",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Posting Datetime"
+  },
+  {
+   "fieldname": "quantities_section",
+   "fieldtype": "Section Break",
+   "label": "Quantities"
+  },
+  {
+   "fieldname": "qty_in",
+   "fieldtype": "Float",
+   "label": "Qty In"
+  },
+  {
+   "fieldname": "qty_out",
+   "fieldtype": "Float",
+   "label": "Qty Out"
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Data",
+   "label": "UOM"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "piece_kg",
+   "fieldtype": "Float",
+   "label": "Piece Weight (Kg)",
+   "precision": "6"
+  },
+  {
+   "fieldname": "scrap_qty",
+   "fieldtype": "Float",
+   "label": "Scrap / Rejected Qty"
+  },
+  {
+   "fieldname": "context_section",
+   "fieldtype": "Section Break",
+   "label": "Context"
+  },
+  {
+   "fieldname": "operator",
+   "fieldtype": "Data",
+   "label": "Operator"
+  },
+  {
+   "fieldname": "workstation",
+   "fieldtype": "Data",
+   "label": "Workstation"
+  },
+  {
+   "fieldname": "vendor",
+   "fieldtype": "Data",
+   "label": "Vendor"
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "warehouse_from",
+   "fieldtype": "Data",
+   "label": "Warehouse From"
+  },
+  {
+   "fieldname": "warehouse_to",
+   "fieldtype": "Data",
+   "label": "Warehouse To"
+  },
+  {
+   "fieldname": "docs_section",
+   "fieldtype": "Section Break",
+   "label": "System Documents"
+  },
+  {
+   "fieldname": "console_doc_type",
+   "fieldtype": "Data",
+   "label": "Console Doc Type"
+  },
+  {
+   "fieldname": "console_doc",
+   "fieldtype": "Data",
+   "label": "Console Doc"
+  },
+  {
+   "fieldname": "column_break_4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ops_doc_type",
+   "fieldtype": "Data",
+   "label": "Ops Doc Type"
+  },
+  {
+   "fieldname": "ops_doc",
+   "fieldtype": "Data",
+   "label": "Ops Doc"
+  },
+  {
+   "default": "Success",
+   "fieldname": "ops_status",
+   "fieldtype": "Select",
+   "label": "Ops Status",
+   "options": "Success\nFailed\nPending"
+  },
+  {
+   "fieldname": "column_break_5",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "legacy_doc_type",
+   "fieldtype": "Data",
+   "label": "Legacy Doc Type"
+  },
+  {
+   "fieldname": "legacy_doc",
+   "fieldtype": "Data",
+   "label": "Legacy Doc"
+  },
+  {
+   "fieldname": "legacy_status",
+   "fieldtype": "Select",
+   "label": "Legacy Status",
+   "options": "\nSuccess\nFailed\nPending\nNot Applicable"
+  },
+  {
+   "fieldname": "defects_section",
+   "fieldtype": "Section Break",
+   "label": "Defects"
+  },
+  {
+   "fieldname": "defects",
+   "fieldtype": "Table",
+   "label": "Defects",
+   "options": "Console Trace Defect"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-07-23 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console Trace Edge",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "All",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
