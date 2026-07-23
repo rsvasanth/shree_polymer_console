@@ -196,17 +196,32 @@ def derive_edges(process_code, ctx, log_fg, log_mix):
         (ctx.get("stock_entry_data") or {}).get("fg_qty") or ctx.get("total_qty_nos") or 0)
     wh_to = produce[0].get("t_warehouse") if produce else ctx.get("warehouse")
 
-    # ── MOULDING: keep the LOT node in the chain (lot → T<lot>), not compound → T ──
-    # (compound → lot is already the bridge edge; moulding is the lot-regime start.)
+    # ── MOULDING: bare lot → T<lot>, the canonical lot-regime identity ──
+    # (compound → lot is already the bridge edge; moulding starts the lot regime.)
+    # The log's fg_item_batch_no is an Ops compound-style batch (C_6122/26/07/23/002)
+    # that NOTHING downstream consumes — deflash / sub-lot / packing all key off
+    # T<lot> (see _resolve_fg_batch_for_lot). Emit T<lot> so the chain stays whole.
     if process_code == "MOULDING_PRODUCTION_ENTRY":
         lot = ctx.get("scan_lot_number") or ctx.get("lot_number")
         if lot:
-            return [_edge(str(lot), out_id, process_code, stage, regime, "transform", ctx,
+            t_batch = "T" + str(lot)
+            return [_edge(str(lot), t_batch, process_code, stage, regime, "transform", ctx,
                           in_item=None, out_item=out_item, qty_out=qty_out, wh_to=wh_to,
                           defects=defs)]
 
     # ── standard: consume rows → output ──
-    inputs = [(ident, r) for r in _consume_rows(ctx) if (ident := _identity(r))]
+    # A single logical consume row is mirrored across containers (ctx.items,
+    # stock_entry_data.items, legacy_payload.items, ...), so dedup by identity.
+    # Drop self-loops (input == output): e.g. sheeting folds a cut-bit back into
+    # its own sheet batch, so the sheet is both an input and the output — the
+    # batch simply continues and is already a node via its own upstream edge.
+    inputs, seen_in = [], set()
+    for r in _consume_rows(ctx):
+        cid = _identity(r)
+        if not cid or cid == out_id or cid in seen_in:
+            continue
+        seen_in.add(cid)
+        inputs.append((cid, r))
     if inputs:
         et = "split" if edge_type == "split" else ("merge" if len(inputs) > 1 else "transform")
         # inspection steps that happen to carry a consume row stay pass-through
@@ -228,6 +243,26 @@ def derive_edges(process_code, ctx, log_fg, log_mix):
 
 # ── Persistence — on Ops-leg success, idempotent per reference_id ───────────
 
+# Keys that only ever appear on a step ENVELOPE, never as real process fields.
+# Used to tell a wrapper dict apart from the payload that carries process data.
+_ENVELOPE_KEYS = {"config", "context", "metadata", "run_as", "submitted_by",
+                  "target_system", "reference_id", "sequence"}
+
+
+def _unwrap_context(node, _depth=0):
+    """Descend through step-envelope wrappers to the dict that actually carries
+    process fields. Nesting is inconsistent across legs: most single-wrap
+    ({context:{...fields...}}), but some (e.g. BLANK_BIN_ISSUE) double-wrap
+    ({context:{context:{...fields...}}}). Stop as soon as a node carries any
+    non-envelope (real) field, so we never over-descend past the payload."""
+    if not isinstance(node, dict) or _depth > 5:
+        return node if isinstance(node, dict) else {}
+    inner = node.get("context")
+    if isinstance(inner, dict) and set(node.keys()) <= _ENVELOPE_KEYS:
+        return _unwrap_context(inner, _depth + 1)
+    return node
+
+
 def _parse_ctx(log):
     try:
         payload = json.loads(log.request_payload) if log.request_payload else {}
@@ -240,8 +275,7 @@ def _parse_ctx(log):
             pass
     if not isinstance(payload, dict):
         return {}
-    ctx = payload.get("context", payload)
-    return ctx if isinstance(ctx, dict) else {}
+    return _unwrap_context(payload)
 
 
 def record_trace_edges(reference_id):
@@ -393,4 +427,69 @@ def trace_identity(anchor=None, identity=None, stage=None, direction="both", max
         "instances": instances,
         "nodes": list(nodes.values()),
         "edges": sorted(edges.values(), key=lambda r: str(r.get("posting_datetime") or "")),
+    }
+
+
+# ── Backfill — re-derive history through the current writer ──────────────────
+
+@frappe.whitelist()
+def backfill_trace_edges(from_date=None, process_codes=None, limit=20000,
+                         replace=True, dry_run=False):
+    """Replay historical Console Transaction Logs through the current writer so
+    existing history becomes traceable in the new (instance / two-regime / bridge)
+    shape. Capture is forward-only, and edges written by an older writer are
+    keyed on batch_no rather than the stage identity — so pre-existing edges must
+    be REPLACED, not merged. Idempotent: safe to re-run.
+
+    from_date      : ISO date/datetime; only logs on/after it (None = all history).
+    process_codes  : optional list (or comma string) of process codes to limit to.
+    replace        : delete existing edges per reference_id before re-deriving.
+    dry_run        : count what WOULD be processed; write nothing.
+    """
+    if isinstance(process_codes, str):
+        process_codes = [p.strip() for p in process_codes.split(",") if p.strip()]
+
+    filters = {"target_system": "Ops", "status": "Success"}
+    if process_codes:
+        filters["process_code"] = ["in", process_codes]
+    if from_date:
+        filters["submission_time"] = [">=", from_date]
+
+    logs = frappe.get_all("Console Transaction Log", filters=filters,
+                          fields=["reference_id"], order_by="submission_time asc",
+                          limit_page_length=cint(limit))
+    ref_ids, seen = [], set()
+    for l in logs:
+        rid = l.get("reference_id")
+        if rid and rid not in seen:
+            seen.add(rid)
+            ref_ids.append(rid)
+
+    if dry_run:
+        return {"dry_run": True, "reference_ids": len(ref_ids),
+                "edges_before": frappe.db.count("Console Trace Edge")}
+
+    before = frappe.db.count("Console Trace Edge")
+    processed, failed = 0, []
+    for rid in ref_ids:
+        try:
+            if replace:
+                frappe.db.delete("Console Trace Edge", {"reference_id": rid})
+            record_trace_edges(rid)
+            processed += 1
+            if processed % 200 == 0:
+                frappe.db.commit()
+        except Exception:
+            failed.append(rid)
+            frappe.log_error(title="Trace backfill failed", message=frappe.get_traceback())
+    frappe.db.commit()
+
+    after = frappe.db.count("Console Trace Edge")
+    bridge = frappe.db.count("Console Trace Edge", {"edge_type": "bridge"})
+    return {
+        "reference_ids_processed": processed,
+        "reference_ids_failed": len(failed),
+        "edges_before": before, "edges_after": after,
+        "bridge_edges": bridge,
+        "failed_sample": failed[:10],
     }
