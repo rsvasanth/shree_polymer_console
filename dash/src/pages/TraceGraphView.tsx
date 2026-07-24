@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import { ZoomIn, ZoomOut, Reset } from "@carbon/icons-react";
 import { IconButton } from "@carbon/react";
 
@@ -51,6 +51,14 @@ const NODE_W = 180;
 const NODE_H = 48;
 const PAD = 32;
 
+// Production-phase order — used to place nodes that carry no forward/back link
+// (e.g. an inspection-only "process touch") in their stage column instead of
+// piling at column 0.
+const STAGE_ORDER: Record<string, number> = {
+  mixing: 0, sheeting: 1, blanking: 2, workplanning: 3,
+  moulding: 4, deflash: 5, finishing: 6, packing: 7,
+};
+
 // Layered longest-path layout. Every edge points parent→child (left→right), so
 // raw material sits far left and cartons far right; depth = genealogy distance.
 function useLayout(result: TraceResult) {
@@ -92,6 +100,21 @@ function useLayout(result: TraceResult) {
       return L;
     };
     ids.forEach(calc);
+
+    // Re-home isolated nodes (only ever in a self-edge / inspection touch, so no
+    // link constrains them) to their production-stage column, else they all
+    // collapse into column 0 as an unreadable vertical pile.
+    const linked = new Set<string>();
+    links.forEach((e) => {
+      linked.add(e.input_identity);
+      linked.add(e.output_identity);
+    });
+    ids.forEach((id) => {
+      if (linked.has(id)) return;
+      const st = meta.get(id)?.stages?.[0];
+      const so = st != null ? STAGE_ORDER[st] : undefined;
+      if (so != null) layer.set(id, so);
+    });
 
     const cols = new Map<number, string[]>();
     ids.forEach((id) => {
@@ -140,6 +163,18 @@ export default function TraceGraphView({
 }) {
   const { meta, links, selfTouch, pos, width, height } = useLayout(result);
   const [zoom, setZoom] = useState(1);
+  const canvasRef = useRef<HTMLDivElement>(null);
+
+  // Fit the graph to the available width on load / when the graph changes, so a
+  // wide genealogy starts fully visible instead of scrolled off the right edge.
+  useEffect(() => {
+    const avail = (canvasRef.current?.clientWidth || 0) - 24;
+    if (avail > 0 && width > avail) {
+      setZoom(Math.max(0.4, +(avail / width).toFixed(2)));
+    } else {
+      setZoom(1);
+    }
+  }, [width]);
 
   const anchorIds = new Set(
     result.anchor_kind === "item"
@@ -172,7 +207,7 @@ export default function TraceGraphView({
         </div>
       </div>
 
-      <div className="spp-graph__canvas">
+      <div className="spp-graph__canvas" ref={canvasRef}>
         <svg
           width={width * zoom}
           height={height * zoom}
