@@ -12,6 +12,7 @@
   "edge_type",
   "stage",
   "regime",
+  "is_pool",
   "column_break_1",
   "input_item",
   "output_item",
@@ -99,6 +100,13 @@
    "in_standard_filter": 1,
    "label": "Regime",
    "options": "compound\nlot\nbridge"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_pool",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Is Pool (recycled cut-bit)"
   },
   {
    "fieldname": "input_item",
