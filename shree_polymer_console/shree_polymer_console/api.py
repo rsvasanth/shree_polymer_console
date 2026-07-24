@@ -5832,11 +5832,14 @@ def _normalise_pdir_payload(payload):
     available = flt(fg.get("available_qty"))
 
     # Finished-good item for the terminal P->F step: the Finished Product item
-    # F<n>, NOT the intermediate P<n>. The T/P/F family shares the number, so
-    # swap the leading prefix; guard on the F-item actually existing (else keep
-    # the P-item, the prior behaviour). Consumed rows stay on the P-item.
+    # F<n>, NOT the intermediate P<n>. The T/P/F family shares the number, so swap
+    # the leading prefix. NOTE: do NOT validate against the Console Item master —
+    # Console has none (P/F/T items live only on Ops), so an existence check here
+    # always fails and silently falls back to the P-item. Ops re-resolves fg_item
+    # authoritatively against its own Item master; this keeps the Console-local
+    # PDIR record + trace graph consistent with what Ops actually produces.
     fg_item = item
-    if item and item[0] == "P" and frappe.db.exists("Item", "F" + item[1:]):
+    if item and item[:1] == "P" and item[1:2].isdigit():
         fg_item = "F" + item[1:]
 
     if available > 0 and total > available + 0.001:
