@@ -78,6 +78,22 @@ _VENDOR_KEYS = ("scan_deflashing_vendor", "vendor_warehouse", "vendor_warehouse_
 
 # ── Identity extraction helpers ─────────────────────────────────────────────
 
+def _norm_id(ident):
+    """Canonical identity case. Lot / batch / mix / cut-bit codes are
+    case-insensitive by convention but appear in mixed case across systems
+    (cb_c_6122 vs CB_C_6122, F26g18x23 vs F26G18X23). Without folding, one
+    physical thing splits into several graph nodes and chains break."""
+    return str(ident).upper() if ident else ident
+
+
+def _is_pool_identity(ident):
+    """A recycled cut-bit (CB_C_6122, CB_C_4910, ...) is a per-ITEM shared pool —
+    trimmed scrap fed back into future sheeting — not a batch instance. It links
+    every batch of an item, so the walk treats it as a BOUNDARY (records the edge
+    into it but never traverses THROUGH it) and the UI dims it."""
+    return bool(ident) and str(ident).upper().startswith("CB_")
+
+
 def _identity(row):
     """Stage identity of an item row, most-specific first (never batch_no alone
     unless nothing else — batch_no is the system-specific ERPNext id)."""
@@ -131,10 +147,12 @@ def _edge(inp, out, process_code, stage, regime, edge_type, ctx,
           in_item=None, out_item=None, qty_in=0, qty_out=0, wh_from=None, wh_to=None,
           defects=None):
     """Build one edge dict with the common context attributes."""
+    inp, out = _norm_id(inp), _norm_id(out)
     return {
         "input_identity": inp, "output_identity": out,
         "process_code": process_code, "stage": stage, "regime": regime,
         "edge_type": edge_type,
+        "is_pool": 1 if (_is_pool_identity(inp) or _is_pool_identity(out)) else 0,
         "input_item": in_item, "output_item": out_item,
         "qty_in": flt(qty_in), "qty_out": flt(qty_out),
         "uom": ctx.get("uom") or "Nos",
@@ -330,16 +348,18 @@ def record_trace_edges(reference_id):
 
 _EDGE_FIELDS = [
     "name", "input_identity", "output_identity", "process_code", "reference_id",
-    "edge_type", "stage", "regime", "input_item", "output_item",
+    "edge_type", "stage", "regime", "is_pool", "input_item", "output_item",
     "posting_datetime", "qty_in", "qty_out", "uom", "piece_kg", "scrap_qty",
     "operator", "workstation", "vendor", "warehouse_from", "warehouse_to",
     "console_doc", "ops_doc", "ops_status", "legacy_doc", "legacy_status",
 ]
 
 
-def _walk(seeds, direction, max_depth):
+def _walk(seeds, direction, max_depth, stop_at_pool=True):
     """BFS over edges from seed identities. 'up' follows output→input,
-    'down' follows input→output. Crosses ALL edge types incl. bridge."""
+    'down' follows input→output. Crosses ALL edge types incl. bridge.
+    stop_at_pool: record edges INTO a cut-bit pool but don't traverse THROUGH it,
+    so one lot's trace doesn't bleed into every batch of its item via the pool."""
     seen_edges, seen_ids = {}, set(seeds)
     frontier, depth = set(seeds), 0
     src, dst = ("output_identity", "input_identity") if direction == "up" \
@@ -352,7 +372,7 @@ def _walk(seeds, direction, max_depth):
             if r["name"] not in seen_edges:
                 seen_edges[r["name"]] = r
                 nid = r[dst]
-                if nid and nid not in seen_ids:
+                if nid and nid not in seen_ids and not (stop_at_pool and _is_pool_identity(nid)):
                     nxt.add(nid)
         seen_ids |= nxt
         frontier = nxt
@@ -361,7 +381,8 @@ def _walk(seeds, direction, max_depth):
 
 
 @frappe.whitelist()
-def trace_identity(anchor=None, identity=None, stage=None, direction="both", max_depth=40):
+def trace_identity(anchor=None, identity=None, stage=None, direction="both",
+                   max_depth=40, expand_pools=0):
     """Reconstruct the production genealogy from any anchor.
 
     anchor    : an INSTANCE identity (mix_barcode, lot, sub-lot, T/P/F, carton)
@@ -372,22 +393,27 @@ def trace_identity(anchor=None, identity=None, stage=None, direction="both", max
     stage      : optional — for an item anchor, only seed instances produced at
                  this stage (mixing/sheeting/blanking/moulding/deflash/finishing/
                  packing); ignored for an instance anchor.
+    expand_pools : by default the walk stops AT a cut-bit pool (records the edge
+                 into it, doesn't traverse through). Set truthy to walk through
+                 pools (shows every batch of the item linked via recycled scrap).
     Crosses bridge edges, so a compound reaches its cartons and vice-versa.
     """
     anchor = (anchor or identity or "").strip()
     max_depth = cint(max_depth) or 40
+    stop_at_pool = not cint(expand_pools)
     if not anchor:
         frappe.throw("anchor is required")
 
     # Instance identity takes precedence; only fall back to item-dimension if the
-    # anchor is not itself a node.
+    # anchor is not itself a node. (Identities are stored upper-cased; fold the
+    # anchor so any-case scans resolve.)
     is_instance = bool(
         frappe.db.exists("Console Trace Edge", {"output_identity": anchor})
         or frappe.db.exists("Console Trace Edge", {"input_identity": anchor}))
 
     instances = []
     if is_instance:
-        seeds, anchor_kind = {anchor}, "identity"
+        seeds, anchor_kind = {_norm_id(anchor)}, "identity"
     else:
         # ITEM anchor: resolve to its instance identities (its output nodes).
         filt = {"output_item": anchor}
@@ -403,10 +429,10 @@ def trace_identity(anchor=None, identity=None, stage=None, direction="both", max
 
     edges = {}
     if direction in ("up", "both"):
-        for r in _walk(seeds, "up", max_depth):
+        for r in _walk(seeds, "up", max_depth, stop_at_pool):
             edges[r["name"]] = r
     if direction in ("down", "both"):
-        for r in _walk(seeds, "down", max_depth):
+        for r in _walk(seeds, "down", max_depth, stop_at_pool):
             edges.setdefault(r["name"], r)
 
     # Distinct instance nodes with item + producing/consuming stages.
@@ -417,9 +443,10 @@ def trace_identity(anchor=None, identity=None, stage=None, direction="both", max
             if not ident:
                 continue
             n = nodes.setdefault(ident, {"identity": ident, "item": None,
-                                         "regime": r["regime"], "stages": []})
+                                         "regime": r["regime"], "stages": [],
+                                         "is_pool": 1 if _is_pool_identity(ident) else 0})
             n["item"] = n["item"] or r[f"{side}_item"]
-            if r["stage"] not in n["stages"]:
+            if r["stage"] and r["stage"] not in n["stages"]:
                 n["stages"].append(r["stage"])
 
     return {

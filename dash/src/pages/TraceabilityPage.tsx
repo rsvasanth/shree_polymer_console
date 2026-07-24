@@ -7,9 +7,12 @@ import {
   InlineNotification,
   Tile,
   Layer,
+  ContentSwitcher,
+  Switch,
 } from "@carbon/react";
-import { Types, ArrowDown } from "@carbon/icons-react";
+import { Types, ArrowDown, ChartRelationship, ListBulleted } from "@carbon/icons-react";
 import { frappe } from "@/lib/frappe";
+import TraceGraphView from "./TraceGraphView";
 
 interface TraceEdge {
   input_identity: string;
@@ -105,6 +108,7 @@ export default function TraceabilityPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TraceResult | null>(null);
+  const [view, setView] = useState<"graph" | "list">("graph");
 
   const runTrace = async (value?: string) => {
     const id = (value ?? identity).trim();
@@ -199,11 +203,31 @@ export default function TraceabilityPage() {
                 ))}
               </div>
             )}
-            <div className="spp-trace-list">
-              {edges.map((e, i) => (
-                <EdgeRow key={i} e={e} />
-              ))}
+
+            <div className="spp-trace-viewswitch">
+              <ContentSwitcher
+                size="sm"
+                selectedIndex={view === "graph" ? 0 : 1}
+                onChange={({ index }) => setView(index === 0 ? "graph" : "list")}
+              >
+                <Switch name="graph" text="Graph">
+                  <ChartRelationship size={16} />
+                </Switch>
+                <Switch name="list" text="List">
+                  <ListBulleted size={16} />
+                </Switch>
+              </ContentSwitcher>
             </div>
+
+            {view === "graph" ? (
+              <TraceGraphView result={result} onNodeClick={(id) => runTrace(id)} />
+            ) : (
+              <div className="spp-trace-list">
+                {edges.map((e, i) => (
+                  <EdgeRow key={i} e={e} />
+                ))}
+              </div>
+            )}
           </>
         )}
       </div>
