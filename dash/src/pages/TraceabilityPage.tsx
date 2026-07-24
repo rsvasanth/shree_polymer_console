@@ -220,7 +220,18 @@ export default function TraceabilityPage() {
             </div>
 
             {view === "graph" ? (
-              <TraceGraphView result={result} onNodeClick={(id) => runTrace(id)} />
+              result.anchor_kind === "item" && (result.instances || []).length > 3 ? (
+                <div className="spp-graph-itemhint">
+                  <p>
+                    <strong>{result.root}</strong> spans{" "}
+                    {(result.instances || []).length} production instances — too many
+                    to graph legibly at once. Pick an instance above to view its
+                    genealogy, or switch to <strong>List</strong> for the full history.
+                  </p>
+                </div>
+              ) : (
+                <TraceGraphView result={result} onNodeClick={(id) => runTrace(id)} />
+              )
             ) : (
               <div className="spp-trace-list">
                 {edges.map((e, i) => (

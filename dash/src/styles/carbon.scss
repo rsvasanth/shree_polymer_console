@@ -652,8 +652,21 @@
 }
 .spp-graph__canvas {
   overflow: auto;
-  max-height: 70vh;
+  min-height: 320px;
+  max-height: 78vh;
   padding: 0.5rem;
+}
+.spp-graph-itemhint {
+  border: 1px solid var(--cds-border-subtle, #393939);
+  border-radius: 6px;
+  padding: 1.5rem;
+  background: var(--cds-layer-01, #262626);
+  color: var(--cds-text-secondary, #c6c6c6);
+  font-size: 0.9rem;
+  max-width: 720px;
+}
+.spp-graph-itemhint strong {
+  color: var(--cds-text-primary, #f4f4f4);
 }
 .spp-graph__node {
   cursor: pointer;
