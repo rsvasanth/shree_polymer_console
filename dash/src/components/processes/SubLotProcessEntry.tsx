@@ -263,7 +263,10 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
             })
 
             referenceIdRef.current = null
-            onComplete?.({ reference_id: init.reference_id, results })
+            // NB: do NOT call onComplete() here — it redirects to the dashboard
+            // and unmounts this screen, destroying the result modal + "Print Sub
+            // Lot Label" button before the operator can print. Mirror PackingEntry:
+            // return to the dashboard only when the operator closes the modal.
         } catch (err: any) {
             setError(err?.message || 'Sub Lot Process submission failed.')
         } finally {
@@ -347,6 +350,12 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
 
     const handleResultClose = () => {
         setShowResultModal(false)
+        // Return to the dashboard only after a successful commit (printedLabel is
+        // set), so the operator has had the chance to print. On failure, stay put
+        // so they can retry without losing the scanned context.
+        if (printedLabel && submitResult) {
+            onComplete?.(submitResult)
+        }
     }
 
     return (
