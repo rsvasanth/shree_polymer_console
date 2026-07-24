@@ -1856,6 +1856,7 @@ def run():
               "method": "shree_polymer_ops.finishing.pdir_manufacture",
               "args": {
                 "item": "{{pdir_manufacture.item}}",
+                "fg_item": "{{pdir_manufacture.fg_item}}",
                 "good_qty": "{{pdir_manufacture.good_qty}}",
                 "lot": "{{pdir_manufacture.lot}}",
                 "p_batch": "{{pdir_manufacture.p_batch}}",

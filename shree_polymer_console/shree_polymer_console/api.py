@@ -5831,6 +5831,14 @@ def _normalise_pdir_payload(payload):
     f_batch  = ("F" + str(lot)) if lot else ""
     available = flt(fg.get("available_qty"))
 
+    # Finished-good item for the terminal P->F step: the Finished Product item
+    # F<n>, NOT the intermediate P<n>. The T/P/F family shares the number, so
+    # swap the leading prefix; guard on the F-item actually existing (else keep
+    # the P-item, the prior behaviour). Consumed rows stay on the P-item.
+    fg_item = item
+    if item and item[0] == "P" and frappe.db.exists("Item", "F" + item[1:]):
+        fg_item = "F" + item[1:]
+
     if available > 0 and total > available + 0.001:
         frappe.throw(
             f"PDIR inspected weight {total} Kg exceeds available stock "
@@ -5867,7 +5875,7 @@ def _normalise_pdir_payload(payload):
             "use_serial_batch_fields": 1, "batch_no": p_batch,
         })
         man_items.append({
-            "item_code": item, "s_warehouse": None, "t_warehouse": fg_wh,
+            "item_code": fg_item, "s_warehouse": None, "t_warehouse": fg_wh,
             "qty": good, "transfer_qty": good,
             "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
             "is_finished_item": 1, "allow_zero_valuation_rate": 1,
@@ -5878,7 +5886,7 @@ def _normalise_pdir_payload(payload):
     payload["pdir_manufacture_se"] = {"items": man_items, "fg_completed_qty": good}
     # Flat args for the Ops call_function (Work Order + dummy job cards + manufacture)
     payload["pdir_manufacture"] = {
-        "item": item, "good_qty": good, "lot": lot,
+        "item": item, "fg_item": fg_item, "good_qty": good, "lot": lot,
         "p_batch": p_batch, "f_batch": f_batch,
         "source_warehouse": insp_wh, "fg_warehouse": fg_wh,
     }
