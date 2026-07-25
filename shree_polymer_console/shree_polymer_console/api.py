@@ -9777,6 +9777,18 @@ def validate_lot_number(lot_no: str, process_code: str = None, accept_mr=False) 
         if frappe.db.get_value("Console SPP QC Inspection", {"scan_production_lot": lot_no, "inspection_type": "Incoming Inspection", "docstatus": ["!=", 2]}):
             return {"ok": False, "status": "Failed", "error": f"Already Incoming Lot Inspection Entry is created for this lot number {lot_no}."}
 
+    if process_code == "MOULDING_PRODUCTION_ENTRY":
+        # A lot is moulded ONCE. Reject an already-moulded lot at SCAN time (not
+        # at submit) so an accidental re-scan is caught the instant it's scanned —
+        # legacy dedupes to the same MLDPE, which is why Console/Ops otherwise
+        # double-book the T-batch. (The compound prerequisite is checked below.)
+        existing_mpe = frappe.db.get_value(
+            "Console Moulding Production Entry",
+            {"scan_lot_number": lot_no, "docstatus": 1}, "name")
+        if existing_mpe:
+            return {"ok": False, "status": "Failed",
+                    "error": f"Lot {lot_no} is already moulded (MPE {existing_mpe}) — it cannot be moulded again."}
+
     work_plan_item = frappe.db.get_value(
         "Console Work Plan Item",
         {"lot_number": lot_no},
@@ -9867,6 +9879,13 @@ def validate_lot_number(lot_no: str, process_code: str = None, accept_mr=False) 
             })
 
     header = bbis[0] if bbis else None
+
+    # Moulding needs an issued compound (a Blank Bin Issue). Reject at SCAN if the
+    # lot has none — don't let the operator fill the whole form only to be blocked
+    # at submit (the submit-time guard in the dash stays as a backstop).
+    if process_code == "MOULDING_PRODUCTION_ENTRY" and not bbis:
+        return {"ok": False, "status": "Failed",
+                "error": f"No compound issued to lot {lot_no}. Complete Blank Bin Issue before MPE."}
 
     return {
         "ok": True,

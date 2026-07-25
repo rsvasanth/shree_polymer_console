@@ -47,6 +47,8 @@ interface BalanceBin {
 interface LotValidationResult {
     status: string
     message?: string
+    error?: string
+    ok?: boolean
     job_card?: string
     compound?: string
     mould_reference?: string
@@ -249,12 +251,16 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
         try {
             const res = await frappe.call('shree_polymer_console.shree_polymer_console.api.validate_lot_number', {
                 lot_no: scanLotNumber,
+                process_code: 'MOULDING_PRODUCTION_ENTRY',
             }) as any
 
             const result: LotValidationResult = res?.message || res
 
-            if (result.status === 'Error') {
-                setError(result.message || 'Lot validation failed')
+            // Block at SCAN: already-moulded lot, or a lot with no compound issued
+            // (both returned as status 'Failed' by validate_lot_number). Don't let
+            // the operator into the production form for a bad lot.
+            if (result.status === 'Error' || result.status === 'Failed' || result.ok === false) {
+                setError(result.error || result.message || 'Lot validation failed')
                 return
             }
 
