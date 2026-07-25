@@ -1912,9 +1912,17 @@ def _strip_console_batches_from_legacy_ctx(ctx):
             for it in items
         ]
 
-    # Top-level items[] (Sheeting / Cut-Bit / Blanking / etc.)
-    if isinstance(ctx.get("items"), list):
-        ctx["items"] = _drop_batch_no(ctx["items"])
+    # The two row-list keys a block can carry: produce rows (items) and consume
+    # rows (consumption_items). Mixing puts its consumed batches in
+    # `stock_entry_data.consumption_items`, which was NOT being stripped — so the
+    # Ops batch (e.g. MB_60103/26/07/25/001) leaked to Legacy on MASTER/FINAL
+    # batch mixing. Strip both, everywhere.
+    _ROW_KEYS = ("items", "consumption_items")
+
+    # Top-level lists (Sheeting / Cut-Bit / Blanking / etc.)
+    for rk in _ROW_KEYS:
+        if isinstance(ctx.get(rk), list):
+            ctx[rk] = _drop_batch_no(ctx[rk])
 
     # MPE compound consumption rows carry the Ops batch as batch_no__.
     if ctx.get("batch_details"):
@@ -1923,11 +1931,18 @@ def _strip_console_batches_from_legacy_ctx(ctx):
     # Top-level scalar batch_no (some SE-style payloads set it at the root).
     ctx.pop("batch_no", None)
 
-    # Any nested block with an items[] list — stock_entry_data, legacy_payload,
-    # and the per-process *_se envelopes (deflash/u1/packing/sub_lot/...).
+    # Any nested block with row lists — stock_entry_data, legacy_payload, and the
+    # per-process *_se envelopes (deflash/u1/packing/sub_lot/...).
     for key, val in list(ctx.items()):
-        if isinstance(val, dict) and isinstance(val.get("items"), list):
-            ctx[key] = {**val, "items": _drop_batch_no(val["items"])}
+        if not isinstance(val, dict):
+            continue
+        patched, changed = dict(val), False
+        for rk in _ROW_KEYS:
+            if isinstance(val.get(rk), list):
+                patched[rk] = _drop_batch_no(val[rk])
+                changed = True
+        if changed:
+            ctx[key] = patched
 
     return ctx
 
