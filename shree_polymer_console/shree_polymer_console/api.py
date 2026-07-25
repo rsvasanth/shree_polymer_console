@@ -12669,3 +12669,110 @@ def create_weight_mismatch(
         tolerance_kg=tolerance_kg,
         observed_by=observed_by,
     )
+
+
+# ============================================================================
+# Process Drafts — save an unsubmitted entry, correct it later, then submit.
+# Generic + reusable across process screens (first adopter: MPE). Drafts are
+# PRIVATE to their owner: every read/write is scoped to frappe.session.user, so
+# an operator only ever sees and edits their own drafts. Saving pushes NOTHING
+# to Ops/Legacy — the real submission happens only when the screen submits, and
+# the draft is deleted on success (delete_process_draft).
+# ============================================================================
+
+_DRAFT_DT = "Console Process Draft"
+
+
+def _own_draft(name):
+    """Fetch a draft, asserting it belongs to the current user."""
+    if not name or not frappe.db.exists(_DRAFT_DT, name):
+        frappe.throw(_("Draft not found."))
+    owner = frappe.db.get_value(_DRAFT_DT, name, "owner")
+    if owner != frappe.session.user and "System Manager" not in frappe.get_roles():
+        frappe.throw(_("You can only access your own drafts."), frappe.PermissionError)
+    return frappe.get_doc(_DRAFT_DT, name)
+
+
+@frappe.whitelist()
+def save_process_draft(process_code, payload, scan_key=None, label=None, name=None):
+    """Create or update the current user's draft for a process entry.
+
+    payload : the screen's serialized form state (dict or JSON string). Stored
+              verbatim; replayed back into the screen on reopen. No validation,
+              no Ops/Legacy side effects.
+    scan_key: the primary scanned identity (lot / batch) — used to auto-resume
+              the draft when the same lot is scanned again.
+    name    : an existing draft to update (must be owned); omit to create new.
+    """
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except Exception:
+            frappe.throw(_("Invalid draft payload."))
+    if not process_code:
+        frappe.throw(_("process_code is required."))
+
+    doc = _own_draft(name) if name else frappe.new_doc(_DRAFT_DT)
+    doc.process_code = process_code
+    doc.scan_key = cstr(scan_key or "") or None
+    doc.draft_label = cstr(label or "") or None
+    doc.status = "Draft"
+    doc.payload_json = json.dumps(payload, default=str)
+    doc.flags.ignore_permissions = True
+    doc.save(ignore_permissions=True)
+    frappe.db.commit()
+    return {"status": "Success", "name": doc.name, "modified": str(doc.modified)}
+
+
+@frappe.whitelist()
+def list_process_drafts(process_code=None):
+    """The current user's Draft-status drafts, newest first, for the list view."""
+    filters = {"owner": frappe.session.user, "status": "Draft"}
+    if process_code:
+        filters["process_code"] = process_code
+    rows = frappe.get_all(
+        _DRAFT_DT, filters=filters,
+        fields=["name", "process_code", "draft_label", "scan_key", "modified"],
+        order_by="modified desc", limit_page_length=200,
+    )
+    return {"status": "Success", "drafts": rows}
+
+
+@frappe.whitelist()
+def get_process_draft(name):
+    """Load one owned draft, including its payload (parsed)."""
+    doc = _own_draft(name)
+    try:
+        payload = json.loads(doc.payload_json) if doc.payload_json else {}
+    except Exception:
+        payload = {}
+    return {
+        "status": "Success", "name": doc.name, "process_code": doc.process_code,
+        "scan_key": doc.scan_key, "draft_label": doc.draft_label,
+        "reference_id": doc.reference_id, "payload": payload,
+    }
+
+
+@frappe.whitelist()
+def find_draft_by_scan(process_code, scan_key):
+    """Return the current user's most recent Draft for this process + scan_key
+    (for auto-resume when the same lot is scanned), or None."""
+    if not scan_key:
+        return {"status": "Success", "draft": None}
+    rows = frappe.get_all(
+        _DRAFT_DT,
+        filters={"owner": frappe.session.user, "status": "Draft",
+                 "process_code": process_code, "scan_key": scan_key},
+        fields=["name", "draft_label", "scan_key", "modified"],
+        order_by="modified desc", limit_page_length=1,
+    )
+    return {"status": "Success", "draft": rows[0] if rows else None}
+
+
+@frappe.whitelist()
+def delete_process_draft(name):
+    """Delete an owned draft (called after a successful submit, or on discard)."""
+    doc = _own_draft(name)
+    frappe.delete_doc(_DRAFT_DT, doc.name, ignore_permissions=True, force=True)
+    frappe.db.commit()
+    return {"status": "Success"}

@@ -26,10 +26,14 @@ import {
     CheckmarkFilled,
     Industry,
     ArrowRight,
+    Save,
+    Document,
 } from '@carbon/icons-react'
 import { frappe } from '@/lib/frappe'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { ScanSequence } from '@/components/carbon/process/ScanSequence'
+import { useProcessDraft, type ProcessDraft } from '@/lib/useProcessDraft'
+import { ProcessDrafts } from '@/components/shared/ProcessDrafts'
 
 interface BalanceBin {
     bin_code: string
@@ -95,6 +99,108 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
     const [submissionResult, setSubmissionResult] = useState<SubmissionResult | null>(null)
     const [employeesList, setEmployeesList] = useState<any[]>([])
     const [operatorListEmpty, setOperatorListEmpty] = useState(false)
+
+    // ── Save-draft (reusable) ──────────────────────────────────────────────
+    const { saveDraft, listDrafts, loadDraft, findByScan, deleteDraft } =
+        useProcessDraft('MOULDING_PRODUCTION_ENTRY')
+    const [drafts, setDrafts] = useState<ProcessDraft[]>([])
+    const [currentDraftName, setCurrentDraftName] = useState<string | null>(null)
+    const [isSavingDraft, setIsSavingDraft] = useState(false)
+    const [draftBusyName, setDraftBusyName] = useState<string | null>(null)
+    const [draftNotice, setDraftNotice] = useState<string | null>(null)
+
+    const refreshDrafts = async () => {
+        try { setDrafts(await listDrafts()) } catch { /* non-blocking */ }
+    }
+    useEffect(() => { refreshDrafts() }, [])
+
+    // The full entry state, minus transient UI (loading/errors/employee list).
+    const serializeDraft = () => ({
+        reference_id: referenceIdRef.current,
+        formPhase, scanLotNumber, jobCard, mouldReference, compound, compoundName,
+        sppBatchNumber, compoundAvailable, weight, numberOfLifts, noOfRunningCavities,
+        curingTime, mouldingDate, isInjectionMoulding, purgedCompound, compoundLeakage,
+        operator, operatorName, supervisor, supervisorName, noBalanceBin,
+        balanceBins, batchDetails,
+    })
+
+    // Replay a saved draft back into the screen for correction.
+    const applyDraft = (p: any, draftName: string | null) => {
+        referenceIdRef.current = p.reference_id ?? null
+        setScanLotNumber(p.scanLotNumber ?? '')
+        setJobCard(p.jobCard ?? '')
+        setMouldReference(p.mouldReference ?? '')
+        setCompound(p.compound ?? '')
+        setCompoundName(p.compoundName ?? '')
+        setSppBatchNumber(p.sppBatchNumber ?? '')
+        setCompoundAvailable(Number(p.compoundAvailable) || 0)
+        setWeight(p.weight ?? '')
+        setNumberOfLifts(p.numberOfLifts ?? '')
+        setNoOfRunningCavities(p.noOfRunningCavities ?? '')
+        setCuringTime(p.curingTime ?? '')
+        setMouldingDate(p.mouldingDate ?? format(new Date(), 'yyyy-MM-dd'))
+        setIsInjectionMoulding(!!p.isInjectionMoulding)
+        setPurgedCompound(p.purgedCompound ?? '')
+        setCompoundLeakage(p.compoundLeakage ?? '')
+        setOperator(p.operator ?? '')
+        setOperatorName(p.operatorName ?? '')
+        setSupervisor(p.supervisor ?? '')
+        setSupervisorName(p.supervisorName ?? '')
+        setNoBalanceBin(!!p.noBalanceBin)
+        setBalanceBins(Array.isArray(p.balanceBins) ? p.balanceBins : [])
+        setBatchDetails(Array.isArray(p.batchDetails) ? p.batchDetails : [])
+        setError(null)
+        setCurrentDraftName(draftName)
+        setFormPhase(p.formPhase === 'lot_scan' ? 'lot_scan' : 'production')
+    }
+
+    const handleSaveDraft = async () => {
+        if (!scanLotNumber.trim()) {
+            setError('Scan a lot before saving a draft.')
+            return
+        }
+        setIsSavingDraft(true)
+        setError(null)
+        try {
+            const label = `Lot ${scanLotNumber}${weight ? ` · ${weight} kg` : ''}`
+            const res = await saveDraft(serializeDraft(), {
+                scanKey: scanLotNumber, label, name: currentDraftName || undefined,
+            })
+            setCurrentDraftName(res.name)
+            setDraftNotice(`Draft saved — ${label}`)
+            await refreshDrafts()
+        } catch (err: any) {
+            setError(err?.message || 'Failed to save draft.')
+        } finally {
+            setIsSavingDraft(false)
+        }
+    }
+
+    const handleResumeDraft = async (d: ProcessDraft) => {
+        setDraftBusyName(d.name)
+        try {
+            const loaded = await loadDraft(d.name)
+            applyDraft(loaded.payload || {}, d.name)
+            setDraftNotice(`Resumed draft — ${d.draft_label || d.scan_key || d.name}`)
+        } catch (err: any) {
+            setError(err?.message || 'Failed to load draft.')
+        } finally {
+            setDraftBusyName(null)
+        }
+    }
+
+    const handleDeleteDraft = async (d: ProcessDraft) => {
+        setDraftBusyName(d.name)
+        try {
+            await deleteDraft(d.name)
+            if (currentDraftName === d.name) setCurrentDraftName(null)
+            await refreshDrafts()
+        } catch (err: any) {
+            setError(err?.message || 'Failed to discard draft.')
+        } finally {
+            setDraftBusyName(null)
+        }
+    }
 
     const lotInputRef = useRef<HTMLInputElement>(null)
     const binInputRef = useRef<HTMLInputElement>(null)
@@ -170,6 +276,18 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
             if (result.is_injection_moulding !== undefined) {
                 setIsInjectionMoulding(!!result.is_injection_moulding)
             }
+
+            // Auto-resume: if this operator has a saved draft for this lot, load
+            // it (replaying their entered values) instead of a blank production form.
+            try {
+                const existing = await findByScan(scanLotNumber.trim())
+                if (existing) {
+                    const loaded = await loadDraft(existing.name)
+                    applyDraft(loaded.payload || {}, existing.name)
+                    setDraftNotice(`Resumed saved draft for lot ${scanLotNumber.trim()}`)
+                    return
+                }
+            } catch { /* draft lookup is best-effort — fall through to a fresh form */ }
 
             setFormPhase('production')
         } catch (err: any) {
@@ -329,6 +447,14 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                     ? 'Partial'
                     : 'Failed'
 
+            // A fully successful submit consumes the draft (if this entry came
+            // from one) — it's now a real transaction, not a pending draft.
+            if (overallStatus === 'Success' && currentDraftName) {
+                try { await deleteDraft(currentDraftName) } catch { /* non-blocking */ }
+                setCurrentDraftName(null)
+                refreshDrafts()
+            }
+
             setSubmissionResult({ status: overallStatus, results })
             setShowSuccessModal(true)
         } catch (err: any) {
@@ -374,6 +500,8 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
         setError(null)
         setSubmissionResult(null)
         setShowSuccessModal(false)
+        setCurrentDraftName(null)
+        setDraftNotice(null)
     }
 
     const employeeComboItems = employeesList.map((emp: any) => ({
@@ -394,6 +522,15 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                             Abort process
                         </Button>
                         <Button
+                            kind="tertiary"
+                            size="lg"
+                            renderIcon={Save}
+                            onClick={handleSaveDraft}
+                            disabled={isSavingDraft || isSubmitting || !scanLotNumber}
+                        >
+                            {isSavingDraft ? 'Saving…' : currentDraftName ? 'Update draft' : 'Save draft'}
+                        </Button>
+                        <Button
                             kind="primary"
                             size="lg"
                             renderIcon={ArrowRight}
@@ -406,6 +543,16 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                 ) : undefined
             }
         >
+            {draftNotice && (
+                <InlineNotification
+                    kind="success"
+                    lowContrast
+                    title="Draft"
+                    subtitle={draftNotice}
+                    onCloseButtonClick={() => setDraftNotice(null)}
+                />
+            )}
+
             {/* Phase 1: Lot Scan */}
             {formPhase === 'lot_scan' && (
                 <div className="spp-columns">
@@ -461,11 +608,30 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                     </Tile>
 
                     <div className="spp-fill-column">
-                        <Tile>
-                            <div className="spp-empty-state">
-                                <Industry size={40} />
-                                <h4 className="spp-section-title">No Lot Loaded</h4>
-                                <p className="spp-text-secondary">Scan a lot to build production entry</p>
+                        <Tile className="spp-panel">
+                            <div className="spp-panel-header">
+                                <h3 className="spp-panel-header__title">
+                                    <Document size={16} /> Saved drafts
+                                </h3>
+                                {drafts.length > 0 && <Tag type="cool-gray">{drafts.length}</Tag>}
+                            </div>
+                            <div className="spp-panel-body spp-panel-body--scroll">
+                                {drafts.length === 0 ? (
+                                    <div className="spp-empty-state">
+                                        <Industry size={40} />
+                                        <h4 className="spp-section-title">No Lot Loaded</h4>
+                                        <p className="spp-text-secondary">
+                                            Scan a lot to build a production entry, or resume a saved draft here.
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <ProcessDrafts
+                                        drafts={drafts}
+                                        onResume={handleResumeDraft}
+                                        onDelete={handleDeleteDraft}
+                                        busyName={draftBusyName}
+                                    />
+                                )}
                             </div>
                         </Tile>
                     </div>
