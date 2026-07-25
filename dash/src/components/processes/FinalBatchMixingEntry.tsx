@@ -996,7 +996,6 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                             selectedItem={employeesList.map((emp: any) => ({ value: emp.employee_id, label: `${emp.employee_name} (${emp.employee_id})` })).find((o: any) => o.value === operator) ?? null}
                             onChange={({ selectedItem }) => handleOperatorSelect(selectedItem?.value ?? '')}
                             disabled={currentStep !== 'initial'}
-                            helperText={currentStep !== 'initial' ? 'Locked while process is active' : undefined}
                         />
                         <ComboBox
                             id="produced-item-select"
@@ -1008,9 +1007,13 @@ export function FinalBatchMixingEntry({ processCode, onComplete, onCancel }: Fin
                             selectedItem={(Array.isArray(availableItems) ? availableItems : (availableItems as any)?.message || []).map((i: any) => ({ value: i.name, label: `${i.item_name} (${i.name})` })).find((o: any) => o.value === producedItem) ?? null}
                             onChange={({ selectedItem }) => handleProducedItemSelect(selectedItem?.value ?? '')}
                             disabled={currentStep !== 'initial'}
-                            helperText={currentStep !== 'initial' ? 'Locked while process is active' : undefined}
                         />
                     </div>
+                    {currentStep !== 'initial' && (
+                        <p className="spp-field-lock-note">
+                            Operator and produced item are locked while the process is active.
+                        </p>
+                    )}
                 </Layer>
             </Tile>
 

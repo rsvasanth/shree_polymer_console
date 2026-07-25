@@ -17,6 +17,8 @@ import {
   Home,
   Settings,
   Box,
+  Types,
+  ChartLine,
   ChartBar,
   Chemistry,
   Layers,
@@ -49,7 +51,7 @@ const THEME_MODE_LABEL: Record<ThemeMode, string> = {
   dark: "Theme: dark",
 }
 
-type Page = "dashboard" | "process" | "settings" | "history" | "review" | "stock" | "wmt"
+type Page = "dashboard" | "process" | "settings" | "history" | "review" | "stock" | "wmt" | "trace" | "analysis"
 
 // Maps the icon string stored on Console Process Template / Category to a Carbon icon
 const ICON_MAP: Record<string, React.ComponentType<{ size?: number }>> = {
@@ -180,6 +182,12 @@ export function AppShell({ onNavigate, children }: AppShellProps) {
           </SideNavLink>
           <SideNavLink renderIcon={Box} href="#" onClick={navigate("stock")}>
             Stock Explorer
+          </SideNavLink>
+          <SideNavLink renderIcon={Types} href="#" onClick={navigate("trace")}>
+            Production Traceback
+          </SideNavLink>
+          <SideNavLink renderIcon={ChartLine} href="#" onClick={navigate("analysis")}>
+            Production Analysis
           </SideNavLink>
           <SideNavLink renderIcon={Settings} href="#" onClick={navigate("settings")}>
             Settings

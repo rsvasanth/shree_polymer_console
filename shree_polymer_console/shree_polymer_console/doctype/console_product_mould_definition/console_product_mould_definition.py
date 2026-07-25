@@ -156,14 +156,33 @@ def f_bom_operations(f_item):
 # ---------------------------------------------------------------------------
 
 def resolve_definition(mould_ref):
-    """Return the active Product Mould Definition for a mould, or None."""
+    """Return the active Product Mould Definition for a mould, or None.
+
+    Callers pass the mould under two naming forms:
+      - the Ops Asset ID that keys PMD.mould_ref   (e.g. "ACC-ASS-2023-00007")
+      - the human mould name stored in PMD.mould_item_name (e.g. "TI-4012-A"),
+        which is what Console MPE.mould_reference / the finishing screens carry
+        (live: Product Pickup on lot 26G17Z10-3 sent "TI-4012-A" and got
+        "No Product Mould Definition for mould TI-4012-A" while PMD 6972
+        existed with mould_ref=ACC-ASS-2023-00007, mould_item_name=TI-4012-A).
+    Try both, then a base-name prefix match (mould names may carry a spec
+    suffix: 'MLD-5044-E' vs 'MLD-5044-E-T5044' — the piece-kg resolver trap).
+    """
     if not mould_ref:
         return None
-    return frappe.db.get_value(
-        "Console Product Mould Definition",
+    filters_chain = [
         {"mould_ref": mould_ref, "is_active": 1},
-        "name",
-    )
+        {"mould_item_name": mould_ref, "is_active": 1},
+        {"mould_item_name": ["like", f"{mould_ref}-%"], "is_active": 1},
+    ]
+    for filters in filters_chain:
+        name = frappe.db.get_value(
+            "Console Product Mould Definition", filters, "name",
+            order_by="modified desc",
+        )
+        if name:
+            return name
+    return None
 
 
 @frappe.whitelist()

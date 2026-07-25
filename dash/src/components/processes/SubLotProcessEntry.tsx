@@ -93,7 +93,16 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
             .catch(() => setEmployees([]))
     }, [])
 
-    const totalQty = Number(subLotQty) || 0
+    // Operators enter the sub-lot quantity in Kg (they weigh it on a scale).
+    // For finished P-items (uom "Nos") the downstream Ops + Legacy legs expect
+    // Nos, so we convert: nos = round(enteredKg / piece_kgs).
+    // For T-items (uom "Kg") or when piece_kgs is absent/zero, the entered
+    // value is used as-is (backward-compatible).
+    const enteredKg = Number(subLotQty) || 0
+    const pieceKgs = sourceLot?.piece_kgs ?? 0
+    const isNosItem = sourceLot?.uom === 'Nos' && pieceKgs > 0
+    const nosConverted = isNosItem ? Math.round(enteredKg / pieceKgs) : null
+    const totalQty = nosConverted !== null ? nosConverted : enteredKg
     const canSubmit = Boolean(operator && sourceLot && totalQty > 0 && totalQty <= (sourceLot?.available_qty || 0) && selectedOperations.length)
 
     const employeeOptions = useMemo(() => employees.map(emp => ({
@@ -254,7 +263,10 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
             })
 
             referenceIdRef.current = null
-            onComplete?.({ reference_id: init.reference_id, results })
+            // NB: do NOT call onComplete() here — it redirects to the dashboard
+            // and unmounts this screen, destroying the result modal + "Print Sub
+            // Lot Label" button before the operator can print. Mirror PackingEntry:
+            // return to the dashboard only when the operator closes the modal.
         } catch (err: any) {
             setError(err?.message || 'Sub Lot Process submission failed.')
         } finally {
@@ -338,6 +350,12 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
 
     const handleResultClose = () => {
         setShowResultModal(false)
+        // Return to the dashboard only after a successful commit (printedLabel is
+        // set), so the operator has had the chance to print. On failure, stay put
+        // so they can retry without losing the scanned context.
+        if (printedLabel && submitResult) {
+            onComplete?.(submitResult)
+        }
     }
 
     return (
@@ -392,7 +410,9 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                                     {
                                         label: 'Sub Lot Qty',
                                         secondaryLabel: subLotQty
-                                            ? `${totalQty.toFixed(3)} ${sourceLot?.uom || ''}`
+                                            ? isNosItem
+                                                ? `${enteredKg} Kg → ${totalQty} Nos`
+                                                : `${totalQty.toFixed(3)} ${sourceLot?.uom || ''}`
                                             : undefined,
                                     },
                                     {
@@ -450,15 +470,21 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                                             <TextInput
                                                 id="sublot-qty"
                                                 size="lg"
-                                                labelText="Sub Lot Qty"
+                                                labelText="Sub Lot Qty (Kg)"
                                                 type="number"
                                                 min="0"
                                                 step="0.001"
                                                 value={subLotQty}
                                                 onChange={(event) => setSubLotQty(event.target.value)}
-                                                placeholder="Enter sub-lot quantity"
+                                                placeholder="Enter weight in Kg"
                                                 helperText={sourceLot ? `Available: ${sourceLot.available_qty.toFixed(3)} ${sourceLot.uom || ''}` : undefined}
                                             />
+                                            {isNosItem && enteredKg > 0 && (
+                                                <p className="spp-text-secondary" style={{ margin: 0 }}>
+                                                    = <strong>{totalQty} Nos</strong>
+                                                    {' '}({pieceKgs} Kg/pc)
+                                                </p>
+                                            )}
                                             <div className="spp-row">
                                                 <Button type="submit" size="lg" disabled={!totalQty}>
                                                     Continue
@@ -483,7 +509,7 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                                     {operationOptions.map(operation => (
                                         <Checkbox
                                             key={operation.value}
-                                            id={`op-${operation.value}`}
+                                            id={`op-${operation.value.replace(/\s+/g, '-')}`}
                                             labelText={operation.label}
                                             checked={selectedOperations.includes(operation.value)}
                                             onChange={() => toggleOperation(operation.value)}
@@ -511,7 +537,11 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                         <div className="spp-panel-header">
                             <h3 className="spp-panel-header__title">Draft Payload</h3>
                             <Tag type="gray">
-                                {sourceLot ? `${totalQty.toFixed(3)} ${sourceLot.uom || ''}` : 'No lot'}
+                                {sourceLot
+                                    ? isNosItem
+                                        ? `${enteredKg} Kg → ${totalQty} Nos`
+                                        : `${totalQty.toFixed(3)} ${sourceLot.uom || ''}`
+                                    : 'No lot'}
                             </Tag>
                         </div>
                         <div className="spp-panel-body spp-panel-body--scroll">
@@ -554,7 +584,13 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
                                         </div>
                                         <div className="spp-kv">
                                             <span className="spp-kv__label">Sub Lot Qty</span>
-                                            <span className="spp-kv__value">{totalQty ? totalQty.toFixed(3) : 'Pending'}</span>
+                                            <span className="spp-kv__value">
+                                                {totalQty
+                                                    ? isNosItem
+                                                        ? `${totalQty} Nos (${enteredKg} Kg entered)`
+                                                        : `${totalQty.toFixed(3)} Kg`
+                                                    : 'Pending'}
+                                            </span>
                                         </div>
                                         <div className="spp-kv">
                                             <span className="spp-kv__label">Operations</span>

@@ -2102,6 +2102,34 @@ def _assert_chain_order(process_code, context):
         # Failed rows are NOT in the set, so legitimate retries after a failure
         # still work.
         in_flight_or_done = ["in", ["Pending", "Synced", "Success"]]
+
+        # ── Sequence gates (factory audit). The finishing chain must run in
+        #    order; Console owns the flow, so block up front. Both fail OPEN
+        #    (no mould/PMD/route resolvable -> no block) so a resolution gap
+        #    never wrongly stops an operator.
+        if lot:
+            _sub_lot, _main_lot = _lot_keys_from_scan(lot)
+            # Gate 1 — no Product Pickup after Final Visual is complete for the lot.
+            #   FVI is a Console SPP QC Inspection (inspection_type "Final Visual
+            #   Inspection"); lot_no is P-prefixed, so match prefix-tolerantly.
+            if process_code == "FINISHING_PICKUP" and frappe.db.exists(
+                    "Console SPP QC Inspection",
+                    {"lot_no": ["in", _lot_chain_candidates(lot)],
+                     "inspection_type": "Final Visual Inspection",
+                     "ops_sync_status": ["in", ["Synced", "Success"]]}):
+                frappe.throw(
+                    f"Final Visual is already complete for lot {_sub_lot}; Product "
+                    f"Pickup cannot be recorded after Final Quality Control.")
+            # Gate 2 — Final Visual (QUALITY_CONTROL, no per-operation) requires
+            #          every Material Processing operation complete first.
+            if process_code == "QUALITY_CONTROL" and not operation:
+                _done, _pending, _mould, _ = _all_pmd_ops_done(_sub_lot, _main_lot)
+                _material_pending = [op for op in _pending if op != "Final Visual Inspection"]
+                if _mould and _material_pending:
+                    frappe.throw(
+                        f"Complete Material Processing before Final Visual for lot "
+                        f"{_sub_lot}: {', '.join(_material_pending)} pending.")
+
         if process_code == "FINISHING_PICKUP" and lot and operation:
             if frappe.db.exists(
                 "Console Finishing Pickup Entry",
@@ -2123,12 +2151,24 @@ def _assert_chain_order(process_code, context):
                     f"operation '{operation}'."
                 )
         elif process_code == "PDIR_ENTRY" and lot:
+            # In-flight guard: never allow a second PDIR while one is being
+            # dispatched (double-click race).
             if frappe.db.exists(
                 "Console PDIR Entry",
-                {"lot_number": lot,
-                 "ops_sync_status": in_flight_or_done},
+                {"lot_number": lot, "ops_sync_status": "Pending"},
             ):
-                frappe.throw(f"PDIR already recorded or in progress for lot {lot}.")
+                frappe.throw(f"PDIR already in progress for lot {lot}.")
+            # A completed PDIR blocks re-entry UNLESS the latest one recorded a
+            # rejection — a rejection means the lot is reworked and must be
+            # re-inspected, so a redo is allowed (bounded by the qty guard in
+            # _normalise_pdir_payload: inspected <= available stock).
+            _last_pdir = frappe.get_all(
+                "Console PDIR Entry",
+                filters={"lot_number": lot,
+                         "ops_sync_status": ["in", ["Synced", "Success"]]},
+                fields=["rejected_weight"], order_by="creation desc", limit=1)
+            if _last_pdir and flt(_last_pdir[0].get("rejected_weight")) <= 0:
+                frappe.throw(f"PDIR already recorded for lot {lot}.")
         elif process_code == "QUALITY_CONTROL" and lot and operation:
             # Customer Inspection: a Pass already on file unlocks the operation;
             # a Fail can be re-attempted. Block only if a Pass already exists
@@ -2870,6 +2910,15 @@ def execute_submission_step(log_name: str, target_info: dict) -> dict:
         # Update Local Domain Record tracking
         # IMPORTANT: Use log.process_code (the correct DB field name)
         update_local_domain_record(log.process_code, log.reference_id, status, target_info['target'], captured_msg, detailed_err_val)
+
+        # Production traceback graph: materialise input->output genealogy edges.
+        # Idempotent per reference_id; derived from the Ops leg (real inventory),
+        # legacy leg patched on. Never blocks the submit path.
+        try:
+            from shree_polymer_console.shree_polymer_console.trace_graph import record_trace_edges
+            record_trace_edges(log.reference_id)
+        except Exception:
+            frappe.log_error(title="Trace edge hook error", message=frappe.get_traceback())
 
         frappe.db.commit()
         
@@ -4834,6 +4883,12 @@ def _normalise_packing_payload(payload):
             "use_serial_batch_fields": 1,
             "qty": qty, "transfer_qty": qty,
             "batch_no": batch_no,
+            # Shared stage identity so the row survives the legacy strip
+            # (_strip_console_batches_from_legacy_ctx removes batch_no — the Ops
+            # id — for ALL processes). Legacy resolves its OWN F-batch from this
+            # identity (bridge _resolve_legacy_packing_item). Packing was the only
+            # process not carrying it, so its legacy consume row lost all identity.
+            "spp_batch_number": barcode_key,
         })
 
     total_qty = flt(payload.get("total_qty_nos") or total_qty, 3)
@@ -5206,10 +5261,6 @@ def _normalise_deflash_receiving_payload(payload):
 # Finishing normalizers
 # ---------------------------------------------------------------------------
 
-FINISHING_SOURCE_WAREHOUSE = "F1 - Store - SPP"      # P-material waits here
-FINISHING_WIP_WAREHOUSE    = "F1 - Finishing - SPP"  # finishing happens here
-
-
 def _normalise_finishing_pickup_payload(payload):
     """Build the Material Transfer SE for a Product Pickup.
 
@@ -5258,16 +5309,16 @@ def _normalise_finishing_pickup_payload(payload):
             f"{item} / {batch_no}."
         )
 
-    wip_wh = _template_warehouse("FINISHING_PICKUP", "Target", FINISHING_WIP_WAREHOUSE)
+    # Warehouses resolve ONLY from the Console Process Template config (the single
+    # source of truth) — no hardcoded names, no lot-location preference. Finishing
+    # is a same-warehouse operation-tag move (op tracked via the Finishing
+    # Operation inventory dimension), so Source and Target are the same store.
+    wip_wh = _template_warehouse("FINISHING_PICKUP", "Target")
     if is_first:
-        # Prefer the lot's ACTUAL warehouse from the cache; fall back to the
-        # template's source warehouse only when the cache row has no warehouse.
-        source_wh = (fg.get("warehouse")
-                     or payload.get("source_warehouse")
-                     or _template_warehouse("FINISHING_PICKUP", "Source", FINISHING_SOURCE_WAREHOUSE))
-        from_op = ""          # P-material in F1-Store carries no operation yet
+        source_wh = _template_warehouse("FINISHING_PICKUP", "Source")
+        from_op = ""          # P-material carries no operation yet
     else:
-        # Re-tag: stock stays in F1-Finishing; only the operation advances.
+        # Re-tag: stock stays in the finishing store; only the operation advances.
         source_wh = wip_wh
         from_op = prev_op
 
@@ -5520,9 +5571,6 @@ def record_customer_inspection(lot_number, operation, result, notes=None, operat
             "gate_cleared": result == "Pass"}
 
 
-FINISHING_REJECTION_WAREHOUSE = "F1 - Rejection - SPP"
-
-
 def _normalise_finishing_process_payload(payload):
     """Build the stock entries for a Material Processing entry.
 
@@ -5550,9 +5598,10 @@ def _normalise_finishing_process_payload(payload):
     rejected  = flt(payload.get("rejected_weight"), 3)
     returned  = flt(payload.get("returned_weight"), 3)
 
-    wip_wh   = _template_warehouse("FINISHING_PROCESS", "Source", FINISHING_WIP_WAREHOUSE)
-    rej_wh   = _template_warehouse("FINISHING_PROCESS", "Scrap", FINISHING_REJECTION_WAREHOUSE)
-    store_wh = _template_warehouse("FINISHING_PICKUP", "Source", FINISHING_SOURCE_WAREHOUSE)
+    # Warehouses from the Console Process Template config only (source of truth).
+    wip_wh   = _template_warehouse("FINISHING_PROCESS", "Source")
+    rej_wh   = _template_warehouse("FINISHING_PROCESS", "Scrap")
+    store_wh = _template_warehouse("FINISHING_PICKUP", "Source")
 
     # --- rejection (Material Transfer) ---
     rej_items = []
@@ -5654,9 +5703,6 @@ def get_finishing_process_context(scan):
 
     return {"ok": False, "error": f"All pickups for lot {lot} are already processed."}
 
-
-FINISHING_INSPECTION_WAREHOUSE = "F1 - Inspection - SPP"
-FINISHING_FG_WAREHOUSE         = "F1 - Store - SPP"  # finished good lands back in F1-Store
 
 
 def _resolve_p_batch_for_finishing(lot):
@@ -5785,17 +5831,28 @@ def _normalise_pdir_payload(payload):
     f_batch  = ("F" + str(lot)) if lot else ""
     available = flt(fg.get("available_qty"))
 
+    # Finished-good item for the terminal P->F step: the Finished Product item
+    # F<n>, NOT the intermediate P<n>. The T/P/F family shares the number, so swap
+    # the leading prefix, validated against the Console item mirror.
+    # NB: Console mirrors Ops items into `Console Item`, NOT the native `Item`
+    # doctype (which is empty here) — checking `Item` always failed and silently
+    # kept the P-item. Ops re-resolves fg_item authoritatively against its own
+    # native Item master; this keeps the Console-local record + trace consistent.
+    fg_item = item
+    if item and item[:1] == "P" and frappe.db.exists("Console Item", "F" + item[1:]):
+        fg_item = "F" + item[1:]
+
     if available > 0 and total > available + 0.001:
         frappe.throw(
             f"PDIR inspected weight {total} Kg exceeds available stock "
             f"{available} Kg for {item} / {p_batch}."
         )
 
-    # Prefer the cache's actual warehouse for the source; fall back to template.
-    insp_wh = (fg.get("warehouse")
-               or _template_warehouse("PDIR_ENTRY", "Source", FINISHING_INSPECTION_WAREHOUSE))
-    fg_wh   = _template_warehouse("PDIR_ENTRY", "Target", FINISHING_FG_WAREHOUSE)
-    rej_wh  = _template_warehouse("PDIR_ENTRY", "Scrap", FINISHING_REJECTION_WAREHOUSE)
+    # Warehouses from the Console Process Template config only (source of truth) —
+    # no hardcoded names, no lot-location preference.
+    insp_wh = _template_warehouse("PDIR_ENTRY", "Source")
+    fg_wh   = _template_warehouse("PDIR_ENTRY", "Target")
+    rej_wh  = _template_warehouse("PDIR_ENTRY", "Scrap")
 
     # rejected stays P -> F1-Rejection
     rej_items = []
@@ -5821,7 +5878,7 @@ def _normalise_pdir_payload(payload):
             "use_serial_batch_fields": 1, "batch_no": p_batch,
         })
         man_items.append({
-            "item_code": item, "s_warehouse": None, "t_warehouse": fg_wh,
+            "item_code": fg_item, "s_warehouse": None, "t_warehouse": fg_wh,
             "qty": good, "transfer_qty": good,
             "uom": "Kg", "stock_uom": "Kg", "conversion_factor": 1,
             "is_finished_item": 1, "allow_zero_valuation_rate": 1,
@@ -5832,7 +5889,7 @@ def _normalise_pdir_payload(payload):
     payload["pdir_manufacture_se"] = {"items": man_items, "fg_completed_qty": good}
     # Flat args for the Ops call_function (Work Order + dummy job cards + manufacture)
     payload["pdir_manufacture"] = {
-        "item": item, "good_qty": good, "lot": lot,
+        "item": item, "fg_item": fg_item, "good_qty": good, "lot": lot,
         "p_batch": p_batch, "f_batch": f_batch,
         "source_warehouse": insp_wh, "fg_warehouse": fg_wh,
     }
@@ -10619,102 +10676,90 @@ def _get_qc_parameters(compound_ref: str) -> dict:
 		return {}
 
 
+def _resolve_compound_mix_datetime(compound_ref, barcode=None, stock_id=None, dc_receipt_id=None):
+    """The REAL mix time of a compound batch — the single source used everywhere.
+
+    Anchor order (never Stock Cache `synced_at`/`creation`, which drift on every
+    re-sync and reset the maturation clock):
+      1. Console Final Batch Mixing.posting_date + posting_time  (keyed by mix_barcode)
+      2. Console Stock Cache.batch_manufacturing_date            (date-only)
+      3. Ops get_compound_aging_info                             (legacy / old batches)
+    Mirrors legacy get_aging_diff's DC-Receipt anchor, so Console and legacy agree.
+    Returns a datetime string or None.
+    """
+    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
+
+    fbm = frappe.db.get_value(
+        "Console Final Batch Mixing", {"mix_barcode": barcode},
+        ["posting_date", "posting_time"], as_dict=True)
+    if fbm and fbm.get("posting_date"):
+        return f"{fbm.get('posting_date')} {str(fbm.get('posting_time') or '00:00:00')}"
+
+    bmd = frappe.db.get_value(
+        "Console Stock Cache", {"item_code": compound_ref, "batch_no": barcode},
+        "batch_manufacturing_date")
+    if bmd:
+        return f"{bmd} 00:00:00"
+
+    result = call_ops_api(
+        "shree_polymer_ops.sync_api.get_compound_aging_info",
+        compound_ref=compound_ref, stock_id=stock_id, dc_receipt_id=dc_receipt_id)
+    return result.get("mixing_datetime") if result else None
+
+
+def compute_compound_aging(compound_ref, barcode=None, stock_id=None, dc_receipt_id=None):
+    """THE single compound-maturation calculation for Console.
+
+    (now - real_mix_time) vs Console Item.item_aging(hours). EVERY Console
+    consumer — the pre-check API, submit-time QI building, any validation — must
+    call this and must NOT trust a client-passed `no_enough_aging` (the frontend
+    computes it once at scan time; state can go stale, so the server re-derives).
+    Returns the verdict dict; never raises (returns a 'passed' verdict when the
+    aging requirement or mix time is unavailable).
+    """
+    from frappe.utils import now, get_datetime, add_to_date
+
+    def _passed(msg):
+        return {"status": "Success", "no_enough_aging": 0, "aging_remaining": "",
+                "aging_status": "passed", "mixing_datetime": None,
+                "item_aging_hours": 0, "message": msg}
+
+    if not compound_ref:
+        return _passed("No compound reference")
+
+    item_aging_hours = float(frappe.db.get_value("Console Item", compound_ref, "item_aging") or 0)
+    if not item_aging_hours:
+        return _passed("No aging requirement configured")
+
+    mixing_datetime_str = _resolve_compound_mix_datetime(compound_ref, barcode, stock_id, dc_receipt_id)
+    if not mixing_datetime_str:
+        return _passed("Mixing datetime unavailable")
+
+    now_dt = get_datetime(now())
+    maturation_end = get_datetime(add_to_date(mixing_datetime_str, hours=item_aging_hours))
+    if now_dt >= maturation_end:
+        return {"status": "Success", "no_enough_aging": 0, "aging_remaining": "",
+                "aging_status": "passed", "mixing_datetime": mixing_datetime_str,
+                "item_aging_hours": item_aging_hours, "message": "Maturation complete"}
+
+    hours_remaining = (maturation_end - now_dt).total_seconds() / 3600
+    remaining_str = (f"{int(hours_remaining)}h {int((hours_remaining % 1) * 60)}m"
+                     if hours_remaining >= 1 else f"{int(hours_remaining * 60)}m")
+    return {"status": "Success", "no_enough_aging": 1, "aging_remaining": remaining_str,
+            "aging_status": "pending", "mixing_datetime": mixing_datetime_str,
+            "item_aging_hours": item_aging_hours,
+            "message": f"Maturation not complete. {remaining_str} remaining."}
+
+
 @frappe.whitelist()
 def check_compound_aging(barcode: str = None, stock_id: str = None, dc_receipt_id: str = None, compound_ref: str = None) -> dict:
-    """
-    Check if compound has completed its maturation/aging time.
-    
-    Calculates: (now - mixing_datetime) vs item_aging (hours)
-    
-    Returns:
-        no_enough_aging: 0 (aged enough) or 1 (needs more time)
-        aging_remaining: human-readable remaining time
-        aging_status: 'passed' or 'pending'
-    """
-    from frappe.utils import now, get_datetime, add_to_date, time_diff_in_hours
-    from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
-    
+    """Whitelisted pre-check for the Compound Inspection screen — thin wrapper
+    over the single compute_compound_aging() so the UI and the server share one
+    calculation."""
     try:
         if not compound_ref:
             return {"status": "Failed", "message": "Compound reference is required"}
-        
-        # 1. Get item_aging locally from Console Item (no API call needed)
-        item_aging_hours = float(frappe.db.get_value("Console Item", compound_ref, "item_aging") or 0)
-        
-        if not item_aging_hours:
-            return {
-                "status": "Success",
-                "no_enough_aging": 0,
-                "aging_remaining": "",
-                "aging_status": "passed",
-                "message": "No aging requirement configured"
-            }
-        
-        # 2. Try to get mixing datetime from local Console Stock Cache first (Real-time Link)
-        # For batches mixed on the Console, the synced_at/creation time in cache is the mixing time.
-        cache_data = frappe.db.get_value(
-            "Console Stock Cache",
-            {"item_code": compound_ref, "batch_no": barcode},
-            ["synced_at", "creation"],
-            as_dict=True
-        )
-        
-        mixing_datetime_str = None
-        if cache_data:
-            # synced_at is the moment Ops returned the new balance after mixing
-            mixing_datetime_str = str(cache_data.synced_at or cache_data.creation)
-        
-        # 3. Fallback to Ops API if local data is missing (for legacy or old batches)
-        if not mixing_datetime_str:
-            result = call_ops_api(
-                "shree_polymer_ops.sync_api.get_compound_aging_info",
-                compound_ref=compound_ref,
-                stock_id=stock_id,
-                dc_receipt_id=dc_receipt_id
-            )
-            mixing_datetime_str = result.get("mixing_datetime") if result else None
-        
-        if not item_aging_hours or not mixing_datetime_str:
-            return {
-                "status": "Success",
-                "no_enough_aging": 0,
-                "aging_remaining": "",
-                "aging_status": "passed",
-                "message": "No aging requirement configured"
-            }
-        
-        # Calculate aging
-        mixing_dt = get_datetime(mixing_datetime_str)
-        now_dt = get_datetime(now())
-        maturation_end = get_datetime(add_to_date(mixing_datetime_str, hours=item_aging_hours))
-        
-        if now_dt >= maturation_end:
-            # Aging complete
-            return {
-                "status": "Success",
-                "no_enough_aging": 0,
-                "aging_remaining": "",
-                "aging_status": "passed",
-                "message": "Maturation complete"
-            }
-        else:
-            # Still aging
-            remaining = maturation_end - now_dt
-            hours_remaining = remaining.total_seconds() / 3600
-            
-            if hours_remaining >= 1:
-                remaining_str = f"{int(hours_remaining)}h {int((hours_remaining % 1) * 60)}m"
-            else:
-                remaining_str = f"{int(hours_remaining * 60)}m"
-            
-            return {
-                "status": "Success",
-                "no_enough_aging": 1,
-                "aging_remaining": remaining_str,
-                "aging_status": "pending",
-                "message": f"Maturation not complete. {remaining_str} remaining."
-            }
-        
+        return compute_compound_aging(compound_ref, barcode, stock_id, dc_receipt_id)
     except Exception as e:
         frappe.log_error(title="check_compound_aging", message=frappe.get_traceback())
         return {"status": "Failed", "message": str(e)}
@@ -11355,15 +11400,15 @@ def get_rejected_compound_inspections():
 					found_warehouse = wh
 					break
 
-			# Extract dynamic metadata from payload snapshot if available
-			no_enough_aging = 0
+			# Maturation: recompute server-side via the SINGLE calc — never trust
+			# the client-passed no_enough_aging in the snapshot (it can go stale).
+			no_enough_aging = compute_compound_aging(qi.item_code, qi.batch_no).get("no_enough_aging", 0)
+			# cavity_no is pure display metadata — read from the snapshot.
 			cavity_no = 0
 			if qi.payload_snapshot:
 				try:
 					snapshot = json.loads(qi.payload_snapshot)
-					# Check context for keys
 					ctx = snapshot.get("context", {})
-					no_enough_aging = ctx.get("compound_inspection_data", {}).get("no_enough_aging") or ctx.get("no_enough_aging") or 0
 					cavity_no = ctx.get("compound_inspection_data", {}).get("cavity_no") or ctx.get("cavity_no") or 0
 				except Exception:
 					pass

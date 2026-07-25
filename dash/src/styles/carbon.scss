@@ -77,6 +77,18 @@
   }
 
   /*
+   * Status caption for a locked field group (e.g. operator/produced-item
+   * once a process is active). Carbon's disabled `helperText` renders at
+   * $text-on-color-disabled (~2.2:1) — below WCAG AA — so lock status, which
+   * the operator must read, lives here at full $text-secondary contrast.
+   */
+  .spp-field-lock-note {
+    @include type.type-style('body-01');
+    color: theme.$text-secondary;
+    margin-block-start: spacing.$spacing-03;
+  }
+
+  /*
    * Layout helpers for the process-screen kit. Strict-Carbon policy: no
    * Tailwind utilities in rebuilt screens, so structural layout lives here,
    * built exclusively from Carbon spacing tokens, theme tokens, type styles
@@ -520,4 +532,210 @@
     gap: spacing.$spacing-02;
     flex-shrink: 0;
   }
+}
+
+/* ── Production Traceback ── */
+.spp-trace-search {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-end;
+  margin-bottom: 1.5rem;
+  max-width: 900px;
+}
+.spp-trace-summary {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+.spp-trace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 900px;
+}
+.spp-trace-edge {
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--cds-border-interactive, #4589ff);
+}
+.spp-trace-edge__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.4rem;
+}
+.spp-trace-edge__time {
+  font-size: 0.75rem;
+  color: var(--cds-text-secondary, #6f6f6f);
+}
+.spp-trace-edge__flow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.spp-trace-edge__flow em {
+  font-weight: 400;
+  font-style: normal;
+  color: var(--cds-text-secondary, #6f6f6f);
+  font-size: 0.85rem;
+}
+.spp-trace-edge__id--out {
+  color: var(--cds-text-primary, #161616);
+}
+.spp-trace-edge__arrow {
+  color: var(--cds-border-interactive, #4589ff);
+  font-weight: 700;
+}
+.spp-trace-edge__meta {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--cds-text-secondary, #6f6f6f);
+}
+
+/* ── Production Analysis ── */
+.spp-analysis-panel__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.75rem 0;
+}
+.spp-analysis-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--cds-border-subtle, #e0e0e0);
+  border-radius: 4px;
+}
+.spp-analysis-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.spp-analysis-table th {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  background: var(--cds-layer-accent, #e0e0e0);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.spp-analysis-table td {
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--cds-border-subtle, #e0e0e0);
+  white-space: nowrap;
+}
+.spp-analysis-table tr:hover td {
+  background: var(--cds-layer-hover, #f4f4f4);
+}
+
+.spp-trace-instances {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin: 0.25rem 0 1rem;
+  font-size: 0.85rem;
+  color: var(--cds-text-secondary, #6f6f6f);
+}
+.spp-trace-edge__head > span:first-child {
+  display: inline-flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+/* ── Traceback graph view ── */
+.spp-trace-viewswitch {
+  margin: 0.25rem 0 0.75rem;
+  max-width: 240px;
+}
+.spp-graph {
+  border: 1px solid var(--cds-border-subtle, #393939);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--cds-background, #161616);
+}
+.spp-graph__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--cds-border-subtle, #393939);
+  background: var(--cds-layer-01, #262626);
+  flex-wrap: wrap;
+}
+.spp-graph__legend {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: var(--cds-text-secondary, #c6c6c6);
+}
+.spp-graph__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.spp-graph__legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.spp-graph__legend-pool i {
+  background: transparent;
+  border: 1px dashed var(--cds-border-strong, #8d8d8d);
+  opacity: 0.7;
+}
+.spp-graph__zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  font-size: 0.75rem;
+  color: var(--cds-text-secondary, #c6c6c6);
+}
+.spp-graph__canvas {
+  overflow: auto;
+  min-height: 320px;
+  max-height: 78vh;
+  padding: 0.5rem;
+}
+.spp-graph-itemhint {
+  border: 1px solid var(--cds-border-subtle, #393939);
+  border-radius: 6px;
+  padding: 1.5rem;
+  background: var(--cds-layer-01, #262626);
+  color: var(--cds-text-secondary, #c6c6c6);
+  font-size: 0.9rem;
+  max-width: 720px;
+}
+.spp-graph-itemhint strong {
+  color: var(--cds-text-primary, #f4f4f4);
+}
+.spp-graph__node {
+  cursor: pointer;
+}
+.spp-graph__node:hover rect:first-of-type {
+  fill: var(--cds-layer-hover-01, #333333);
+}
+.spp-graph__node-id {
+  font-size: 12px;
+  font-weight: 600;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  fill: var(--cds-text-primary, #f4f4f4);
+}
+.spp-graph__node-sub {
+  font-size: 10px;
+  fill: var(--cds-text-secondary, #a8a8a8);
+}
+.spp-graph__node-tag {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  fill: var(--cds-text-secondary, #a8a8a8);
 }
