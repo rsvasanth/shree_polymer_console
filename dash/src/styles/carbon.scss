@@ -483,6 +483,55 @@
     flex: 1 1 auto;
     min-block-size: 0;
   }
+
+  /* ── Saved-draft list (reusable across process screens) ── */
+  .spp-drafts-empty {
+    display: flex;
+    align-items: center;
+    gap: spacing.$spacing-03;
+    color: theme.$text-secondary;
+    padding: spacing.$spacing-04;
+    @include type.type-style('body-01');
+  }
+  .spp-drafts-list {
+    display: flex;
+    flex-direction: column;
+    gap: spacing.$spacing-03;
+  }
+  .spp-draft-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: spacing.$spacing-04;
+    padding: spacing.$spacing-03 spacing.$spacing-04;
+    background: theme.$layer-02;
+    border-inline-start: 3px solid theme.$border-interactive;
+    border-radius: 4px;
+  }
+  .spp-draft-row__info {
+    display: flex;
+    flex-direction: column;
+    gap: spacing.$spacing-02;
+    min-inline-size: 0;
+  }
+  .spp-draft-row__label {
+    @include type.type-style('body-01');
+    color: theme.$text-primary;
+    font-weight: 600;
+  }
+  .spp-draft-row__meta {
+    display: flex;
+    align-items: center;
+    gap: spacing.$spacing-03;
+    color: theme.$text-secondary;
+    @include type.type-style('label-01');
+  }
+  .spp-draft-row__actions {
+    display: flex;
+    align-items: center;
+    gap: spacing.$spacing-02;
+    flex-shrink: 0;
+  }
 }
 
 /* ── Production Traceback ── */
