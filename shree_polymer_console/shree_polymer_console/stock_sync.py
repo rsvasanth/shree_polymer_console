@@ -397,6 +397,7 @@ def sync_stock_snapshot(trigger_type="Background", warehouse_filters=None):
                             "mix_barcode": record.get("mix_barcode") or record.get("barcode") or batch_no,
                             "batch_expiry": record.get("batch_expiry"),
                             "batch_manufacturing_date": record.get("batch_manufacturing_date"),
+                            "batch_manufacturing_datetime": record.get("batch_manufacturing_datetime"),
                             "deflashing_vendor": record.get("to_deflashing_vendor") or "",
                         }
                     else:
@@ -635,6 +636,7 @@ def sync_stock_deltas(trigger_type="Background"):
                         "spp_batch_no": event.get("spp_batch_no"),
                         "batch_expiry": event.get("batch_expiry"),
                         "batch_manufacturing_date": event.get("batch_manufacturing_date"),
+                        "batch_manufacturing_datetime": event.get("batch_manufacturing_datetime"),
                         "mix_barcode": event.get("mix_barcode") or event.get("barcode") or batch_suffix,
                         "deflashing_vendor": event.get("to_deflashing_vendor") or "",
                         "synced_at": now()
