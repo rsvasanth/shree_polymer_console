@@ -2513,12 +2513,15 @@ def initialize_submission(payload: dict) -> dict:
 
         # Return an Ops envelope as transaction_payload (prelim_payload if no Ops leg ran).
         return_payload = ops_payload if ops_payload is not None else prelim_payload
+        md = context.get("metadata") or {}
         return {
             "status": "Success",
             "transaction_payload": return_payload,
             "reference_id": reference_id,
             "process_code": process_code,
-            "target_logs": target_logs
+            "target_logs": target_logs,
+            "print_label": md.get("print_label"),
+            "barcode_image": md.get("barcode_image"),
         }
     except Exception as e:
         frappe.log_error(title="Initialize Submission Error", message=frappe.get_traceback())
@@ -4555,6 +4558,14 @@ def _normalise_sub_lot_payload(payload):
             payload["barcode_image"] = generate_barcode_image(bare_label)
         except Exception:
             payload["barcode_image"] = ""
+        # Surface the MINTED sub-lot to the client via metadata (carried into the
+        # transaction context + returned by initialize_submission), so the Sub Lot
+        # label prints the real sub-lot (e.g. 26G19X02-22) — NOT the pre-submit
+        # source batch (P26G19X02) the frontend had before the "-N" was minted.
+        md = payload.setdefault("metadata", {})
+        md["print_label"] = bare_label
+        md["barcode_image"] = payload["barcode_image"]
+        md["sublot_batch"] = sub_batch
 
     return payload
 

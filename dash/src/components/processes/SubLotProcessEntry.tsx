@@ -248,8 +248,10 @@ export function SubLotProcessEntry({ onComplete, onCancel }: ProcessComponentPro
             }
 
             // Capture the label payload so the operator can print the sub-lot tag.
+            // Use the MINTED sub-lot from the backend (e.g. 26G19X02-22), not the
+            // pre-submit source batch (P26G19X02) — the "-N" is assigned server-side.
             setPrintedLabel({
-                sub_lot_number: payload.sub_lot_number,
+                sub_lot_number: init.print_label || payload.sub_lot_number,
                 item_code: payload.item_code,
                 item_name: payload.item_name,
                 qty: payload.sublot_qty,
