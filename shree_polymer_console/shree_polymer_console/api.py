@@ -6497,6 +6497,7 @@ def _repair_cut_bit_sheeting_cache_identity(row, item_code, source_warehouse, mi
         "valuation_rate": balance.get("valuation_rate", 0),
         "batch_expiry": balance.get("batch_expiry"),
         "batch_manufacturing_date": balance.get("batch_manufacturing_date"),
+        "batch_manufacturing_datetime": balance.get("batch_manufacturing_datetime"),
         "spp_batch_no": mix_barcode,
         "mix_barcode": mix_barcode,
         "synced_at": now(),
@@ -10704,22 +10705,35 @@ def _resolve_compound_mix_datetime(compound_ref, barcode=None, stock_id=None, dc
     """
     from shree_polymer_console.shree_polymer_console.stock_sync import call_ops_api
 
+    # 1. Real production/mix timestamp (date + TIME) from the Ops stock-ledger
+    #    posting, captured into Stock Cache. This is the authoritative anchor.
+    #    NOTE: never fall back to Stock Cache.batch_manufacturing_date (date-only)
+    #    + 00:00:00 — that reads a compound mixed at 11:01 as midnight, so it
+    #    "passes" a short aging window instantly while Legacy (real time) rejects.
+    if barcode:
+        bmdt = frappe.db.get_value(
+            "Console Stock Cache", {"item_code": compound_ref, "batch_no": barcode},
+            "batch_manufacturing_datetime")
+        if bmdt:
+            return str(bmdt)
+
+    # 2. Console Final Batch Mixing posting_date + posting_time (a REAL operator
+    #    time) — covers batches whose cache row predates the datetime capture.
     fbm = frappe.db.get_value(
         "Console Final Batch Mixing", {"mix_barcode": barcode},
         ["posting_date", "posting_time"], as_dict=True)
     if fbm and fbm.get("posting_date"):
         return f"{fbm.get('posting_date')} {str(fbm.get('posting_time') or '00:00:00')}"
 
-    bmd = frappe.db.get_value(
-        "Console Stock Cache", {"item_code": compound_ref, "batch_no": barcode},
-        "batch_manufacturing_date")
-    if bmd:
-        return f"{bmd} 00:00:00"
-
-    result = call_ops_api(
-        "shree_polymer_ops.sync_api.get_compound_aging_info",
-        compound_ref=compound_ref, stock_id=stock_id, dc_receipt_id=dc_receipt_id)
-    return result.get("mixing_datetime") if result else None
+    # 3. Ops fallback (legacy / very old batches). Never let an Ops error bubble
+    #    up — return None so the caller fails SAFE (requires the approver).
+    try:
+        result = call_ops_api(
+            "shree_polymer_ops.sync_api.get_compound_aging_info",
+            compound_ref=compound_ref, stock_id=stock_id, dc_receipt_id=dc_receipt_id)
+        return result.get("mixing_datetime") if result else None
+    except Exception:
+        return None
 
 
 def compute_compound_aging(compound_ref, barcode=None, stock_id=None, dc_receipt_id=None):
@@ -10748,7 +10762,14 @@ def compute_compound_aging(compound_ref, barcode=None, stock_id=None, dc_receipt
 
     mixing_datetime_str = _resolve_compound_mix_datetime(compound_ref, barcode, stock_id, dc_receipt_id)
     if not mixing_datetime_str:
-        return _passed("Mixing datetime unavailable")
+        # Fail SAFE: a compound that HAS an aging requirement but whose mix time
+        # we cannot determine must NOT silently pass — that's what diverged from
+        # Legacy (which enforces its own clock) and let the Legacy leg fail.
+        # Require the maturation approver instead.
+        return {"status": "Success", "no_enough_aging": 1, "aging_remaining": "",
+                "aging_status": "pending", "mixing_datetime": None,
+                "item_aging_hours": item_aging_hours,
+                "message": "Mixing time unavailable — scan the Maturation Approver."}
 
     now_dt = get_datetime(now())
     maturation_end = get_datetime(add_to_date(mixing_datetime_str, hours=item_aging_hours))

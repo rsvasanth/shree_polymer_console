@@ -30,6 +30,7 @@
         "batch_details_section",
         "batch_expiry",
         "batch_manufacturing_date",
+        "batch_manufacturing_datetime",
         "sync_section",
         "synced_at"
     ],
@@ -174,6 +175,12 @@
             "fieldname": "batch_manufacturing_date",
             "fieldtype": "Date",
             "label": "Batch Manufacturing Date"
+        },
+        {
+            "description": "The real production/mix moment (date + time), from the Ops stock-ledger posting. Anchor for the compound maturation gate — batch_manufacturing_date alone (date-only) reads mixes as midnight.",
+            "fieldname": "batch_manufacturing_datetime",
+            "fieldtype": "Datetime",
+            "label": "Batch Manufacturing Datetime"
         },
         {
             "fieldname": "sync_section",
