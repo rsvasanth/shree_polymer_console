@@ -23,7 +23,6 @@ import {
     Printer,
     TrashCan,
 } from '@carbon/icons-react'
-import { printLabel } from '@/lib/printLabel'
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import { ScanSequence } from '@/components/carbon/process/ScanSequence'
@@ -82,6 +81,7 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
     const referenceIdRef = useRef<string | null>(null)
 
     const { call: initializeSubmission } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
+    const { call: renderGatePass } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.render_deflash_gatepass')
     const { call: executeSubmissionStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
     const { call: validateVendor } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_deflashing_vendor_code')
     const { call: validateLot } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.validate_deflash_dispatch_lot')
@@ -597,20 +597,21 @@ export function DeflashDispatchEntry({ onComplete, onCancel }: ProcessComponentP
                         <Button
                             kind="secondary"
                             renderIcon={Printer}
-                            onClick={() => printLabel({
-                                title: 'DEFLASH DESPATCH',
-                                barcode: lot?.lot_no || submissionResult?.reference_id || '',
-                                lines: [
-                                    { label: 'Item', value: lot?.item_code },
-                                    { label: 'Batch', value: lot?.spp_batch_number },
-                                    { label: 'Vendor', value: vendor?.vendor_warehouse_id },
-                                    { label: 'Qty (Nos)', value: qtyOverride },
-                                    { label: 'Weight (Kg)', value: productWeight },
-                                ],
-                                footer: submissionResult?.reference_id,
-                            })}
+                            onClick={async () => {
+                                try {
+                                    const res = await renderGatePass({ reference_id: submissionResult?.reference_id }) as any
+                                    const html = res?.message ?? res
+                                    if (!html || typeof html !== 'string') { setError('Could not render the gate pass'); return }
+                                    const w = window.open('', '_blank', 'width=980,height=720')
+                                    if (!w) { setError('Popup blocked — allow popups to print the gate pass'); return }
+                                    w.document.write(html); w.document.close(); w.focus()
+                                    setTimeout(() => w.print(), 300)
+                                } catch (e: any) {
+                                    setError(e?.message || 'Failed to render the gate pass')
+                                }
+                            }}
                         >
-                            Print despatch slip
+                            Print gate pass
                         </Button>
                     )}
                 </Stack>
