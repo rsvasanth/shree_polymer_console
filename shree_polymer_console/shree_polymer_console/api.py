@@ -12498,6 +12498,163 @@ def render_jc_label(work_plan: str, row_idx) -> str:
 
 
 @frappe.whitelist()
+def render_moulding_label(job_card: str) -> str:
+    """Render the moulding label (legacy 'Job Card For Moulding' format) for a
+    moulding Job Card, so it can be printed from the Moulding Production Entry
+    screen.
+
+    Sourced from the originating Console Work Plan Item row (which carries the
+    full label snapshot) and rendered through the same console_jc_label.html
+    template as the Work Planning label — so the MPE-side print is identical to
+    the Work Planning one.
+    """
+    if not job_card:
+        frappe.throw("A Job Card is required to render the moulding label.")
+
+    wpi = frappe.db.get_value(
+        "Console Work Plan Item",
+        {"job_card": job_card},
+        ["parent", "idx"],
+        as_dict=True,
+    )
+    if not wpi:
+        frappe.throw(
+            f"No Work Plan row found for Job Card {job_card} — cannot render the moulding label."
+        )
+
+    return render_jc_label(wpi.parent, wpi.idx)
+
+
+@frappe.whitelist()
+def render_deflash_gatepass(reference_id: str = None, dispatch: str = None) -> str:
+    """Render the Deflash Dispatch 'Job Work Gate Pass' (two-copy) for a Console
+    Deflash Dispatch Entry, matching the legacy Deflashing Despatch Entry format.
+
+    Rows and weight come from the stored payload snapshot's `legacy_dispatch_items`
+    (the legacy-leg data) — its qty is the actual dispatched Kg (x1000 -> grams),
+    not the Nos count on the doc. Falls back to the doc's own fields if the
+    snapshot is missing.
+    """
+    name = dispatch
+    if not name and reference_id:
+        name = frappe.db.get_value(
+            "Console Deflash Dispatch Entry", {"reference_id": reference_id}, "name"
+        )
+    if not name:
+        frappe.throw("Deflash Dispatch entry not found for the gate pass.")
+
+    doc = frappe.get_doc("Console Deflash Dispatch Entry", name)
+
+    ctx = {}
+    if doc.payload_snapshot:
+        try:
+            ctx = (frappe.parse_json(doc.payload_snapshot) or {}).get("context", {}) or {}
+        except Exception:
+            ctx = {}
+
+    rows = ctx.get("legacy_dispatch_items") or []
+    if not rows:
+        rows = [{
+            "item": doc.item,
+            "lot_number": doc.lot_number,
+            "qty": flt(ctx.get("product_weight") or doc.product_weight or 0),
+        }]
+
+    vcode = (doc.vendor_warehouse or doc.scan_deflashing_vendor
+             or (rows[0].get("warehouse_code") if rows else "") or "")
+    vendor_name = frappe.db.get_value("Console Deflashing Vendor", vcode, "vendor_name") or ""
+    # vendor_name is stored as "CODE: Name"; use it directly when it already
+    # carries the code, otherwise compose "CODE: name".
+    if vendor_name and ":" in vendor_name:
+        vendor_label = vendor_name
+    elif vcode and vendor_name:
+        vendor_label = f"{vcode}: {vendor_name}"
+    else:
+        vendor_label = vcode or vendor_name or ""
+
+    dc_no = doc.name.split("-")[-1] if doc.name else ""
+    date_str = frappe.format(doc.entry_date, {"fieldtype": "Date"}) if doc.entry_date else ""
+
+    template = frappe.get_template("templates/print_format/console_deflash_gatepass.html")
+    return template.render({
+        "rows": rows,
+        "vendor_label": vendor_label,
+        "dc_no": dc_no,
+        "date_str": date_str,
+    })
+
+
+@frappe.whitelist()
+def render_u1_challan(reference_id: str = None, dispatch: str = None) -> str:
+    """Render the U1 Dispatch 'Delivery Challan' (two-copy) for a Console U1
+    Dispatch Entry, matching the legacy U1 Delivery Note format.
+
+    Multi-lot. Rows come from the stored payload snapshot's `items`
+    (item_code, lot_no, qty_nos). The U1 move is Nos-only, so the Gms column is
+    weight = qty_nos * piece-weight (Kg), resolved via the same _piece_kgs_for_lot
+    helper the U1 scan uses (x1000 -> grams). Totals are summed across lots.
+    """
+    name = dispatch
+    if not name and reference_id:
+        name = frappe.db.get_value(
+            "Console U1 Dispatch Entry", {"reference_id": reference_id}, "name"
+        )
+    if not name:
+        frappe.throw("U1 Dispatch entry not found for the challan.")
+
+    doc = frappe.get_doc("Console U1 Dispatch Entry", name)
+
+    ctx = {}
+    if doc.payload_snapshot:
+        try:
+            ctx = (frappe.parse_json(doc.payload_snapshot) or {}).get("context", {}) or {}
+        except Exception:
+            ctx = {}
+
+    src_rows = ctx.get("items") or []
+    if not src_rows:
+        src_rows = [{
+            "item_code": it.item_code,
+            "lot_no": it.spp_batch_number or it.batch_no,
+            "batch_no": it.batch_no,
+            "qty_nos": flt(it.qty),
+        } for it in doc.items]
+
+    rows = []
+    total_kgs = 0.0
+    total_nos = 0.0
+    for r in src_rows:
+        qty_nos = flt(r.get("qty_nos") if r.get("qty_nos") is not None else r.get("qty"))
+        key = r.get("batch_no") or r.get("lot_no") or r.get("spp_batch_no")
+        piece_kgs = _piece_kgs_for_lot(key) if key else 0
+        weight_kgs = flt(qty_nos * piece_kgs, 3)
+        rows.append({
+            "item_code": r.get("item_code") or r.get("product_ref") or "",
+            "lot_no": r.get("lot_no") or r.get("spp_batch_no") or r.get("batch_no") or "",
+            "weight_kgs": weight_kgs,
+            "qty_nos": qty_nos,
+        })
+        total_kgs += weight_kgs
+        total_nos += qty_nos
+
+    # U1 dispatch always delivers to the Unit-1 transit store (fixed destination).
+    party = "Unit-1 Transit Store - SPP INDIA"
+    dc_no = doc.name.split("-")[-1] if doc.name else ""
+    date_str = frappe.format(doc.posting_date, {"fieldtype": "Date"}) if doc.posting_date else ""
+
+    template = frappe.get_template("templates/print_format/console_u1_challan.html")
+    return template.render({
+        "rows": rows,
+        "party": party,
+        "dc_no": dc_no,
+        "date_str": date_str,
+        "total_lots": len(rows),
+        "total_qty_kgs": flt(total_kgs, 3),
+        "total_qty_nos": flt(total_nos, 1),
+    })
+
+
+@frappe.whitelist()
 def render_packing_label(reference_id: str = None, packing: str = None) -> str:
     """Render the Packing box label for a Console Packing Entry, matching the
     legacy 'Packing 100X100' print format.
