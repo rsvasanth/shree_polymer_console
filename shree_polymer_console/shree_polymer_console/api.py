@@ -12498,6 +12498,65 @@ def render_jc_label(work_plan: str, row_idx) -> str:
 
 
 @frappe.whitelist()
+def render_deflash_gatepass(reference_id: str = None, dispatch: str = None) -> str:
+    """Render the Deflash Dispatch 'Job Work Gate Pass' (two-copy) for a Console
+    Deflash Dispatch Entry, matching the legacy Deflashing Despatch Entry format.
+
+    Rows and weight come from the stored payload snapshot's `legacy_dispatch_items`
+    (the legacy-leg data) — its qty is the actual dispatched Kg (x1000 -> grams),
+    not the Nos count on the doc. Falls back to the doc's own fields if the
+    snapshot is missing.
+    """
+    name = dispatch
+    if not name and reference_id:
+        name = frappe.db.get_value(
+            "Console Deflash Dispatch Entry", {"reference_id": reference_id}, "name"
+        )
+    if not name:
+        frappe.throw("Deflash Dispatch entry not found for the gate pass.")
+
+    doc = frappe.get_doc("Console Deflash Dispatch Entry", name)
+
+    ctx = {}
+    if doc.payload_snapshot:
+        try:
+            ctx = (frappe.parse_json(doc.payload_snapshot) or {}).get("context", {}) or {}
+        except Exception:
+            ctx = {}
+
+    rows = ctx.get("legacy_dispatch_items") or []
+    if not rows:
+        rows = [{
+            "item": doc.item,
+            "lot_number": doc.lot_number,
+            "qty": flt(ctx.get("product_weight") or doc.product_weight or 0),
+        }]
+
+    vcode = (doc.vendor_warehouse or doc.scan_deflashing_vendor
+             or (rows[0].get("warehouse_code") if rows else "") or "")
+    vendor_name = frappe.db.get_value("Console Deflashing Vendor", vcode, "vendor_name") or ""
+    # vendor_name is stored as "CODE: Name"; use it directly when it already
+    # carries the code, otherwise compose "CODE: name".
+    if vendor_name and ":" in vendor_name:
+        vendor_label = vendor_name
+    elif vcode and vendor_name:
+        vendor_label = f"{vcode}: {vendor_name}"
+    else:
+        vendor_label = vcode or vendor_name or ""
+
+    dc_no = doc.name.split("-")[-1] if doc.name else ""
+    date_str = frappe.format(doc.entry_date, {"fieldtype": "Date"}) if doc.entry_date else ""
+
+    template = frappe.get_template("templates/print_format/console_deflash_gatepass.html")
+    return template.render({
+        "rows": rows,
+        "vendor_label": vendor_label,
+        "dc_no": dc_no,
+        "date_str": date_str,
+    })
+
+
+@frappe.whitelist()
 def cancel_work_planning(reference_id_or_name: str) -> dict:
     """Cancel a Console Work Planning locally."""
     try:
