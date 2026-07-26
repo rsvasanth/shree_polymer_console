@@ -28,6 +28,7 @@ import {
     ArrowRight,
     Save,
     Document,
+    Printer,
 } from '@carbon/icons-react'
 import { frappe } from '@/lib/frappe'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
@@ -473,6 +474,37 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
     const handleSuccessClose = () => {
         setShowSuccessModal(false)
         onComplete()
+    }
+
+    // Print the moulding (Job Card For Moulding) label — same label/template as
+    // the Work Planning print, rendered by the backend from this lot's Job Card.
+    const handlePrintMouldingLabel = async () => {
+        if (!jobCard) {
+            setError('No Job Card available to print the label')
+            return
+        }
+        try {
+            const res = await frappe.call(
+                'shree_polymer_console.shree_polymer_console.api.render_moulding_label',
+                { job_card: jobCard }
+            ) as any
+            const html = res?.message ?? res
+            if (!html || typeof html !== 'string') {
+                setError('Could not render the moulding label')
+                return
+            }
+            const w = window.open('', '_blank', 'width=420,height=620')
+            if (!w) {
+                setError('Popup blocked — allow popups to print the label')
+                return
+            }
+            w.document.write(html)
+            w.document.close()
+            w.focus()
+            setTimeout(() => w.print(), 300)
+        } catch (e: any) {
+            setError(e?.message || 'Failed to render the moulding label')
+        }
     }
 
     const handleStartNext = () => {
@@ -1028,6 +1060,15 @@ export function MouldingProductionEntry({ onComplete, onCancel }: ProcessCompone
                             ))}
                         </Stack>
                     )}
+                    <Button
+                        kind="tertiary"
+                        size="sm"
+                        renderIcon={Printer}
+                        onClick={handlePrintMouldingLabel}
+                        disabled={!jobCard}
+                    >
+                        Print moulding label
+                    </Button>
                 </Stack>
             </Modal>
         </ProcessScreen>
