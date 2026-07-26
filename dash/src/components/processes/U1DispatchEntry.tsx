@@ -22,7 +22,6 @@ import {
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
-import { printLabel } from '@/lib/printLabel'
 
 interface U1DispatchItem {
     ok: boolean
@@ -86,6 +85,7 @@ export function U1DispatchEntry({ onComplete, onCancel }: ProcessComponentProps)
     const { call: getCtx, loading: fetching } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.get_lot_stock_context')
     const { call: initSubmission } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
     const { call: execStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
+    const { call: renderU1Challan } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.render_u1_challan')
 
     useEffect(() => { setTimeout(() => scanRef.current?.focus(), 50) }, [])
 
@@ -181,21 +181,21 @@ export function U1DispatchEntry({ onComplete, onCancel }: ProcessComponentProps)
                             kind="secondary"
                             size="lg"
                             renderIcon={Printer}
-                            onClick={() => printLabel({
-                                title: 'DESPATCH TO U1',
-                                barcode: done.ref,
-                                lines: [
-                                    { label: 'Total Lots', value: items.length },
-                                    { label: 'Total Qty (Nos)', value: totalQty },
-                                    ...items.map(it => ({
-                                        label: it.lot_no || it.batch_no,
-                                        value: `${it.dispatch_qty} Nos`,
-                                    })),
-                                ],
-                                footer: done.ref,
-                            })}
+                            onClick={async () => {
+                                try {
+                                    const res = await renderU1Challan({ reference_id: done.ref }) as any
+                                    const html = res?.message ?? res
+                                    if (!html || typeof html !== 'string') { setError('Could not render the delivery challan'); return }
+                                    const w = window.open('', '_blank', 'width=980,height=720')
+                                    if (!w) { setError('Popup blocked — allow popups to print the challan'); return }
+                                    w.document.write(html); w.document.close(); w.focus()
+                                    setTimeout(() => w.print(), 300)
+                                } catch (e: any) {
+                                    setError(e?.message || 'Failed to render the delivery challan')
+                                }
+                            }}
                         >
-                            Print Slip
+                            Print challan
                         </Button>
                         <Button kind="tertiary" size="lg" onClick={reset}>Another</Button>
                         <Button kind="primary" size="lg" renderIcon={ArrowRight} onClick={() => { reset(); onComplete?.() }}>

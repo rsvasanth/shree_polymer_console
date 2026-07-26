@@ -12498,6 +12498,76 @@ def render_jc_label(work_plan: str, row_idx) -> str:
 
 
 @frappe.whitelist()
+def render_u1_challan(reference_id: str = None, dispatch: str = None) -> str:
+    """Render the U1 Dispatch 'Delivery Challan' (two-copy) for a Console U1
+    Dispatch Entry, matching the legacy U1 Delivery Note format.
+
+    Multi-lot. Rows come from the stored payload snapshot's `items`
+    (item_code, lot_no, qty_nos). The U1 move is Nos-only, so the Gms column is
+    weight = qty_nos * piece-weight (Kg), resolved via the same _piece_kgs_for_lot
+    helper the U1 scan uses (x1000 -> grams). Totals are summed across lots.
+    """
+    name = dispatch
+    if not name and reference_id:
+        name = frappe.db.get_value(
+            "Console U1 Dispatch Entry", {"reference_id": reference_id}, "name"
+        )
+    if not name:
+        frappe.throw("U1 Dispatch entry not found for the challan.")
+
+    doc = frappe.get_doc("Console U1 Dispatch Entry", name)
+
+    ctx = {}
+    if doc.payload_snapshot:
+        try:
+            ctx = (frappe.parse_json(doc.payload_snapshot) or {}).get("context", {}) or {}
+        except Exception:
+            ctx = {}
+
+    src_rows = ctx.get("items") or []
+    if not src_rows:
+        src_rows = [{
+            "item_code": it.item_code,
+            "lot_no": it.spp_batch_number or it.batch_no,
+            "batch_no": it.batch_no,
+            "qty_nos": flt(it.qty),
+        } for it in doc.items]
+
+    rows = []
+    total_kgs = 0.0
+    total_nos = 0.0
+    for r in src_rows:
+        qty_nos = flt(r.get("qty_nos") if r.get("qty_nos") is not None else r.get("qty"))
+        key = r.get("batch_no") or r.get("lot_no") or r.get("spp_batch_no")
+        piece_kgs = _piece_kgs_for_lot(key) if key else 0
+        weight_kgs = flt(qty_nos * piece_kgs, 3)
+        rows.append({
+            "item_code": r.get("item_code") or r.get("product_ref") or "",
+            "lot_no": r.get("lot_no") or r.get("spp_batch_no") or r.get("batch_no") or "",
+            "weight_kgs": weight_kgs,
+            "qty_nos": qty_nos,
+        })
+        total_kgs += weight_kgs
+        total_nos += qty_nos
+
+    # U1 dispatch always delivers to the Unit-1 transit store (fixed destination).
+    party = "Unit-1 Transit Store - SPP INDIA"
+    dc_no = doc.name.split("-")[-1] if doc.name else ""
+    date_str = frappe.format(doc.posting_date, {"fieldtype": "Date"}) if doc.posting_date else ""
+
+    template = frappe.get_template("templates/print_format/console_u1_challan.html")
+    return template.render({
+        "rows": rows,
+        "party": party,
+        "dc_no": dc_no,
+        "date_str": date_str,
+        "total_lots": len(rows),
+        "total_qty_kgs": flt(total_kgs, 3),
+        "total_qty_nos": flt(total_nos, 1),
+    })
+
+
+@frappe.whitelist()
 def cancel_work_planning(reference_id_or_name: str) -> dict:
     """Cancel a Console Work Planning locally."""
     try:
