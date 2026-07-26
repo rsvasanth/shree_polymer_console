@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Delivery Challan — {{ dc_no }}</title>
+<style>
+@page { size: A4 landscape; margin: 8mm; }
+html, body { margin: 0; padding: 0; font-family: Arial, sans-serif; }
+@media print { body { margin: 0; } .no-print { display: none !important; } }
+.no-print { padding: 6px 8px; background: #f3f3f3; border-bottom: 1px solid #ccc; font-size: 12px; }
+.no-print button { font-size: 12px; padding: 2px 8px; cursor: pointer; }
+.dc-wrap { display: flex; width: 100%; box-sizing: border-box; padding: 6mm 0; }
+.dc-copy { width: 50%; box-sizing: border-box; padding: 0 14px; }
+.dc-copy.right { border-left: 1px dotted #000; }
+.dc-box { padding: 3% 5%; border: 3px double #000; }
+.dc-box table { width: 100%; border-collapse: collapse; }
+.dc-cell { padding: 2px; }
+.dc-items { width: 100%; border-collapse: collapse; }
+.dc-items td { border-right: 1px solid #000; font-size: 13px; text-align: left; padding: 3px 5px; vertical-align: top; }
+.dc-items thead td { font-weight: 600; font-size: 14px; border-top: 1px solid #000; border-bottom: 1px solid #000; }
+.dc-items tbody tr { border-left: 1px solid #000; }
+.dc-sum td { border-top: 1px solid #000; font-weight: 600; font-size: 14px; padding: 4px 5px; }
+</style>
+</head>
+<body>
+<div class="no-print">
+    <button onclick="window.print()">Print</button>
+    <button onclick="window.close()">Close</button>
+</div>
+{% macro copy(rows, date_str, dc_no, party, total_lots, total_qty_kgs, total_qty_nos) %}
+<div class="dc-box">
+    <table>
+        <tr><td colspan="5" class="dc-cell" style="text-align:center;"><span style="font-weight:600;font-size:18px;">SHREE POLYMER PRODUCTS</span></td></tr>
+        <tr><td colspan="5" class="dc-cell" style="text-align:center;border-bottom:1px solid #000;"><span style="font-size:13px;">SNos. 6/2b2a, 6/2b2b &amp; 6/2c1, Thirumazhisai - Thiruvallur Road, Aranvoyal, Tiruvallur - 602025</span></td></tr>
+        <tr><td colspan="5" class="dc-cell" style="text-align:center;border-bottom:1px solid #000;"><span style="font-weight:600;font-size:16px;">DELIVERY CHALLAN</span></td></tr>
+        <tr><td colspan="5" class="dc-cell" style="text-align:center;border-bottom:1px solid #000;"><span style="font-weight:600;font-size:13px;">GSTIN: 33AACFS4553J1Z6</span></td></tr>
+        <tr>
+            <td colspan="3" class="dc-cell" style="text-align:left;padding-left:3%;"><span style="font-weight:600;font-size:14px;"><u>Party Name &amp; Address:</u></span></td>
+            <td class="dc-cell" style="text-align:right;"><span style="font-size:14px;font-weight:600;">DATE:</span></td>
+            <td class="dc-cell" style="text-align:right;padding-right:3%;"><span style="font-size:14px;">{{ date_str }}</span></td>
+        </tr>
+        <tr>
+            <td colspan="3" class="dc-cell" style="text-align:left;padding-left:3%;"><span style="font-size:13px;">{{ party }}</span></td>
+            <td class="dc-cell" style="text-align:right;"><span style="font-size:14px;font-weight:600;">DC No.:</span></td>
+            <td class="dc-cell" style="text-align:right;padding-right:3%;"><span style="font-size:14px;">{{ dc_no }}</span></td>
+        </tr>
+        <tr><td colspan="5">
+            <table class="dc-items">
+                <thead>
+                    <tr>
+                        <td>Sl No.</td>
+                        <td>ITEM CODE</td>
+                        <td>Lot No.</td>
+                        <td>QTY (Gms)</td>
+                        <td>QTY (Nos.)</td>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        <td style="{% if loop.last %}padding-bottom:150px;{% endif %}">{{ loop.index }}</td>
+                        <td>{{ row.item_code or "" }}</td>
+                        <td>{{ row.lot_no or "" }}</td>
+                        <td>{{ frappe.utils.fmt_money((row.weight_kgs or 0) * 1000) }}</td>
+                        <td>{{ "{:,}".format((row.qty_nos or 0)|round|int) }}</td>
+                    </tr>
+                    {% endfor %}
+                    <tr class="dc-sum">
+                        <td colspan="2" style="border-right:0;">DC SUMMARY:</td>
+                        <td style="border-bottom:1px solid #000;">{{ total_lots }} Lots</td>
+                        <td style="border-bottom:1px solid #000;">{{ total_qty_kgs }} Kgs</td>
+                        <td style="border-bottom:1px solid #000;">{{ "{:,}".format(total_qty_nos) }} Nos</td>
+                    </tr>
+                </tbody>
+            </table>
+        </td></tr>
+    </table>
+    <table style="width:100%;border-collapse:separate;border-spacing:20px;padding-top:40px;">
+        <tr>
+            <td colspan="2" style="padding-left:3%;border-top:1px solid #000;font-size:13px;text-align:left;">Issuing Authority</td>
+            <td></td>
+            <td colspan="2" style="padding-right:3%;border-top:1px dotted #000;font-size:13px;text-align:right;">Receiver Signature</td>
+        </tr>
+    </table>
+</div>
+{% endmacro %}
+<div class="dc-wrap">
+    <div class="dc-copy left">{{ copy(rows, date_str, dc_no, party, total_lots, total_qty_kgs, total_qty_nos) }}</div>
+    <div class="dc-copy right">{{ copy(rows, date_str, dc_no, party, total_lots, total_qty_kgs, total_qty_nos) }}</div>
+</div>
+</body>
+</html>
