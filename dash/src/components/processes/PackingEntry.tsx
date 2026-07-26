@@ -16,7 +16,6 @@ import { CheckmarkFilled, Package, ArrowRight, Printer, Barcode } from '@carbon/
 import { format } from 'date-fns'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
 import type { ProcessComponentProps } from '../../lib/processRegistry'
-import { printLabel } from '@/lib/printLabel'
 
 // Packing — Repack the scanned finished lot into a packed carton (customer
 // item) with a generated carton barcode. Ops moves stock; Console owns the label.
@@ -36,6 +35,7 @@ export function PackingEntry({ onComplete, onCancel }: ProcessComponentProps) {
     const { call: getCtx } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.get_lot_stock_context')
     const { call: initSubmission } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.initialize_submission')
     const { call: execStep } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.execute_submission_step')
+    const { call: renderPackingLabel } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.render_packing_label')
 
     useEffect(() => { if (phase === 'scan') setTimeout(() => scanRef.current?.focus(), 50) }, [phase])
 
@@ -232,17 +232,19 @@ export function PackingEntry({ onComplete, onCancel }: ProcessComponentProps) {
                             <div className="spp-row">
                                 <Button
                                     kind="secondary"
-                                    onClick={() => printLabel({
-                                        title: 'PACKING CARTON',
-                                        barcode: done.barcode,
-                                        lines: [
-                                            { label: 'Lot Item', value: ctx?.item_code },
-                                            { label: 'Batch', value: ctx?.batch_no },
-                                            { label: 'Packed Item', value: packedItem },
-                                            { label: 'Qty (Nos)', value: qty },
-                                        ],
-                                        footer: done.ref,
-                                    })}
+                                    onClick={async () => {
+                                        try {
+                                            const res = await renderPackingLabel({ reference_id: done.ref }) as any
+                                            const html = res?.message ?? res
+                                            if (!html || typeof html !== 'string') { setError('Could not render the packing label'); return }
+                                            const w = window.open('', '_blank', 'width=440,height=520')
+                                            if (!w) { setError('Popup blocked — allow popups to print the label'); return }
+                                            w.document.write(html); w.document.close(); w.focus()
+                                            setTimeout(() => w.print(), 300)
+                                        } catch (e: any) {
+                                            setError(e?.message || 'Failed to render the packing label')
+                                        }
+                                    }}
                                     renderIcon={Printer}
                                 >
                                     Print Label

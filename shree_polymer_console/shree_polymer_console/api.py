@@ -12498,6 +12498,71 @@ def render_jc_label(work_plan: str, row_idx) -> str:
 
 
 @frappe.whitelist()
+def render_packing_label(reference_id: str = None, packing: str = None) -> str:
+    """Render the Packing box label for a Console Packing Entry, matching the
+    legacy 'Packing 100X100' print format.
+
+    Single 100x100 label: barcode (from the carton barcode_text) + a label/value
+    table (To, Part No, Description, Batch No, Inv No, No Of Packs, Date, Packing
+    Type, Quantity Nos). Batch No is the unique set of consumed product batches
+    from the payload snapshot (the carton's own batch is excluded).
+    """
+    name = packing
+    if not name and reference_id:
+        name = frappe.db.get_value(
+            "Console Packing Entry", {"reference_id": reference_id}, "name"
+        )
+    if not name:
+        frappe.throw("Packing entry not found for the label.")
+
+    doc = frappe.get_doc("Console Packing Entry", name)
+
+    ctx = {}
+    if doc.payload_snapshot:
+        try:
+            ctx = (frappe.parse_json(doc.payload_snapshot) or {}).get("context", {}) or {}
+        except Exception:
+            ctx = {}
+
+    # Batch No = unique consumed product batches (the snapshot items are the
+    # products packed; the carton's own FG batch is not in there).
+    src_items = ctx.get("items") or [
+        {"batch_no": it.batch_no} for it in doc.items if not it.is_finished_item
+    ]
+    seen = []
+    for it in src_items:
+        b = it.get("batch_no")
+        if b and b not in seen:
+            seen.append(b)
+    batch_no_string = ", ".join(seen)
+
+    part_no = doc.packed_item or ""
+    description = (frappe.db.get_value("Console Item", part_no, "item_name") or "") if part_no else ""
+    barcode_text = doc.barcode_text or doc.packed_batch or ""
+    barcode_img = generate_barcode_image(barcode_text) if barcode_text else ""
+    qty_nos = int(flt(doc.fg_completed_qty)) if flt(doc.fg_completed_qty) else ""
+
+    rows = [
+        {"label": "To", "value": ""},
+        {"label": "Part No", "value": part_no},
+        {"label": "Description", "value": description},
+        {"label": "Batch No", "value": batch_no_string},
+        {"label": "Inv No", "value": ""},
+        {"label": "No Of Packs", "value": ""},
+        {"label": "Date", "value": str(doc.posting_date) if doc.posting_date else ""},
+        {"label": "Packing Type", "value": "Box"},
+        {"label": "Quantity Nos", "value": qty_nos},
+    ]
+
+    template = frappe.get_template("templates/print_format/console_packing_label.html")
+    return template.render({
+        "rows": rows,
+        "barcode_img": barcode_img,
+        "barcode_text": barcode_text,
+    })
+
+
+@frappe.whitelist()
 def cancel_work_planning(reference_id_or_name: str) -> dict:
     """Cancel a Console Work Planning locally."""
     try:
