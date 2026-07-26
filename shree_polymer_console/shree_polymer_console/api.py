@@ -12498,6 +12498,34 @@ def render_jc_label(work_plan: str, row_idx) -> str:
 
 
 @frappe.whitelist()
+def render_moulding_label(job_card: str) -> str:
+    """Render the moulding label (legacy 'Job Card For Moulding' format) for a
+    moulding Job Card, so it can be printed from the Moulding Production Entry
+    screen.
+
+    Sourced from the originating Console Work Plan Item row (which carries the
+    full label snapshot) and rendered through the same console_jc_label.html
+    template as the Work Planning label — so the MPE-side print is identical to
+    the Work Planning one.
+    """
+    if not job_card:
+        frappe.throw("A Job Card is required to render the moulding label.")
+
+    wpi = frappe.db.get_value(
+        "Console Work Plan Item",
+        {"job_card": job_card},
+        ["parent", "idx"],
+        as_dict=True,
+    )
+    if not wpi:
+        frappe.throw(
+            f"No Work Plan row found for Job Card {job_card} — cannot render the moulding label."
+        )
+
+    return render_jc_label(wpi.parent, wpi.idx)
+
+
+@frappe.whitelist()
 def render_deflash_gatepass(reference_id: str = None, dispatch: str = None) -> str:
     """Render the Deflash Dispatch 'Job Work Gate Pass' (two-copy) for a Console
     Deflash Dispatch Entry, matching the legacy Deflashing Despatch Entry format.
