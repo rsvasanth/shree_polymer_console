@@ -1067,25 +1067,24 @@ def get_available_items(item_groups=None):
         return []
 
 
-CANONICAL_SHIFT_SERIES = ("X", "Y", "Z")
-
-
 @frappe.whitelist()
 def get_shift_types() -> list:
-    """Returns active Console Shift Types restricted to the canonical X/Y/Z series.
+    """Returns every active Console Shift Type that carries a shift series.
 
-    Upstream Ops Shift Type may contain legacy / experimental rows (e.g. U, V, W)
-    or rows with a NULL shift_series. Console Work Planning only models the three
-    canonical shifts (X = Shift A, Y = Shift B, Z = Shift C), so we filter here
-    instead of letting bad rows reach the dropdown as "null (HH:MM:SS)".
+    A shift is offered for planning when it is active AND has a non-empty
+    `shift_series` tag. The series is what links a shift to its Work Plan Item
+    Targets and drives the Planned-Qty lookup, so a shift without one can't be
+    planned against anyway. This deliberately admits whatever series the factory
+    configures (X/Y/Z, U/V, W, …) rather than a fixed set — only untagged rows
+    are withheld (they would otherwise show as "null (HH:MM:SS)").
     """
     try:
         return frappe.get_all(
             "Console Shift Type",
-            filters={
-                "is_active": 1,
-                "shift_series": ["in", list(CANONICAL_SHIFT_SERIES)],
-            },
+            filters=[
+                ["is_active", "=", 1],
+                ["shift_series", "is", "set"],
+            ],
             fields=["name", "shift_series", "start_time", "end_time"],
             order_by="shift_series asc",
         )
