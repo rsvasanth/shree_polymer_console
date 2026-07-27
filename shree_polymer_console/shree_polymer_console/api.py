@@ -3248,6 +3248,11 @@ def _get_blanking_dc_asset_locations():
 
 def _canonical_blanking_bin_asset_name(bin_code):
     parts = cstr(bin_code).strip().split()
+    # Blanking DC scans send the bin with a leading "Bin" label
+    # (e.g. "Bin BLB 065"); the canonical Ops asset id is "BLB -000NN".
+    # Drop the "Bin" token so both "Bin BLB 065" and "BLB 065" resolve.
+    if parts and parts[0].lower() == "bin":
+        parts = parts[1:]
     if len(parts) == 2 and parts[0].upper() == "BLB" and parts[1].isdigit():
         return "BLB -{0}".format(parts[1].zfill(5))
     return None
