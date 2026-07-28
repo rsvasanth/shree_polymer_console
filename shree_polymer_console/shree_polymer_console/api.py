@@ -11931,6 +11931,12 @@ def submit_work_planning(reference_id_or_name: str) -> dict:
 
         # Only submit if it's currently a Draft
         if doc.docstatus == 0:
+            # This whitelisted API is the authorization boundary — the dash
+            # operator (supervisor) plans through the app and is not granted the
+            # granular Frappe "submit" permission on Console Work Planning.
+            # Submit under ignore_permissions, consistent with the rest of the
+            # Console process APIs (all insert/save with ignore_permissions=True).
+            doc.flags.ignore_permissions = True
             doc.submit()
         else:
             # If already submitted, just update the sync flags
