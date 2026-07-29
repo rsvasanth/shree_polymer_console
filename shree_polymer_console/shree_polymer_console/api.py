@@ -11555,6 +11555,120 @@ def get_rejected_compound_inspections():
 		return {"status": "Failed", "message": f"Local cache query error: {str(e)}"}
 
 
+# ── Supervisor audit tab: resolved Compound Deviations (guarded CRUD) ──────────
+
+# A deviation whose Ops leg has synced has already moved stock; it is immutable.
+_DEVIATION_LOCKED_STATES = ("Synced", "Success")
+_DEVIATION_VERDICTS = ("Accepted", "Rejected", "Rework")
+
+
+@frappe.whitelist()
+def get_resolved_compound_deviations(from_date=None, to_date=None, resolver=None,
+									 verdict=None, limit=200):
+	"""Resolved Compound Deviations for the supervisor audit tab.
+
+	Lists submitted Console Compound Deviations with optional date-range /
+	resolver / verdict filters. `locked` marks rows whose Ops leg has synced
+	(stock already moved) — those cannot be edited or voided.
+	"""
+	from frappe.utils import cint
+	try:
+		filters = {"docstatus": 1}
+		if verdict:
+			filters["status"] = verdict
+		if resolver:
+			filters["submitted_by"] = resolver
+		if from_date and to_date:
+			filters["posting_date"] = ["between", [from_date, to_date]]
+		elif from_date:
+			filters["posting_date"] = [">=", from_date]
+		elif to_date:
+			filters["posting_date"] = ["<=", to_date]
+
+		rows = frappe.get_all(
+			"Console Compound Deviation",
+			filters=filters,
+			fields=[
+				"name", "item_code", "batch_no", "spp_batch_no", "qty",
+				"status", "deviation_reason", "quality_approver", "submitted_by",
+				"posting_date", "posting_time", "ops_sync_status",
+				"legacy_sync_status", "ops_reference", "creation", "modified",
+			],
+			order_by="posting_date desc, posting_time desc",
+			limit_page_length=cint(limit) or 200,
+		)
+		for r in rows:
+			r["locked"] = r.get("ops_sync_status") in _DEVIATION_LOCKED_STATES
+		return {"status": "Success", "data": rows}
+	except Exception as e:
+		frappe.log_error("get_resolved_compound_deviations failed", frappe.get_traceback())
+		return {"status": "Failed", "message": str(e)}
+
+
+def _get_editable_deviation(name):
+	"""Load a deviation for supervisor edit, or raise if it is locked (its Ops
+	leg has synced, so stock has already moved)."""
+	if not name:
+		frappe.throw("Deviation name is required.")
+	doc = frappe.get_doc("Console Compound Deviation", name)
+	if doc.ops_sync_status in _DEVIATION_LOCKED_STATES:
+		frappe.throw(
+			f"Deviation {name} has already synced to Ops (stock moved); "
+			f"it can no longer be edited or voided."
+		)
+	return doc
+
+
+@frappe.whitelist()
+def update_compound_deviation(name, deviation_reason=None, new_status=None, reason=None):
+	"""Guarded supervisor edit of a resolved deviation.
+
+	- Justification (deviation_reason) may be corrected freely.
+	- Changing the verdict (status) requires a `reason` and is blocked once the
+	  Ops leg has synced.
+	Every change is recorded as an audit comment on the document.
+	"""
+	doc = _get_editable_deviation(name)
+	changes = []
+	if deviation_reason is not None and deviation_reason != doc.deviation_reason:
+		frappe.db.set_value("Console Compound Deviation", name,
+							"deviation_reason", deviation_reason)
+		changes.append("justification updated")
+	if new_status and new_status != doc.status:
+		if not (reason or "").strip():
+			frappe.throw("A reason is required to change the verdict.")
+		if new_status not in _DEVIATION_VERDICTS:
+			frappe.throw(f"Invalid verdict '{new_status}'.")
+		frappe.db.set_value("Console Compound Deviation", name, "status", new_status)
+		changes.append(f"verdict {doc.status} -> {new_status} ({reason.strip()})")
+	if not changes:
+		return {"status": "Success", "message": "No changes."}
+	frappe.get_doc("Console Compound Deviation", name).add_comment(
+		"Edit", f"Supervisor edit by {frappe.session.user}: " + "; ".join(changes))
+	frappe.db.commit()
+	return {"status": "Success", "message": "; ".join(changes)}
+
+
+@frappe.whitelist()
+def delete_compound_deviation(name, reason=None):
+	"""Guarded void of a resolved deviation.
+
+	Blocked once the Ops leg has synced (stock moved). Requires a reason.
+	Implemented as a cancel (docstatus=2), preserving the record and its audit
+	trail rather than hard-deleting QC history.
+	"""
+	if not (reason or "").strip():
+		frappe.throw("A reason is required to void a deviation.")
+	doc = _get_editable_deviation(name)
+	doc.add_comment("Info", f"Voided by {frappe.session.user}: {reason.strip()}")
+	if doc.docstatus == 1:
+		doc.cancel()
+	else:
+		frappe.db.set_value("Console Compound Deviation", name, "docstatus", 2)
+	frappe.db.commit()
+	return {"status": "Success", "message": f"Deviation {name} voided."}
+
+
 
 @frappe.whitelist()
 def backfill_drifted_sync_records(dry_run: int = 1, doctype_filter: str = None) -> dict:

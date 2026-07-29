@@ -11,8 +11,61 @@ predicate that decides this per reading.
 from __future__ import unicode_literals
 
 import unittest
+from unittest.mock import patch
 
-from shree_polymer_console.shree_polymer_console.api import _compound_reading_is_oor
+import frappe
+
+from shree_polymer_console.shree_polymer_console.api import (
+	_compound_reading_is_oor,
+	_get_editable_deviation,
+	update_compound_deviation,
+	delete_compound_deviation,
+)
+
+
+class _FakeDeviation:
+	def __init__(self, ops_sync_status="Pending", status="Rejected",
+				 deviation_reason="orig", docstatus=1):
+		self.ops_sync_status = ops_sync_status
+		self.status = status
+		self.deviation_reason = deviation_reason
+		self.docstatus = docstatus
+		self.comments = []
+
+	def add_comment(self, kind, text):
+		self.comments.append((kind, text))
+
+	def cancel(self):
+		self.docstatus = 2
+
+
+class TestDeviationGuards(unittest.TestCase):
+	"""Guarded CRUD: a deviation whose Ops leg has synced (stock moved) is
+	immutable; verdict changes and voids require a reason."""
+
+	def setUp(self):
+		frappe.local.flags = frappe._dict()
+
+	def test_locked_deviation_cannot_be_edited(self):
+		locked = _FakeDeviation(ops_sync_status="Success")
+		with patch("frappe.get_doc", return_value=locked):
+			with self.assertRaises(Exception):
+				_get_editable_deviation("DEV-1")
+
+	def test_unlocked_deviation_is_editable(self):
+		ok = _FakeDeviation(ops_sync_status="Pending")
+		with patch("frappe.get_doc", return_value=ok):
+			self.assertIs(_get_editable_deviation("DEV-2"), ok)
+
+	def test_verdict_change_requires_reason(self):
+		ok = _FakeDeviation(ops_sync_status="Pending", status="Rejected")
+		with patch("frappe.get_doc", return_value=ok):
+			with self.assertRaises(Exception):
+				update_compound_deviation("DEV-3", new_status="Accepted", reason="")
+
+	def test_void_requires_reason(self):
+		with self.assertRaises(Exception):
+			delete_compound_deviation("DEV-4", reason="  ")
 
 
 class TestCompoundReadingIsOOR(unittest.TestCase):
