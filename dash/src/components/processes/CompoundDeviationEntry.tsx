@@ -17,6 +17,8 @@ import {
     StructuredListRow,
     StructuredListCell,
     StructuredListBody,
+    ContentSwitcher,
+    Switch,
 } from '@carbon/react'
 import {
     User, Chemistry, CheckmarkFilled,
@@ -29,6 +31,7 @@ import type { ProcessComponentProps } from '@/lib/processRegistry'
 import { Time } from '@carbon/icons-react'
 import { AttachmentSection } from '@/components/shared/AttachmentSection'
 import { ProcessScreen } from '@/components/shared/ProcessScreen'
+import { ResolvedDeviationsTab } from './ResolvedDeviationsTab'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -123,6 +126,8 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
     const [pendingInspections, setPendingInspections] = useState<CompoundInfo[]>([])
     const [compoundInfo, setCompoundInfo] = useState<CompoundInfo | null>(null)
+    // Pending queue vs the resolved-deviations audit log (supervisor CRUD tab).
+    const [viewMode, setViewMode] = useState<'pending' | 'resolved'>('pending')
 
     const [reason, setReason] = useState('')
 
@@ -486,7 +491,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 </Button>
             )}
             onCancel={onCancel}
-            footerActions={compoundInfo ? (
+            footerActions={viewMode === 'pending' && compoundInfo ? (
                 <div className="spp-footer-actions-row">
                     {(!reason || !approverName) && (
                         <InlineNotification
@@ -500,7 +505,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                     <ButtonSet>
                         <Button
                             kind="danger"
-                            size="lg"
+                            size="md"
                             onClick={() => handleSubmit('Rejected')}
                             disabled={isSubmitting || !approverName || !reason}
                             renderIcon={Misuse}
@@ -509,7 +514,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                         </Button>
                         <Button
                             kind="secondary"
-                            size="lg"
+                            size="md"
                             onClick={() => handleSubmit('Rework')}
                             disabled={isSubmitting || !approverName || !reason}
                             renderIcon={Renew}
@@ -518,7 +523,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                         </Button>
                         <Button
                             kind="primary"
-                            size="lg"
+                            size="md"
                             onClick={() => handleSubmit('Accepted')}
                             disabled={isSubmitting || !approverName || !reason}
                             renderIcon={CheckmarkFilled}
@@ -601,7 +606,20 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                 />
             )}
 
+            {/* View switch: pending queue vs resolved-deviations audit log */}
+            <ContentSwitcher
+                selectedIndex={viewMode === 'resolved' ? 1 : 0}
+                onChange={({ index }: any) => setViewMode(index === 1 ? 'resolved' : 'pending')}
+                size="md"
+            >
+                <Switch name="pending" text="Pending" />
+                <Switch name="resolved" text="Resolved" />
+            </ContentSwitcher>
+
+            {viewMode === 'resolved' && <ResolvedDeviationsTab />}
+
             {/* Two-column body grid */}
+            {viewMode === 'pending' && (
             <div className="spp-columns">
 
                 {/* ── Left col: Queue List ── */}
@@ -629,7 +647,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                     >
                                         <Stack gap={2}>
                                             <div className="spp-row spp-row--between">
-                                                <span className="spp-section-title">{ci.batch_no}</span>
+                                                <span className="spp-title-compact">{ci.batch_no}</span>
                                                 <span className="spp-kv__value">{ci.qty} kg</span>
                                             </div>
                                             <span className="spp-text-secondary">{ci.item_code}</span>
@@ -671,7 +689,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                     {!compoundInfo ? (
                         <div className="spp-empty-state">
                             <Search size={40} />
-                            <h3 className="spp-section-title">Select a Compound</h3>
+                            <h3 className="spp-title-compact">Select a Compound</h3>
                             <p className="spp-text-secondary">
                                 Select a rejected compound batch from the queue on the left to review readings and resolve the deviation.
                             </p>
@@ -689,15 +707,6 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                 />
                             )}
 
-                            {compoundInfo.no_enough_aging === 1 && (
-                                <InlineNotification
-                                    kind="warning"
-                                    lowContrast
-                                    hideCloseButton
-                                    title="Maturation Alert"
-                                    subtitle="This batch has NOT completed its required maturation period. Approval here will authorize its early use."
-                                />
-                            )}
 
                             {compoundInfo.deviation_sync_status && (
                                 <InlineNotification
@@ -727,12 +736,12 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                                 <div className="spp-row spp-row--between">
                                                     <Stack gap={2}>
                                                         <span className="spp-kv__label">Batch No.</span>
-                                                        <span className="spp-section-title">{compoundInfo.batch_no}</span>
+                                                        <span className="spp-title-compact">{compoundInfo.batch_no}</span>
                                                         <span className="spp-text-secondary">{compoundInfo.item_code}</span>
                                                     </Stack>
                                                     <Stack gap={2}>
                                                         <span className="spp-kv__label">Qty</span>
-                                                        <span className="spp-section-title">{compoundInfo.qty} Kg</span>
+                                                        <span className="spp-title-compact">{compoundInfo.qty} Kg</span>
                                                     </Stack>
                                                 </div>
                                                 <div className="spp-row">
@@ -817,7 +826,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                                 <Layer>
                                                     <TextArea
                                                         id="deviation-reason"
-                                                        size="lg"
+                                                        size="md"
                                                         labelText="Justification"
                                                         value={reason}
                                                         onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)}
@@ -865,7 +874,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                                             <div className="spp-fill-column">
                                                                 <TextInput
                                                                     id="approver-id-input"
-                                                                    size="lg"
+                                                                    size="md"
                                                                     labelText="QM Badge"
                                                                     placeholder="Scan QM badge..."
                                                                     value={approverId}
@@ -873,7 +882,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                                                                     onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleApproverScan()}
                                                                 />
                                                             </div>
-                                                            <Button kind="ghost" size="lg" onClick={handleApproverScan} renderIcon={Search} iconDescription="Scan" hasIconOnly />
+                                                            <Button kind="ghost" size="md" onClick={handleApproverScan} renderIcon={Search} iconDescription="Scan" hasIconOnly />
                                                         </div>
                                                     </Layer>
                                                 )}
@@ -887,6 +896,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
                     )}
                 </div>
             </div>
+            )}
         </ProcessScreen>
     )
 }
