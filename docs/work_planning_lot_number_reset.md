@@ -1,15 +1,37 @@
-# Work Planning — Lot Number Serial Reset
+# Work Planning — Lot Number Pattern & Serial Reset
 
-## What a lot number looks like
+Two Work Planning settings control how lot numbers look and count. Both live in
+**Console SPP Settings → Work Planning**.
 
-Every Work Planning item gets a lot number shaped like:
+## 1. Lot Number Pattern
 
-```
-{YY}{MonthLetter}{DD}{ShiftSeries}{Serial}
-```
+**Console SPP Settings → Work Planning → Lot Number Pattern** lets an admin type
+the exact format they want. It is a template with tokens:
 
-Example: `26G29A03` = year **26**, **G** = July, day **29**, shift series **A**,
-serial **03**. The serial is the running count — `01`, `02`, `03`, …
+| Token | Becomes | Example (2026-07-29, shift A, serial 3) |
+|-------|---------|------------------------------------------|
+| `{YYYY}` / `{YY}` | 4- / 2-digit year | `2026` / `26` |
+| `{MM}` | month number | `07` |
+| `{MONTH}` | month letter A–L | `G` |
+| `{DD}` | day of month | `29` |
+| `{SHIFT}` | shift series | `A` |
+| `{SERIAL}` | running serial, no padding | `3` |
+| `{SERIAL2}` / `{SERIAL3}` | serial zero-padded to 2 / 3 | `03` / `003` |
+
+Anything that isn't a token — dashes, slashes, literal letters — is kept exactly
+as typed. So `WP-{YY}{MM}{DD}/{SHIFT}{SERIAL3}` produces `WP-260729/A003`.
+
+The **default** is `{YY}{MONTH}{DD}{SHIFT}{SERIAL2}`, which yields `26G29A03` —
+identical to how lot numbers were built before this setting existed. Leave it
+blank and you get that default.
+
+## 2. Serial Reset
+
+The `{SERIAL}` token is a running count. When it restarts at `1` is controlled
+by the **Lot Number Serial Reset** setting.
+
+Example: in `26G29A03`, the serial is **03** — the running count `01`, `02`,
+`03`, …
 
 ## What the setting does
 
@@ -37,7 +59,9 @@ continues from Legacy's highest number for that whole day.
 
 ## Where it lives in code
 
-- Setting field: `Console SPP Settings.work_planning_lot_reset`
+- Setting fields: `Console SPP Settings.work_planning_lot_pattern`,
+  `Console SPP Settings.work_planning_lot_reset`
 - Generator: `shree_polymer_console.shree_polymer_console.api.get_console_lot_number`
+- Pattern rendering: `_format_lot_number(pattern, date, shift_series, serial)`
 - Reset-period logic: `_work_planning_lot_scope(reset_mode, date, shift_series)`
-  (unit-tested in `tests/test_work_planning_lot_scope.py`)
+- Both unit-tested in `tests/test_work_planning_lot_scope.py`
