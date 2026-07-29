@@ -30,6 +30,19 @@
             "label": "Enable Weight Mismatch Tracking"
         },
         {
+            "fieldname": "work_planning_section",
+            "fieldtype": "Section Break",
+            "label": "Work Planning"
+        },
+        {
+            "default": "Per Shift",
+            "description": "When the Work Planning lot-number serial resets back to 1. 'Per Shift' (default) keeps a separate running count for each date + shift series. 'Per Day' shares one count across all shifts of a day. 'Per Month' resets on the 1st. 'Never' keeps a single ever-increasing count. The reset boundary also scopes the Legacy continuity peek used for the first lot of a period.",
+            "fieldname": "work_planning_lot_reset",
+            "fieldtype": "Select",
+            "label": "Lot Number Serial Reset",
+            "options": "Per Shift\nPer Day\nPer Month\nNever"
+        },
+        {
             "fieldname": "tolerances_section",
             "fieldtype": "Section Break",
             "label": "Weight Mismatch Tolerances"
