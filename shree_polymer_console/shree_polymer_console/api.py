@@ -10469,55 +10469,120 @@ def generate_compound_mix_barcode(posting_date=None) -> dict:
         return {"status": "Error", "message": "Failed to generate compound barcode"}
 
 
+def _work_planning_lot_scope(reset_mode, dt, shift_series):
+    """Filter selecting which prior serials share one running lot-number count,
+    per the configured reset period (Console SPP Settings.work_planning_lot_reset).
+
+    Used identically for the Console Batch Serial lookup and the Legacy Moulding
+    Serial No continuity peek, so the reset boundary is consistent across both.
+      - Per Shift (default): separate count per date + shift series (legacy behaviour)
+      - Per Day:   one count across all shifts of the day
+      - Per Month: one count for the calendar month (resets on the 1st)
+      - Never:     a single ever-increasing count
+    """
+    from frappe.utils import get_first_day, get_last_day
+
+    if reset_mode == "Per Day":
+        return {"posted_date": dt}
+    if reset_mode == "Per Month":
+        return {"posted_date": ["between", [get_first_day(dt), get_last_day(dt)]]}
+    if reset_mode == "Never":
+        return {}
+    # Per Shift — the default and prior behaviour
+    return {"posted_date": dt, "shift_series": shift_series}
+
+
+# Month number -> single-letter code (A=Jan … L=Dec), used by the {MONTH} token.
+_LOT_MONTH_LETTERS = {
+    "01": "A", "02": "B", "03": "C", "04": "D",
+    "05": "E", "06": "F", "07": "G", "08": "H",
+    "09": "I", "10": "J", "11": "K", "12": "L",
+}
+
+# The default pattern reproduces the historical hard-coded format exactly, e.g.
+# 26G29A03 = 2026, July (G), 29th, shift A, serial 03.
+DEFAULT_LOT_PATTERN = "{YY}{MONTH}{DD}{SHIFT}{SERIAL2}"
+
+
+def _format_lot_number(pattern, dt, shift_series, serial_no):
+    """Render a Work Planning lot number from an admin-configured token pattern.
+
+    Supported tokens (replaced longest-first so prefixes don't collide):
+      {YYYY}   4-digit year            {YY}   2-digit year
+      {MONTH}  month letter A–L        {MM}   2-digit month number
+      {DD}     2-digit day of month
+      {SHIFT}  shift series
+      {SERIAL3}/{SERIAL2}  zero-padded serial     {SERIAL}  bare serial
+
+    Any unrecognised text (separators like '-' or '/', literal letters) is kept
+    verbatim, so an admin can type e.g. 'WP-{YY}{MM}{DD}-{SHIFT}{SERIAL3}'.
+    """
+    dt_str = str(dt)  # YYYY-MM-DD
+    mm = dt_str[5:7]
+    replacements = (
+        ("{YYYY}", dt_str[0:4]),
+        ("{YY}", dt_str[2:4]),
+        ("{MONTH}", _LOT_MONTH_LETTERS.get(mm, mm)),
+        ("{MM}", mm),
+        ("{DD}", dt_str[8:10]),
+        ("{SHIFT}", str(shift_series or "")),
+        ("{SERIAL3}", f"{serial_no:03d}"),
+        ("{SERIAL2}", f"{serial_no:02d}"),
+        ("{SERIAL}", str(serial_no)),
+    )
+    out = pattern or DEFAULT_LOT_PATTERN
+    for token, value in replacements:
+        out = out.replace(token, value)
+    return out
+
+
 @frappe.whitelist()
 def get_console_lot_number(date: str, shift_series: str) -> str:
     """
     Generates a unique Lot Number (Batch Code) for Work Planning.
-    
-    Algorithm: {YY}{MonthLetter}{DD}{ShiftSeries}{Serial:02d}
-    Continuity: If no Console-local serial exists for this date/shift, 
-               it queries Legacy (Moulding Serial No) to start from where 
+
+    Pattern: the output format is configurable via
+               Console SPP Settings.work_planning_lot_pattern using tokens like
+               {YY}{MONTH}{DD}{SHIFT}{SERIAL2} (the default, e.g. 26G29A03).
+               See _format_lot_number for the full token list.
+    Continuity: If no Console-local serial exists for the active reset period,
+               it queries Legacy (Moulding Serial No) to start from where
                Legacy left off.
+    Reset period: configurable via Console SPP Settings.work_planning_lot_reset
+               (Per Shift / Per Day / Per Month / Never). Defaults to Per Shift.
     """
     from frappe.utils import getdate, flt
-    
-    month_map = {
-        "01": "A", "02": "B", "03": "C", "04": "D",
-        "05": "E", "06": "F", "07": "G", "08": "H",
-        "09": "I", "10": "J", "11": "K", "12": "L"
-    }
-    
+
     dt = getdate(date)
-    dt_str = str(dt)
-    yy = dt_str[2:4]
-    mm = dt_str[5:7]
-    dd = dt_str[8:10]
-    month_letter = month_map.get(mm, mm)
-    
-    # 1. Check Console local serial
+
+    reset_mode = frappe.db.get_single_value(
+        "Console SPP Settings", "work_planning_lot_reset") or "Per Shift"
+    scope = _work_planning_lot_scope(reset_mode, dt, shift_series)
+
+    # 1. Check Console local serial within the active reset period
     serial_no = 0
     existing = frappe.db.get_all(
         "Console Batch Serial",
-        filters={"posted_date": dt, "shift_series": shift_series},
+        filters=scope,
         fields=["serial_no"],
         order_by="serial_no desc",
         limit=1
     )
-    
+
     if existing:
         serial_no = existing[0].serial_no + 1
     else:
-        # 2. First time today/shift for Console -> Peek at Legacy for continuity
+        # 2. First time in this period for Console -> Peek at Legacy for continuity
         legacy_serial = 0
         if frappe.db.exists("DocType", "Moulding Serial No"):
             legacy_serial = frappe.db.get_value(
                 "Moulding Serial No",
-                {"posted_date": dt, "shift_series": shift_series},
+                scope,
                 "max(serial_no)"
             ) or 0
-        
+
         serial_no = int(legacy_serial) + 1
-        
+
     # 3. Reserve serial in Console
     sl = frappe.new_doc("Console Batch Serial")
     sl.posted_date = dt
@@ -10525,10 +10590,12 @@ def get_console_lot_number(date: str, shift_series: str) -> str:
     sl.serial_no = serial_no
     sl.insert(ignore_permissions=True)
     frappe.db.commit()
-    
-    # 4. Format: {YY}{MonthLetter}{DD}{ShiftSeries}{Serial:02d}
-    lot_number = f"{yy}{month_letter}{dd}{shift_series}{serial_no:02d}"
-    return lot_number
+
+    # 4. Format using the admin-configured pattern (falls back to the historical
+    #    {YY}{MONTH}{DD}{SHIFT}{SERIAL2} when unset).
+    pattern = frappe.db.get_single_value(
+        "Console SPP Settings", "work_planning_lot_pattern") or DEFAULT_LOT_PATTERN
+    return _format_lot_number(pattern, dt, shift_series, serial_no)
 
 
 @frappe.whitelist()
@@ -10759,12 +10826,16 @@ def _resolve_compound_mix_datetime(compound_ref, barcode=None, stock_id=None, dc
     if fbm and fbm.get("posting_date"):
         return f"{fbm.get('posting_date')} {str(fbm.get('posting_time') or '00:00:00')}"
 
-    # 3. Ops fallback (legacy / very old batches). Never let an Ops error bubble
-    #    up — return None so the caller fails SAFE (requires the approver).
+    # 3. Ops: posting date+time of the Manufacture Stock Entry that produced the
+    #    batch. This is the authoritative anchor for compounds whose Stock Cache
+    #    row carries no datetime (the common case) — Ops resolves the producing
+    #    SE from `barcode` when `stock_id` is not itself a Stock Entry name.
+    #    Never let an Ops error bubble up — return None so the caller fails SAFE.
     try:
         result = call_ops_api(
             "shree_polymer_ops.sync_api.get_compound_aging_info",
-            compound_ref=compound_ref, stock_id=stock_id, dc_receipt_id=dc_receipt_id)
+            compound_ref=compound_ref, stock_id=stock_id,
+            dc_receipt_id=dc_receipt_id, barcode=barcode)
         return result.get("mixing_datetime") if result else None
     except Exception:
         return None

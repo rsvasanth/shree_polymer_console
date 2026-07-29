@@ -268,8 +268,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         } catch (e: any) { setError(e.message || String(e)) }
     }
 
-
-
     const updateReading = (idx: number, value: string) => {
         setReadings(prev => prev.map((r, i) => i === idx ? { ...r, observed: value } : r))
     }
