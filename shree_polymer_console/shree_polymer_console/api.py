@@ -10759,12 +10759,16 @@ def _resolve_compound_mix_datetime(compound_ref, barcode=None, stock_id=None, dc
     if fbm and fbm.get("posting_date"):
         return f"{fbm.get('posting_date')} {str(fbm.get('posting_time') or '00:00:00')}"
 
-    # 3. Ops fallback (legacy / very old batches). Never let an Ops error bubble
-    #    up — return None so the caller fails SAFE (requires the approver).
+    # 3. Ops: posting date+time of the Manufacture Stock Entry that produced the
+    #    batch. This is the authoritative anchor for compounds whose Stock Cache
+    #    row carries no datetime (the common case) — Ops resolves the producing
+    #    SE from `barcode` when `stock_id` is not itself a Stock Entry name.
+    #    Never let an Ops error bubble up — return None so the caller fails SAFE.
     try:
         result = call_ops_api(
             "shree_polymer_ops.sync_api.get_compound_aging_info",
-            compound_ref=compound_ref, stock_id=stock_id, dc_receipt_id=dc_receipt_id)
+            compound_ref=compound_ref, stock_id=stock_id,
+            dc_receipt_id=dc_receipt_id, barcode=barcode)
         return result.get("mixing_datetime") if result else None
     except Exception:
         return None
