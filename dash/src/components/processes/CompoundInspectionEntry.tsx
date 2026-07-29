@@ -248,16 +248,26 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 setReadings(builtReadings)
                 setBarcodeInput('')
                 // Immediately check aging
-                handleCheckAging(compound.compound_ref || compound.item_code)
+                handleCheckAging(compound)
             } else {
                 setError(result?.message || 'Invalid compound barcode')
             }
         } catch (e: any) { setError(e.message || String(e)) }
     }
 
-    const handleCheckAging = async (compoundRef: string) => {
+    const handleCheckAging = async (compound: any) => {
         try {
-            const res = await checkAging({ compound_ref: compoundRef })
+            // Forward every mix-time anchor the scan resolved. Without these the
+            // server can't find the compound's mix time and fails safe, blocking
+            // maturation forever even for long-matured batches. `barcode` lets
+            // Ops resolve the producing Stock Entry; `stock_id` short-circuits it
+            // when the real SE name is known.
+            const res = await checkAging({
+                compound_ref: compound.compound_ref || compound.item_code,
+                barcode: compound.scan_compound || compound.spp_batch_no || '',
+                stock_id: compound.stock_entry_ref || compound.stock_id || '',
+                dc_receipt_id: compound.dc_receipt_id || '',
+            })
             const result = res?.message || res
             setNoEnoughAging(result?.no_enough_aging === 1 || result?.no_enough_aging === true)
             setAgingChecked(true)
