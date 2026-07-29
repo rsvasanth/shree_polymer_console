@@ -77,6 +77,16 @@
   }
 
   /*
+   * Denser value/title style for desk-scale supervisor screens (e.g. Compound
+   * Deviation), where the roomy kiosk `spp-section-title` (heading-03) reads as
+   * oversized. Uses the compact type step but stays on the primary text token.
+   */
+  .spp-title-compact {
+    @include type.type-style('heading-compact-02');
+    color: theme.$text-primary;
+  }
+
+  /*
    * Status caption for a locked field group (e.g. operator/produced-item
    * once a process is active). Carbon's disabled `helperText` renders at
    * $text-on-color-disabled (~2.2:1) — below WCAG AA — so lock status, which
