@@ -99,12 +99,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
     const [sampleWeight, setSampleWeight] = useState('')
     const [cavityNo, setCavityNo] = useState('')
 
-    const [noEnoughAging, setNoEnoughAging] = useState(false)
-    const [agingChecked, setAgingChecked] = useState(false)
-
-    const [approverId, setApproverId] = useState('')
-    const [approverName, setApproverName] = useState('')
-
     // QC readings — built dynamically from compoundInfo.parameters
     const [readings, setReadings] = useState<QCReading[]>([])
     const [remarks, setRemarks] = useState('')
@@ -171,8 +165,11 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
 
     const anyOOR = readings.some(r => isOOR(r.observed, r.min_value, r.max_value, r.numeric))
 
+    // Maturation is enforced as a hard gate at scan time (an immature compound
+    // is never loaded for inspection), so status depends only on the readings:
+    // out-of-range => Rejected (a real deviation), otherwise Accepted.
     const status: 'Accepted' | 'Rejected' | '' = readings.length > 0 && readings.every(r => r.observed !== '')
-        ? (anyOOR || noEnoughAging ? 'Rejected' : 'Accepted')
+        ? (anyOOR ? 'Rejected' : 'Accepted')
         : ''
 
     const warehouses = template?.warehouses || []
@@ -221,6 +218,24 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             const result = res?.message || res
             if (result?.status === 'Success' && result.compound) {
                 const compound = result.compound
+                // Maturation is a hard gate: a compound that has not completed
+                // its maturation period cannot be inspected at all. Check before
+                // loading it for entry, and refuse the scan if it is not ready.
+                const aging = await checkAging({
+                    compound_ref: compound.compound_ref || compound.item_code,
+                    barcode: compound.scan_compound || compound.spp_batch_no || '',
+                    stock_id: compound.stock_entry_ref || compound.stock_id || '',
+                    dc_receipt_id: compound.dc_receipt_id || '',
+                })
+                const agingResult = aging?.message || aging
+                if (agingResult?.no_enough_aging === 1 || agingResult?.no_enough_aging === true) {
+                    setCompoundInfo(null)
+                    setReadings([])
+                    setBarcodeInput('')
+                    setError(agingResult?.message
+                        || 'This compound has not completed its maturation period and cannot be inspected yet.')
+                    return
+                }
                 setCompoundInfo(compound)
                 // Build QC readings array from parameters
                 const spec_map: Record<string, { legacy_key: string; oor_key: string; min_key: string; max_key: string }> = {
@@ -247,33 +262,12 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 })
                 setReadings(builtReadings)
                 setBarcodeInput('')
-                // Immediately check aging
-                handleCheckAging(compound.compound_ref || compound.item_code)
             } else {
                 setError(result?.message || 'Invalid compound barcode')
             }
         } catch (e: any) { setError(e.message || String(e)) }
     }
 
-    const handleCheckAging = async (compoundRef: string) => {
-        try {
-            const res = await checkAging({ compound_ref: compoundRef })
-            const result = res?.message || res
-            setNoEnoughAging(result?.no_enough_aging === 1 || result?.no_enough_aging === true)
-            setAgingChecked(true)
-        } catch { setAgingChecked(true) }
-    }
-
-    const handleApproverScan = async () => {
-        if (!approverId.trim()) return
-        setError('')
-        try {
-            const res = await validateOperator({ employee_id: approverId, required_role: 'Quality Executive' })
-            const result = res?.message || res
-            if (result?.status === 'Success') setApproverName(result.employee_name || approverId)
-            else { setApproverName(''); setError(result?.message || 'Approver not authorized') }
-        } catch (e: any) { setError(e.message || String(e)) }
-    }
 
 
     const updateReading = (idx: number, value: string) => {
@@ -350,10 +344,12 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                 source_warehouse: legacySourceWarehouse,
                 from_warehouse: legacySourceWarehouse,
                 to_warehouse: legacyTargetWarehouse,
-                no_enough_aging: noEnoughAging ? 1 : 0,
-                approver_id: noEnoughAging ? approverId : '',
-                approver_name: noEnoughAging ? approverName : '',
-                scan_approver: noEnoughAging ? approverId : '',
+                // Maturation is gated at scan time; an inspected compound is
+                // always matured, so these are constant.
+                no_enough_aging: 0,
+                approver_id: '',
+                approver_name: '',
+                scan_approver: '',
                 quality_approver_id: '',
                 quality_approver_name: '',
                 scan_quality_approver: '',
@@ -409,7 +405,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         if (!sampleWeight || parseFloat(sampleWeight) <= 0 || parseFloat(sampleWeight) > 100)
             return setError('Sample weight must be between 1 and 100 grams')
         if (!cavityNo || parseInt(cavityNo) <= 0) return setError('Cavity No. must be a positive number')
-        if (noEnoughAging && !approverName) return setError('Maturation approver scan required (aging insufficient)')
         if (readings.some(r => r.observed === '')) return setError('All QC readings must be entered')
         if (compoundInfo.is_retest && !retestReason.trim()) return setError('Retest reason is mandatory for previously rejected batches')
 
@@ -574,7 +569,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
         setOperatorId(''); setOperatorName('')
         setBarcodeInput(''); setCompoundInfo(null)
         setSampleWeight(''); setCavityNo('')
-        setNoEnoughAging(false); setAgingChecked(false); setApproverId(''); setApproverName('')
         setAttachments([])
         setError(''); setIsSubmitting(false)
         setError('')
@@ -685,7 +679,7 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
             primaryAction={{
                 label: isSubmitting ? 'Processing…' : 'Submit',
                 onClick: handleSubmit,
-                disabled: isSubmitting || !compoundInfo || !operatorName || readings.some(r => r.observed === '') || (compoundInfo?.is_retest && !retestReason.trim()) || (noEnoughAging && !approverName),
+                disabled: isSubmitting || !compoundInfo || !operatorName || readings.some(r => r.observed === '') || (compoundInfo?.is_retest && !retestReason.trim()),
                 loading: isSubmitting,
             }}
             footer={compoundInfo ? {
@@ -953,17 +947,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                             <span className="spp-kv__value">{compoundInfo.qc_template || '—'}</span>
                                         </span>
                                     </div>
-
-                                    {/* Aging alert */}
-                                    {agingChecked && noEnoughAging && (
-                                        <InlineNotification
-                                            kind="warning"
-                                            lowContrast
-                                            hideCloseButton
-                                            title="Aging insufficient"
-                                            subtitle="Maturation Approver required"
-                                        />
-                                    )}
                                 </Stack>
                             </div>
                         </Tile>
@@ -1019,58 +1002,6 @@ export function CompoundInspectionEntry({ processCode, onComplete, onCancel }: P
                                 </Layer>
                             </div>
                         </Tile>
-
-                        {/* Maturation Approver (conditional) */}
-                        {agingChecked && noEnoughAging && (
-                            <Tile className="spp-panel">
-                                <div className="spp-panel-header">
-                                    <h3 className="spp-panel-header__title">
-                                        <WarningAlt size={16} /> Maturation Approver
-                                    </h3>
-                                </div>
-                                <div className="spp-panel-body spp-panel-body--scroll">
-                                    <Stack gap={4}>
-                                        <InlineNotification
-                                            kind="warning"
-                                            lowContrast
-                                            hideCloseButton
-                                            title="Maturation required"
-                                            subtitle="This batch has not completed its required maturation period. A Quality Manager must approve this use."
-                                        />
-                                        <Layer>
-                                            <div className="spp-row">
-                                                <div className="spp-fill-column">
-                                                    <TextInput
-                                                        id="approver-input"
-                                                        size="lg"
-                                                        labelText="Approver ID"
-                                                        placeholder="Scan Approver ID..."
-                                                        value={approverId}
-                                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setApproverId(e.target.value)}
-                                                        onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleApproverScan()}
-                                                        disabled={!!approverName}
-                                                    />
-                                                </div>
-                                                <Button
-                                                    kind="ghost"
-                                                    size="lg"
-                                                    onClick={handleApproverScan}
-                                                    disabled={!!approverName}
-                                                    renderIcon={approverName ? CheckmarkFilled : Search}
-                                                    iconDescription="Scan approver"
-                                                    hasIconOnly
-                                                />
-                                            </div>
-                                        </Layer>
-                                        {approverName && (
-                                            <Tag type="green">
-                                                <CheckmarkFilled size={16} /> {approverName}
-                                            </Tag>
-                                        )}
-                                    </Stack>
-                                </div>
-                            </Tile>
-                        )}
                     </div>
 
                     {/* ── Right column: QC Readings + Actions ── */}

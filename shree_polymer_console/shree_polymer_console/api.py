@@ -11387,6 +11387,25 @@ def bulk_release_clips(barcodes=None):
 
 
 
+def _compound_reading_is_oor(reading):
+	"""True when a compound-inspection reading is out of range (a real QC fail).
+
+	Derived from the numeric value vs its min/max, not a stored status string,
+	so it is unambiguous. A non-numeric or missing reading is treated as not-OOR.
+	"""
+	try:
+		value = float(reading.get("reading_1"))
+	except (TypeError, ValueError):
+		return False
+	lo = reading.get("min_value")
+	hi = reading.get("max_value")
+	if lo is not None and value < float(lo):
+		return True
+	if hi is not None and value > float(hi):
+		return True
+	return False
+
+
 @frappe.whitelist()
 def get_rejected_compound_inspections():
 	"""Fetches Rejected Compound Inspections eligible for Deviation review.
@@ -11418,6 +11437,7 @@ def get_rejected_compound_inspections():
 				"qty", "status", "creation", "ops_reference", "payload_snapshot",
 			],
 			order_by="creation desc",
+			limit_page_length=200,
 		)
 
 		# 2. Find deviations linked to these batches
@@ -11470,9 +11490,6 @@ def get_rejected_compound_inspections():
 					found_warehouse = wh
 					break
 
-			# Maturation: recompute server-side via the SINGLE calc — never trust
-			# the client-passed no_enough_aging in the snapshot (it can go stale).
-			no_enough_aging = compute_compound_aging(qi.item_code, qi.batch_no).get("no_enough_aging", 0)
 			# cavity_no is pure display metadata — read from the snapshot.
 			cavity_no = 0
 			if qi.payload_snapshot:
@@ -11496,11 +11513,20 @@ def get_rejected_compound_inspections():
 				],
 				order_by="idx asc",
 			)
+
+			# The Deviation queue is for READING failures only. Maturation is a
+			# hard gate at inspection time (an immature compound is never
+			# inspected), so a Rejected inspection with no out-of-range reading is
+			# legacy maturation noise, not a deviation — exclude it. Compute OOR
+			# from the reading values directly rather than a stored status string.
+			if not any(_compound_reading_is_oor(r) for r in qi["readings"]):
+				continue
+
 			qi["qi_name"] = qi.name
 			qi["warehouse"] = found_warehouse
 			qi["stock_id"] = qi.batch_no
 			qi["compound_ref"] = qi.item_code
-			qi["no_enough_aging"] = no_enough_aging
+			qi["no_enough_aging"] = 0
 			qi["cavity_no"] = cavity_no
 
 			# Decorate with deviation details if sync failed or remains pending
