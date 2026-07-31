@@ -12,6 +12,7 @@ import {
     ComboBox,
     Modal,
     Stack,
+    Checkbox,
 } from '@carbon/react'
 import {
     CheckmarkFilled,
@@ -66,6 +67,10 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
     const [error, setError] = useState<string>('')
     const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false)
     const [submissionResult, setSubmissionResult] = useState<any>(null)
+    // Full-cut consumption: some batches are consumed entirely as cut-bit, so the
+    // cut-bit qty legitimately exceeds the compound qty. Off by default (the
+    // cut-bit <= compound guard stays on); operator opts in per entry.
+    const [allowCutBitExceed, setAllowCutBitExceed] = useState<boolean>(false)
 
     // API Hooks
     // fallback_to_active=1: keep the dropdown populated when role-data drift
@@ -210,8 +215,8 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
         const compoundQty = updated.find(i => !i.is_cut_bit)?.qty || 0
         const cutBitQty = updated.filter(i => i.is_cut_bit).reduce((sum, i) => sum + i.qty, 0)
 
-        if (cutBitQty > compoundQty) {
-            setError(`Cut bit quantity (${cutBitQty} Kg) cannot exceed primary compound quantity (${compoundQty} Kg).`)
+        if (!allowCutBitExceed && cutBitQty > compoundQty) {
+            setError(`Cut bit quantity (${cutBitQty} Kg) cannot exceed primary compound quantity (${compoundQty} Kg). Enable "Full-cut consumption" to override.`)
             return
         } else {
             setError('')
@@ -281,8 +286,8 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
         // GAP-2 Validation before submit
         const compoundQty = scannedItems.find(i => !i.is_cut_bit)?.qty || 0
         const cutBitQty = scannedItems.filter(i => i.is_cut_bit).reduce((sum, i) => sum + i.qty, 0)
-        if (cutBitQty > compoundQty) {
-            setError(`Cut bit quantity (${cutBitQty} Kg) cannot exceed primary compound quantity (${compoundQty} Kg).`)
+        if (!allowCutBitExceed && cutBitQty > compoundQty) {
+            setError(`Cut bit quantity (${cutBitQty} Kg) cannot exceed primary compound quantity (${compoundQty} Kg). Enable "Full-cut consumption" to override.`)
             return
         }
 
@@ -655,6 +660,18 @@ export function SheetingProcessEntry({ processCode, onComplete, onCancel }: Proc
                     {/* Clip tagging active: scanned items + clips table */}
                     {(currentStep === 'clip_tagging' || currentStep === 'submitting') && (
                         <Stack gap={5}>
+                            {/* Full-cut override — only relevant once a cut bit is scanned */}
+                            {scannedItems.some(i => i.is_cut_bit) && (
+                                <Checkbox
+                                    id="sheeting-allow-full-cut"
+                                    labelText="Full-cut consumption — allow cut-bit qty to exceed the compound qty"
+                                    checked={allowCutBitExceed}
+                                    onChange={(_evt: any, { checked }: { checked: boolean }) => {
+                                        setAllowCutBitExceed(checked)
+                                        if (checked) setError('')
+                                    }}
+                                />
+                            )}
                             {/* Scanned items */}
                             <PayloadTable
                                 title="Scanned items"
