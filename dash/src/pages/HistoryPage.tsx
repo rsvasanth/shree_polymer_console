@@ -1,517 +1,587 @@
 
-import { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useFrappeGetDocList, useFrappePostCall } from 'frappe-react-sdk';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { IconButton } from "@/components/shared/IconButton";
-import { EmptyState } from "@/components/shared/EmptyState";
 import {
+    Button,
+    Tag,
+    TextInput,
+    Select,
+    SelectItem,
     Table,
+    TableHead,
+    TableRow,
+    TableHeader,
     TableBody,
     TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-import {
-    RefreshCw,
-    History,
-    ExternalLink,
-    Search,
-    AlertCircle,
-    CheckCircle2,
-    Clock,
-    Wifi,
-    WifiOff,
-    Eye,
-    Terminal,
-    Info,
-    Code,
-    ArrowRight,
-    Copy,
-    Check
-} from 'lucide-react';
-import { format } from 'date-fns';
-import { Input } from "@/components/ui/input";
-import {
-    Sheet,
-    SheetContent,
-    SheetHeader,
-    SheetTitle,
-    SheetDescription,
-} from "@/components/ui/sheet";
-import {
+    DataTableSkeleton,
+    Tile,
+    Modal,
     Tabs,
-    TabsContent,
-    TabsList,
-    TabsTrigger,
-} from "@/components/ui/tabs";
+    TabList,
+    Tab,
+    TabPanels,
+    TabPanel,
+    Stack,
+    StructuredListWrapper,
+    StructuredListBody,
+    StructuredListRow,
+    StructuredListCell,
+    InlineNotification,
+    CodeSnippet,
+} from '@carbon/react';
+import {
+    Renew,
+    History,
+    Launch,
+    Warning,
+    Information,
+    Terminal,
+    ArrowRight,
+} from '@carbon/icons-react';
+import { format } from 'date-fns';
 
-function JSONViewer({ data, title }: { data: any, title: string }) {
-    const [copied, setCopied] = useState(false);
+// ─── JSON Viewer (Carbon CodeSnippet) ────────────────────────────────────────
 
-    if (!data) return (
-        <div className="flex flex-col items-center justify-center h-48 text-muted-foreground/40 bg-muted/5 rounded-lg border border-dashed m-4">
-            <Code className="h-8 w-8 mb-2 opacity-20" />
-            <span className="text-xs uppercase font-bold tracking-widest">No {title} available</span>
-        </div>
-    );
+function JSONViewer({ data, title }: { data: any; title: string }) {
+    if (!data) {
+        return (
+            <div className="spp-empty-state">
+                <p className="spp-text-secondary">No {title} available</p>
+            </div>
+        );
+    }
 
     let parsed = data;
     if (typeof data === 'string') {
-        try {
-            parsed = JSON.parse(data);
-        } catch {
-            parsed = data;
-        }
+        try { parsed = JSON.parse(data); } catch { parsed = data; }
     }
 
-    const copyToClipboard = () => {
-        navigator.clipboard.writeText(JSON.stringify(parsed, null, 2));
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-    };
-
     return (
-        <div className="flex flex-col flex-1 min-h-0 overflow-hidden border rounded-lg m-4 bg-muted/5">
-            <div className="flex items-center justify-between px-3 py-2 bg-muted/30 border-b">
-                <span className="text-mini font-bold uppercase tracking-widest text-muted-foreground">{title}</span>
-                <Button variant="ghost" size="sm" className="h-7 px-2 text-tiny uppercase font-bold gap-1.5 hover:bg-primary/10 hover:text-primary transition-colors" onClick={copyToClipboard}>
-                    {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                    {copied ? 'Copied' : 'Copy JSON'}
-                </Button>
-            </div>
-            <pre className="flex-1 p-4 text-[11px] font-mono overflow-auto bg-black/5 dark:bg-white/5 scrollbar-thin selection:bg-primary/30">
+        <Stack gap={3}>
+            <p className="spp-section-title">{title}</p>
+            <CodeSnippet type="multi" feedback="Copied to clipboard">
                 {JSON.stringify(parsed, null, 2)}
-            </pre>
-        </div>
+            </CodeSnippet>
+        </Stack>
     );
 }
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function HistoryPage() {
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [processFilter, setProcessFilter] = useState('all');
+    const [dateFilter, setDateFilter] = useState('');
     const [selectedLog, setSelectedLog] = useState<any>(null);
-    const [isSheetOpen, setIsSheetOpen] = useState(false);
+    const [isModalOpen, setIsModalOpen] = useState(false);
     const pageSize = 20;
 
-    const { data: transactionLogs, isLoading, mutate: refresh } = useFrappeGetDocList('Console Transaction Log', {
-        fields: ['*'],
-        filters: search ? [['reference_id', 'like', `%${search}%`]] : undefined,
-        orderBy: { field: 'submission_time', order: 'desc' },
-        limit: pageSize,
-        limit_start: (page - 1) * pageSize
-    });
+    // Build filters array for Frappe
+    const baseFilters: any[] = search
+        ? [['reference_id', 'like', `%${search}%`]]
+        : [];
 
-    const { call: retryTransaction, loading: isRetrying } = useFrappePostCall('shree_polymer_console.shree_polymer_console.api.retry_transaction');
+    if (statusFilter !== 'all') baseFilters.push(['status', '=', statusFilter]);
+
+    const { data: transactionLogs, isLoading, mutate: refresh } = useFrappeGetDocList(
+        'Console Transaction Log',
+        {
+            fields: ['*'],
+            filters: baseFilters.length ? baseFilters : undefined,
+            orderBy: { field: 'submission_time', order: 'desc' },
+            limit: pageSize,
+            limit_start: (page - 1) * pageSize,
+        }
+    );
+
+    const { call: retryTransaction, loading: isRetrying } = useFrappePostCall(
+        'shree_polymer_console.shree_polymer_console.api.retry_transaction'
+    );
+
+    // ─── Derived counts for stat pills ────────────────────────────────────────
+    const logs = transactionLogs ?? [];
+
+    const stats = useMemo(() => ({
+        success: logs.filter((l: any) => l.status === 'Success').length,
+        pending: logs.filter((l: any) => l.status === 'Pending').length,
+        failed: logs.filter((l: any) => l.status === 'Failed').length,
+    }), [logs]);
+
+    // ─── Process codes for filter ─────────────────────────────────────────────
+    const processTypes = useMemo(() => {
+        const types = new Set<string>();
+        logs.forEach((l: any) => { if (l.process_code) types.add(l.process_code); });
+        return Array.from(types).sort();
+    }, [logs]);
+
+    // ─── Client-side process code filter (after Frappe fetch) ────────────────
+    const filteredLogs = useMemo(() => {
+        if (processFilter === 'all' && !dateFilter) return logs;
+        return logs.filter((l: any) => {
+            if (processFilter !== 'all' && l.process_code !== processFilter) return false;
+            if (dateFilter) {
+                const logDate = l.submission_time?.slice(0, 10);
+                if (logDate !== dateFilter) return false;
+            }
+            return true;
+        });
+    }, [logs, processFilter, dateFilter]);
+
+    const hasActiveFilters = search || statusFilter !== 'all' || processFilter !== 'all' || dateFilter;
+
+    // ─── Handlers ─────────────────────────────────────────────────────────────
 
     const handleOpenDetails = (log: any) => {
         setSelectedLog(log);
-        setIsSheetOpen(true);
+        setIsModalOpen(true);
     };
 
     const handleRetry = async (logName: string) => {
         try {
             await retryTransaction({ log_name: logName });
             refresh();
-            // Update selected log if it's the one being retried
-            if (selectedLog?.name === logName) {
-                // We'd ideally fetch the updated doc here, but for now we close or refresh later
-                setIsSheetOpen(false);
-            }
+            if (selectedLog?.name === logName) setIsModalOpen(false);
         } catch (err) {
-            console.error("Retry failed", err);
+            // eslint-disable-next-line no-console
         }
     };
 
     const handleOpenRemote = (siteUrl: string, doctype: string, name: string) => {
         if (!siteUrl || !doctype || !name) return;
-        const slug = doctype.toLowerCase().replace(/ /g, "-");
-        const url = `${siteUrl}/app/${slug}/${name}`;
-        window.open(url, "_blank");
+        const slug = doctype.toLowerCase().replace(/ /g, '-');
+        window.open(`${siteUrl}/app/${slug}/${name}`, '_blank');
     };
 
+    const handleResetFilters = () => {
+        setSearch('');
+        setStatusFilter('all');
+        setProcessFilter('all');
+        setDateFilter('');
+        setPage(1);
+    };
+
+    // ─── Status tag type helper ───────────────────────────────────────────────
+
+    function statusTagType(status: string) {
+        if (status === 'Success') return 'green';
+        if (status === 'Pending') return 'cyan';
+        if (status === 'Failed') return 'red';
+        return 'gray';
+    }
+
+    // ─── Render ───────────────────────────────────────────────────────────────
+
     return (
-        <div className="flex flex-col h-full bg-background text-foreground overflow-hidden p-6 gap-6 relative">
-            <header className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-primary/10 rounded-lg">
-                        <History className="h-5 w-5 text-primary" />
+        <div className="spp-process-screen">
+
+            {/* ── Header ── */}
+            <div className="spp-process-header">
+                <div className="spp-process-header__title-block">
+                    <div className="spp-process-header__icon">
+                        <History size={20} />
                     </div>
                     <div>
-                        <h1 className="text-xl font-bold tracking-tight">Transaction History</h1>
-                        <p className="text-xs text-muted-foreground uppercase tracking-widest font-medium opacity-70">
-                            Audit trail of all shopfloor submissions
-                        </p>
+                        <p className="spp-process-header__title">Transaction History</p>
+                        <p className="spp-process-header__subtitle">Audit trail of all shopfloor submissions</p>
                     </div>
                 </div>
-                <div className="flex items-center gap-3">
-                    <div className="relative w-64">
-                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            placeholder="Search Ref ID..."
-                            className="pl-9 h-9 text-sm bg-muted/30 border-none shadow-none focus-visible:ring-1"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                        />
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => refresh()} className="h-9 gap-2 font-bold uppercase text-mini">
-                        <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                <div className="spp-process-header__actions">
+                    <Button
+                        kind="ghost"
+                        size="sm"
+                        renderIcon={Renew}
+                        onClick={() => refresh()}
+                    >
                         Refresh
                     </Button>
                 </div>
-            </header>
+            </div>
 
-            <Card className="flex-1 flex flex-col min-h-0 overflow-hidden bg-background">
-                <CardHeader className="py-3 px-4 border-b bg-muted/10">
-                    <CardTitle className="text-mini font-bold uppercase tracking-widest text-muted-foreground flex items-center justify-between w-full">
-                        <span>Recent Submissions</span>
-                        <div className="flex items-center gap-4">
-                            <div className="flex items-center gap-1.5 opacity-60">
-                                <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
-                                <span>Success</span>
-                            </div>
-                            <div className="flex items-center gap-1.5 opacity-60">
-                                <div className="w-1.5 h-1.5 rounded-full bg-orange-500" />
-                                <span>Pending</span>
-                            </div>
-                            <div className="flex items-center gap-1.5 opacity-60">
-                                <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                                <span>Failed</span>
-                            </div>
+            {/* ── Body ── */}
+            <div className="spp-process-body">
+
+                {/* ── Filter Bar ── */}
+                <Tile>
+                    <Stack gap={5}>
+                        <div className="spp-field-row">
+                            <TextInput
+                                id="history-search"
+                                labelText="Search Reference ID"
+                                placeholder="Search ref ID..."
+                                value={search}
+                                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                            />
+                            <Select
+                                id="history-status"
+                                labelText="Status"
+                                value={statusFilter}
+                                onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+                            >
+                                <SelectItem value="all" text="All Statuses" />
+                                <SelectItem value="Success" text="Success" />
+                                <SelectItem value="Pending" text="Pending" />
+                                <SelectItem value="Failed" text="Failed" />
+                            </Select>
                         </div>
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="p-0 flex-1 overflow-auto">
-                    <Table className="text-xs">
-                        <TableHeader className="bg-muted/30 sticky top-0 z-20">
-                            <TableRow className="hover:bg-transparent border-b">
-                                <TableHead className="w-[180px] font-bold uppercase tracking-tighter text-mini">Time / ID</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-mini">Process / Reference</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-mini">Submission</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-mini">Status</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-mini">ERP Document</TableHead>
-                                <TableHead className="font-bold uppercase tracking-tighter text-mini text-right">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {transactionLogs && transactionLogs.length > 0 ? (
-                                transactionLogs.map((log: any) => (
-                                    <TableRow
-                                        key={log.name}
-                                        className="group hover:bg-primary/5 transition-all cursor-pointer border-b border-muted/20"
-                                        onClick={() => handleOpenDetails(log)}
-                                    >
-                                        <TableCell className="py-3">
-                                            <div className="flex flex-col gap-0.5">
-                                                <span className="font-semibold text-foreground/80">{format(new Date(log.submission_time), 'MMM dd, HH:mm:ss')}</span>
-                                                <span className="text-mini text-muted-foreground/60 font-mono tracking-tighter">{log.name}</span>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex flex-col gap-0.5">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="font-bold uppercase tracking-tight text-primary/70">{log.process_type}</span>
-                                                    {log.target_system && (
-                                                        <Badge variant="outline" className={`text-[8px] px-1.5 h-3.5 font-black uppercase tracking-tighter border-none ${log.target_system === 'Legacy' ? 'bg-amber-500/10 text-amber-600' : 'bg-indigo-500/10 text-indigo-600'
-                                                            }`}>
-                                                            {log.target_system}
-                                                        </Badge>
+                        <div className="spp-field-row">
+                            <Select
+                                id="history-process"
+                                labelText="Process Type"
+                                value={processFilter}
+                                onChange={(e) => { setProcessFilter(e.target.value); setPage(1); }}
+                            >
+                                <SelectItem value="all" text="All Processes" />
+                                {processTypes.map((pt) => (
+                                    <SelectItem key={pt} value={pt} text={pt} />
+                                ))}
+                            </Select>
+                            <TextInput
+                                id="history-date"
+                                labelText="Date"
+                                type="date"
+                                value={dateFilter}
+                                onChange={(e) => { setDateFilter(e.target.value); setPage(1); }}
+                            />
+                        </div>
+                        {hasActiveFilters && (
+                            <div className="spp-actions-end">
+                                <Button kind="ghost" size="sm" onClick={handleResetFilters}>
+                                    Reset filters
+                                </Button>
+                            </div>
+                        )}
+                    </Stack>
+                </Tile>
+
+                {/* ── Stats Summary ── */}
+                {!isLoading && logs.length > 0 && (
+                    <div className="spp-row">
+                        <span className="spp-text-secondary">
+                            Showing {filteredLogs.length} records
+                        </span>
+                        <Tag type="green">Success: {stats.success}</Tag>
+                        <Tag type="cyan">Pending: {stats.pending}</Tag>
+                        <Tag type="red">Failed: {stats.failed}</Tag>
+                    </div>
+                )}
+
+                {/* ── Data Table ── */}
+                <div className="spp-fill-column">
+                    {isLoading ? (
+                        <DataTableSkeleton columnCount={6} rowCount={6} showHeader={false} showToolbar={false} />
+                    ) : (
+                        <div className="spp-scroll">
+                            <Table>
+                                <TableHead>
+                                    <TableRow>
+                                        <TableHeader>Time / ID</TableHeader>
+                                        <TableHeader>Process / Reference</TableHeader>
+                                        <TableHeader>Submission</TableHeader>
+                                        <TableHeader>Status</TableHeader>
+                                        <TableHeader>ERP Document</TableHeader>
+                                        <TableHeader className="spp-col-fit">Actions</TableHeader>
+                                    </TableRow>
+                                </TableHead>
+                                <TableBody>
+                                    {filteredLogs.length > 0 ? (
+                                        filteredLogs.map((log: any) => (
+                                            <TableRow
+                                                key={log.name}
+                                                onClick={() => handleOpenDetails(log)}
+                                            >
+                                                {/* Time + ID */}
+                                                <TableCell>
+                                                    <Stack gap={1}>
+                                                        <span>{format(new Date(log.submission_time), 'MMM dd, HH:mm:ss')}</span>
+                                                        <span className="spp-text-secondary">{log.name}</span>
+                                                    </Stack>
+                                                </TableCell>
+
+                                                {/* Process + Reference */}
+                                                <TableCell>
+                                                    <Stack gap={1}>
+                                                        <div className="spp-row">
+                                                            <span>{(log.process_code || '').replace(/_/g, ' ')}</span>
+                                                            {log.target_system && (
+                                                                <Tag type={log.target_system === 'Legacy' ? 'warm-gray' : 'blue'} size="sm">
+                                                                    {log.target_system}
+                                                                </Tag>
+                                                            )}
+                                                        </div>
+                                                        <span className="spp-text-secondary">{log.reference_id}</span>
+                                                    </Stack>
+                                                </TableCell>
+
+                                                {/* Submission Mode */}
+                                                <TableCell>
+                                                    <Tag type={log.submission_mode === 'Queued' ? 'warm-gray' : 'blue'} size="sm">
+                                                        {log.submission_mode ?? 'Direct'}
+                                                    </Tag>
+                                                </TableCell>
+
+                                                {/* Status */}
+                                                <TableCell>
+                                                    <Stack gap={1}>
+                                                        <Tag type={statusTagType(log.status) as any} size="sm">
+                                                            {log.status}
+                                                        </Tag>
+                                                        {log.detailed_error && log.status === 'Failed' && (
+                                                            <span className="spp-text-secondary">{log.detailed_error}</span>
+                                                        )}
+                                                    </Stack>
+                                                </TableCell>
+
+                                                {/* ERP Document */}
+                                                <TableCell>
+                                                    {log.remote_reference_name ? (
+                                                        <Stack gap={1}>
+                                                            <span className="spp-text-secondary">{log.remote_reference_doctype}</span>
+                                                            <div className="spp-row">
+                                                                <span>{log.remote_reference_name}</span>
+                                                                <Launch size={12} />
+                                                            </div>
+                                                        </Stack>
+                                                    ) : (
+                                                        <Tag type="gray" size="sm">Unprocessed</Tag>
+                                                    )}
+                                                </TableCell>
+
+                                                {/* Actions */}
+                                                <TableCell onClick={(e) => e.stopPropagation()}>
+                                                    <div className="spp-row">
+                                                        {log.remote_reference_name && (
+                                                            <Button
+                                                                kind="ghost"
+                                                                size="sm"
+                                                                hasIconOnly
+                                                                renderIcon={Launch}
+                                                                iconDescription="Open in Ops ERP"
+                                                                onClick={() => handleOpenRemote(log.site_url, log.remote_reference_doctype, log.remote_reference_name)}
+                                                            />
+                                                        )}
+                                                        {log.status !== 'Success' && (
+                                                            <Button
+                                                                kind="ghost"
+                                                                size="sm"
+                                                                hasIconOnly
+                                                                renderIcon={Renew}
+                                                                iconDescription="Retry submission"
+                                                                onClick={() => handleRetry(log.name)}
+                                                                disabled={isRetrying}
+                                                            />
+                                                        )}
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={6}>
+                                                <div className="spp-empty-state">
+                                                    <Warning size={32} />
+                                                    <p className="spp-section-title">No transaction logs found</p>
+                                                    <p className="spp-text-secondary">
+                                                        {hasActiveFilters
+                                                            ? 'Try clearing filters or using a different search term.'
+                                                            : 'Shopfloor submissions will appear here once recorded.'}
+                                                    </p>
+                                                    {hasActiveFilters && (
+                                                        <Button kind="ghost" size="sm" onClick={handleResetFilters}>
+                                                            Clear Filters
+                                                        </Button>
                                                     )}
                                                 </div>
-                                                <span className="font-mono text-mini text-muted-foreground/80">{log.reference_id}</span>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge variant="outline" className={`text-tiny py-0 h-4 flex items-center gap-1 w-fit font-bold border-none ${log.submission_mode === 'Queued' ? 'text-orange-600 bg-orange-500/10' : 'text-blue-600 bg-blue-500/10'}`}>
-                                                {log.submission_mode === 'Queued' ? <WifiOff className="h-2 w-2" /> : <Wifi className="h-2 w-2" />}
-                                                {log.submission_mode || 'Direct'}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex flex-col gap-1">
-                                                <div className="flex items-center gap-2">
-                                                    <div className={`w-2 h-2 rounded-full ${log.status === 'Success' ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)]' :
-                                                        log.status === 'Pending' ? 'bg-orange-400 animate-pulse' :
-                                                            'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.4)]'
-                                                        }`} />
-                                                    <span className={`font-black uppercase tracking-tighter text-mini ${log.status === 'Success' ? 'text-green-600' :
-                                                        log.status === 'Pending' ? 'text-orange-500' : 'text-red-500'
-                                                        }`}>
-                                                        {log.status}
-                                                    </span>
-                                                </div>
-                                                {log.detailed_error && log.status === 'Failed' && (
-                                                    <p className="text-tiny text-red-400 font-medium max-w-[150px] truncate opacity-80" title={log.detailed_error}>
-                                                        {log.detailed_error}
-                                                    </p>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            {log.remote_reference_name ? (
-                                                <div className="flex flex-col gap-0.5">
-                                                    <span className="text-tiny font-bold text-muted-foreground/50 uppercase tracking-widest">{log.remote_reference_doctype}</span>
-                                                    <span className="font-mono text-[11px] text-primary/60 font-medium flex items-center gap-1">
-                                                        {log.remote_reference_name}
-                                                        <ExternalLink className="h-2.5 w-2.5" />
-                                                    </span>
-                                                </div>
-                                            ) : (
-                                                <span className="text-mini text-muted-foreground/30 italic">Unprocessed</span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <div className="flex justify-end gap-1 opacity-40 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-                                                <IconButton
-                                                    aria-label="View full details"
-                                                    variant="ghost"
-                                                    size="icon-sm"
-                                                    className="hover:bg-primary/20 hover:text-primary transition-colors"
-                                                    onClick={() => handleOpenDetails(log)}
-                                                    title="View Full Details"
-                                                >
-                                                    <Eye className="h-4 w-4" />
-                                                </IconButton>
-                                                {log.remote_reference_name && (
-                                                    <IconButton
-                                                        aria-label="Open in Ops ERP"
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        className="hover:bg-blue-500/20 hover:text-blue-600 transition-colors"
-                                                        onClick={() => handleOpenRemote(log.site_url, log.remote_reference_doctype, log.remote_reference_name)}
-                                                        title="Open in Ops ERP"
-                                                    >
-                                                        <ExternalLink className="h-4 w-4" />
-                                                    </IconButton>
-                                                )}
-                                                {log.status !== 'Success' && (
-                                                    <IconButton
-                                                        aria-label="Retry submission"
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        className={`hover:bg-orange-500/20 hover:text-orange-600 transition-colors ${isRetrying ? 'animate-spin' : ''}`}
-                                                        onClick={() => handleRetry(log.name)}
-                                                        disabled={isRetrying}
-                                                        title="Retry Submission"
-                                                    >
-                                                        <RefreshCw className="h-4 w-4" />
-                                                    </IconButton>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            ) : isLoading ? (
-                                Array.from({ length: 5 }).map((_, i) => (
-                                    <TableRow key={i}>
-                                        <TableCell colSpan={6} className="py-8 text-center bg-muted/5">
-                                            <div className="h-4 bg-muted/40 rounded animate-pulse w-3/4 mx-auto" />
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            ) : (
-                                <TableRow>
-                                    <TableCell colSpan={6} className="h-48 bg-muted/5">
-                                        <EmptyState
-                                            icon={AlertCircle}
-                                            title="No transaction logs found"
-                                            description={search ? "Try a different search term." : undefined}
-                                        />
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-
-            <footer className="flex items-center justify-between px-2 py-4 border-t">
-                <div className="text-mini text-muted-foreground font-black uppercase tracking-[0.2em] opacity-40">
-                    Audit Log v1.0 • Page {page}
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    )}
                 </div>
-                <div className="flex gap-4">
+            </div>
+
+            {/* ── Footer / Pagination ── */}
+            <div className="spp-process-footer">
+                <div className="spp-row">
+                    <span>Audit Log v1.0</span>
+                    <span>Page {page}</span>
+                    {hasActiveFilters && <span>Filters active</span>}
+                </div>
+                <div className="spp-row">
                     <Button
-                        variant="ghost"
+                        kind="ghost"
                         size="sm"
                         onClick={() => setPage(Math.max(1, page - 1))}
                         disabled={page === 1}
-                        className="h-9 px-4 text-mini uppercase font-black tracking-widest gap-2"
                     >
                         Previous
                     </Button>
-                    <div className="w-[1px] h-9 bg-muted/30" />
                     <Button
-                        variant="ghost"
+                        kind="ghost"
                         size="sm"
                         onClick={() => setPage(page + 1)}
                         disabled={!transactionLogs || transactionLogs.length < pageSize}
-                        className="h-9 px-4 text-mini uppercase font-black tracking-widest gap-2"
                     >
                         Next
                     </Button>
                 </div>
-            </footer>
+            </div>
 
-            {/* Transaction Detail Sheet */}
-            <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-                <SheetContent side="right" className="w-[85%] sm:max-w-[700px] p-0 flex flex-col h-full bg-background border-l-2">
-                    {selectedLog && (
-                        <>
-                            <SheetHeader className="p-6 border-b bg-muted/5">
-                                <div className="flex items-center justify-between mb-2">
-                                    <Badge className={`uppercase text-mini font-black px-3 py-1 ${selectedLog.status === 'Success' ? 'bg-green-500/10 text-green-600 border-green-500/20' :
-                                        selectedLog.status === 'Pending' ? 'bg-orange-500/10 text-orange-600 border-orange-500/20 animate-pulse' :
-                                            'bg-red-500/10 text-red-600 border-red-500/20'
-                                        }`}>
-                                        {selectedLog.status}
-                                    </Badge>
-                                    <span className="text-mini font-mono font-medium text-muted-foreground/60">{selectedLog.name}</span>
-                                </div>
-                                <SheetTitle className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
-                                    {selectedLog.process_type}
-                                    <ArrowRight className="h-5 w-5 text-muted-foreground/30" />
-                                </SheetTitle>
-                                <SheetDescription className="text-xs font-mono font-medium uppercase tracking-tighter opacity-70">
-                                    Ref ID: {selectedLog.reference_id} • {format(new Date(selectedLog.submission_time), 'PPpp')}
-                                </SheetDescription>
+            {/* ── Transaction Detail Modal ── */}
+            {selectedLog && (
+                <Modal
+                    open={isModalOpen}
+                    onRequestClose={() => setIsModalOpen(false)}
+                    modalHeading={(selectedLog.process_code || '').replace(/_/g, ' ')}
+                    modalLabel={`Ref: ${selectedLog.reference_id}`}
+                    passiveModal
+                    size="lg"
+                >
+                    <Stack gap={5}>
+                        {/* Header meta */}
+                        <div className="spp-row spp-row--between">
+                            <Tag type={statusTagType(selectedLog.status) as any}>
+                                {selectedLog.status}
+                            </Tag>
+                            <span className="spp-text-secondary">{selectedLog.name}</span>
+                        </div>
+                        <p className="spp-text-secondary">
+                            {format(new Date(selectedLog.submission_time), 'PPpp')}
+                        </p>
 
-                                <div className="mt-6 flex flex-wrap gap-3">
-                                    <div className="flex items-center gap-2 px-3 py-2 bg-muted/20 rounded-lg border border-border/50">
-                                        <div className="p-1 px-1.5 bg-background rounded text-mini font-black text-muted-foreground/70 tracking-widest">USER</div>
-                                        <span className="text-xs font-bold uppercase tracking-tight">{selectedLog.submitted_by || 'Unknown'}</span>
-                                    </div>
-                                    <div className="flex items-center gap-2 px-3 py-2 bg-muted/20 rounded-lg border border-border/50">
-                                        <div className="p-1 px-1.5 bg-background rounded text-mini font-black text-muted-foreground/70 tracking-widest">MODE</div>
-                                        <span className="text-xs font-bold uppercase tracking-tight flex items-center gap-1.5">
-                                            {selectedLog.submission_mode === 'Queued' ? <WifiOff className="h-3 w-3 text-orange-500" /> : <Wifi className="h-3 w-3 text-blue-500" />}
-                                            {selectedLog.submission_mode || 'Direct'}
-                                        </span>
-                                    </div>
-                                    {selectedLog.remote_reference_name && (
-                                        <Button
-                                            variant="secondary"
-                                            size="sm"
-                                            className="h-10 px-4 font-bold uppercase text-mini gap-2 border-2 border-primary/40 hover:bg-primary/10 hover:border-primary/60 transition-all shadow-none"
-                                            onClick={() => handleOpenRemote(selectedLog.site_url, selectedLog.remote_reference_doctype, selectedLog.remote_reference_name)}
-                                        >
-                                            <ExternalLink className="h-3.5 w-3.5" />
-                                            View in {selectedLog.remote_reference_doctype}
-                                        </Button>
+                        {/* Metadata chips */}
+                        <div className="spp-row">
+                            <Tag type="gray">User: {selectedLog.submitted_by || 'Unknown'}</Tag>
+                            <Tag type={selectedLog.submission_mode === 'Queued' ? 'warm-gray' : 'blue'}>
+                                Mode: {selectedLog.submission_mode ?? 'Direct'}
+                            </Tag>
+                            {selectedLog.remote_reference_name && (
+                                <Button
+                                    kind="ghost"
+                                    size="sm"
+                                    renderIcon={Launch}
+                                    onClick={() => handleOpenRemote(
+                                        selectedLog.site_url,
+                                        selectedLog.remote_reference_doctype,
+                                        selectedLog.remote_reference_name
                                     )}
-                                </div>
-                            </SheetHeader>
-
-                            <div className="flex-1 min-h-0 flex flex-col p-4">
-                                <Tabs defaultValue="summary" className="flex-1 flex flex-col gap-4 min-h-0">
-                                    <TabsList className="grid w-full grid-cols-3 h-10 bg-muted/20 p-1 border-none shadow-none">
-                                        <TabsTrigger value="summary" className="font-bold uppercase text-tiny tracking-widest gap-2 transition-all">
-                                            <Info className="h-3 w-3" /> Summary
-                                        </TabsTrigger>
-                                        <TabsTrigger value="payload" className="font-bold uppercase text-tiny tracking-widest gap-2 transition-all">
-                                            <Terminal className="h-3 w-3" /> Payload
-                                        </TabsTrigger>
-                                        <TabsTrigger value="response" className="font-bold uppercase text-tiny tracking-widest gap-2 transition-all">
-                                            <ArrowRight className="h-3 w-3" /> Response
-                                        </TabsTrigger>
-                                    </TabsList>
-
-                                    <TabsContent value="summary" className="flex-1 overflow-auto mt-0 data-[state=inactive]:hidden outline-none">
-                                        <div className="space-y-6 animate-in fade-in duration-500 p-2">
-                                            {selectedLog.detailed_error && (
-                                                <div className="p-4 bg-red-500/5 border-2 border-red-500/10 rounded-xl">
-                                                    <div className="flex items-center gap-2 mb-2">
-                                                        <AlertCircle className="h-4 w-4 text-red-500" />
-                                                        <span className="text-mini font-black uppercase tracking-widest text-red-600">Traceback Details</span>
-                                                    </div>
-                                                    <pre className="text-xs text-red-600/80 font-mono whitespace-pre-wrap leading-relaxed bg-red-50 rounded-lg p-3">
-                                                        {selectedLog.detailed_error}
-                                                    </pre>
-                                                </div>
-                                            )}
-
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                <div className="p-4 bg-muted/10 rounded-xl border border-border/50">
-                                                    <span className="text-mini font-black text-muted-foreground/50 uppercase tracking-[0.2em] mb-3 block">Operation Details</span>
-                                                    <div className="space-y-4">
-                                                        <div className="flex justify-between items-end border-b pb-2 border-dashed border-border/70">
-                                                            <span className="text-mini font-bold text-muted-foreground uppercase">Process</span>
-                                                            <span className="text-sm font-black text-foreground">{selectedLog.process_type}</span>
-                                                        </div>
-                                                        <div className="flex justify-between items-end border-b pb-2 border-dashed border-border/70">
-                                                            <span className="text-mini font-bold text-muted-foreground uppercase">Target System</span>
-                                                            <Badge variant="outline" className={`text-tiny font-black h-4 px-2 tracking-widest border-none ${selectedLog.target_system === 'Legacy' ? 'bg-amber-500/10 text-amber-600' : 'bg-indigo-500/10 text-indigo-600'
-                                                                }`}>
-                                                                {selectedLog.target_system || 'Unspecified'}
-                                                            </Badge>
-                                                        </div>
-                                                        <div className="flex justify-between items-end border-b pb-2 border-dashed border-border/70">
-                                                            <span className="text-mini font-bold text-muted-foreground uppercase">Remote Site</span>
-                                                            <span className="text-mini font-mono bg-muted/60 px-2 py-0.5 rounded text-muted-foreground/80">{selectedLog.site_url}</span>
-                                                        </div>
-                                                        <div className="flex justify-between items-end border-b pb-2 border-dashed border-border/70">
-                                                            <span className="text-mini font-bold text-muted-foreground uppercase">Log Reference</span>
-                                                            <span className="text-mini font-mono font-bold text-primary/60 tracking-tighter">{selectedLog.name}</span>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div className="p-4 bg-muted/10 rounded-xl border border-border/50">
-                                                    <span className="text-mini font-black text-muted-foreground/50 uppercase tracking-[0.2em] mb-3 block">Process Status</span>
-                                                    <div className="space-y-4">
-                                                        <div className="p-3 bg-background rounded-lg border border-border/70">
-                                                            <div className="flex justify-between items-center mb-1">
-                                                                <span className="text-tiny font-black text-muted-foreground/40 uppercase">Sync State</span>
-                                                                <div className={`text-mini font-bold px-2 py-0.5 rounded-full ${selectedLog.submission_mode === 'Queued' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
-                                                                    {selectedLog.submission_mode || 'Direct'}
-                                                                </div>
-                                                            </div>
-                                                            <p className="text-mini text-muted-foreground/70 leading-relaxed font-medium">
-                                                                {selectedLog.submission_mode === 'Queued' ?
-                                                                    "This transaction was queued during offline period and recovered later." :
-                                                                    "This transaction was sent directly to the server in real-time."
-                                                                }
-                                                            </p>
-                                                        </div>
-                                                        {selectedLog.status !== 'Success' && (
-                                                            <Button
-                                                                className="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold uppercase text-mini tracking-widest gap-2 py-5"
-                                                                onClick={() => handleRetry(selectedLog.name)}
-                                                                disabled={isRetrying}
-                                                            >
-                                                                <RefreshCw className={`h-3.5 w-3.5 ${isRetrying ? 'animate-spin' : ''}`} />
-                                                                Retry This Submission
-                                                            </Button>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </TabsContent>
-
-                                    <TabsContent value="payload" className="flex-1 flex flex-col mt-0 data-[state=inactive]:hidden outline-none min-h-0">
-                                        <JSONViewer data={selectedLog.request_payload} title="Transaction Context" />
-                                    </TabsContent>
-
-                                    <TabsContent value="response" className="flex-1 flex flex-col mt-0 data-[state=inactive]:hidden outline-none min-h-0">
-                                        <JSONViewer data={selectedLog.response_payload} title="ERPNext Response" />
-                                    </TabsContent>
-                                </Tabs>
-                            </div>
-
-                            <div className="p-4 border-t bg-muted/5 flex justify-end items-center gap-4">
-                                <span className="text-tiny font-black text-muted-foreground/30 flex items-center gap-1.5 grayscale opacity-50">
-                                    <AlertCircle className="h-3 w-3" /> MISSION CRITICAL AUDIT LOG
-                                </span>
-                                <Button variant="outline" size="sm" className="h-9 px-6 font-bold uppercase text-mini" onClick={() => setIsSheetOpen(false)}>
-                                    Close Details
+                                >
+                                    View in {selectedLog.remote_reference_doctype}
                                 </Button>
-                            </div>
-                        </>
-                    )}
-                </SheetContent>
-            </Sheet>
+                            )}
+                        </div>
+
+                        {/* Body Tabs */}
+                        <Tabs>
+                            <TabList aria-label="Transaction detail tabs">
+                                <Tab renderIcon={Information}>Summary</Tab>
+                                <Tab renderIcon={Terminal}>Payload</Tab>
+                                <Tab renderIcon={ArrowRight}>Response</Tab>
+                            </TabList>
+                            <TabPanels>
+                                {/* Summary Tab */}
+                                <TabPanel>
+                                    <Stack gap={4}>
+                                        {selectedLog.detailed_error && (
+                                            <InlineNotification
+                                                kind="error"
+                                                lowContrast
+                                                hideCloseButton
+                                                title="Traceback"
+                                                subtitle={selectedLog.detailed_error}
+                                            />
+                                        )}
+                                        <div className="spp-field-row">
+                                            <Tile>
+                                                <Stack gap={3}>
+                                                    <p className="spp-section-title">Operation Details</p>
+                                                    <StructuredListWrapper>
+                                                        <StructuredListBody>
+                                                            <StructuredListRow>
+                                                                <StructuredListCell head>Process</StructuredListCell>
+                                                                <StructuredListCell>
+                                                                    {(selectedLog.process_code || '').replace(/_/g, ' ')}
+                                                                </StructuredListCell>
+                                                            </StructuredListRow>
+                                                            <StructuredListRow>
+                                                                <StructuredListCell head>Target System</StructuredListCell>
+                                                                <StructuredListCell>
+                                                                    <Tag
+                                                                        type={selectedLog.target_system === 'Legacy' ? 'warm-gray' : 'blue'}
+                                                                        size="sm"
+                                                                    >
+                                                                        {selectedLog.target_system || 'Unspecified'}
+                                                                    </Tag>
+                                                                </StructuredListCell>
+                                                            </StructuredListRow>
+                                                            <StructuredListRow>
+                                                                <StructuredListCell head>Remote Site</StructuredListCell>
+                                                                <StructuredListCell>{selectedLog.site_url}</StructuredListCell>
+                                                            </StructuredListRow>
+                                                            <StructuredListRow>
+                                                                <StructuredListCell head>Log Reference</StructuredListCell>
+                                                                <StructuredListCell>{selectedLog.name}</StructuredListCell>
+                                                            </StructuredListRow>
+                                                        </StructuredListBody>
+                                                    </StructuredListWrapper>
+                                                </Stack>
+                                            </Tile>
+                                            <Tile>
+                                                <Stack gap={4}>
+                                                    <p className="spp-section-title">Process Status</p>
+                                                    <StructuredListWrapper>
+                                                        <StructuredListBody>
+                                                            <StructuredListRow>
+                                                                <StructuredListCell head>Sync State</StructuredListCell>
+                                                                <StructuredListCell>
+                                                                    <Tag
+                                                                        type={selectedLog.submission_mode === 'Queued' ? 'warm-gray' : 'blue'}
+                                                                        size="sm"
+                                                                    >
+                                                                        {selectedLog.submission_mode ?? 'Direct'}
+                                                                    </Tag>
+                                                                </StructuredListCell>
+                                                            </StructuredListRow>
+                                                        </StructuredListBody>
+                                                    </StructuredListWrapper>
+                                                    <p className="spp-text-secondary">
+                                                        {selectedLog.submission_mode === 'Queued'
+                                                            ? 'This transaction was queued during an offline period and recovered later.'
+                                                            : 'This transaction was sent directly to the server in real-time.'}
+                                                    </p>
+                                                    {selectedLog.status !== 'Success' && (
+                                                        <Button
+                                                            kind="secondary"
+                                                            renderIcon={Renew}
+                                                            onClick={() => handleRetry(selectedLog.name)}
+                                                            disabled={isRetrying}
+                                                        >
+                                                            Retry This Submission
+                                                        </Button>
+                                                    )}
+                                                </Stack>
+                                            </Tile>
+                                        </div>
+                                    </Stack>
+                                </TabPanel>
+
+                                {/* Payload Tab */}
+                                <TabPanel>
+                                    <JSONViewer data={selectedLog.request_payload} title="Transaction Context" />
+                                </TabPanel>
+
+                                {/* Response Tab */}
+                                <TabPanel>
+                                    <JSONViewer data={selectedLog.response_payload} title="ERPNext Response" />
+                                </TabPanel>
+                            </TabPanels>
+                        </Tabs>
+                    </Stack>
+                </Modal>
+            )}
         </div>
     );
 }

@@ -1,0 +1,36 @@
+[
+    {
+        "doctype": "Role",
+        "name": "Deflashing Operator",
+        "role_name": "Deflashing Operator",
+        "type": "Both",
+        "is_custom": 1,
+        "desk_access": 1,
+        "search_bar": 0,
+        "list_sidebar": 0,
+        "bulk_actions": 0,
+        "view_switcher": 0,
+        "list_sidebar_source_files": 0,
+        "notifications": 0,
+        "doc_status": 0,
+        "module": "Shree Polymer Console",
+        "restrict_role": 0
+    },
+    {
+        "doctype": "Role",
+        "name": "Deflashing Supervisor",
+        "role_name": "Deflashing Supervisor",
+        "type": "Both",
+        "is_custom": 1,
+        "desk_access": 1,
+        "search_bar": 0,
+        "list_sidebar": 0,
+        "bulk_actions": 0,
+        "view_switcher": 0,
+        "list_sidebar_source_files": 0,
+        "notifications": 0,
+        "doc_status": 0,
+        "module": "Shree Polymer Console",
+        "restrict_role": 0
+    }
+]

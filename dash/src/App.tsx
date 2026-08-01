@@ -1,22 +1,27 @@
 import { FrappeProvider, useFrappeAuth } from 'frappe-react-sdk'
-import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
-import { AppSidebar } from "@/components/app-sidebar"
+import { Stack, InlineLoading, InlineNotification } from '@carbon/react'
+import { AppShell } from "@/components/carbon/AppShell"
 import { LoginPage } from "@/pages/LoginPage"
 import SettingsPage from "@/pages/SettingsPage"
 import HistoryPage from "@/pages/HistoryPage"
+import StockExplorerPage from "@/pages/StockExplorerPage"
+import TraceabilityPage from "@/pages/TraceabilityPage"
+import ProductionAnalysisPage from "@/pages/ProductionAnalysisPage"
+import WeightMismatchTrackerPage from "@/pages/WeightMismatchTrackerPage"
 import InspectionReview from "@/components/processes/InspectionReview"
 import { getProcessComponent } from "@/lib/processRegistry"
-import { QuickActions } from "@/components/dashboard/QuickActions"
-import { ActivityPulse } from "@/components/dashboard/ActivityPulse"
-import { ShiftProgress } from "@/components/dashboard/ShiftProgress"
-import { MaterialWatch } from "@/components/dashboard/MaterialWatch"
-import { SyncHealth } from "@/components/dashboard/SyncHealth"
-import { DashboardStats } from "@/components/dashboard/DashboardStats"
+import { KpiTiles } from "@/components/dashboard/KpiTiles"
+import { ProductionTrendChart } from "@/components/dashboard/ProductionTrendChart"
+import { SyncStatusDonut } from "@/components/dashboard/SyncStatusDonut"
+import { ProcessBreakdownChart } from "@/components/dashboard/ProcessBreakdownChart"
+import { ShiftGauge } from "@/components/dashboard/ShiftGauge"
+import { useDashboardMetrics } from "@/hooks/useDashboardMetrics"
+import { useCarbonTheme } from "@/components/carbon/ThemeProvider"
 import { PageShell, type PageBreadcrumbItem } from "@/components/shared/PageShell"
 import { useEffect, useState } from 'react'
 import { useFrappeGetCall } from 'frappe-react-sdk'
 
-type Page = 'dashboard' | 'process' | 'settings' | 'history' | 'review'
+type Page = 'dashboard' | 'process' | 'settings' | 'history' | 'review' | 'stock' | 'wmt' | 'trace' | 'analysis'
 
 interface AppState {
   activePage: Page
@@ -45,11 +50,11 @@ function ProcessComponentLoader({ processCode, onComplete, onCancel }: ProcessCo
   )
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-full">Loading process...</div>
+    return <div className="spp-empty-state"><InlineLoading description="Loading process…" /></div>
   }
 
   if (error) {
-    return <div className="flex items-center justify-center h-full text-red-500">Error loading process: {error.message}</div>
+    return <div className="spp-empty-state"><InlineNotification kind="error" lowContrast hideCloseButton title="Error loading process" subtitle={error.message} /></div>
   }
 
   // Try component_name first (e.g. "MasterBatchMixingEntry"), fall back to processCode (e.g. "MASTER_BATCH_MIXING")
@@ -65,49 +70,25 @@ function ProcessComponentLoader({ processCode, onComplete, onCancel }: ProcessCo
   )
 }
 
-function DashboardContent({ onNavigate }: { onNavigate: (page: Page, processCode?: string) => void }) {
+function DashboardContent() {
+  const metrics = useDashboardMetrics()
+  const { theme } = useCarbonTheme()
+
   return (
-    <main className="h-full overflow-auto p-4 lg:p-6 bg-slate-950/20 custom-scrollbar">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-[1600px] mx-auto">
+    <main className="spp-process-body spp-process-body--scrollable">
+      <Stack gap={5}>
+        <KpiTiles metrics={metrics} />
 
-        {/* Left Column: Awareness & Pulse (8/12) */}
-        <div className="lg:col-span-8 flex flex-col gap-6">
-
-          {/* Top Row: Numeric Stats (Live Data) */}
-          <DashboardStats />
-
-          {/* Middle Row: Live Pulse & Shift Progress */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <ActivityPulse />
-            <div className="flex flex-col gap-6">
-              <ShiftProgress />
-              <div className="flex-1 p-6 border-4 border-primary/10 bg-primary/5 flex flex-col justify-center">
-                <h3 className="text-lg font-black uppercase tracking-tighter mb-2">Industrial Policy</h3>
-                <p className="text-[11px] font-bold opacity-70 leading-relaxed uppercase">
-                  All shopfloor transitions must be logged in real-time. Scan barcodes for 100% accuracy. Zero-shadow mode active for visibility.
-                </p>
-              </div>
-            </div>
-          </div>
+        <div className="spp-columns">
+          <ProductionTrendChart data={metrics.trendData} theme={theme} />
+          <SyncStatusDonut data={metrics.statusDonutData} theme={theme} />
         </div>
 
-        {/* Right Column: Actions & Alerts (4/12) */}
-        <div className="lg:col-span-4 flex flex-col gap-6">
-
-          {/* Quick Actions Grid */}
-          <section className="flex flex-col gap-3">
-            <h4 className="text-mini font-bold uppercase tracking-[0.2em] opacity-50 ml-1">Quick Start Commands</h4>
-            <QuickActions onNavigate={onNavigate} />
-          </section>
-
-          {/* Critical Alerts */}
-          <MaterialWatch />
-
-          {/* System Pulse */}
-          <SyncHealth />
-
+        <div className="spp-columns">
+          <ProcessBreakdownChart data={metrics.processBreakdownData} theme={theme} />
+          <ShiftGauge actual={metrics.shiftActual} target={metrics.shiftTarget} theme={theme} />
         </div>
-      </div>
+      </Stack>
     </main>
   )
 }
@@ -119,11 +100,6 @@ function App() {
     activePage: 'dashboard',
   })
 
-
-  useEffect(() => {
-    const theme = localStorage.getItem('theme') || 'dark'
-    document.documentElement.classList.add(theme)
-  }, [])
 
   // Force re-check auth state after a short delay
   useEffect(() => {
@@ -161,8 +137,8 @@ function App() {
   // Show loading state
   if (isLoading || !authChecked) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-muted">
-        <div className="text-lg">Loading...</div>
+      <div className="spp-centered-page">
+        <InlineLoading description="Loading…" />
       </div>
     )
   }
@@ -183,12 +159,10 @@ function App() {
 
   // Authenticated - show main app
   return (
-    <SidebarProvider>
-      <AppSidebar onNavigate={handleNavigate} />
-      <SidebarInset>
+    <AppShell onNavigate={handleNavigate}>
         {appState.activePage === 'dashboard' && (
           <PageShell breadcrumb={[{ label: 'Command Center' }]}>
-            <DashboardContent onNavigate={handleNavigate} />
+            <DashboardContent />
           </PageShell>
         )}
 
@@ -204,9 +178,33 @@ function App() {
           </PageShell>
         )}
 
+        {appState.activePage === 'stock' && (
+          <PageShell breadcrumb={[backToDashboard, { label: 'Stock Cache Explorer' }]}>
+            <StockExplorerPage />
+          </PageShell>
+        )}
+
         {appState.activePage === 'history' && (
           <PageShell breadcrumb={[backToDashboard, { label: 'Transaction History' }]}>
             <HistoryPage />
+          </PageShell>
+        )}
+
+        {appState.activePage === 'trace' && (
+          <PageShell breadcrumb={[backToDashboard, { label: 'Production Traceback' }]}>
+            <TraceabilityPage />
+          </PageShell>
+        )}
+
+        {appState.activePage === 'analysis' && (
+          <PageShell breadcrumb={[backToDashboard, { label: 'Production Analysis' }]}>
+            <ProductionAnalysisPage />
+          </PageShell>
+        )}
+
+        {appState.activePage === 'wmt' && (
+          <PageShell breadcrumb={[backToDashboard, { label: 'Weight Mismatch Tracker' }]}>
+            <WeightMismatchTrackerPage />
           </PageShell>
         )}
 
@@ -219,8 +217,7 @@ function App() {
             />
           </PageShell>
         )}
-      </SidebarInset>
-    </SidebarProvider>
+    </AppShell>
   )
 }
 

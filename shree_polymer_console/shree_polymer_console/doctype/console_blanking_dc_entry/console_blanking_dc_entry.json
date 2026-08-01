@@ -31,6 +31,7 @@
   "section_break_audit",
   "error_log_summary",
   "payload_snapshot",
+  "submit_error",
   "amended_from"
  ],
  "fields": [
@@ -141,6 +142,14 @@
    "options": "\nPending\nSuccess\nFailed"
   },
   {
+   "fieldname": "sync_status",
+   "fieldtype": "Select",
+   "label": "Sync Status",
+   "options": "\nPending\nSynced\nSuccess\nFailed\nPartial",
+   "read_only": 1,
+   "in_list_view": 0
+  },
+  {
    "fieldname": "legacy_reference",
    "fieldtype": "Data",
    "label": "Legacy Reference",
@@ -169,6 +178,13 @@
    "read_only": 1
   },
   {
+   "fieldname": "submit_error",
+   "fieldtype": "Small Text",
+   "label": "Auto-Submit Error",
+   "read_only": 1,
+   "description": "Set when the Ops leg succeeded but the local mirror could not auto-submit. Visible so a stuck draft (ops_sync_status=Success, docstatus=0) is never silent."
+  },
+  {
    "fieldname": "amended_from",
    "fieldtype": "Link",
    "label": "Amended From",
@@ -194,6 +210,21 @@
    "report": 1,
    "role": "System Manager",
    "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 0,
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Console Operator",
+   "share": 0,
    "submit": 1,
    "write": 1
   }

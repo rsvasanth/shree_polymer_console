@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Job Work Gate Pass — {{ dc_no }}</title>
+<style>
+@page { size: A4 landscape; margin: 8mm; }
+html, body { margin: 0; padding: 0; font-family: Arial, sans-serif; }
+@media print { body { margin: 0; } .no-print { display: none !important; } }
+.no-print { padding: 6px 8px; background: #f3f3f3; border-bottom: 1px solid #ccc; font-size: 12px; }
+.no-print button { font-size: 12px; padding: 2px 8px; cursor: pointer; }
+.gp-wrap { display: flex; width: 100%; box-sizing: border-box; padding: 6mm 0; }
+.gp-copy { width: 50%; box-sizing: border-box; padding: 0 14px; }
+.gp-copy.right { border-left: 1px dotted #000; }
+.gp-box { padding: 5%; border: 3px double #000; }
+.gp-box table { width: 100%; border-collapse: collapse; }
+.gp-cell { padding: 2px; }
+.gp-items { width: 100%; border-left: 1px solid #000; border-bottom: 1px solid #000; border-collapse: collapse; }
+.gp-items td { border-right: 1px solid #000; font-size: 13px; text-align: left; padding: 3px 5px; vertical-align: top; }
+.gp-items thead td { font-weight: 600; font-size: 14px; border-top: 1px solid #000; border-bottom: 1px solid #000; }
+</style>
+</head>
+<body>
+<div class="no-print">
+    <button onclick="window.print()">Print</button>
+    <button onclick="window.close()">Close</button>
+</div>
+{% macro copy(rows, date_str, dc_no, vendor_label) %}
+<div class="gp-box">
+    <table>
+        <tr><td colspan="4" class="gp-cell" style="text-align:center;"><span style="font-weight:600;font-size:18px;">SHREE POLYMER PRODUCTS</span></td></tr>
+        <tr><td colspan="4" class="gp-cell" style="text-align:center;"><span style="font-size:13px;">SNos. 6/2b2a, 6/2b2b &amp; 6/2c1, Thirumazhisai - Thiruvallur Road, Aranvoyal</span></td></tr>
+        <tr><td colspan="4" class="gp-cell" style="text-align:center;border-bottom:1px solid #000;"><span style="font-size:13px;">Tiruvallur - 602025</span></td></tr>
+        <tr><td colspan="4" class="gp-cell" style="text-align:center;border-bottom:1px solid #000;"><span style="font-weight:600;font-size:13px;">GSTIN: 33AACFS4553J1Z6</span></td></tr>
+        <tr><td colspan="4" class="gp-cell" style="text-align:center;"><span style="font-weight:600;font-size:13px;"><u>JOB WORK GATE PASS</u></span></td></tr>
+        <tr>
+            <td class="gp-cell" style="text-align:left;padding-left:3%;"><span style="font-size:14px;font-weight:600;">DATE:</span></td>
+            <td class="gp-cell" style="text-align:center;"><span style="font-size:14px;">{{ date_str }}</span></td>
+            <td class="gp-cell" style="text-align:left;"><span style="font-size:14px;font-weight:600;">DC No.:</span></td>
+            <td class="gp-cell" style="text-align:center;padding-right:3%;"><span style="font-size:14px;">{{ dc_no }}</span></td>
+        </tr>
+        <tr><td colspan="4" class="gp-cell" style="text-align:left;padding-left:3%;"><span style="font-weight:600;font-size:14px;"><u>Vendor Name &amp; Address:</u></span></td></tr>
+        <tr><td colspan="4" class="gp-cell" style="text-align:left;padding-left:3%;"><span style="font-size:13px;">{{ vendor_label }}</span></td></tr>
+        <tr><td colspan="4">
+            <table class="gp-items">
+                <thead>
+                    <tr>
+                        <td>Sl No.</td>
+                        <td>Item Reference &amp; Description</td>
+                        <td>Lot No.</td>
+                        <td>Weight (grams)</td>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        <td style="{% if loop.last %}padding-bottom:150px;{% endif %}">{{ loop.index }}</td>
+                        <td>{{ row.item or "" }}</td>
+                        <td>{{ row.lot_number or "" }}</td>
+                        <td>{{ frappe.utils.fmt_money((row.qty or 0) * 1000) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </td></tr>
+    </table>
+    <table style="width:100%;border-collapse:separate;border-spacing:20px;padding-top:40px;">
+        <tr>
+            <td colspan="2" style="padding-left:3%;border-top:1px solid #000;font-size:13px;text-align:left;">Issuing Authority</td>
+            <td></td>
+            <td colspan="2" style="padding-right:3%;border-top:1px dotted #000;font-size:13px;text-align:right;">Receiver Signature</td>
+        </tr>
+    </table>
+</div>
+{% endmacro %}
+<div class="gp-wrap">
+    <div class="gp-copy left">{{ copy(rows, date_str, dc_no, vendor_label) }}</div>
+    <div class="gp-copy right">{{ copy(rows, date_str, dc_no, vendor_label) }}</div>
+</div>
+</body>
+</html>

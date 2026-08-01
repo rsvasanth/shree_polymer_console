@@ -7,6 +7,10 @@ from frappe.utils import flt
 
 class ConsoleCompoundInspection(Document):
     def validate(self):
+        # Ops-confirmed mirror / bridge audit-trail writes skip strict validation
+        # (Ops is the system of record).
+        if self.flags.get("from_local_cache"):
+            return
         if not self.item_code:
             frappe.throw("Item Code is mandatory")
         if flt(self.qty) <= 0:
@@ -37,7 +41,7 @@ class ConsoleCompoundInspection(Document):
             }).insert(ignore_permissions=True)
 
     @frappe.whitelist()
-    def apply_bridge_result(self, target, status, remote_name=None, error=None):
+    def apply_bridge_result(self, target, status, remote_name=None, error=None, *args, **kwargs):
         """
         Callback used by the Bridge to update sync status and references.
         """
@@ -62,7 +66,7 @@ class ConsoleCompoundInspection(Document):
         # Unified status summary
         if self.ops_sync_status == 'Synced' and self.legacy_sync_status == 'Synced':
             self.sync_status = 'Success'
-        elif self.ops_sync_status == 'Failed' or self.legacy_sync_status == 'Failed':
+        elif self.ops_sync_status == 'Failed':
             self.sync_status = 'Failed'
         elif self.ops_sync_status == 'Synced' or self.legacy_sync_status == 'Synced':
             self.sync_status = 'Partial'
@@ -76,9 +80,6 @@ class ConsoleCompoundInspection(Document):
         self.flags.ignore_validate_update_after_submit = True
         self.save(ignore_permissions=True)
 
-        # AUTO-SUBMIT: If verified success across all targets, transition from Draft to Submitted
-        if self.sync_status == 'Success' and self.docstatus == 0:
-            try:
-                self.submit()
-            except Exception as e:
-                frappe.log_error(f'Auto-submit failed for {self.name}: {str(e)}', 'apply_bridge_result')
+        # AUTO-SUBMIT: Ops leg alone gates submission; legacy failure is a manual-review signal only
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)

@@ -1,0 +1,118 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:defect_code",
+ "creation": "2026-05-19 17:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "defect_code",
+  "defect_label",
+  "defect_alias",
+  "defect_category",
+  "is_active",
+  "description",
+  "sync_section",
+  "ops_name",
+  "last_synced",
+  "sync_hash"
+ ],
+ "fields": [
+  {
+   "fieldname": "defect_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Defect Code",
+   "reqd": 1,
+   "unique": 1,
+   "description": "Canonical code e.g. FLOW, BUBBLE, CUTMARK, DEFLASH, RIB, FOREIGN_PARTICLE"
+  },
+  {
+   "fieldname": "defect_label",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Defect Label",
+   "reqd": 1,
+   "description": "Human-readable label shown on the shop-floor screen e.g. 'Flow Mark'"
+  },
+  {
+   "fieldname": "defect_alias",
+   "fieldtype": "Data",
+   "label": "Defect Alias",
+   "description": "Short tag shown next to the label, e.g. (FL), (BU). Matches legacy convention."
+  },
+  {
+   "fieldname": "defect_category",
+   "fieldtype": "Select",
+   "label": "Category",
+   "options": "Visual\nDimensional\nFunctional\nMaterial\nOther",
+   "default": "Visual"
+  },
+  {
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Is Active",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "sync_section",
+   "fieldtype": "Section Break",
+   "label": "Sync Info",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "ops_name",
+   "fieldtype": "Data",
+   "label": "Ops Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_synced",
+   "fieldtype": "Datetime",
+   "label": "Last Synced",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sync_hash",
+   "fieldtype": "Data",
+   "label": "Sync Hash",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-05-19 17:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console SPP Defect Type",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Quality Inspector"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

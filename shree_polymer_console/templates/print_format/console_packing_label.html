@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Packing Label — {{ barcode_text }}</title>
+<style>
+@page { size: 100mm 100mm; margin: 0; }
+html, body { margin: 0; padding: 0; font-family: Arial, sans-serif; }
+@media print { body { margin: 0; } .no-print { display: none !important; } }
+.no-print { padding: 6px 8px; background: #f3f3f3; border-bottom: 1px solid #ccc; font-size: 12px; }
+.no-print button { font-size: 12px; padding: 2px 8px; cursor: pointer; }
+.pk-box { width: 100mm; max-width: 100mm; box-sizing: border-box; border: 0.5px solid #000; border-radius: 2px; padding: 6px 0 4px 0; }
+.pk-title { font-weight: 600; text-align: center; font-size: 13px; padding: 0 0 2mm 0; border-bottom: 0.3mm solid #000; }
+.pk-bc { display: flex; height: 22.7mm; border-bottom: 0.3mm solid #000; }
+.pk-bc .img { width: 50%; text-align: center; padding-top: 3mm; box-sizing: border-box; }
+.pk-bc .img img { height: 16mm; }
+.pk-bc .txt { width: 50%; border-left: 0.3mm solid #000; font-size: 14px; font-weight: 700; text-align: center; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0 4px; }
+.pk-row { display: flex; min-height: 8.7mm; }
+.pk-row.b { border-bottom: 0.3mm solid #000; }
+.pk-row .lbl { width: 50%; border-right: 0.3mm solid #000; text-transform: capitalize; font-size: 13px; font-weight: 600; text-align: center; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.pk-row .val { width: 50%; font-size: 10px; font-weight: 600; text-align: center; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0 3px; }
+</style>
+</head>
+<body>
+<div class="no-print">
+    <button onclick="window.print()">Print</button>
+    <button onclick="window.close()">Close</button>
+</div>
+<div class="pk-box">
+    <div class="pk-title">SHREE POLYMER PRODUCTS</div>
+    <div class="pk-bc">
+        <div class="img">{% if barcode_img %}<img src="{{ barcode_img }}" alt="barcode">{% endif %}</div>
+        <div class="txt">{{ barcode_text }}</div>
+    </div>
+    {% for row in rows %}
+    <div class="pk-row{% if not loop.last %} b{% endif %}">
+        <div class="lbl">{{ row.label }}</div>
+        <div class="val">{% if row.value or row.value == 0 %}{{ row.value }}{% endif %}</div>
+    </div>
+    {% endfor %}
+</div>
+</body>
+</html>

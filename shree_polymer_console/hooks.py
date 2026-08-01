@@ -86,6 +86,9 @@ app_license = "mit"
 # after_install = "shree_polymer_console.install.after_install"
 
 after_migrate = [
+    # Ops -> Console master/transaction sync configuration (Device Settings)
+    "shree_polymer_console.shree_polymer_console.config_seeder.run",
+    # Process master (Console Process Templates + actions)
     "shree_polymer_console.shree_polymer_console.console_template_seeder.run",
     "shree_polymer_console.shree_polymer_console.console_mapping_seeder.run",
 ]
@@ -163,6 +166,11 @@ scheduler_events = {
         "*/2 * * * *": [
             "shree_polymer_console.shree_polymer_console.sync_handler.check_connection_health",
             "shree_polymer_console.shree_polymer_console.api.retry_pending_transactions"
+        ],
+        # Ops split-brain recovery sweep every 3 minutes — adopt transactions
+        # that committed on Ops but whose response was lost in transit.
+        "*/3 * * * *": [
+            "shree_polymer_console.shree_polymer_console.api.reconcile_failed_ops_transactions"
         ],
         # Delta stock sync every 60 seconds
         "* * * * *": [

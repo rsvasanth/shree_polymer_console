@@ -18,6 +18,8 @@
         "batch_no",
         "spp_batch_no",
         "mix_barcode",
+        "product_mould_definition",
+        "one_no_qty_equal_kgs",
         "stock_section",
         "actual_qty",
         "reserved_qty",
@@ -28,6 +30,7 @@
         "batch_details_section",
         "batch_expiry",
         "batch_manufacturing_date",
+        "batch_manufacturing_datetime",
         "sync_section",
         "synced_at"
     ],
@@ -36,6 +39,14 @@
             "fieldname": "item_details_section",
             "fieldtype": "Section Break",
             "label": "Item Details"
+        },
+        {
+            "fieldname": "deflashing_vendor",
+            "fieldtype": "Data",
+            "label": "Deflashing Vendor",
+            "description": "Tracks which vendor's tagged sub-warehouse this stock belongs to (for deflashing dimension tracking)",
+            "in_list_view": 1,
+            "in_standard_filter": 1
         },
         {
             "fieldname": "item_code",
@@ -97,6 +108,20 @@
             "label": "Mix Barcode"
         },
         {
+            "fieldname": "product_mould_definition",
+            "fieldtype": "Data",
+            "label": "Product Mould Definition",
+            "in_standard_filter": 1,
+            "description": "PMD assigned to this batch's stock (denormalised for Kg<->Nos conversion without a separate lookup)"
+        },
+        {
+            "fieldname": "one_no_qty_equal_kgs",
+            "fieldtype": "Float",
+            "label": "1 No = Kgs",
+            "precision": "6",
+            "description": "Per-piece weight from the PMD; lets process screens convert this stock between Kg and Nos directly off the cache"
+        },
+        {
             "fieldname": "stock_section",
             "fieldtype": "Section Break",
             "label": "Stock Quantities"
@@ -152,6 +177,12 @@
             "label": "Batch Manufacturing Date"
         },
         {
+            "description": "The real production/mix moment (date + time), from the Ops stock-ledger posting. Anchor for the compound maturation gate — batch_manufacturing_date alone (date-only) reads mixes as midnight.",
+            "fieldname": "batch_manufacturing_datetime",
+            "fieldtype": "Datetime",
+            "label": "Batch Manufacturing Datetime"
+        },
+        {
             "fieldname": "sync_section",
             "fieldtype": "Section Break",
             "label": "Sync Info"
@@ -182,6 +213,18 @@
             "role": "System Manager",
             "share": 1,
             "write": 1
+        },
+        {
+            "create": 0,
+            "delete": 0,
+            "email": 0,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "Console Operator",
+            "share": 0,
+            "write": 0
         }
     ],
     "sort_field": "modified",

@@ -28,7 +28,12 @@ def run():
     seed_sheeting_process_mapping()
     seed_cut_bit_transfer_mapping()
     seed_blanking_dc_entry_mapping()
+    seed_blank_bin_issue_mapping()
     seed_bulk_clip_release_mapping()
+    seed_blank_bin_inward_mapping()
+    seed_moulding_production_entry_mapping()
+    seed_work_planning_mapping()
+    seed_inspection_entry_mapping()
     seed_ops_action_templates()
     seed_process_warehouses()
 
@@ -277,6 +282,8 @@ def seed_blanking_dc_entry_mapping():
         {"is_child_table": 1, "child_table_fieldname": "items",
          "console_field": "items.spp_batch_number", "legacy_field": "spp_batch_number"},
         {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.batch_no", "legacy_field": "batch_no"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
          "console_field": "items.qty", "legacy_field": "qty"},
         {"is_child_table": 1, "child_table_fieldname": "items",
          "console_field": "items.bin_code", "legacy_field": "bin_code"},
@@ -290,6 +297,59 @@ def seed_blanking_dc_entry_mapping():
 
     _upsert_mapping("BLANKING_DC_ENTRY", "Blanking DC Entry", field_mappings)
     print("  ✅ BLANKING_DC_ENTRY mapping seeded")
+
+
+def seed_blank_bin_issue_mapping():
+    """BLANK_BIN_ISSUE → Blank Bin Issue (legacy doctype on spp15.local)
+
+    Console Blank Bin Issue mirrors the legacy Blank Bin Issue doctype.
+    Field mapping: Console parent header fields → Legacy Blank Bin Issue fields.
+    Child table items map to Blank Bin Issue Item child rows.
+    """
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "reference_id", "legacy_field": "stock_entry_reference"},
+        {"console_field": "scan_production_lot", "legacy_field": "scan_production_lot"},
+        {"console_field": "job_card", "legacy_field": "job_card"},
+        {"console_field": "production_item", "legacy_field": "production_item"},
+        {"console_field": "qty_to_manufacture", "legacy_field": "qty_to_manufacture"},
+        {"console_field": "press", "legacy_field": "press"},
+        {"console_field": "mould", "legacy_field": "mould"},
+        {"console_field": "bin", "legacy_field": "bin"},
+        {"console_field": "asset_name", "legacy_field": "asset_name"},
+        {"console_field": "bin_weight", "legacy_field": "bin_weight"},
+        {"console_field": "compound", "legacy_field": "compound"},
+        {"console_field": "spp_batch_number", "legacy_field": "spp_batch_number"},
+        {"console_field": "qty", "legacy_field": "qty"},
+
+        # --- Child table: items (Console Blank Bin Issue Item → Blank Bin Issue Item) ---
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.job_card", "legacy_field": "job_card"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.production_item", "legacy_field": "production_item"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.qty_to_manufacture", "legacy_field": "qty_to_manufacture"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.press", "legacy_field": "press"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.mould", "legacy_field": "mould"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.bin", "legacy_field": "bin"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.asset_name", "legacy_field": "asset_name"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.bin_weight", "legacy_field": "bin_weight"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.compound", "legacy_field": "compound"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.spp_batch_number", "legacy_field": "spp_batch_number"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.qty", "legacy_field": "qty"},
+    ]
+
+    _upsert_mapping("BLANK_BIN_ISSUE", "Blank Bin Issue", field_mappings)
+    print("  ✅ BLANK_BIN_ISSUE mapping seeded")
 
 
 def seed_bulk_clip_release_mapping():
@@ -310,6 +370,68 @@ def seed_bulk_clip_release_mapping():
 
     _upsert_mapping("BULK_CLIP_RELEASE", "Bulk Clip Release", field_mappings)
     print("  ✅ BULK_CLIP_RELEASE mapping seeded")
+
+
+def seed_blank_bin_inward_mapping():
+    """BLANK_BIN_INWARD → Blank Bin Inward (legacy doctype)
+
+    BBIE mirrors the bin inward movement. Two paths:
+      - Bin movement (default): Asset Movement → Moulding Unit warehouse
+      - Cut-bit repack: Stock Entry (Repack) → Cut-Bit warehouse
+
+    Field mapping: Console Blank Bin Inward Entry → Legacy Blank Bin Inward fields.
+    """
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "reference_id", "legacy_field": "stock_entry_reference"},
+        {"console_field": "bin_code", "legacy_field": "bin_code"},
+        {"console_field": "item", "legacy_field": "item_code"},
+        {"console_field": "spp_batch_number", "legacy_field": "spp_batch_number"},
+        {"console_field": "gross_weight_kgs", "legacy_field": "gross_weight"},
+        {"console_field": "net_weight_kgs", "legacy_field": "net_weight"},
+        {"console_field": "move_to_cut_bit_warehouse", "legacy_field": "is_repack"},
+        {"console_field": "cut_bit_batch", "legacy_field": "target_batch"},
+        {"console_field": "source_warehouse", "legacy_field": "source_warehouse"},
+        {"console_field": "target_warehouse", "legacy_field": "target_warehouse"},
+    ]
+
+    _upsert_mapping("BLANK_BIN_INWARD", "Blank Bin Inward", field_mappings)
+    print("  ✅ BLANK_BIN_INWARD mapping seeded")
+
+
+def seed_moulding_production_entry_mapping():
+    """MOULDING_PRODUCTION_ENTRY → Moulding Production Entry (legacy doctype)
+
+    MPE is the terminal production booking. The Legacy MPE doctype creates
+    and submits its own Manufacturing Stock Entry in on_submit. The Bridge
+    sync here is primarily for audit trail + idempotency.
+
+    Key fields from Console CMPE → Legacy MPE:
+      - scan_lot_number (barcode)
+      - job_card (link to Job Card)
+      - weight / compound
+      - number_of_lifts / curing_time / no_of_running_cavities
+      - batch_no (updated from SE after submit)
+      - spp_batch_number (updated after submit)
+    """
+    field_mappings = [
+        {"console_field": "scan_lot_number",    "legacy_field": "scan_lot_number"},
+        {"console_field": "job_card",           "legacy_field": "job_card"},
+        {"console_field": "moulding_date",      "legacy_field": "posting_date"},
+        {"console_field": "weight",             "legacy_field": "fg_qty"},
+        {"console_field": "compound",           "legacy_field": "compound"},
+        {"console_field": "number_of_lifts",     "legacy_field": "number_of_lifts"},
+        {"console_field": "no_of_running_cavities", "legacy_field": "no_of_running_cavities"},
+        {"console_field": "curing_time",        "legacy_field": "curing_time"},
+        {"console_field": "is_injection_moulding", "legacy_field": "is_injection_moulding"},
+        {"console_field": "operator",           "legacy_field": "operator"},
+        {"console_field": "supervisor_id",       "legacy_field": "supervisor_id"},
+        {"console_field": "special_instructions", "legacy_field": "special_instructions"},
+    ]
+
+    _upsert_mapping("MOULDING_PRODUCTION_ENTRY", "Moulding Production Entry", field_mappings)
+    print("  ✅ MOULDING_PRODUCTION_ENTRY mapping seeded")
 
 
 def seed_compound_deviation_mapping():
@@ -462,17 +584,11 @@ def seed_ops_action_templates():
             print(f"  🆕 Created deviation action: {tpl['action_id']}")
 
     # ── BULK_CLIP_RELEASE actions ──
+    # Clip retirement is NOT an Ops responsibility: the clip mappings live only on
+    # Console (retired locally by bulk_release_clips) and on Legacy. There is no
+    # Ops leg — the old ops_release action call_method'd a doctype+method that
+    # don't exist on Ops and always failed.
     bcr_actions = [
-        {
-            "action_id": "ops_release",
-            "condition": "target_system == 'Ops'",
-            "action_type": "call_method",
-            "target_doctype": "Console Sheeting Clip",
-            "payload_template": json.dumps({
-                "barcodes": "{{release_data.clips}}"
-            }),
-            "method": "shree_polymer_ops.api.bulk_release_clips"
-        },
         {
             "action_id": "legacy_sync",
             "condition": "target_system == 'Legacy'",
@@ -483,6 +599,8 @@ def seed_ops_action_templates():
             })
         }
     ]
+    # Drop any previously-seeded Ops clip-release action.
+    frappe.db.sql("DELETE FROM `tabConsole Payload Action` WHERE parent='BULK_CLIP_RELEASE' AND action_id='ops_release'")
 
     for tpl in bcr_actions:
         rows = frappe.db.get_all(
@@ -513,3 +631,85 @@ def seed_ops_action_templates():
 
     # Clean up the old placeholder action if it exists
     frappe.db.sql("DELETE FROM `tabConsole Payload Action` WHERE parent='BULK_CLIP_RELEASE' AND action_id='bulk_release_clips'")
+
+
+def seed_work_planning_mapping():
+    """WORK_PLANNING → Work Planning (legacy doctype on spp15.local)"""
+
+    field_mappings = [
+        # Header fields
+        {"console_field": "date",            "legacy_field": "date"},
+        {"console_field": "shift_type",        "legacy_field": "shift_type"},
+        {"console_field": "shift_series",      "legacy_field": "shift_series"},
+        {"console_field": "shift_time",        "legacy_field": "shift_time"},
+        {"console_field": "scan_supervisor",   "legacy_field": "scan_supervisor"},
+        {"console_field": "supervisor_id",     "legacy_field": "supervisor_id"},
+        {"console_field": "supervisor_name",   "legacy_field": "supervisor_name"},
+        {"console_field": "is_add_on",         "legacy_field": "is_add_on"},
+        # Child table: Console Work Plan Item → Work Plan Item
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.item",          "legacy_field": "item"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.work_station",   "legacy_field": "work_station"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.mould",          "legacy_field": "mould"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "items.bom",           "legacy_field": "bom"},
+    ]
+
+    _upsert_mapping("WORK_PLANNING", "Work Planning", field_mappings)
+    print("  ✅ WORK_PLANNING mapping seeded")
+
+
+def seed_inspection_entry_mapping():
+    """INSPECTION_ENTRY → Inspection Entry (legacy doctype on spp15.local)
+
+    Production family inspections (Line/Patrol/Lot) share the same legacy
+    doctype. Field mapping from Console Inspection (Production family) to
+    legacy Inspection Entry.
+
+    Key fields: lot_no, inspection_type, inspected_qty_nos, rejected rows,
+    total_rejected_qty / total_rejected_qty_kg.
+    """
+
+    field_mappings = [
+        # --- Header fields ---
+        {"console_field": "reference_id",      "legacy_field": "reference_id"},
+        {"console_field": "lot_no",             "legacy_field": "lot_no"},
+        {"console_field": "inspection_type",    "legacy_field": "inspection_type"},
+        {"console_field": "posting_date",       "legacy_field": "posting_date"},
+        {"console_field": "inspector_id",       "legacy_field": "inspector_id"},
+        {"console_field": "inspector_name",      "legacy_field": "inspector_name"},
+        {"console_field": "quality_approver_id","legacy_field": "quality_approver_id"},
+        {"console_field": "quality_approver_name","legacy_field": "quality_approver_name"},
+
+        # --- Quantity ---
+        {"console_field": "total_inspected_qty", "legacy_field": "inspected_qty_nos"},
+        {"console_field": "total_rejected_qty",  "legacy_field": "total_rejected_qty"},
+        {"console_field": "total_rejected_qty",   "legacy_field": "total_rejected_qty_kg"},
+
+        # --- Status / Disposition ---
+        {"console_field": "status",      "legacy_field": "status"},
+        {"console_field": "remarks",     "legacy_field": "remarks"},
+        {"console_field": "cavity_no",   "legacy_field": "cavity_no"},
+
+        # --- Job Card context (from validate_lot_number resolution) ---
+        {"console_field": "job_card",    "legacy_field": "job_card"},
+        {"console_field": "mould",       "legacy_field": "mould"},
+        {"console_field": "item_code",   "legacy_field": "item_code"},
+        {"console_field": "batch_no",    "legacy_field": "batch_no"},
+
+        # --- Child table: readings (Defect rows) ---
+        # Console Inspection Reading rows carry defect data for Production family
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "readings.specification",    "legacy_field": "defect_type"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "readings.reading_value",     "legacy_field": "rejected_nos"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "readings.status",           "legacy_field": "defect_status"},
+        {"is_child_table": 1, "child_table_fieldname": "items",
+         "console_field": "readings.unit",             "legacy_field": "unit"},
+    ]
+
+    _upsert_mapping("INSPECTION_ENTRY", "Inspection Entry", field_mappings)
+    print("  ✅ INSPECTION_ENTRY mapping seeded")

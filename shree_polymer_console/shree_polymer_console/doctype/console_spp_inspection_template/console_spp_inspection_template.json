@@ -1,0 +1,202 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:template_name",
+ "creation": "2026-05-19 17:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "scope_section",
+  "template_name",
+  "inspection_type",
+  "item_code",
+  "column_break_scope",
+  "is_active",
+  "is_default_for_inspection_type",
+  "defects_section",
+  "defects",
+  "specs_section",
+  "id_target",
+  "id_tolerance",
+  "column_break_id",
+  "od_target",
+  "od_tolerance",
+  "column_break_od",
+  "hardness_target",
+  "thickness_target",
+  "sync_section",
+  "ops_name",
+  "last_synced",
+  "sync_hash"
+ ],
+ "fields": [
+  {
+   "fieldname": "scope_section",
+   "fieldtype": "Section Break",
+   "label": "Scope"
+  },
+  {
+   "fieldname": "template_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Template Name",
+   "reqd": 1,
+   "unique": 1,
+   "description": "e.g. 'Line \u2014 Default' or 'Lot \u2014 T4012 TI'"
+  },
+  {
+   "fieldname": "inspection_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Inspection Type",
+   "options": "Line Inspection\nPatrol Inspection\nLot Inspection\nIncoming Inspection\nFinal Visual Inspection",
+   "reqd": 1,
+   "description": "Stage this template applies to. Defects do NOT bleed across stages."
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Item Code",
+   "options": "Console Item",
+   "description": "Optional. NULL = stage-default template (applies to all items of this inspection_type). Set = per-item override."
+  },
+  {
+   "fieldname": "column_break_scope",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Is Active",
+   "default": "1"
+  },
+  {
+   "fieldname": "is_default_for_inspection_type",
+   "fieldtype": "Check",
+   "label": "Is Stage Default",
+   "read_only": 1,
+   "description": "Auto-set when item_code is empty. Exactly one default per inspection_type may be active."
+  },
+  {
+   "fieldname": "defects_section",
+   "fieldtype": "Section Break",
+   "label": "Defect Set"
+  },
+  {
+   "fieldname": "defects",
+   "fieldtype": "Table",
+   "label": "Defects",
+   "options": "Console SPP Inspection Template Defect",
+   "reqd": 1
+  },
+  {
+   "fieldname": "specs_section",
+   "fieldtype": "Section Break",
+   "label": "Specification Targets (optional)",
+   "collapsible": 1,
+   "description": "Optional dimensional / hardness / thickness targets. Used by Lot and Final Visual inspections to validate measurements."
+  },
+  {
+   "fieldname": "id_target",
+   "fieldtype": "Float",
+   "label": "ID Target",
+   "precision": "3"
+  },
+  {
+   "fieldname": "id_tolerance",
+   "fieldtype": "Float",
+   "label": "ID Tolerance (\u00b1)",
+   "precision": "3"
+  },
+  {
+   "fieldname": "column_break_id",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "od_target",
+   "fieldtype": "Float",
+   "label": "OD Target",
+   "precision": "3"
+  },
+  {
+   "fieldname": "od_tolerance",
+   "fieldtype": "Float",
+   "label": "OD Tolerance (\u00b1)",
+   "precision": "3"
+  },
+  {
+   "fieldname": "column_break_od",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "hardness_target",
+   "fieldtype": "Data",
+   "label": "Hardness Target",
+   "description": "Free-form to allow units e.g. 'Shore A 65 \u00b1 5'"
+  },
+  {
+   "fieldname": "thickness_target",
+   "fieldtype": "Float",
+   "label": "Thickness Target",
+   "precision": "3"
+  },
+  {
+   "fieldname": "sync_section",
+   "fieldtype": "Section Break",
+   "label": "Sync Info",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "ops_name",
+   "fieldtype": "Data",
+   "label": "Ops Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_synced",
+   "fieldtype": "Datetime",
+   "label": "Last Synced",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sync_hash",
+   "fieldtype": "Data",
+   "label": "Sync Hash",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-05-19 17:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Shree Polymer Console",
+ "name": "Console SPP Inspection Template",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Quality Inspector"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

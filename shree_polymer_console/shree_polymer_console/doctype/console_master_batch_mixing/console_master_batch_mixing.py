@@ -54,7 +54,7 @@ class ConsoleMasterBatchMixing(Document):
                 pass
 
     @frappe.whitelist()
-    def apply_bridge_result(self, target, status, remote_name=None, error=None):
+    def apply_bridge_result(self, target, status, remote_name, detailed_err_val, captured_msg=None):
         """Atomic per-leg update via frappe.db.set_value to avoid race when Ops + Legacy
         callbacks land near-simultaneously.
 
@@ -69,7 +69,7 @@ class ConsoleMasterBatchMixing(Document):
         frappe.db.set_value(self.doctype, self.name, {
             f'{field_prefix}_sync_status': leg_status,
             f'{field_prefix}_reference': remote_name,
-            f'{field_prefix}_error_message': error,
+            f'{field_prefix}_error_message': detailed_err_val,
         }, update_modified=False)
 
         # 2. Re-read BOTH legs from DB (atomic snapshot)
@@ -84,7 +84,7 @@ class ConsoleMasterBatchMixing(Document):
         # 3. Aggregate
         if ops_st == 'Synced' and legacy_st == 'Synced':
             new_sync = 'Success'
-        elif ops_st == 'Failed' or legacy_st == 'Failed':
+        elif ops_st == 'Failed':
             new_sync = 'Failed'
         elif ops_st == 'Synced' or legacy_st == 'Synced':
             new_sync = 'Partial'
@@ -92,8 +92,8 @@ class ConsoleMasterBatchMixing(Document):
             new_sync = 'Pending'
 
         set_payload = {'sync_status': new_sync}
-        if error:
-            set_payload['error_log_summary'] = str(error).split('\n')[0][:140]
+        if detailed_err_val:
+            set_payload['error_log_summary'] = str(detailed_err_val).split('\n')[0][:140]
         frappe.db.set_value(self.doctype, self.name, set_payload, update_modified=False)
 
         # 4. Self-heal: re-read final state from DB. If a concurrent callback
@@ -115,17 +115,10 @@ class ConsoleMasterBatchMixing(Document):
             )
             final['sync_status'] = 'Success'
 
-        # 5. Auto-submit when sync_status is Success and doc is still Draft —
-        # fetch FRESH doc, never use self (which has stale memory state).
-        if final.get('sync_status') == 'Success' and final.get('docstatus') == 0:
-            fresh = frappe.get_doc(self.doctype, self.name)
-            if fresh.docstatus == 0:
-                try:
-                    fresh.submit()
-                except Exception as e:
-                    frappe.log_error(
-                        f'Auto-submit failed for {fresh.name}: {e}',
-                        f'apply_bridge_result.{self.doctype}'
-                    )
+        # 5. Auto-submit when Ops leg is Synced and doc is still Draft —
+        # gate on ops_sync_status alone (Ops is the system of record); legacy
+        # failures are recorded for manual review but must NOT block submission.
+        from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+        submit_ops_confirmed_mirror(self.doctype, self.name)
 
         frappe.db.commit()

@@ -434,45 +434,81 @@ def _build_authorize_url(settings):
 def _resolve_erp_user(settings, access_token):
     """
     Use the access token to fetch the ERP user's identity and roles.
-    
+
+    Historically we used ``GET /api/resource/User/{email}`` on Ops to sync
+    roles. That endpoint requires ``read`` permission on the ``User`` doctype
+    — which shop-floor operators (Console Operator etc.) do NOT have. The
+    call returned 403 and roles were silently defaulted to ``[]``, which
+    left the Console session with no permissions and forced operators to
+    be granted System Manager just to log in.
+
+    Now: identity comes from ``openid_profile`` (works for any user with the
+    ``openid`` scope), and roles come from the dedicated Ops-side endpoint
+    ``shree_polymer_ops.oauth_bridge.get_console_user_roles`` which returns
+    the calling user's own roles without needing any User-doctype permission.
+
+    An empty role list is treated as a hard error — surfacing config
+    problems instead of silently downgrading the user to no access.
+
     Returns:
         dict: {
             "email": "...",
             "first_name": "...",
             "last_name": "...",
-            "roles": [...]
+            "roles": [...],
         }
     """
     profile_data = {"email": None, "first_name": None, "last_name": None, "roles": []}
-    
+
     try:
-        # 1. Get basic identity
+        # 1. Basic identity via OpenID profile (works for any scope=openid user).
         resp = requests.get(
             f"{settings.ops_site_url}/api/method/frappe.integrations.oauth2.openid_profile",
             headers={"Authorization": f"Bearer {access_token}"},
             timeout=10,
         )
-        if resp.status_code == 200:
-            profile = resp.json()
-            email = profile.get("email") or profile.get("sub")
-            profile_data["email"] = email
-            profile_data["first_name"] = profile.get("given_name") or profile.get("first_name")
-            profile_data["last_name"] = profile.get("family_name") or profile.get("last_name")
-            
-            # 2. Fetch full User record to get roles
-            # We use the /api/resource/User endpoint which is allowed by "all" scope
-            user_resp = requests.get(
-                f"{settings.ops_site_url}/api/resource/User/{quote(email)}",
-                headers={"Authorization": f"Bearer {access_token}"},
-                timeout=10,
+        if resp.status_code != 200:
+            frappe.log_error(
+                title="OAuth: openid_profile failed",
+                message=f"Status {resp.status_code}: {resp.text[:500]}",
             )
-            if user_resp.status_code == 200:
-                user_doc = user_resp.json().get("data", {})
-                profile_data["roles"] = [r.get("role") for r in user_doc.get("roles", [])]
-                profile_data["first_name"] = profile_data["first_name"] or user_doc.get("first_name")
-                profile_data["last_name"] = profile_data["last_name"] or user_doc.get("last_name")
+            return profile_data
 
-    except Exception as e:
+        profile = resp.json()
+        email = profile.get("email") or profile.get("sub")
+        profile_data["email"] = email
+        profile_data["first_name"] = profile.get("given_name") or profile.get("first_name")
+        profile_data["last_name"] = profile.get("family_name") or profile.get("last_name")
+
+        # 2. Roles via the dedicated Ops endpoint (no User.read permission needed).
+        roles_resp = requests.get(
+            f"{settings.ops_site_url}"
+            "/api/method/shree_polymer_ops.oauth_bridge.get_console_user_roles",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=10,
+        )
+        if roles_resp.status_code == 200:
+            payload = (roles_resp.json() or {}).get("message") or {}
+            profile_data["roles"] = payload.get("roles") or []
+        else:
+            # Fail LOUD — Console operators need roles synced. A silent
+            # empty-roles path is what caused the "System Manager required"
+            # bug in the first place.
+            frappe.log_error(
+                title="OAuth: get_console_user_roles failed — user will have NO roles on Console",
+                message=(
+                    f"Endpoint: shree_polymer_ops.oauth_bridge.get_console_user_roles\n"
+                    f"Email: {email}\n"
+                    f"HTTP: {roles_resp.status_code}\n"
+                    f"Body: {roles_resp.text[:500]}\n\n"
+                    f"Likely causes:\n"
+                    f"  1. shree_polymer_ops is not deployed on the Ops site.\n"
+                    f"  2. The user's OAuth token has insufficient scope.\n"
+                    f"  3. Network / firewall between Console and Ops."
+                ),
+            )
+
+    except Exception:
         frappe.log_error(title="OAuth Profile Sync Error", message=frappe.get_traceback())
 
     return profile_data

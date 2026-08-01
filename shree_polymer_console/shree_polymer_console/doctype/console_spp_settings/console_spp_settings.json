@@ -1,0 +1,98 @@
+{
+    "actions": [],
+    "allow_events_in_timeline": 0,
+    "allow_guest_to_view": 0,
+    "allow_import": 0,
+    "allow_rename": 0,
+    "autoname": "Console SPP Settings",
+    "creation": "2026-06-13 00:00:00.000000",
+    "docstatus": 0,
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "fields": [
+        {
+            "fieldname": "general_section",
+            "fieldtype": "Section Break",
+            "label": "General"
+        },
+        {
+            "description": "Default company name used as a fallback when a process template does not specify one. Free-text — Console deliberately does not host the ERPNext Company doctype (that lives on Ops).",
+            "fieldname": "default_company",
+            "fieldtype": "Data",
+            "label": "Default Company"
+        },
+        {
+            "default": "1",
+            "description": "Master switch. When unchecked, no process creates a Weight Mismatch Tracker regardless of per-process tolerance.",
+            "fieldname": "weight_mismatch_enabled",
+            "fieldtype": "Check",
+            "label": "Enable Weight Mismatch Tracking"
+        },
+        {
+            "fieldname": "work_planning_section",
+            "fieldtype": "Section Break",
+            "label": "Work Planning"
+        },
+        {
+            "default": "{YY}{MONTH}{DD}{SHIFT}{SERIAL2}",
+            "description": "Lot-number format for Work Planning. Tokens: {YYYY}/{YY} year, {MM} month number, {MONTH} month letter A-L, {DD} day, {SHIFT} shift series, {SERIAL}/{SERIAL2}/{SERIAL3} running serial (optionally zero-padded to 2 or 3). Any other text (e.g. '-', '/', 'WP') is kept literally. Default {YY}{MONTH}{DD}{SHIFT}{SERIAL2} produces e.g. 26G29A03.",
+            "fieldname": "work_planning_lot_pattern",
+            "fieldtype": "Data",
+            "label": "Lot Number Pattern"
+        },
+        {
+            "default": "Per Shift",
+            "description": "When the Work Planning lot-number serial resets back to 1. 'Per Shift' (default) keeps a separate running count for each date + shift series. 'Per Day' shares one count across all shifts of a day. 'Per Month' resets on the 1st. 'Never' keeps a single ever-increasing count. The reset boundary also scopes the Legacy continuity peek used for the first lot of a period.",
+            "fieldname": "work_planning_lot_reset",
+            "fieldtype": "Select",
+            "label": "Lot Number Serial Reset",
+            "options": "Per Shift\nPer Day\nPer Month\nNever"
+        },
+        {
+            "fieldname": "tolerances_section",
+            "fieldtype": "Section Break",
+            "label": "Weight Mismatch Tolerances"
+        },
+        {
+            "description": "Per-process tolerance (Kg). When the observed weight differs from the system weight by more than this, a Console Weight Mismatch Tracker is created. Saved here, these write back to each Process Template's configuration.",
+            "fieldname": "tolerances_help",
+            "fieldtype": "HTML",
+            "options": "<p class='text-muted small'>Use <b>Load / Refresh from Process Templates</b> to pull current values. Editing a row and saving writes the tolerance back to that process template.</p>"
+        },
+        {
+            "fieldname": "refresh_tolerances",
+            "fieldtype": "Button",
+            "label": "Load / Refresh from Process Templates"
+        },
+        {
+            "fieldname": "weight_tolerances",
+            "fieldtype": "Table",
+            "label": "Process Tolerances",
+            "options": "Console Weight Tolerance Item"
+        }
+    ],
+    "index_web_pages_for_search": 1,
+    "issingle": 1,
+    "links": [],
+    "modified": "2026-06-13 00:00:00.000000",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console SPP Settings",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "print": 1,
+            "read": 1,
+            "role": "System Manager",
+            "share": 1,
+            "write": 1
+        }
+    ],
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": []
+}

@@ -1,28 +1,37 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useFrappePostCall, useFrappeAuth } from 'frappe-react-sdk'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Textarea } from '@/components/ui/textarea'
-import { Separator } from '@/components/ui/separator'
 import {
-    Dialog, DialogContent, DialogHeader, DialogTitle,
-    DialogDescription, DialogFooter,
-} from '@/components/ui/dialog'
+    Button,
+    ButtonSet,
+    Layer,
+    Tag,
+    InlineNotification,
+    TextInput,
+    TextArea,
+    Tile,
+    Modal,
+    InlineLoading,
+    Stack,
+    StructuredListWrapper,
+    StructuredListHead,
+    StructuredListRow,
+    StructuredListCell,
+    StructuredListBody,
+    ContentSwitcher,
+    Switch,
+} from '@carbon/react'
 import {
-    Calendar, User, FlaskConical, CheckCircle2,
-    AlertCircle, Search, Package, Database, AlertTriangle, ArrowRight, XCircle, ShieldCheck, UserCheck, RefreshCw
-} from 'lucide-react'
+    User, Chemistry, CheckmarkFilled,
+    WarningFilled, Search, Package, DataBase, WarningAlt, Misuse, Security, Renew, Box,
+} from '@carbon/icons-react'
 import { format } from 'date-fns'
 import { useProcessTemplate } from '@/hooks/useProcessTemplate'
 import { useUserInfo } from '@/hooks/useUserInfo'
 import type { ProcessComponentProps } from '@/lib/processRegistry'
-import { Clock } from 'lucide-react'
+import { Time } from '@carbon/icons-react'
 import { AttachmentSection } from '@/components/shared/AttachmentSection'
-import { ProcessHeader } from '@/components/shared/ProcessHeader'
+import { ProcessScreen } from '@/components/shared/ProcessScreen'
+import { ResolvedDeviationsTab } from './ResolvedDeviationsTab'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -54,6 +63,15 @@ interface CompoundInfo {
     spp_batch_no?: string
     /** Moulding-station cavity captured on the source CI — carried forward verbatim */
     cavity_no?: number
+    no_enough_aging?: number
+    deviation_name?: string | null
+    deviation_sync_status?: string | null
+    deviation_ops_sync_status?: string | null
+    deviation_legacy_sync_status?: string | null
+    deviation_legacy_error?: string | null
+    deviation_ops_error?: string | null
+    deviation_reason?: string | null
+    deviation_status?: string | null
 }
 
 // ─── Spec → Legacy field mapping (mirrors CompoundInspectionEntry) ────────────
@@ -108,6 +126,8 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
     const [pendingInspections, setPendingInspections] = useState<CompoundInfo[]>([])
     const [compoundInfo, setCompoundInfo] = useState<CompoundInfo | null>(null)
+    // Pending queue vs the resolved-deviations audit log (supervisor CRUD tab).
+    const [viewMode, setViewMode] = useState<'pending' | 'resolved'>('pending')
 
     const [reason, setReason] = useState('')
 
@@ -122,6 +142,9 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     const [submissionResult, setSubmissionResult] = useState<any>(null)
     const [submittedStatus, setSubmittedStatus] = useState<DeviationStatus | null>(null)
     const [attachments, setAttachments] = useState<string[]>([])
+
+    // ── Idempotency ref — minted once per logical entry, cleared on reset ─────
+    const referenceIdRef = useRef<string | null>(null)
 
     // ── API hooks ─────────────────────────────────────────────────────────────
     const { call: validateOperator } = useFrappePostCall(
@@ -143,7 +166,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
         setIsFetching(true)
         setError('')
         try {
-            const res = await getRejectedInspections()
+            const res = await getRejectedInspections({})
             const result = res?.message || res
             if (result?.status === 'Success') {
                 setPendingInspections(result.data || [])
@@ -179,7 +202,8 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
     const buildPayload = (status: DeviationStatus) => {
         if (!compoundInfo || !reason || !approverName) return null
-        const referenceId = Date.now().toString()
+        if (!referenceIdRef.current) referenceIdRef.current = Date.now().toString()
+        const referenceId = referenceIdRef.current
 
         // ProcessTemplate type definition is incomplete — cast for legacy fallback fields
         const tpl = template as any
@@ -395,6 +419,7 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     }
 
     const handleReset = () => {
+        referenceIdRef.current = null
         setCompoundInfo(null)
         setReason('')
         setAttachments([])
@@ -411,21 +436,24 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
 
     if (isTemplateLoading) {
         return (
-            <div className="flex items-center justify-center h-full">
-                <p className="text-muted-foreground animate-pulse">Loading process template...</p>
-            </div>
+            <Tile>
+                <InlineLoading description="Loading process template..." />
+            </Tile>
         )
     }
 
     if (!template) {
         return (
-            <div className="p-6 text-center">
-                <Alert className="mb-4 bg-red-50 border-red-600 font-bold">
-                    <AlertCircle className="h-5 w-5 text-red-600" />
-                    <AlertDescription>Failed to load process template for {processCode}</AlertDescription>
-                </Alert>
-                <Button onClick={onCancel} variant="outline">Back to Dashboard</Button>
-            </div>
+            <Stack gap={5}>
+                <InlineNotification
+                    kind="error"
+                    lowContrast
+                    hideCloseButton
+                    title="Error"
+                    subtitle={`Failed to load process template for ${processCode}`}
+                />
+                <Button kind="ghost" onClick={onCancel}>Back to Dashboard</Button>
+            </Stack>
         )
     }
 
@@ -437,285 +465,438 @@ export function CompoundDeviationEntry({ processCode, onComplete, onCancel }: Pr
     const opsScrapWarehouse = scrapConfig?.ops_warehouse || ""
 
     return (
-        <div className="h-full flex flex-col p-4 gap-4 bg-background overflow-hidden relative">
+        <ProcessScreen
+            icon={WarningAlt}
+            title="Compound Deviation"
+            subtitle="QA Override — Exception Handling Station"
+            date={postingDate}
+            onDateChange={setPostingDate}
+            time={postingTime}
+            onTimeChange={setPostingTime}
+            canEditDateTime={isSystemManager || isAdministrator}
+            headerExtra={(
+                <Tag type="warm-gray">
+                    <WarningAlt size={12} /> {pendingInspections.length} Pending
+                </Tag>
+            )}
+            headerActions={(
+                <Button
+                    size="sm"
+                    kind="ghost"
+                    onClick={fetchPendingInspections}
+                    disabled={isFetching}
+                    renderIcon={Renew}
+                >
+                    Refresh
+                </Button>
+            )}
+            onCancel={onCancel}
+            footerActions={viewMode === 'pending' && compoundInfo ? (
+                <div className="spp-footer-actions-row">
+                    {(!reason || !approverName) && (
+                        <InlineNotification
+                            kind="warning"
+                            lowContrast
+                            hideCloseButton
+                            title="Incomplete"
+                            subtitle="Complete justification and QM approval to enable verdict"
+                        />
+                    )}
+                    <ButtonSet>
+                        <Button
+                            kind="danger"
+                            size="md"
+                            onClick={() => handleSubmit('Rejected')}
+                            disabled={isSubmitting || !approverName || !reason}
+                            renderIcon={Misuse}
+                        >
+                            Scrap
+                        </Button>
+                        <Button
+                            kind="secondary"
+                            size="md"
+                            onClick={() => handleSubmit('Rework')}
+                            disabled={isSubmitting || !approverName || !reason}
+                            renderIcon={Renew}
+                        >
+                            Rework
+                        </Button>
+                        <Button
+                            kind="primary"
+                            size="md"
+                            onClick={() => handleSubmit('Accepted')}
+                            disabled={isSubmitting || !approverName || !reason}
+                            renderIcon={CheckmarkFilled}
+                        >
+                            Release for use
+                        </Button>
+                    </ButtonSet>
+                </div>
+            ) : undefined}
+            footer={{
+                left: (
+                    <>
+                        <span>{pendingInspections.length} Pending in Queue</span>
+                        {compoundInfo && (
+                            <>
+                                <span>Selected: {compoundInfo.batch_no}</span>
+                                <span>{compoundInfo.available_qty} / {compoundInfo.qty} Kg Available</span>
+                            </>
+                        )}
+                        {approverName && (
+                            <Tag type="blue">QM: {approverName}</Tag>
+                        )}
+                    </>
+                ),
+                right: compoundInfo ? { label: 'Clear Selection', onClick: handleReset, disabled: isSubmitting } : undefined,
+            }}
+        >
 
             {/* ── Result Modal ── */}
-            <Dialog open={showResultModal} onOpenChange={(open) => { if (!open) { setShowResultModal(false); onComplete?.(submissionResult) } }}>
-                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                        <div className="flex items-center gap-3 mb-2">
-                            <div className={`h-10 w-10 rounded-full flex items-center justify-center ${submissionResult?.status === 'Failed' ? 'bg-orange-500/10' : 'bg-green-500/10'}`}>
-                                {submissionResult?.status === 'Failed'
-                                    ? <AlertCircle className="h-6 w-6 text-orange-600" />
-                                    : <CheckCircle2 className="h-6 w-6 text-green-600" />}
-                            </div>
-                            <div>
-                                <DialogTitle className="text-xl font-bold">
-                                    {submissionResult?.status === 'Success' ? `Deviation ${submittedStatus}` :
-                                        submissionResult?.status === 'Processing' ? 'Synchronizing Systems...' :
-                                            submissionResult?.status === 'Partial Success' ? 'Partial Sync Success' : 'Submission Failed'}
-                                </DialogTitle>
-                                <DialogDescription>Reference ID: <span className="font-mono font-bold text-primary">{submissionResult?.reference_id}</span></DialogDescription>
-                            </div>
-                        </div>
-                    </DialogHeader>
+            <Modal
+                open={showResultModal}
+                onRequestClose={() => { setShowResultModal(false); onComplete?.(submissionResult) }}
+                modalHeading={
+                    submissionResult?.status === 'Success' ? `Deviation ${submittedStatus}` :
+                        submissionResult?.status === 'Processing' ? 'Synchronizing Systems...' :
+                            submissionResult?.status === 'Partial Success' ? 'Partial Sync Success' : 'Submission Failed'
+                }
+                passiveModal
+                size="md"
+            >
+                <Stack gap={5}>
+                    <InlineNotification
+                        kind={submissionResult?.status === 'Failed' ? 'warning' : 'success'}
+                        lowContrast
+                        hideCloseButton
+                        title={submissionResult?.status === 'Failed' ? 'Submission failed' : `Deviation ${submittedStatus}`}
+                        subtitle={`Reference ID: ${submissionResult?.reference_id ?? ''}`}
+                    />
 
-                    {/* ... modal content ... */}
+                    {/* Per-target sync status */}
+                    <Stack gap={3}>
+                        {(submissionResult?.results || []).map((res: any, idx: number) => (
+                            <div key={idx} className="spp-row spp-row--between">
+                                <span className="spp-kv__value">{res.target} System</span>
+                                {res.status === 'Pending' || res.status === 'Processing' ? (
+                                    <InlineLoading description={res.status} />
+                                ) : (
+                                    <Tag type={res.status === 'Success' ? 'green' : 'red'}>{res.status}</Tag>
+                                )}
+                            </div>
+                        ))}
+                    </Stack>
 
-                    <DialogFooter>
-                        <Button className="bg-green-600 hover:bg-green-700 font-bold uppercase tracking-wide px-8"
-                            onClick={() => { setShowResultModal(false); onComplete?.(submissionResult) }}>
+                    <div className="spp-actions-end">
+                        <Button kind="primary" onClick={() => { setShowResultModal(false); onComplete?.(submissionResult) }}>
                             Confirm &amp; Continue
                         </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-            
-            {isTemplateLoading && (
-                 <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">
-                     <p className="text-muted-foreground animate-pulse font-black uppercase tracking-widest text-mini">Loading template...</p>
-                 </div>
-            )}
-
-            {/* ── Submitting overlay ── */}
-            {isSubmitting && (
-                <div className="absolute inset-0 z-50 bg-background/80 backdrop-blur-md flex flex-col items-center justify-center animate-in fade-in duration-300">
-                    <div className="flex flex-col items-center gap-6 p-8 rounded-2xl bg-card border shadow-2xl">
-                        <div className="relative">
-                            <div className="h-16 w-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-                            <AlertTriangle className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-6 w-6 text-primary animate-pulse" />
-                        </div>
-                        <div className="text-center space-y-2">
-                            <h3 className="text-lg font-bold tracking-tight">Processing Deviation</h3>
-                            <p className="text-sm text-muted-foreground max-w-[200px]">Syncing with Legacy and Ops ERP...</p>
-                        </div>
                     </div>
-                </div>
-            )}
-
-            <ProcessHeader
-                icon={AlertTriangle}
-                title="Compound Deviation"
-                subtitle="QA Override — Exception Handling Station"
-            />
+                </Stack>
+            </Modal>
 
             {/* ── Error banner ── */}
             {error && (
-                <Alert className="py-3 px-4 bg-red-50 border-l-4 border-red-600 shadow-xl font-bold animate-in">
-                    <AlertCircle className="h-5 w-5 text-red-600" />
-                    <AlertDescription className="text-sm text-red-900 ml-2">{error}</AlertDescription>
-                </Alert>
+                <InlineNotification
+                    kind="error"
+                    lowContrast
+                    hideCloseButton
+                    title="Cannot continue"
+                    subtitle={error}
+                />
             )}
 
-            {/* ── Body ── */}
-            <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0 overflow-hidden">
-                
+            {/* View switch: pending queue vs resolved-deviations audit log */}
+            <ContentSwitcher
+                selectedIndex={viewMode === 'resolved' ? 1 : 0}
+                onChange={({ index }: any) => setViewMode(index === 1 ? 'resolved' : 'pending')}
+                size="md"
+            >
+                <Switch name="pending" text="Pending" />
+                <Switch name="resolved" text="Resolved" />
+            </ContentSwitcher>
+
+            {viewMode === 'resolved' && <ResolvedDeviationsTab />}
+
+            {/* Two-column body grid */}
+            {viewMode === 'pending' && (
+            <div className="spp-columns">
+
                 {/* ── Left col: Queue List ── */}
-                <div className="lg:col-span-4 flex flex-col gap-2 overflow-hidden border bg-slate-50 rounded-xl p-2 shadow-inner">
-                    <div className="flex items-center justify-between p-2">
-                        <Label className="text-xs uppercase font-black text-slate-500 flex items-center gap-2">
-                            <FlaskConical className="h-4 w-4 text-primary" /> Pending Deviations
-                        </Label>
-                        <Button variant="ghost" size="sm" onClick={fetchPendingInspections} disabled={isFetching}>
-                            <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin text-primary' : 'text-slate-400'}`} />
-                        </Button>
+                <Tile className="spp-side-panel spp-panel">
+                    <div className="spp-panel-header">
+                        <h3 className="spp-panel-header__title">
+                            <Chemistry size={16} /> Pending Deviations
+                        </h3>
+                        <Tag type="outline">{pendingInspections.length}</Tag>
                     </div>
-                    <Separator className="bg-slate-200" />
-                    <div className="flex-1 overflow-y-auto space-y-2 p-1">
-                        {pendingInspections.length === 0 ? (
-                            <div className="h-full flex items-center justify-center text-slate-400 text-sm font-bold text-center p-4">
-                                No pending rejected compounds found.
-                            </div>
-                        ) : (
-                            pendingInspections.map((ci, idx) => (
-                                <button
-                                    key={idx}
-                                    onClick={() => setCompoundInfo(ci)}
-                                    className={`w-full text-left p-3 rounded-lg border flex flex-col gap-1 transition-all ${compoundInfo?.qi_name === ci.qi_name ? 'bg-primary border-primary shadow-md text-primary-foreground' : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'}`}
-                                >
-                                    <div className="flex items-center justify-between">
-                                        <span className="font-black text-sm">{ci.batch_no}</span>
-                                        <div className="flex flex-col items-end">
-                                            <span className="text-mini uppercase font-bold px-1.5 py-0.5 rounded bg-black/10">{ci.qty} kg</span>
-                                            {ci.available_qty < ci.qty && (
-                                                <span className="text-[8px] font-black text-red-600 uppercase mt-0.5 animate-pulse">Available: {ci.available_qty}</span>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <div className="flex flex-col gap-0.5 mt-1">
-                                        <div className="text-tiny font-mono font-bold text-blue-600 truncate flex items-center gap-1">
-                                            <span className="opacity-50 uppercase text-[8px]">Mix:</span> {ci.mix_barcode}
-                                        </div>
-                                        {ci.spp_batch_no && (
-                                            <div className="text-tiny font-black text-emerald-600 truncate flex items-center gap-1">
-                                                <span className="opacity-50 uppercase text-[8px]">SPP:</span> {ci.spp_batch_no}
+                    <div className="spp-panel-body spp-panel-body--scroll">
+                        <Stack gap={3}>
+                            {isFetching ? (
+                                <InlineLoading description="Loading pending deviations..." />
+                            ) : pendingInspections.length === 0 ? (
+                                <div className="spp-empty-state">
+                                    <p className="spp-text-secondary">No pending rejected compounds found.</p>
+                                </div>
+                            ) : (
+                                pendingInspections.map((ci, idx) => (
+                                    <Tile
+                                        key={idx}
+                                        onClick={() => setCompoundInfo(ci)}
+                                        className={compoundInfo?.qi_name === ci.qi_name ? 'cds--tile--is-selected' : ''}
+                                    >
+                                        <Stack gap={2}>
+                                            <div className="spp-row spp-row--between">
+                                                <span className="spp-title-compact">{ci.batch_no}</span>
+                                                <span className="spp-kv__value">{ci.qty} kg</span>
                                             </div>
-                                        )}
-                                    </div>
-                                    <div className="text-xs opacity-80 font-medium truncate mt-1">{ci.item_code}</div>
-                                    <div className="text-mini opacity-60 mt-2 border-t border-black/5 pt-1">{ci.creation ? format(new Date(ci.creation), 'dd MMM, HH:mm') : ci.qi_name}</div>
-                                </button>
-                            ))
-                        )}
+                                            <span className="spp-text-secondary">{ci.item_code}</span>
+                                            <div className="spp-row">
+                                                {ci.mix_barcode && (
+                                                    <span className="spp-kv">
+                                                        <span className="spp-kv__label">Mix</span>
+                                                        <span className="spp-kv__value">{ci.mix_barcode}</span>
+                                                    </span>
+                                                )}
+                                                {ci.spp_batch_no && (
+                                                    <span className="spp-kv">
+                                                        <span className="spp-kv__label">SPP</span>
+                                                        <span className="spp-kv__value">{ci.spp_batch_no}</span>
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {ci.available_qty < ci.qty && (
+                                                <Tag type="red">Available: {ci.available_qty} kg</Tag>
+                                            )}
+                                            {ci.deviation_sync_status && (
+                                                <Tag type="red">
+                                                    <Misuse size={12} /> Sync {ci.deviation_sync_status}
+                                                </Tag>
+                                            )}
+                                            <span className="spp-text-secondary">
+                                                {ci.creation ? format(new Date(ci.creation), 'dd MMM, HH:mm') : ci.qi_name}
+                                            </span>
+                                        </Stack>
+                                    </Tile>
+                                ))
+                            )}
+                        </Stack>
                     </div>
-                </div>
+                </Tile>
 
                 {/* ── Right col: Detail View & Actions ── */}
-                <div className="lg:col-span-8 overflow-y-auto">
+                <div className="spp-fill-column spp-scroll">
                     {!compoundInfo ? (
-                        <div className="h-full border-2 border-dashed flex flex-col items-center justify-center p-12 text-center opacity-60 rounded-xl bg-slate-50">
-                            <div className="h-max p-4 rounded-full bg-slate-200 mb-4">
-                                <Search className="h-10 w-10 text-slate-500" />
-                            </div>
-                            <h3 className="text-lg font-bold mb-2 text-slate-700">Select a Compound</h3>
-                            <p className="max-w-[300px] text-sm text-slate-500">
+                        <div className="spp-empty-state">
+                            <Search size={40} />
+                            <h3 className="spp-title-compact">Select a Compound</h3>
+                            <p className="spp-text-secondary">
                                 Select a rejected compound batch from the queue on the left to review readings and resolve the deviation.
                             </p>
                         </div>
                     ) : (
-                        <div className="space-y-4">
-                             {/* Availability Warning */}
+                        <Stack gap={4}>
+                            {/* Availability Warning */}
                             {compoundInfo.available_qty < compoundInfo.qty && (
-                                <Alert className="bg-amber-50 border-amber-500 shadow-md animate-in slide-in-from-top-4">
-                                    <AlertTriangle className="h-4 w-4 text-amber-600" />
-                                    <AlertDescription className="text-xs text-amber-900 font-bold ml-2">
-                                        <span className="uppercase text-mini block mb-1">Stock Availability Alert</span>
-                                        Only <span className="text-rose-600 font-black">{compoundInfo.available_qty} KG</span> is currently available in the inspection warehouse. 
-                                        The remaining <span className="font-black">{(compoundInfo.qty - compoundInfo.available_qty).toFixed(3)} KG</span> may be locked in other transactions. 
-                                        The deviation will only process the <span className="underlineDecoration">available</span> quantity.
-                                    </AlertDescription>
-                                </Alert>
+                                <InlineNotification
+                                    kind="warning"
+                                    lowContrast
+                                    hideCloseButton
+                                    title="Stock Availability Alert"
+                                    subtitle={`Only ${compoundInfo.available_qty} KG is currently available in the inspection warehouse. The remaining ${(compoundInfo.qty - compoundInfo.available_qty).toFixed(3)} KG may be locked in other transactions. The deviation will only process the available quantity.`}
+                                />
                             )}
 
-                            {/* Detailed Readings Grid */}
-                            <Card className="shadow-lg border-rose-100">
-                                <CardHeader className="pb-3 bg-rose-50/50">
-                                    <div className="flex justify-between items-start">
-                                        <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2 text-rose-900">
-                                            <AlertCircle className="h-4 w-4 text-rose-600" /> Quality Specifications
-                                        </CardTitle>
-                                        <div className="flex flex-col items-end gap-1">
-                                            <Badge variant="outline" className="bg-white border-rose-200 text-rose-700 font-black">{compoundInfo.batch_no}</Badge>
-                                            <div className="flex flex-col gap-0.5 items-end">
-                                                <div className="text-mini font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100 italic">
-                                                    {compoundInfo.mix_barcode}
+
+                            {compoundInfo.deviation_sync_status && (
+                                <InlineNotification
+                                    kind="error"
+                                    lowContrast
+                                    hideCloseButton
+                                    title="Deviation sync failed"
+                                    subtitle={`A deviation entry was already made for this batch, but sync to ERPNext failed.${compoundInfo.deviation_legacy_error ? ` Legacy Bridge: ${compoundInfo.deviation_legacy_error}` : ''}${compoundInfo.deviation_ops_error ? ` Ops DB: ${compoundInfo.deviation_ops_error}` : ''} Please resolve the data error above and resubmit the deviation below to retry.`}
+                                />
+                            )}
+
+                            {/* Two-column split: review + action */}
+                            <div className="spp-columns">
+
+                                {/* ── Review column ── */}
+                                <div className="spp-fill-column">
+
+                                    {/* Batch identity */}
+                                    <Tile className="spp-panel">
+                                        <div className="spp-panel-header">
+                                            <h3 className="spp-panel-header__title">
+                                                <Box size={16} /> Batch identity
+                                            </h3>
+                                        </div>
+                                        <div className="spp-panel-body">
+                                            <Stack gap={4}>
+                                                <div className="spp-row spp-row--between">
+                                                    <Stack gap={2}>
+                                                        <span className="spp-kv__label">Batch No.</span>
+                                                        <span className="spp-title-compact">{compoundInfo.batch_no}</span>
+                                                        <span className="spp-text-secondary">{compoundInfo.item_code}</span>
+                                                    </Stack>
+                                                    <Stack gap={2}>
+                                                        <span className="spp-kv__label">Qty</span>
+                                                        <span className="spp-title-compact">{compoundInfo.qty} Kg</span>
+                                                    </Stack>
                                                 </div>
-                                                {compoundInfo.spp_batch_no && (
-                                                    <div className="text-mini font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 uppercase tracking-tighter">
-                                                        {compoundInfo.spp_batch_no}
+                                                <div className="spp-row">
+                                                    {compoundInfo.mix_barcode && (
+                                                        <Tag type="outline">Mix: {compoundInfo.mix_barcode}</Tag>
+                                                    )}
+                                                    {compoundInfo.spp_batch_no && (
+                                                        <Tag type="outline">SPP: {compoundInfo.spp_batch_no}</Tag>
+                                                    )}
+                                                    {compoundInfo.cavity_no ? (
+                                                        <Tag type="outline">Cavity #{compoundInfo.cavity_no}</Tag>
+                                                    ) : null}
+                                                </div>
+                                            </Stack>
+                                        </div>
+                                    </Tile>
+
+                                    {/* Quality Specifications */}
+                                    <Tile className="spp-panel">
+                                        <div className="spp-panel-header">
+                                            <h3 className="spp-panel-header__title">
+                                                <WarningFilled size={16} /> Why It Failed
+                                            </h3>
+                                            <Tag type="red">
+                                                {compoundInfo.readings?.filter(r => {
+                                                    const min = parseFloat(r.min_value); const max = parseFloat(r.max_value); const val = parseFloat(r.reading_1)
+                                                    return !isNaN(min) && !isNaN(max) && !isNaN(val) && (val < min || val > max)
+                                                }).length || 0} OOR
+                                            </Tag>
+                                        </div>
+                                        <div className="spp-panel-body spp-panel-body--scroll">
+                                            <StructuredListWrapper>
+                                                <StructuredListHead>
+                                                    <StructuredListRow head>
+                                                        <StructuredListCell head>Parameter</StructuredListCell>
+                                                        <StructuredListCell head>Range</StructuredListCell>
+                                                        <StructuredListCell head>Observed</StructuredListCell>
+                                                    </StructuredListRow>
+                                                </StructuredListHead>
+                                                <StructuredListBody>
+                                                    {compoundInfo.readings?.map((r, i) => {
+                                                        const min = parseFloat(r.min_value); const max = parseFloat(r.max_value); const val = parseFloat(r.reading_1)
+                                                        const isOut = !isNaN(min) && !isNaN(max) && !isNaN(val) && (val < min || val > max)
+                                                        return (
+                                                            <StructuredListRow key={i}>
+                                                                <StructuredListCell>
+                                                                    <div className="spp-row">
+                                                                        {isOut && <Tag type="red" size="sm">OOR</Tag>}
+                                                                        <span className="spp-kv__value">{r.specification}</span>
+                                                                    </div>
+                                                                </StructuredListCell>
+                                                                <StructuredListCell>
+                                                                    <span className="spp-text-secondary">{r.min_value} – {r.max_value}</span>
+                                                                </StructuredListCell>
+                                                                <StructuredListCell>
+                                                                    {isOut
+                                                                        ? <Tag type="red">{r.reading_1 || '—'}</Tag>
+                                                                        : <span className="spp-kv__value">{r.reading_1 || '—'}</span>
+                                                                    }
+                                                                </StructuredListCell>
+                                                            </StructuredListRow>
+                                                        )
+                                                    })}
+                                                </StructuredListBody>
+                                            </StructuredListWrapper>
+                                        </div>
+                                    </Tile>
+                                </div>
+
+                                {/* ── Action column ── */}
+                                <Tile className="spp-side-panel spp-panel">
+                                    <div className="spp-panel-header">
+                                        <h3 className="spp-panel-header__title">
+                                            <Security size={16} /> Resolve Deviation
+                                        </h3>
+                                    </div>
+                                    <div className="spp-panel-body spp-panel-body--scroll">
+                                        <Stack gap={4}>
+                                            {/* Step 1 — Justification */}
+                                            <Stack gap={2}>
+                                                <span className="spp-kv__label">Justification</span>
+                                                <Layer>
+                                                    <TextArea
+                                                        id="deviation-reason"
+                                                        size="md"
+                                                        labelText="Justification"
+                                                        value={reason}
+                                                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)}
+                                                        placeholder="Why is this batch being resolved this way?"
+                                                        rows={3}
+                                                        maxCount={500}
+                                                    />
+                                                </Layer>
+                                                <div className="spp-row spp-row--between">
+                                                    <span className="spp-text-secondary">{reason.length === 0 ? 'Required' : 'Saved on submit'}</span>
+                                                    <span className="spp-text-secondary">{reason.length}/500</span>
+                                                </div>
+                                            </Stack>
+
+                                            {/* Step 2 — Attachments */}
+                                            <Stack gap={2}>
+                                                <span className="spp-kv__label">Attachments (optional)</span>
+                                                <AttachmentSection
+                                                    urls={attachments}
+                                                    onAdd={(url) => setAttachments(prev => [...prev, url])}
+                                                    onRemove={(url) => setAttachments(prev => prev.filter(u => u !== url))}
+                                                    disabled={isSubmitting}
+                                                />
+                                            </Stack>
+
+                                            {/* Step 3 — QM scan */}
+                                            <Stack gap={2}>
+                                                <span className="spp-kv__label">Quality Manager Approval</span>
+                                                {approverName ? (
+                                                    <div className="spp-row spp-row--between">
+                                                        <Tag type="green">
+                                                            <CheckmarkFilled size={16} /> {approverName}
+                                                        </Tag>
+                                                        <Button
+                                                            kind="ghost"
+                                                            size="sm"
+                                                            onClick={() => { setApproverId(''); setApproverName('') }}
+                                                        >
+                                                            Change
+                                                        </Button>
                                                     </div>
+                                                ) : (
+                                                    <Layer>
+                                                        <div className="spp-row">
+                                                            <div className="spp-fill-column">
+                                                                <TextInput
+                                                                    id="approver-id-input"
+                                                                    size="md"
+                                                                    labelText="QM Badge"
+                                                                    placeholder="Scan QM badge..."
+                                                                    value={approverId}
+                                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setApproverId(e.target.value)}
+                                                                    onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleApproverScan()}
+                                                                />
+                                                            </div>
+                                                            <Button kind="ghost" size="md" onClick={handleApproverScan} renderIcon={Search} iconDescription="Scan" hasIconOnly />
+                                                        </div>
+                                                    </Layer>
                                                 )}
-                                                {compoundInfo.cavity_no ? (
-                                                    <div className="text-[10px] font-black text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-100 uppercase tracking-tighter">
-                                                        Cavity {compoundInfo.cavity_no}
-                                                    </div>
-                                                ) : null}
-                                            </div>
-                                        </div>
+                                            </Stack>
+                                        </Stack>
                                     </div>
-                                </CardHeader>
-                                <CardContent className="p-0">
-                                    <table className="w-full text-sm">
-                                        <thead className="bg-slate-50 border-b">
-                                            <tr>
-                                                <th className="px-4 py-2 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Parameter</th>
-                                                <th className="px-4 py-2 text-center text-xs font-bold text-slate-500 uppercase tracking-wider">Range (Min - Max)</th>
-                                                <th className="px-4 py-2 text-right text-xs font-bold text-slate-500 uppercase tracking-wider">Observed Value</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-slate-100">
-                                            {compoundInfo.readings?.map((r, i) => {
-                                                const min = parseFloat(r.min_value); const max = parseFloat(r.max_value); const val = parseFloat(r.reading_1);
-                                                const isOut = !isNaN(min) && !isNaN(max) && !isNaN(val) && (val < min || val > max);
-                                                return (
-                                                    <tr key={i} className={isOut ? 'bg-red-50/50' : 'bg-white'}>
-                                                        <td className="px-4 py-3 font-semibold text-slate-800">{r.specification}</td>
-                                                        <td className="px-4 py-3 text-center text-slate-500">{r.min_value} - {r.max_value}</td>
-                                                        <td className={`px-4 py-3 text-right font-black ${isOut ? 'text-red-600 text-base' : 'text-slate-800'}`}>
-                                                            {r.reading_1 || '—'}
-                                                            {isOut && <AlertTriangle className="inline-block ml-2 h-4 w-4 text-red-500" />}
-                                                        </td>
-                                                    </tr>
-                                                )
-                                            })}
-                                        </tbody>
-                                    </table>
-                                </CardContent>
-                            </Card>
+                                </Tile>
+                            </div>
 
-                            {/* Reason Input */}
-                            <Card className="border shadow-md">
-                                <CardHeader className="pb-3">
-                                    <CardTitle className="text-sm font-black uppercase tracking-widest text-slate-700">Justification / Action Note</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <Textarea
-                                        value={reason}
-                                        onChange={e => setReason(e.target.value)}
-                                        placeholder="Enter reason for deviation / rework..."
-                                        rows={3}
-                                        className="font-medium text-base resize-none border-2 focus-visible:ring-primary shadow-inner"
-                                    />
-                                    <p className="text-mini text-muted-foreground mt-1 text-right">{reason.length}/500 chars</p>
-                                    <Separator className="my-3 opacity-50" />
-                                    <AttachmentSection 
-                                        urls={attachments}
-                                        onAdd={(url) => setAttachments(prev => [...prev, url])}
-                                        onRemove={(url) => setAttachments(prev => prev.filter(u => u !== url))}
-                                        disabled={isSubmitting}
-                                    />
-                                </CardContent>
-                            </Card>
-
-                            {/* Verification & Actions */}
-                            <Card className="border shadow-md bg-slate-50">
-                                <CardContent className="p-4 grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    {/* Scan Approver */}
-                                    <div className="space-y-2">
-                                        <Label className="text-mini uppercase font-black text-slate-500 flex items-center gap-1"><ShieldCheck className="h-3 w-3 text-blue-600"/> Quality Manager Verification</Label>
-                                        <div className="flex gap-2">
-                                            <Input
-                                                placeholder="Scan QM ID..."
-                                                value={approverId}
-                                                onChange={e => setApproverId(e.target.value)}
-                                                onKeyDown={e => e.key === 'Enter' && handleApproverScan()}
-                                                disabled={!!approverName}
-                                                className="bg-white"
-                                            />
-                                            <Button onClick={handleApproverScan} disabled={!!approverName} className="bg-white text-slate-500 border hover:bg-slate-100">
-                                                {approverName ? <CheckCircle2 className="text-green-600" /> : <Search />}
-                                            </Button>
-                                        </div>
-                                        {approverName && <Badge className="bg-green-100 text-green-800 w-full"><CheckCircle2 className="h-3 w-3 mr-1"/> {approverName}</Badge>}
-                                    </div>
-
-                                    {/* Action Buttons */}
-                                    <div className="flex flex-col gap-2 justify-end">
-                                        <div className="flex gap-2">
-                                            <Button
-                                                onClick={() => handleSubmit('Accepted')}
-                                                disabled={isSubmitting || !approverName || !reason}
-                                                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                                            >Accept</Button>
-                                            <Button
-                                                onClick={() => handleSubmit('Rework')}
-                                                disabled={isSubmitting || !approverName || !reason}
-                                                className="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold"
-                                            >Rework</Button>
-                                            <Button
-                                                onClick={() => handleSubmit('Rejected')}
-                                                disabled={isSubmitting || !approverName || !reason}
-                                                className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold"
-                                            >Scrap</Button>
-                                        </div>
-                                    </div>
-                                </CardContent>
-                            </Card>
-
-                        </div>
+                        </Stack>
                     )}
                 </div>
             </div>
-        </div>
+            )}
+        </ProcessScreen>
     )
 }

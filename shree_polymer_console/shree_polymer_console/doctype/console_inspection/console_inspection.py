@@ -1,5 +1,18 @@
 # Copyright (c) 2026, Shree Polymer and contributors
 # For license information, please see license.txt
+#
+# ╔══════════════════════════════════════════════════════════════════════════╗
+# ║  DECOMMISSIONED — Console Inspection (Unified)                          ║
+# ║                                                                          ║
+# ║  The unified Console Inspection design has been abandoned.               ║
+# ║  All inspection types now write to their dedicated doctypes:             ║
+# ║    COMPOUND_INSPECTION → Console Compound Inspection                     ║
+# ║    COMPOUND_DEVIATION  → Console Compound Deviation                      ║
+# ║    LINE/PATROL/LOT     → Console SPP QC Inspection                       ║
+# ║                                                                          ║
+# ║  This controller and the DB table are retained to avoid migration        ║
+# ║  errors from any orphaned rows. No new code should reference this.       ║
+# ╚══════════════════════════════════════════════════════════════════════════╝
 
 import frappe
 from frappe.model.document import Document
@@ -7,6 +20,7 @@ from frappe.utils import flt
 
 
 class ConsoleInspection(Document):
+
     """Unified Console-side inspection record.
 
     Replaces the per-type doctypes (Console Compound Inspection, Console
@@ -140,7 +154,7 @@ class ConsoleInspection(Document):
     # ───────────────────────────────────────────────────────────────────
 
     @frappe.whitelist()
-    def apply_bridge_result(self, target, status, remote_name=None, error=None):
+    def apply_bridge_result(self, target, status, remote_name=None, error=None, *args, **kwargs):
         """Atomic per-leg update via frappe.db.set_value to avoid race when
         Ops + Legacy callbacks land near-simultaneously.
 
@@ -227,16 +241,11 @@ class ConsoleInspection(Document):
             final["sync_status"] = "Success"
 
         # 5. Auto-submit when sync_status is Success and doc is still Draft —
-        # fetch FRESH doc, never use self (which has stale memory state).
+        # delegate to shared helper which reads fresh from DB, gates on
+        # ops_sync_status=="Success" & docstatus==0, surfaces failures on
+        # submit_error field, and never propagates.
         if final.get("sync_status") == "Success" and final.get("docstatus") == 0:
-            fresh = frappe.get_doc(self.doctype, self.name)
-            if fresh.docstatus == 0:
-                try:
-                    fresh.submit()
-                except Exception as e:
-                    frappe.log_error(
-                        f"Auto-submit failed for {fresh.name}: {e}",
-                        f"apply_bridge_result.{self.doctype}",
-                    )
+            from shree_polymer_console.shree_polymer_console.bridge_utils import submit_ops_confirmed_mirror
+            submit_ops_confirmed_mirror(self.doctype, self.name)
 
         frappe.db.commit()

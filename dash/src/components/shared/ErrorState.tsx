@@ -1,50 +1,39 @@
 import * as React from "react"
-import { AlertTriangle, RefreshCw, type LucideIcon } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import { WarningAlt, Renew } from '@carbon/icons-react'
+import type { ComponentType } from 'react'
+import { Button } from '@carbon/react'
+
+type IconComponent = ComponentType<{ size?: number | string }>
 
 export interface ErrorStateProps {
   title: string
   description?: string
-  icon?: LucideIcon
+  icon?: IconComponent
   onRetry?: () => void
   retryLabel?: string
-  className?: string
 }
 
 export function ErrorState({
   title,
   description,
-  icon: Icon = AlertTriangle,
+  icon: Icon = WarningAlt,
   onRetry,
   retryLabel = "Retry",
-  className,
 }: ErrorStateProps) {
   return (
-    <div
-      role="alert"
-      className={cn(
-        "flex flex-col items-center justify-center text-center p-8 text-destructive",
-        className
-      )}
-    >
-      <Icon className="h-10 w-10 mb-3" aria-hidden="true" />
-      <span className="font-bold uppercase tracking-widest text-sm">
-        {title}
-      </span>
+    <div role="alert" className="spp-empty-state">
+      <Icon size={40} aria-hidden="true" />
+      <p className="spp-section-title">{title}</p>
       {description && (
-        <p className="mt-1 text-xs font-medium text-muted-foreground max-w-sm">
-          {description}
-        </p>
+        <p className="spp-text-secondary">{description}</p>
       )}
       {onRetry && (
         <Button
-          variant="outline"
+          kind="tertiary"
           size="sm"
           onClick={onRetry}
-          className="mt-4"
+          renderIcon={Renew}
         >
-          <RefreshCw className="h-3.5 w-3.5 mr-2" aria-hidden="true" />
           {retryLabel}
         </Button>
       )}

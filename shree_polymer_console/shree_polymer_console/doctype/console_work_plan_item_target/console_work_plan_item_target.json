@@ -1,0 +1,130 @@
+{
+    "actions": [],
+    "autoname": "field:ops_name",
+    "creation": "2026-05-21 00:00:00.000000",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "item",
+        "shift_type",
+        "shift_series",
+        "target_qty",
+        "sync_section",
+        "ops_name",
+        "last_synced",
+        "sync_hash",
+        "is_active"
+    ],
+    "fields": [
+        {
+            "fieldname": "item",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Item Code",
+            "reqd": 1
+        },
+        {
+            "fieldname": "shift_type",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Shift Type (Start Time)"
+        },
+        {
+            "fieldname": "shift_series",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Shift Series (X/Y/Z)"
+        },
+        {
+            "fieldname": "target_qty",
+            "fieldtype": "Float",
+            "in_list_view": 1,
+            "label": "Target Qty",
+            "precision": "3"
+        },
+        {
+            "fieldname": "sync_section",
+            "fieldtype": "Section Break",
+            "label": "Sync Details"
+        },
+        {
+            "fieldname": "ops_name",
+            "fieldtype": "Data",
+            "label": "Original Name (Ops)",
+            "read_only": 1,
+            "unique": 1
+        },
+        {
+            "fieldname": "last_synced",
+            "fieldtype": "Datetime",
+            "label": "Last Synced",
+            "read_only": 1
+        },
+        {
+            "fieldname": "sync_hash",
+            "fieldtype": "Data",
+            "label": "Sync Hash",
+            "read_only": 1
+        },
+        {
+            "default": "1",
+            "fieldname": "is_active",
+            "fieldtype": "Check",
+            "label": "Is Active"
+        }
+    ],
+    "grid_page_length": 50,
+    "index_web_pages_for_search": 1,
+    "links": [],
+    "modified": "2026-05-21 00:00:00.000000",
+    "modified_by": "Administrator",
+    "module": "Shree Polymer Console",
+    "name": "Console Work Plan Item Target",
+    "naming_rule": "By fieldname",
+    "owner": "Administrator",
+    "permissions": [
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "System Manager",
+            "select": 1,
+            "share": 1,
+            "write": 1
+        },
+        {
+            "create": 1,
+            "delete": 1,
+            "email": 1,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "Administrator",
+            "select": 1,
+            "share": 1,
+            "write": 1
+        },
+        {
+            "create": 0,
+            "delete": 0,
+            "email": 0,
+            "export": 1,
+            "print": 1,
+            "read": 1,
+            "report": 1,
+            "role": "Console Operator",
+            "share": 0,
+            "write": 0
+        }
+    ],
+    "row_format": "Dynamic",
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": []
+}

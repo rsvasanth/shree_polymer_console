@@ -36,6 +36,7 @@
   "legacy_reference",
   "legacy_error_message",
   "error_log_summary",
+  "submit_error",
   "payload_snapshot"
  ],
  "fields": [
@@ -174,7 +175,7 @@
    "fieldname": "ops_sync_status",
    "fieldtype": "Select",
    "label": "Ops Sync Status",
-   "options": "Pending\nSynced\nFailed",
+   "options": "Pending\nSynced\nSuccess\nFailed",
    "read_only": 1
   },
   {
@@ -197,7 +198,7 @@
    "fieldname": "legacy_sync_status",
    "fieldtype": "Select",
    "label": "Legacy Sync Status",
-   "options": "Pending\nSynced\nFailed",
+   "options": "Pending\nSynced\nSuccess\nFailed",
    "read_only": 1
   },
   {
@@ -220,6 +221,13 @@
    "fieldtype": "Small Text",
    "label": "Error Log Summary",
    "read_only": 1
+  },
+  {
+   "fieldname": "submit_error",
+   "fieldtype": "Small Text",
+   "label": "Auto-Submit Error",
+   "read_only": 1,
+   "description": "Set when the Ops leg succeeded but the local mirror could not auto-submit. Visible so a stuck draft (ops_sync_status=Success, docstatus=0) is never silent."
   },
   {
    "fieldname": "payload_snapshot",
