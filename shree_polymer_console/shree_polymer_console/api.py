@@ -3322,7 +3322,16 @@ def _normalise_blanking_dc_asset_movement_payload(payload):
 
     for row in raw_items:
         compound = row.get("compound") or row.get("item_code")
-        scan_identity = row.get("spp_batch_number") or row.get("mix_barcode") or row.get("batch_no")
+        # Canonicalise the scanned sheet identity to the legacy stripped-
+        # uppercase shape ("c_26e15x20" -> "26E15X20") so the Blanking DC
+        # records ONE identity — consistent with the sheeting-target fix and
+        # with older legacy rows, which downstream MPE resolves against. This
+        # value is recorded for traceability and passed to the legacy leg; the
+        # Ops leg is an Asset Movement keyed on the bin asset (not on this batch
+        # id), so cleaning it here does not affect any Ops stock lookup.
+        scan_identity = _canonical_spp_short_code(
+            row.get("spp_batch_number") or row.get("mix_barcode") or row.get("batch_no")
+        )
         net_weight = flt(row.get("net_weight"))
         row_item_to_produce = row.get("item_to_produce") or item_to_produce
         bin_code = row.get("bin_code") or row.get("blanking_bin") or row.get("blanking__bin")
@@ -3347,7 +3356,8 @@ def _normalise_blanking_dc_asset_movement_payload(payload):
             frappe.throw("Blanking DC bin asset {0} is repeated in the same entry.".format(asset))
         seen_assets.add(asset)
 
-        row["mix_barcode"] = row.get("mix_barcode") or scan_identity
+        row["mix_barcode"] = scan_identity
+        row["spp_batch_number"] = scan_identity
         row["item_to_produce"] = item_to_produce
 
         asset_rows.append({
