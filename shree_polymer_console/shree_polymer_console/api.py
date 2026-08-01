@@ -6072,6 +6072,26 @@ def _normalise_wmt_transfer_payload(payload):
     return payload
 
 
+def _canonical_spp_short_code(value):
+    """Normalise an SPP batch identifier to the legacy canonical shape.
+
+    Strips a leading compound prefix ("C_"/"c_") CASE-INSENSITIVELY and
+    uppercases the bare short code, preserving any trailing "-N" sheeting
+    sub-lot suffix. Mirrors the legacy bridge's _to_legacy_spp_shape so Console
+    emits ONE identity for a sheet across Ops and Legacy: e.g. both "c_26g30x6"
+    (Ops-style) and "C_26G30X6" (legacy scan) collapse to "26G30X6". Without
+    this, new Console sheets carried the lowercase-prefixed form while older
+    legacy rows carried the bare-uppercase form, splitting the lot identity
+    downstream (Blanking DC → MPE). Returns falsy input unchanged.
+    """
+    if not value:
+        return value
+    s = str(value).strip()
+    if s[:2].upper() == "C_":
+        s = s[2:]
+    return s.upper()
+
+
 def _normalise_sheeting_process_payload(payload):
     """Build a Sheeting payload with explicit fresh and cut-bit source rows.
 
@@ -6198,7 +6218,7 @@ def _normalise_sheeting_process_payload(payload):
 
     posting_date, posting_time = _backdate_fields(payload)
     target_warehouse = stock_entry_data.get("to_warehouse") or SHEETING_TARGET_WAREHOUSE
-    target_batch_identity = (
+    target_batch_identity = _canonical_spp_short_code(
         stock_entry_data.get("spp_batch_number")
         or payload.get("mix_barcode")
         or fresh_items[0].get("spp_batch_number")
@@ -6247,6 +6267,10 @@ def _normalise_sheeting_process_payload(payload):
         # Strip numeric sheeting suffix (e.g. "-1", "-2") to recover the original batch id
         parts = spp_batch.rsplit("-", 1)
         original_batch = parts[0] if len(parts) == 2 and parts[1].isdigit() else spp_batch
+        # Canonicalise to legacy shape (strip "C_"/"c_" case-insensitively,
+        # uppercase) so the composed key matches legacy native
+        # (item_code + "_" + bare-upper-spp), not the Ops-style lowercase form.
+        original_batch = _canonical_spp_short_code(original_batch)
         # Compose the legacy key: item_code + "_" + original_batch
         legacy_mix_barcode = f"{item_code_val}_{original_batch}" if original_batch else spp_batch
         # Stamp mix_barcode back onto the raw item so Console Sheeting Item child row stores it
